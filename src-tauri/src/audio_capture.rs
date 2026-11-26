@@ -1,4 +1,5 @@
-//! Модуль захвата системного звука через Windows WASAPI Loopback.
+//! Модуль захвата системного звука: Windows WASAPI Loopback, в Linux — monitor-источник
+//! PipeWire/PulseAudio (`parec -d @DEFAULT_MONITOR@`).
 //!
 //! Захватывает PCM-аудиопоток с устройства вывода по умолчанию,
 //! выполняет быстрое преобразование Фурье (FFT 1024) на 32 студийные
@@ -10,11 +11,13 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+#[cfg(windows)]
 use windows::Win32::Media::Audio::{
     eMultimedia, eRender, IAudioCaptureClient, IAudioClient,
     MMDeviceEnumerator, IMMDeviceEnumerator,
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK,
 };
+#[cfg(windows)]
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     CLSCTX_ALL, COINIT_MULTITHREADED,
@@ -26,18 +29,21 @@ const FFT_SIZE: usize = 1024;
 const BANDS_COUNT: usize = 32;
 
 /// GUID подтипа KSDATAFORMAT_SUBTYPE_PCM (00000001-0000-0010-8000-00aa00389b71) в байтовом представлении LE.
+#[cfg_attr(not(windows), allow(dead_code))]
 const KSDATAFORMAT_SUBTYPE_PCM_BYTES: [u8; 16] = [
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
     0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
 ];
 
 /// GUID подтипа KSDATAFORMAT_SUBTYPE_IEEE_FLOAT (00000003-0000-0010-8000-00aa00389b71) в байтовом представлении LE.
+#[cfg_attr(not(windows), allow(dead_code))]
 const KSDATAFORMAT_SUBTYPE_IEEE_FLOAT_BYTES: [u8; 16] = [
     0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
     0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
 ];
 
 /// Формат аудиосэмплов потока WASAPI Loopback.
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SampleFormat {
     Float32,
@@ -48,6 +54,7 @@ enum SampleFormat {
 }
 
 /// Определение формата сэмплов по полям `WAVEFORMATEX` и `SubFormat` (для `WAVE_FORMAT_EXTENSIBLE`).
+#[cfg_attr(not(windows), allow(dead_code))]
 fn detect_sample_format(
     format_tag: u16,
     bits_per_sample: u16,
@@ -106,6 +113,7 @@ fn build_band_indices(sample_rate: u32) -> [usize; BANDS_COUNT + 1] {
 }
 
 /// Сведение одного многоканального кадра 32-bit PCM (`i32`) в нормализованный моно-отсчёт `[-1.0 .. 1.0]`.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn decode_pcm32_frame_mono(frame: &[i32], channels: usize) -> f32 {
     const SCALE: f32 = 2_147_483_648.0;
     if frame.is_empty() {
@@ -228,7 +236,83 @@ fn compute_fft(
     }
 }
 
+/// Предрасчёт таблицы битовой перестановки и коэффициентов окна Ханна для БПФ.
+fn fft_tables() -> ([usize; FFT_SIZE], [f32; FFT_SIZE]) {
+    let mut bit_rev = [0usize; FFT_SIZE];
+    let mut hann_window = [0.0f32; FFT_SIZE];
+    for i in 0..FFT_SIZE {
+        let mut rev = 0usize;
+        let mut temp = i;
+        for _ in 0..10 {
+            rev = (rev << 1) | (temp & 1);
+            temp >>= 1;
+        }
+        bit_rev[i] = rev;
+        hann_window[i] = 0.5 * (1.0 - (2.0 * std::f32::consts::PI * i as f32 / (FFT_SIZE - 1) as f32).cos());
+    }
+    (bit_rev, hann_window)
+}
+
+/// Логарифмический спектральный анализ результата FFT по 32 полосам с баллистикой атаки/спада.
+fn update_bands(
+    real: &[f32; FFT_SIZE],
+    imag: &[f32; FFT_SIZE],
+    band_indices: &[usize; BANDS_COUNT + 1],
+    smoothed_bands: &mut [f32; BANDS_COUNT],
+) {
+    for b in 0..BANDS_COUNT {
+        let start_bin = band_indices[b];
+        let end_bin = band_indices[b + 1];
+
+        let mut max_mag = 0.0f32;
+        let mut sum_sq = 0.0f32;
+        let count = (end_bin - start_bin) as f32;
+
+        for k in start_bin..end_bin {
+            let mag = (real[k] * real[k] + imag[k] * imag[k]).sqrt();
+            if mag > max_mag {
+                max_mag = mag;
+            }
+            sum_sq += mag * mag;
+        }
+
+        let rms_mag = (sum_sq / count).sqrt();
+        // 70% пиковая магнитуда для мгновенной реакции + 30% RMS плотность
+        let combined_mag = max_mag * 0.7 + rms_mag * 0.3;
+
+        // Нормализация амплитуды окна Ханна (A = 4 * |X| / N)
+        let norm_mag = (combined_mag * 4.0 / FFT_SIZE as f32).max(1e-5);
+
+        // Перевод в децибелы (dBFS)
+        let db = 20.0 * norm_mag.log10();
+
+        // Частотная компенсация высоких частот (+0.75 dB на полосу для розового шума музыки)
+        let tilt_boost = (b as f32) * 0.75;
+        let adjusted_db = db + tilt_boost;
+
+        // Рабочий диапазон от -46 dB (тишина) до 0 dB (максимальный пик/взрыв)
+        let normalized = ((adjusted_db - (-46.0)) / 46.0).clamp(0.0, 1.0);
+
+        // Профессиональная баллистика: мгновенный рывок вверх (Attack 0.85) и мягкий спад (Decay 0.82)
+        if normalized > smoothed_bands[b] {
+            smoothed_bands[b] = smoothed_bands[b] * 0.15 + normalized * 0.85;
+        } else {
+            smoothed_bands[b] *= 0.82;
+        }
+    }
+}
+
+/// Сброс спектра в ноль, пока визуализатор неактивен.
+fn clear_spectrum(spectrum: &Mutex<[f32; BANDS_COUNT]>) {
+    if let Ok(mut guard) = spectrum.lock() {
+        if guard.iter().any(|&v| v > 0.001) {
+            *guard = [0.0f32; BANDS_COUNT];
+        }
+    }
+}
+
 /// Главный рабочий цикл потока WASAPI Loopback.
+#[cfg(windows)]
 fn run_capture_loop(
     is_running: Arc<AtomicBool>,
     is_active: Arc<AtomicBool>,
@@ -246,28 +330,12 @@ fn run_capture_loop(
     let mut imag = [0.0f32; FFT_SIZE];
     let mut smoothed_bands = [0.0f32; BANDS_COUNT];
 
-    // Предрасчёт таблицы битовой перестановки и коэффициентов окна Ханна для БПФ
-    let mut bit_rev = [0usize; FFT_SIZE];
-    let mut hann_window = [0.0f32; FFT_SIZE];
-    for i in 0..FFT_SIZE {
-        let mut rev = 0usize;
-        let mut temp = i;
-        for _ in 0..10 {
-            rev = (rev << 1) | (temp & 1);
-            temp >>= 1;
-        }
-        bit_rev[i] = rev;
-        hann_window[i] = 0.5 * (1.0 - (2.0 * std::f32::consts::PI * i as f32 / (FFT_SIZE - 1) as f32).cos());
-    }
+    let (bit_rev, hann_window) = fft_tables();
 
     while is_running.load(Ordering::Relaxed) {
         // Если визуализатор выключен или UI скрыт — засыпаем (0% CPU)
         if !is_active.load(Ordering::Relaxed) {
-            if let Ok(mut guard) = spectrum.lock() {
-                if guard.iter().any(|&v| v > 0.001) {
-                    *guard = [0.0f32; BANDS_COUNT];
-                }
-            }
+            clear_spectrum(&spectrum);
             thread::sleep(Duration::from_millis(80));
             continue;
         }
@@ -444,47 +512,7 @@ fn run_capture_loop(
             // Вычисляем 1024-точечное FFT с предрасчитанными таблицами
             compute_fft(&fft_input, &mut real, &mut imag, &bit_rev, &hann_window);
 
-            // Логарифмический спектральный анализ по 32 полосам
-            for b in 0..BANDS_COUNT {
-                let start_bin = band_indices[b];
-                let end_bin = band_indices[b + 1];
-
-                let mut max_mag = 0.0f32;
-                let mut sum_sq = 0.0f32;
-                let count = (end_bin - start_bin) as f32;
-
-                for k in start_bin..end_bin {
-                    let mag = (real[k] * real[k] + imag[k] * imag[k]).sqrt();
-                    if mag > max_mag {
-                        max_mag = mag;
-                    }
-                    sum_sq += mag * mag;
-                }
-
-                let rms_mag = (sum_sq / count).sqrt();
-                // 70% пиковая магнитуда для мгновенной реакции + 30% RMS плотность
-                let combined_mag = max_mag * 0.7 + rms_mag * 0.3;
-
-                // Нормализация амплитуды окна Ханна (A = 4 * |X| / N)
-                let norm_mag = (combined_mag * 4.0 / FFT_SIZE as f32).max(1e-5);
-
-                // Перевод в децибелы (dBFS)
-                let db = 20.0 * norm_mag.log10();
-
-                // Частотная компенсация высоких частот (+0.75 dB на полосу для розового шума музыки)
-                let tilt_boost = (b as f32) * 0.75;
-                let adjusted_db = db + tilt_boost;
-
-                // Рабочий диапазон от -46 dB (тишина) до 0 dB (максимальный пик/взрыв)
-                let normalized = ((adjusted_db - (-46.0)) / 46.0).clamp(0.0, 1.0);
-
-                // Профессиональная баллистика: мгновенный рывок вверх (Attack 0.85) и мягкий спад (Decay 0.82)
-                if normalized > smoothed_bands[b] {
-                    smoothed_bands[b] = smoothed_bands[b] * 0.15 + normalized * 0.85;
-                } else {
-                    smoothed_bands[b] *= 0.82;
-                }
-            }
+            update_bands(&real, &imag, &band_indices, &mut smoothed_bands);
 
             // Передаем спектр во фронтенд
             if let Ok(mut guard) = spectrum.lock() {
@@ -504,6 +532,7 @@ fn run_capture_loop(
 }
 
 /// Инициализация интерфейса WASAPI Loopback Capture на устройстве по умолчанию.
+#[cfg(windows)]
 unsafe fn init_wasapi_loopback() -> Result<(IAudioClient, IAudioCaptureClient, u32, u32, SampleFormat), String> {
     let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
         .map_err(|e| format!("Ошибка создания MMDeviceEnumerator: {}", e))?;
@@ -566,6 +595,100 @@ unsafe fn init_wasapi_loopback() -> Result<(IAudioClient, IAudioCaptureClient, u
         .map_err(|e| format!("Ошибка получения IAudioCaptureClient: {}", e))?;
 
     Ok((audio_client, capture_client, channels, sample_rate, sample_format))
+}
+
+/// Частота и число каналов, в которых `parec` отдаёт monitor-поток.
+#[cfg(not(windows))]
+const MONITOR_RATE: u32 = 48_000;
+#[cfg(not(windows))]
+const MONITOR_CHANNELS: usize = 2;
+
+/// Рабочий цикл захвата в Linux: monitor-источник вывода по умолчанию (PipeWire/PulseAudio)
+/// через `parec` в формате float32le. Процесс живёт только пока визуализатор активен.
+#[cfg(not(windows))]
+fn run_capture_loop(
+    is_running: Arc<AtomicBool>,
+    is_active: Arc<AtomicBool>,
+    spectrum: Arc<Mutex<[f32; BANDS_COUNT]>>,
+) {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+
+    let (bit_rev, hann_window) = fft_tables();
+    let band_indices = build_band_indices(MONITOR_RATE);
+    let mut samples_buffer = [0.0f32; FFT_SIZE];
+    let mut buffer_pos = 0usize;
+    let mut fft_input = [0.0f32; FFT_SIZE];
+    let mut real = [0.0f32; FFT_SIZE];
+    let mut imag = [0.0f32; FFT_SIZE];
+    let mut smoothed_bands = [0.0f32; BANDS_COUNT];
+    // ~20 мс аудио за чтение: 960 кадров × 2 канала × 4 байта.
+    let mut chunk = vec![0u8; (MONITOR_RATE as usize / 50) * MONITOR_CHANNELS * 4];
+    let mut spawn_error_logged = false;
+
+    while is_running.load(Ordering::Relaxed) {
+        if !is_active.load(Ordering::Relaxed) {
+            clear_spectrum(&spectrum);
+            thread::sleep(Duration::from_millis(80));
+            continue;
+        }
+
+        let child = Command::new("parec")
+            .args([
+                "-d",
+                "@DEFAULT_MONITOR@",
+                "--format=float32le",
+                &format!("--rate={MONITOR_RATE}"),
+                &format!("--channels={MONITOR_CHANNELS}"),
+                "--latency-msec=20",
+                "--client-name=L-MPV visualizer",
+                "--raw",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn();
+        let mut child = match child {
+            Ok(child) => child,
+            Err(err) => {
+                if !spawn_error_logged {
+                    crate::logging::log_error("Audio visualizer (parec)", &err.to_string());
+                    spawn_error_logged = true;
+                }
+                thread::sleep(Duration::from_secs(2));
+                continue;
+            }
+        };
+        let Some(mut stdout) = child.stdout.take() else {
+            let _ = child.kill();
+            let _ = child.wait();
+            continue;
+        };
+
+        while is_running.load(Ordering::Relaxed) && is_active.load(Ordering::Relaxed) {
+            if stdout.read_exact(&mut chunk).is_err() {
+                thread::sleep(Duration::from_millis(300));
+                break;
+            }
+            for frame in chunk.chunks_exact(MONITOR_CHANNELS * 4) {
+                let left = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
+                let right = f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]);
+                samples_buffer[buffer_pos] = ((left + right) * 0.5).clamp(-1.0, 1.0);
+                buffer_pos = (buffer_pos + 1) % FFT_SIZE;
+            }
+            for i in 0..FFT_SIZE {
+                fft_input[i] = samples_buffer[(buffer_pos + i) % FFT_SIZE];
+            }
+            compute_fft(&fft_input, &mut real, &mut imag, &bit_rev, &hann_window);
+            update_bands(&real, &imag, &band_indices, &mut smoothed_bands);
+            if let Ok(mut guard) = spectrum.lock() {
+                *guard = smoothed_bands;
+            }
+        }
+
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }
 
 #[cfg(test)]
