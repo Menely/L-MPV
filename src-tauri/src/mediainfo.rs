@@ -24,16 +24,28 @@ pub struct DetailedMediaInfo {
 static MEDIAINFO_API: OnceLock<Result<MediaInfoApi, String>> = OnceLock::new();
 static REPORT_CACHE: OnceLock<std::sync::Mutex<crate::media_report_cache::ReportCache<DetailedMediaInfo>>> = OnceLock::new();
 
+/// Символ строк C-API: в Windows `MediaInfo_*` принимает UTF-16 `wchar_t`, в Linux
+/// `wchar_t` 32-битный, поэтому используется `MediaInfoA_*` с UTF-8 `char`.
+#[cfg(windows)]
+type MiChar = u16;
+#[cfg(not(windows))]
+type MiChar = u8;
+
+#[cfg(windows)]
+const SYMBOL_PREFIX: &str = "MediaInfo_";
+#[cfg(not(windows))]
+const SYMBOL_PREFIX: &str = "MediaInfoA_";
+
 /// Набор динамически загружаемых символов C-API MediaInfo.
 struct MediaInfoApi {
     _lib: &'static Library,
     new_fn: Symbol<'static, unsafe extern "C" fn() -> *mut c_void>,
     delete_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void)>,
-    open_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void, *const u16) -> usize>,
+    open_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void, *const MiChar) -> usize>,
     close_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void)>,
-    inform_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void, usize) -> *const u16>,
+    inform_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void, usize) -> *const MiChar>,
     #[allow(dead_code)]
-    option_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void, *const u16, *const u16) -> *const u16>,
+    option_fn: Symbol<'static, unsafe extern "C" fn(*mut c_void, *const MiChar, *const MiChar) -> *const MiChar>,
 }
 
 unsafe impl Send for MediaInfoApi {}
@@ -65,23 +77,23 @@ impl MediaInfoApi {
             let static_lib: &'static Library = Box::leak(Box::new(lib));
 
             let new_fn = static_lib
-                .get(b"MediaInfo_New\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_New: {e}"))?;
+                .get(format!("{SYMBOL_PREFIX}New\0").as_bytes())
+                .map_err(|e| format!("Не найдена функция {SYMBOL_PREFIX}New: {e}"))?;
             let delete_fn = static_lib
-                .get(b"MediaInfo_Delete\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Delete: {e}"))?;
+                .get(format!("{SYMBOL_PREFIX}Delete\0").as_bytes())
+                .map_err(|e| format!("Не найдена функция {SYMBOL_PREFIX}Delete: {e}"))?;
             let open_fn = static_lib
-                .get(b"MediaInfo_Open\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Open: {e}"))?;
+                .get(format!("{SYMBOL_PREFIX}Open\0").as_bytes())
+                .map_err(|e| format!("Не найдена функция {SYMBOL_PREFIX}Open: {e}"))?;
             let close_fn = static_lib
-                .get(b"MediaInfo_Close\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Close: {e}"))?;
+                .get(format!("{SYMBOL_PREFIX}Close\0").as_bytes())
+                .map_err(|e| format!("Не найдена функция {SYMBOL_PREFIX}Close: {e}"))?;
             let inform_fn = static_lib
-                .get(b"MediaInfo_Inform\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Inform: {e}"))?;
+                .get(format!("{SYMBOL_PREFIX}Inform\0").as_bytes())
+                .map_err(|e| format!("Не найдена функция {SYMBOL_PREFIX}Inform: {e}"))?;
             let option_fn = static_lib
-                .get(b"MediaInfo_Option\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Option: {e}"))?;
+                .get(format!("{SYMBOL_PREFIX}Option\0").as_bytes())
+                .map_err(|e| format!("Не найдена функция {SYMBOL_PREFIX}Option: {e}"))?;
 
             Ok(Self {
                 _lib: static_lib,
@@ -121,6 +133,11 @@ pub fn find_mediainfo_dll() -> Result<PathBuf, String> {
         }
     }
 
+    // В Linux библиотека приходит пакетом дистрибутива (libmediainfo) и ищется загрузчиком по soname.
+    #[cfg(not(windows))]
+    return Ok(PathBuf::from("libmediainfo.so.0"));
+
+    #[cfg(windows)]
     Err(format!(
         "Файл библиотеки mediainfo.dll не найден. Проверенные пути: {:?}",
         candidates
@@ -144,13 +161,16 @@ pub fn get_mediainfo_version() -> Result<String, String> {
     }
 }
 
-/// Конвертация строкового среза в нуль-терминированный UTF-16 буфер.
-fn to_wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
+/// Конвертация строкового среза в нуль-терминированный буфер строк C-API MediaInfo.
+fn to_wide(s: &str) -> Vec<MiChar> {
+    #[cfg(windows)]
+    return s.encode_utf16().chain(std::iter::once(0)).collect();
+    #[cfg(not(windows))]
+    s.bytes().filter(|&b| b != 0).chain(std::iter::once(0)).collect()
 }
 
-/// Чтение нуль-терминированной UTF-16 строки из нативного указателя.
-unsafe fn from_wide_ptr(ptr: *const u16) -> String {
+/// Чтение нуль-терминированной строки C-API MediaInfo из нативного указателя.
+unsafe fn from_wide_ptr(ptr: *const MiChar) -> String {
     if ptr.is_null() {
         return String::new();
     }
@@ -159,7 +179,10 @@ unsafe fn from_wide_ptr(ptr: *const u16) -> String {
         len += 1;
     }
     let slice = std::slice::from_raw_parts(ptr, len);
-    String::from_utf16_lossy(slice)
+    #[cfg(windows)]
+    return String::from_utf16_lossy(slice);
+    #[cfg(not(windows))]
+    String::from_utf8_lossy(slice).into_owned()
 }
 
 /// Проведение технического анализа медиафайла через библиотеку MediaInfo.dll.

@@ -84,6 +84,14 @@ pub fn resolve_ffmpeg_path() -> PathBuf {
         return PathBuf::from("ffmpeg.exe");
     }
 
+    // В Linux ffmpeg ставится пакетом дистрибутива: абсолютный путь из PATH.
+    #[cfg(not(windows))]
+    if let Some(system) = std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths).map(|dir| dir.join("ffmpeg")).find(|bin| bin.is_file())
+    }) {
+        return system;
+    }
+
     PathBuf::from("ffmpeg")
 }
 
