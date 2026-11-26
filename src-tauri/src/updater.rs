@@ -422,8 +422,19 @@ async fn fetch_latest_release_internal() -> Result<UpdateInfo, String> {
 }
 
 /// Загрузка списка всех доступных релизов медиаплеера L-MPV с GitHub
+/// Релизы на GitHub собраны только под Windows (NSIS/portable + PowerShell-применение):
+/// в других ОС их установка заменила бы рабочий бинарник несовместимым.
+fn ensure_updates_supported() -> Result<(), String> {
+    if cfg!(windows) {
+        Ok(())
+    } else {
+        Err("Автообновление доступно только в Windows-сборке L-MPV".to_string())
+    }
+}
+
 #[tauri::command]
 pub async fn get_available_releases() -> Result<Vec<UpdateInfo>, String> {
+    ensure_updates_supported()?;
     let current_version = env!("CARGO_PKG_VERSION");
     let client = create_http_client()?;
     let response = client
@@ -449,6 +460,9 @@ pub async fn get_available_releases() -> Result<Vec<UpdateInfo>, String> {
 
 #[tauri::command]
 pub async fn check_launch_and_update() -> Result<Option<UpdateInfo>, String> {
+    if ensure_updates_supported().is_err() {
+        return Ok(None);
+    }
     let mut should_check = false;
 
     if get_app_dir().is_ok() {
@@ -494,6 +508,7 @@ pub async fn check_launch_and_update() -> Result<Option<UpdateInfo>, String> {
 
 #[tauri::command]
 pub async fn check_for_updates() -> Result<UpdateInfo, String> {
+    ensure_updates_supported()?;
     let info = fetch_latest_release_internal().await?;
 
     // Если обновление обнаружено при явной ручной проверке пользователем,
@@ -793,6 +808,7 @@ pub async fn download_and_stage_update(
     app: tauri::AppHandle,
     tag: Option<String>,
 ) -> Result<String, String> {
+    ensure_updates_supported()?;
     // Если эта версия уже скачана и готова на диске, сразу возвращаем готовность.
     if let Ok(guard) = get_staged_update_lock().lock() {
         if let Some(existing) = guard.as_ref() {
@@ -930,6 +946,7 @@ pub async fn download_and_install_update(
     _asset_name: String,
     tag: Option<String>,
 ) -> Result<(), String> {
+    ensure_updates_supported()?;
     let _session = UpdateSession::acquire()?;
     let staged = prepare_and_stage_update(&app, tag).await?;
     apply_staged_state(staged, true)?;
