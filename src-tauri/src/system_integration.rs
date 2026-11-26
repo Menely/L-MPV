@@ -252,14 +252,8 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
         });
     }
 
-    #[cfg(not(target_os = "windows"))]
-    {
-        logs.push(if is_ru {
-            "[WARN] Ассоциации файлов поддерживаются только в Windows.".to_string()
-        } else {
-            "[WARN] File associations are supported on Windows only.".to_string()
-        });
-    }
+    #[cfg(target_os = "linux")]
+    linux_associations::register(is_ru, &mut logs)?;
 
     Ok(logs)
 }
@@ -337,14 +331,8 @@ pub fn unregister_file_associations(locale: Option<String>) -> Result<Vec<String
         });
     }
 
-    #[cfg(not(target_os = "windows"))]
-    {
-        logs.push(if is_ru {
-            "[WARN] Поддерживается только в Windows.".to_string()
-        } else {
-            "[WARN] Supported on Windows only.".to_string()
-        });
-    }
+    #[cfg(target_os = "linux")]
+    linux_associations::unregister(is_ru, &mut logs)?;
 
     Ok(logs)
 }
@@ -1050,5 +1038,192 @@ pub fn open_path_in_explorer(path: String) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         return Err("Только Windows".into());
+    }
+}
+
+/// Ассоциации файлов в Linux по спецификациям freedesktop: `l-mpv.desktop` и иконка
+/// в `$XDG_DATA_HOME`, плеер по умолчанию — через `xdg-mime` (пишет `mimeapps.list`).
+#[cfg(target_os = "linux")]
+mod linux_associations {
+    use super::{AUDIO_EXTENSIONS, VIDEO_EXTENSIONS};
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    const DESKTOP_ID: &str = "l-mpv.desktop";
+    const ICON_PNG: &[u8] = include_bytes!("../icons/128x128@2x.png");
+
+    fn mime_types(ext: &str) -> &'static [&'static str] {
+        match ext {
+            ".mp4" => &["video/mp4"],
+            ".m4v" => &["video/x-m4v"],
+            ".mkv" => &["video/x-matroska"],
+            ".webm" => &["video/webm"],
+            ".avi" => &["video/x-msvideo", "video/avi"],
+            ".mov" => &["video/quicktime"],
+            ".wmv" => &["video/x-ms-wmv"],
+            ".flv" => &["video/x-flv"],
+            ".ts" | ".m2ts" | ".mts" => &["video/mp2t"],
+            ".3gp" => &["video/3gpp"],
+            ".ogv" => &["video/ogg"],
+            ".mpeg" | ".mpg" => &["video/mpeg"],
+            ".vob" => &["video/x-ms-vob", "video/dvd"],
+            ".yuv" => &["video/x-yuv"],
+            ".mp3" => &["audio/mpeg"],
+            ".flac" => &["audio/flac", "audio/x-flac"],
+            ".wav" => &["audio/x-wav", "audio/wav"],
+            ".aac" => &["audio/aac"],
+            ".ogg" => &["audio/ogg", "audio/x-vorbis+ogg"],
+            ".opus" => &["audio/x-opus+ogg", "audio/opus"],
+            ".m4a" => &["audio/mp4", "audio/x-m4a"],
+            ".wma" => &["audio/x-ms-wma"],
+            ".ape" => &["audio/x-ape"],
+            ".wv" => &["audio/x-wavpack"],
+            ".dsf" => &["audio/x-dsf"],
+            _ => &[],
+        }
+    }
+
+    fn associated_mime_types() -> Vec<&'static str> {
+        let mut mimes: Vec<&'static str> = VIDEO_EXTENSIONS
+            .iter()
+            .chain(AUDIO_EXTENSIONS.iter())
+            .flat_map(|ext| mime_types(ext).iter().copied())
+            .collect();
+        mimes.dedup();
+        mimes
+    }
+
+    fn data_home() -> Result<PathBuf, String> {
+        if let Some(dir) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+            return Ok(PathBuf::from(dir));
+        }
+        let home = std::env::var_os("HOME").ok_or("Не задана переменная HOME")?;
+        Ok(PathBuf::from(home).join(".local").join("share"))
+    }
+
+    fn config_home() -> Result<PathBuf, String> {
+        if let Some(dir) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
+            return Ok(PathBuf::from(dir));
+        }
+        let home = std::env::var_os("HOME").ok_or("Не задана переменная HOME")?;
+        Ok(PathBuf::from(home).join(".config"))
+    }
+
+    /// Экранирование аргумента `Exec` по Desktop Entry Specification.
+    fn quote_exec(path: &str) -> String {
+        let mut quoted = String::from("\"");
+        for ch in path.chars() {
+            if matches!(ch, '"' | '`' | '$' | '\\') {
+                quoted.push('\\');
+            }
+            quoted.push(ch);
+        }
+        quoted.push('"');
+        quoted
+    }
+
+    fn desktop_entry(exe: &str, mimes: &[&str], is_ru: bool) -> String {
+        let comment = if is_ru { "Медиаплеер на базе libmpv" } else { "Media player powered by libmpv" };
+        format!(
+            "[Desktop Entry]\nType=Application\nName=L-MPV\nGenericName=Media Player\nGenericName[ru]=Медиаплеер\n\
+             Comment={comment}\nExec={} %f\nIcon=l-mpv\nTerminal=false\n\
+             Categories=AudioVideo;Audio;Video;Player;\nMimeType={};\nStartupWMClass=l-mpv\n",
+            quote_exec(exe),
+            mimes.join(";")
+        )
+    }
+
+    fn run(cmd: &mut Command) -> Result<(), String> {
+        let output = cmd.output().map_err(|e| format!("{cmd:?}: {e}"))?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(format!("{cmd:?}: {}", String::from_utf8_lossy(&output.stderr).trim()))
+        }
+    }
+
+    pub fn register(is_ru: bool, logs: &mut Vec<String>) -> Result<(), String> {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe = exe.to_string_lossy();
+        let data = data_home()?;
+        let apps = data.join("applications");
+        let icons = data.join("icons").join("hicolor").join("256x256").join("apps");
+        std::fs::create_dir_all(&apps).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&icons).map_err(|e| e.to_string())?;
+        std::fs::write(icons.join("l-mpv.png"), ICON_PNG).map_err(|e| e.to_string())?;
+
+        let mimes = associated_mime_types();
+        let desktop = apps.join(DESKTOP_ID);
+        std::fs::write(&desktop, desktop_entry(&exe, &mimes, is_ru)).map_err(|e| e.to_string())?;
+        logs.push(format!("[OK] {}: {}", if is_ru { "Создан ярлык" } else { "Desktop entry written" }, desktop.display()));
+
+        run(Command::new("xdg-mime").arg("default").arg(DESKTOP_ID).args(&mimes))?;
+        logs.push(if is_ru {
+            format!("[OK] L-MPV назначен плеером по умолчанию для {} MIME-типов", mimes.len())
+        } else {
+            format!("[OK] L-MPV set as default player for {} MIME types", mimes.len())
+        });
+        // Кэш MimeType= для меню «Открыть с помощью»; утилиты может не быть — не критично.
+        let _ = run(Command::new("update-desktop-database").arg(&apps));
+        logs.push(if is_ru { "[DONE] Ассоциации файлов зарегистрированы!".to_string() } else { "[DONE] File associations registered!".to_string() });
+        Ok(())
+    }
+
+    /// Убирает L-MPV из `mimeapps.list` (сам `xdg-mime` сбрасывать умолчания не умеет).
+    fn strip_from_mimeapps(text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=').filter(|_| !line.starts_with('[')) else {
+                out.push_str(line);
+                out.push('\n');
+                continue;
+            };
+            let kept: Vec<&str> = value.split(';').filter(|v| !v.is_empty() && *v != DESKTOP_ID).collect();
+            if !kept.is_empty() {
+                out.push_str(&format!("{key}={};\n", kept.join(";")));
+            }
+        }
+        out
+    }
+
+    pub fn unregister(is_ru: bool, logs: &mut Vec<String>) -> Result<(), String> {
+        let mimeapps = config_home()?.join("mimeapps.list");
+        if let Ok(text) = std::fs::read_to_string(&mimeapps) {
+            std::fs::write(&mimeapps, strip_from_mimeapps(&text)).map_err(|e| e.to_string())?;
+            logs.push(format!("[OK] {}: {}", if is_ru { "Очищен" } else { "Cleaned" }, mimeapps.display()));
+        }
+        let data = data_home()?;
+        let apps = data.join("applications");
+        let _ = std::fs::remove_file(apps.join(DESKTOP_ID));
+        let _ = std::fs::remove_file(data.join("icons/hicolor/256x256/apps/l-mpv.png"));
+        let _ = run(Command::new("update-desktop-database").arg(&apps));
+        logs.push(if is_ru { "[DONE] Ассоциации файлов удалены!".to_string() } else { "[DONE] File associations removed!".to_string() });
+        Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn strips_only_lmpv_entries() {
+            let input = "[Default Applications]\nvideo/mp4=l-mpv.desktop;\nvideo/webm=mpv.desktop;l-mpv.desktop;\n\n[Added Associations]\naudio/flac=l-mpv.desktop;vlc.desktop;\n";
+            assert_eq!(
+                strip_from_mimeapps(input),
+                "[Default Applications]\nvideo/webm=mpv.desktop;\n\n[Added Associations]\naudio/flac=vlc.desktop;\n"
+            );
+        }
+
+        #[test]
+        fn every_listed_extension_has_a_mime_type() {
+            for ext in VIDEO_EXTENSIONS.iter().chain(AUDIO_EXTENSIONS.iter()) {
+                assert!(!mime_types(ext).is_empty(), "{ext}");
+            }
+        }
+
+        #[test]
+        fn exec_path_is_escaped() {
+            assert_eq!(quote_exec("/opt/My $App/l-mpv"), "\"/opt/My \\$App/l-mpv\"");
+        }
     }
 }
