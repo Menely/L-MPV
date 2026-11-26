@@ -33,6 +33,7 @@
 @import "./styles/modals/update-modal.css";
 @import "./styles/modals/mediainfo-modal/mediainfo-modal.css";
 @import "./styles/modals/color-picker-modal.css";
+@import "./styles/modals/open-url-modal.css";
 
 /* 5. Боковые и всплывающие оверлеи плеера */
 @import "./styles/player/side-panel.css";
