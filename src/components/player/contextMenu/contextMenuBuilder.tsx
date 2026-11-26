@@ -546,6 +546,20 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
           indicator: "dot",
           action: () => handleSetAmbientMode("blur"),
         },
+        {
+          type: "item",
+          label: (dict.settings.cmenuUI as any).ambAmbilight ?? "AmbiLight",
+          active: ambientMode === "ambilight",
+          indicator: "dot",
+          action: () => handleSetAmbientMode("ambilight" as AmbientMode),
+        },
+        {
+          type: "item",
+          label: (dict.settings.cmenuUI as any).ambColor ?? "Color",
+          active: ambientMode === "color",
+          indicator: "dot",
+          action: () => handleSetAmbientMode("color" as AmbientMode),
+        },
 
       ],
     }),

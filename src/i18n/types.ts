@@ -365,6 +365,7 @@ export interface TranslationDict {
       ambientLight: {
         mode: string;
         blurRadius: string;
+        color: string;
         reset100: string;
       };
       visualizer: {
@@ -513,11 +514,39 @@ export interface TranslationDict {
       ambientOffDesc: string;
       ambientBlur: string;
       ambientBlurDesc: string;
+      ambientAmbilight: string;
+      ambientAmbilightDesc: string;
+      ambientColor: string;
+      ambientColorDesc: string;
       ambientRadius: string;
       ambientRadiusAria: string;
       reset100px: string;
 
+      ambientBrightness: string;
+      ambientBrightnessAria: string;
       reset100pct: string;
+      ambientSaturation: string;
+      ambientSaturationAria: string;
+      ambientColorTitle: string;
+      ambientColorUseAccent: string;
+      ambientColorAsTheme: (theme: string) => string;
+      ambientColorCustom: string;
+
+      ambientSpread: string;
+      ambientSpreadAria: string;
+      ambientFade: string;
+      ambientFadeAria: string;
+      ambientDebanding: string;
+      ambientDebandingAria: string;
+      reset0pct: string;
+      reset40pct: string;
+      ambientDirections: string;
+      ambientDirTop: string;
+      ambientDirBottom: string;
+      ambientDirLeft: string;
+      ambientDirRight: string;
+      ambientHdrDim: string;
+      ambientHdrDimDesc: string;
       heatmap: {
         sectionTitle: string;
         sectionDesc: string;
@@ -989,6 +1018,8 @@ export interface TranslationDict {
       errRotation: (err: string) => string;
       ambientOff: string;
       ambientBlur: string;
+      ambientAmbilight: string;
+      ambientColor: string;
       osdAmbient: (mode: string) => string;
       errAmbient: (err: string) => string;
       errTop: (err: string) => string;
@@ -1035,6 +1066,8 @@ export interface TranslationDict {
       ambient: string;
       ambOff: string;
       ambBlur: string;
+      ambAmbilight: string;
+      ambColor: string;
       speed: string;
       speedNormal: string;
       upscale: string;
