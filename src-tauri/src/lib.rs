@@ -13,6 +13,8 @@ mod liquid_glass;
 pub mod logging;
 mod media_report_cache;
 mod mediainfo;
+#[cfg(target_os = "linux")]
+mod linux_video;
 mod mpv_manager;
 #[cfg(windows)]
 mod process_job;
@@ -41,11 +43,13 @@ pub fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> ParsedCliArgs 
     let mut file_path = None;
     let mut open_mediainfo = false;
 
+    // Ключи вида `/mediainfo` есть только в Windows: в Unix `/` — начало абсолютного пути.
+    let slash_flags = cfg!(windows);
     for arg in args.into_iter().skip(1) {
         let lower = arg.to_lowercase();
-        if lower == "--mediainfo" || lower == "-mediainfo" || lower == "/mediainfo" {
+        if lower == "--mediainfo" || lower == "-mediainfo" || (slash_flags && lower == "/mediainfo") {
             open_mediainfo = true;
-        } else if !arg.starts_with('-') && !arg.starts_with('/') && file_path.is_none() {
+        } else if !arg.starts_with('-') && !(slash_flags && arg.starts_with('/')) && file_path.is_none() {
             file_path = Some(arg);
         }
     }
@@ -69,6 +73,21 @@ pub fn run() {
             Err(e) => eprintln!("[ERROR] {}", e),
         }
         std::process::exit(0);
+    }
+    for (flag, action) in [
+        ("--register-file-associations", system_integration::register_file_associations as fn(Option<String>) -> Result<Vec<String>, String>),
+        ("--unregister-file-associations", system_integration::unregister_file_associations),
+    ] {
+        if raw_args.iter().any(|a| a == flag) {
+            match action(None) {
+                Ok(logs) => logs.iter().for_each(|log| println!("{log}")),
+                Err(e) => {
+                    eprintln!("[ERROR] {e}");
+                    std::process::exit(1);
+                }
+            }
+            std::process::exit(0);
+        }
     }
     if raw_args.iter().any(|a| a == "--unregister-context-menu") {
         match system_integration::unregister_explorer_context_menu(None) {
@@ -376,6 +395,8 @@ pub fn run() {
                     commands::save_current_playback_position(&state);
                     commands::save_history_to_disk();
                     upscale::shutdown_active_processes();
+                    #[cfg(target_os = "linux")]
+                    linux_video::shutdown();
                     if let Err(err) = updater::apply_staged_update_on_exit() {
                         eprintln!("[L-MPV] Ошибка отложенного применения обновления при выходе: {err}");
                     }
@@ -434,8 +455,16 @@ pub fn run() {
                         eprintln!("[L-MPV] Не удалось установить сабкласс пропорционального масштабирования");
                     }
                 }
+            }
 
+            #[cfg(target_os = "linux")]
+            if let Err(e) = linux_video::attach(&window, app.state::<PlayerState>().mpv.clone()) {
+                eprintln!("[L-MPV] Ошибка подключения видеовыхода mpv: {e}");
+            }
+
+            {
                 // Применяем сохранённые настройки подсветки полос (Blur)
+                let state = app.state::<PlayerState>();
                 let saved_ambient = state.ambient_controller.get_settings();
                 if let Err(e) = state.ambient_controller.apply(&saved_ambient) {
                     println!("[L-MPV] Ошибка инициализации Blur: {}", e);
@@ -504,6 +533,8 @@ pub fn run() {
         .expect("Ошибка сборки приложения L-MPV")
         .run(|app_handle, event| {
             if let tauri::RunEvent::ExitRequested { .. } = event {
+                #[cfg(target_os = "linux")]
+                linux_video::shutdown();
                 app_handle.state::<commands::ThumbnailService>().shutdown();
                 let state = app_handle.state::<PlayerState>();
                 commands::save_current_playback_position(&state);

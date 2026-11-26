@@ -394,7 +394,10 @@ unsafe impl Sync for MpvManager {}
 impl MpvManager {
     /// Загрузка API из первой доступной библиотеки mpv.
     unsafe fn load_mpv_api(portable_dir: &Path) -> Result<MpvApi, String> {
+        #[cfg(windows)]
         let dll_names = ["libmpv-2.dll", "mpv-2.dll", "libmpv-1.dll", "mpv-1.dll"];
+        #[cfg(not(windows))]
+        let dll_names = ["libmpv.so.2", "libmpv.so"];
         for dll_name in &dll_names {
             let candidate = portable_dir.join(dll_name);
             if candidate.exists() {
@@ -418,6 +421,17 @@ impl MpvManager {
     pub fn new(portable_dir: &Path, saved_settings: &crate::commands::AppSettings) -> Result<Self, String> {
         unsafe {
             let api = Self::load_mpv_api(portable_dir)?;
+
+            // libmpv отказывается создаваться при не-C LC_NUMERIC (разбор чисел в опциях),
+            // а GTK при инициализации выставляет системную локаль.
+            #[cfg(target_os = "linux")]
+            {
+                extern "C" {
+                    fn setlocale(category: c_int, locale: *const c_char) -> *mut c_char;
+                }
+                const LC_NUMERIC: c_int = 1;
+                setlocale(LC_NUMERIC, c"C".as_ptr());
+            }
 
             let handle = (api.create)();
             if handle.is_null() {
@@ -499,8 +513,14 @@ impl MpvManager {
             Self::set_option(&api, handle, "screenshot-tag-colorspace", "no");
 
 
-            Self::set_option(&api, handle, "vo", "gpu-next");
-            Self::set_option(&api, handle, "gpu-api", "d3d11,auto");
+            #[cfg(windows)]
+            {
+                Self::set_option(&api, handle, "vo", "gpu-next");
+                Self::set_option(&api, handle, "gpu-api", "d3d11,auto");
+            }
+            // Linux: кадры забирает render API в GtkGLArea под WebView (см. linux_video.rs).
+            #[cfg(not(windows))]
+            Self::set_option(&api, handle, "vo", "libmpv");
             Self::set_option(&api, handle, "hwdec", "auto-safe");
 
             // Отключаем консольный терминал для исключения паразитного ввода-вывода
@@ -531,7 +551,10 @@ impl MpvManager {
             Self::set_option(&api, handle, "cache-pause", "yes");
 
             // ─── Качественный отзывчивый звук (WASAPI) ───
+            #[cfg(windows)]
             Self::set_option(&api, handle, "ao", "wasapi"); // Высококачественный драйвер Windows WASAPI
+            #[cfg(not(windows))]
+            Self::set_option(&api, handle, "ao", "pipewire,pulse,alsa");
             Self::set_option(&api, handle, "audio-buffer", "0.2"); // Отзывчивый размер буфера для плавной перемотки
             Self::set_option(&api, handle, "audio-channels", "auto-safe"); // Автоопределение каналов оборудования
             Self::set_option(&api, handle, "audio-pitch-correction", "yes"); // Сохранение тональности при изменении скорости
@@ -554,8 +577,13 @@ impl MpvManager {
                 .as_deref()
                 .filter(|p| matches!(*p, "normal" | "abovenormal" | "high"))
                 .unwrap_or("abovenormal");
-            Self::set_option(&api, handle, "priority", priority);
-            Self::set_option(&api, handle, "vo-mmcss-profile", "Playback");
+            #[cfg(windows)]
+            {
+                Self::set_option(&api, handle, "priority", priority);
+                Self::set_option(&api, handle, "vo-mmcss-profile", "Playback");
+            }
+            #[cfg(not(windows))]
+            let _ = priority;
 
             // ─── Гарантированная A/V-синхронизация при старте ───
             // Явно фиксируем дефолты, чтобы пользовательский mpv.conf не смог
@@ -723,6 +751,22 @@ impl MpvManager {
 
             Ok(manager)
         }
+    }
+
+    /// Сырой `mpv_handle*` для render API (`mpv_render_context_create`).
+    #[cfg(not(windows))]
+    pub(crate) fn raw_handle(&self) -> *mut c_void {
+        self.handle.lock().map(|h| *h as *mut c_void).unwrap_or(std::ptr::null_mut())
+    }
+
+    /// Функция из уже загруженной libmpv (`name` — с завершающим нулём).
+    #[cfg(not(windows))]
+    pub(crate) unsafe fn symbol<T: Copy>(&self, name: &[u8]) -> Result<T, String> {
+        self.api
+            ._lib
+            .get::<T>(name)
+            .map(|s| *s)
+            .map_err(|e| format!("{}: {e}", String::from_utf8_lossy(name).trim_end_matches('\0')))
     }
 
     unsafe fn set_option(api: &MpvApi, handle: *mut MpvHandle, name: &str, value: &str) {
