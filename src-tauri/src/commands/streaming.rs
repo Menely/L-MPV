@@ -26,14 +26,25 @@ use tauri::{Emitter, State};
 use tokio::io::AsyncWriteExt;
 
 const TOOLS_DIR: &str = "streaming";
+#[cfg(windows)]
 const YTDLP_EXE: &str = "yt-dlp.exe";
+#[cfg(not(windows))]
+const YTDLP_EXE: &str = "yt-dlp";
+#[cfg(windows)]
 const DENO_EXE: &str = "deno.exe";
-const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
-const YTDLP_SUMS_URL: &str =
-    "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS";
-const DENO_URL: &str =
-    "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip";
-const DENO_SUM_URL: &str = "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum";
+#[cfg(not(windows))]
+const DENO_EXE: &str = "deno";
+/// Имя файла сборки yt-dlp в релизе (и в `SHA2-256SUMS`).
+#[cfg(windows)]
+const YTDLP_ASSET: &str = "yt-dlp.exe";
+#[cfg(not(windows))]
+const YTDLP_ASSET: &str = "yt-dlp_linux";
+#[cfg(windows)]
+const DENO_ASSET: &str = "deno-x86_64-pc-windows-msvc.zip";
+#[cfg(not(windows))]
+const DENO_ASSET: &str = "deno-x86_64-unknown-linux-gnu.zip";
+const YTDLP_RELEASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
+const DENO_RELEASE: &str = "https://github.com/denoland/deno/releases/latest/download/";
 const UPDATE_MARKER: &str = ".ytdlp-update-check";
 /// YouTube регулярно ломает извлечение — yt-dlp проверяет обновления раз в 3 дня.
 const UPDATE_INTERVAL: Duration = Duration::from_secs(3 * 24 * 60 * 60);
@@ -102,7 +113,8 @@ fn mpv_list_value(value: &str) -> String {
 
 /// Опции mpv для сетевых потоков; применяются до `mpv_initialize`.
 pub fn mpv_init_options(root: &Path) -> Vec<(&'static str, String)> {
-    let ytdlp = tools_dir_in(root).join(YTDLP_EXE);
+    let dir = tools_dir_in(root);
+    let ytdlp = resolve_tool(&dir, YTDLP_EXE).unwrap_or_else(|| dir.join(YTDLP_EXE));
     vec![
         // В libmpv хук по умолчанию выключен.
         ("ytdl", "yes".to_string()),
@@ -237,8 +249,36 @@ pub struct StreamOpenStatus {
     pub error: Option<String>,
 }
 
+/// Портативный инструмент из `<exe>/streaming/`, а вне Windows — ещё и системный из `PATH`
+/// (yt-dlp и deno из пакетного менеджера дистрибутива).
+fn resolve_tool(dir: &Path, exe: &str) -> Option<PathBuf> {
+    let portable = dir.join(exe);
+    if portable.is_file() {
+        return Some(portable);
+    }
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let path = std::env::var_os("PATH")?;
+        return std::env::split_paths(&path).map(|p| p.join(exe)).find(|candidate| {
+            std::fs::metadata(candidate)
+                .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                .unwrap_or(false)
+        });
+    }
+    #[cfg(windows)]
+    None
+}
+
 fn tools_ready(dir: &Path) -> (bool, bool) {
-    (dir.join(YTDLP_EXE).is_file(), dir.join(DENO_EXE).is_file())
+    (resolve_tool(dir, YTDLP_EXE).is_some(), resolve_tool(dir, DENO_EXE).is_some())
+}
+
+#[cfg(not(windows))]
+fn mark_executable(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+        .map_err(|e| format!("Не удалось сделать {} исполняемым: {e}", path.display()))
 }
 
 fn hidden_command(exe: &Path) -> std::process::Command {
@@ -273,9 +313,10 @@ fn read_status(dir: &Path) -> StreamingToolsStatus {
         ytdlp_installed,
         deno_installed,
         ready: ytdlp_installed && deno_installed,
-        ytdlp_version: tool_version(&dir.join(YTDLP_EXE), &["--version"]),
+        ytdlp_version: resolve_tool(dir, YTDLP_EXE).and_then(|exe| tool_version(&exe, &["--version"])),
         // `deno --version` → "deno 2.x.y (stable, release, …)"
-        deno_version: tool_version(&dir.join(DENO_EXE), &["--version"])
+        deno_version: resolve_tool(dir, DENO_EXE)
+            .and_then(|exe| tool_version(&exe, &["--version"]))
             .map(|v| v.trim_start_matches("deno ").split(' ').next().unwrap_or("").to_string())
             .filter(|v| !v.is_empty()),
         installing: INSTALLING.load(Ordering::SeqCst),
@@ -451,13 +492,15 @@ fn extract_deno(zip_path: &Path, dest: &Path) -> Result<(), String> {
                 })
                 .unwrap_or(false)
         })
-        .ok_or_else(|| "В архиве deno нет deno.exe".to_string())?;
+        .ok_or_else(|| format!("В архиве deno нет {DENO_EXE}"))?;
     let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
     let part = dest.with_extension("exe.part");
     {
         let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
         std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
     }
+    #[cfg(not(windows))]
+    mark_executable(&part)?;
     std::fs::rename(&part, dest).map_err(|e| e.to_string())
 }
 
@@ -473,32 +516,36 @@ async fn install_impl(app: &tauri::AppHandle, dir: &Path) -> Result<(), String> 
         .map_err(|e| format!("Ошибка создания HTTP-клиента: {e}"))?;
 
     let ytdlp = dir.join(YTDLP_EXE);
-    if !ytdlp.is_file() {
-        let part = dir.join("yt-dlp.exe.part");
-        download_with_progress(&client, app, YTDLP_URL, &part, "ytdlp", 0.0, 40.0).await?;
+    if resolve_tool(dir, YTDLP_EXE).is_none() {
+        let part = dir.join("yt-dlp.part");
+        let url = format!("{YTDLP_RELEASE}{YTDLP_ASSET}");
+        download_with_progress(&client, app, &url, &part, "ytdlp", 0.0, 40.0).await?;
         emit_progress(app, "verify", 40.0, 0, 0);
-        let sums = fetch_text(&client, YTDLP_SUMS_URL)
+        let sums = fetch_text(&client, &format!("{YTDLP_RELEASE}SHA2-256SUMS"))
             .await
             .ok_or("Не удалось получить контрольные суммы yt-dlp")?;
-        let expected = sum_for_file(&sums, YTDLP_EXE)
-            .ok_or("В SHA2-256SUMS нет записи для yt-dlp.exe")?;
+        let expected = sum_for_file(&sums, YTDLP_ASSET)
+            .ok_or_else(|| format!("В SHA2-256SUMS нет записи для {YTDLP_ASSET}"))?;
         let verified = verify_sha256(&part, &expected, "yt-dlp").await;
         if verified.is_err() {
             let _ = tokio::fs::remove_file(&part).await;
         }
         verified?;
+        #[cfg(not(windows))]
+        mark_executable(&part)?;
         tokio::fs::rename(&part, &ytdlp).await.map_err(|e| e.to_string())?;
         // Свежая установка — проверять обновления сразу не нужно.
         let _ = std::fs::write(dir.join(UPDATE_MARKER), b"");
     }
 
     let deno = dir.join(DENO_EXE);
-    if !deno.is_file() {
+    if resolve_tool(dir, DENO_EXE).is_none() {
         let zip = dir.join("deno.zip.part");
-        download_with_progress(&client, app, DENO_URL, &zip, "deno", 40.0, 95.0).await?;
+        let url = format!("{DENO_RELEASE}{DENO_ASSET}");
+        download_with_progress(&client, app, &url, &zip, "deno", 40.0, 95.0).await?;
         emit_progress(app, "verify", 95.0, 0, 0);
         // deno публикует сумму отдельным файлом; при его отсутствии полагаемся на HTTPS GitHub.
-        if let Some(expected) = fetch_text(&client, DENO_SUM_URL).await.and_then(|t| first_sha256(&t)) {
+        if let Some(expected) = fetch_text(&client, &format!("{url}.sha256sum")).await.and_then(|t| first_sha256(&t)) {
             let verified = verify_sha256(&zip, &expected, "deno").await;
             if verified.is_err() {
                 let _ = tokio::fs::remove_file(&zip).await;
