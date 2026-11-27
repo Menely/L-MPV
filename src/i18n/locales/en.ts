@@ -1540,7 +1540,7 @@ export const en: TranslationDict = {
   },
   openUrl: {
     title: "Open link",
-    subtitle: "YouTube, Twitch and other sites — no sign-in required",
+    subtitle: "YouTube, Twitch, other sites and torrents (magnet) — no sign-in required",
     placeholder: "https://www.youtube.com/watch?v=…",
     paste: "Paste",
     open: "Watch",
@@ -1562,6 +1562,7 @@ export const en: TranslationDict = {
     errInvalidUrl: "This doesn't look like a video link",
     errToolsMissing: "Download the yt-dlp and deno components first",
     errToolsBusy: "Components are already being downloaded or updated",
+    errTorrent: (err: string) => `Failed to open torrent: ${err}`,
     errInstall: (err: string) => `Failed to install components: ${err}`,
     osdResolving: "Fetching video from link…",
     osdReady: (title: string) => `▶ ${title}`,

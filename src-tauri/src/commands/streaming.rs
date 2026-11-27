@@ -725,7 +725,7 @@ fn open_url_internal(
     Ok(())
 }
 
-fn emit_open_status(
+pub(super) fn emit_open_status(
     app: &tauri::AppHandle,
     url: &str,
     state: &str,

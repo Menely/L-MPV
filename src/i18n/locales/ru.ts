@@ -1550,7 +1550,7 @@ export const ru: TranslationDict = {
   },
   openUrl: {
     title: "Открыть ссылку",
-    subtitle: "YouTube, Twitch и другие сайты — без входа в аккаунт",
+    subtitle: "YouTube, Twitch, другие сайты и торренты (magnet) — без входа в аккаунт",
     placeholder: "https://www.youtube.com/watch?v=…",
     paste: "Вставить",
     open: "Смотреть",
@@ -1572,6 +1572,7 @@ export const ru: TranslationDict = {
     errInvalidUrl: "Это не похоже на ссылку на видео",
     errToolsMissing: "Сначала скачайте компоненты yt-dlp и deno",
     errToolsBusy: "Компоненты уже загружаются или обновляются",
+    errTorrent: (err: string) => `Не удалось открыть торрент: ${err}`,
     errInstall: (err: string) => `Не удалось установить компоненты: ${err}`,
     osdResolving: "Получение видео по ссылке…",
     osdReady: (title: string) => `▶ ${title}`,

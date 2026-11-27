@@ -78,6 +78,11 @@ fn open_file_internal_with_resume(
     explicit_start: Option<f64>,
     app: Option<&tauri::AppHandle>,
 ) -> Result<(), String> {
+    // Торренты (magnet, .torrent): метаданные получаются асинхронно, вызывающий не ждёт.
+    if super::torrent::is_torrent_source(path) {
+        super::torrent::spawn_open(app.ok_or("STREAM_NO_APP")?, path);
+        return Ok(());
+    }
     // Ссылки (CLI, недавние, история): без сканирования каталога и внешних дорожек.
     if super::streaming::is_remote_source(path) {
         let app = app.ok_or("STREAM_NO_APP")?;

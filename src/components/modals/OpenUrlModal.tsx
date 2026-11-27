@@ -11,6 +11,7 @@ import {
   type StreamingToolsProgress,
   type StreamingToolsStatus,
   getSavedStreamQuality,
+  isTorrentSource,
   looksLikeStreamUrl,
   saveStreamQuality,
   streamErrorCode,
@@ -137,14 +138,19 @@ export function OpenUrlModal({ initialUrl = "", onClose }: OpenUrlModalProps) {
       return;
     }
     setError(null);
+    const torrent = isTorrentSource(value);
     // Сайт без установленных компонентов: сначала скачиваем, затем открываем.
-    if (!isDirectMediaUrl(value) && status && !status.ready) {
+    if (!torrent && !isDirectMediaUrl(value) && status && !status.ready) {
       const ready = await install();
       if (!ready) return;
     }
     setOpening(true);
     try {
-      await invoke<string>("open_url", { url: value, maxHeight: quality > 0 ? quality : null });
+      if (torrent) {
+        await invoke<string>("open_torrent", { source: value });
+      } else {
+        await invoke<string>("open_url", { url: value, maxHeight: quality > 0 ? quality : null });
+      }
       saveStreamQuality(quality);
       onClose();
     } catch (err) {
@@ -153,6 +159,7 @@ export function OpenUrlModal({ initialUrl = "", onClose }: OpenUrlModalProps) {
       setError(
         code === "STREAM_INVALID_URL" ? text.errInvalidUrl
           : code === "STREAM_TOOLS_MISSING" ? text.errToolsMissing
+          : code === "TORRENT_FAILED" ? text.errTorrent(String(err).replace(/^.*TORRENT_FAILED:\s*/, ""))
           : String(err)
       );
       setOpening(false);

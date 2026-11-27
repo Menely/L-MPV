@@ -24,6 +24,7 @@ mod subtitles;
 mod system;
 mod startup;
 pub mod streaming;
+pub mod torrent;
 mod tracks;
 pub mod thumbnails;
 pub mod types;

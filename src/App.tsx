@@ -748,6 +748,7 @@ function App() {
               "yuv",
             ],
           },
+          { name: "Torrent", extensions: ["torrent"] },
         ],
       });
       if (file) {

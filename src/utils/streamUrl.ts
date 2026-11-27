@@ -17,10 +17,17 @@ export function isRemoteMediaPath(path: string | null | undefined): boolean {
   return /^ytdl:/i.test(path.trim());
 }
 
+/** Magnet-ссылка или `.torrent` (файл/URL) — открывается командой `open_torrent`, без yt-dlp. */
+export function isTorrentSource(text: string | null | undefined): boolean {
+  const value = (text ?? "").trim().toLowerCase();
+  return value.startsWith("magnet:?") || /\.torrent$/.test(value.split(/[?#]/)[0]);
+}
+
 /** Текст похож на ссылку, которую можно открыть как поток (вставка из буфера, CLI). */
 export function looksLikeStreamUrl(text: string | null | undefined): boolean {
   const value = (text ?? "").trim().replace(/^["'<]+|["'>]+$/g, "");
   if (!value || value.length > 4096 || /\s/.test(value)) return false;
+  if (/^magnet:\?/i.test(value)) return true;
   const match = SCHEME_RE.exec(value);
   if (match) return STREAM_SCHEMES.has(match[1].toLowerCase()) && value.length > match[0].length;
   return BARE_HOST_RE.test(value);
@@ -59,11 +66,12 @@ export type StreamErrorCode =
   | "STREAM_INVALID_URL"
   | "STREAM_TOOLS_MISSING"
   | "STREAM_TOOLS_BUSY"
-  | "STREAM_NOT_SUPPORTED";
+  | "STREAM_NOT_SUPPORTED"
+  | "TORRENT_FAILED";
 
 export function streamErrorCode(err: unknown): StreamErrorCode | null {
   const text = String(err ?? "");
-  const codes: StreamErrorCode[] = ["STREAM_INVALID_URL", "STREAM_TOOLS_MISSING", "STREAM_TOOLS_BUSY", "STREAM_NOT_SUPPORTED"];
+  const codes: StreamErrorCode[] = ["STREAM_INVALID_URL", "STREAM_TOOLS_MISSING", "STREAM_TOOLS_BUSY", "STREAM_NOT_SUPPORTED", "TORRENT_FAILED"];
   return codes.find((code) => text.includes(code)) ?? null;
 }
 

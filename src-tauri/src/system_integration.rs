@@ -1045,11 +1045,12 @@ pub fn open_path_in_explorer(path: String) -> Result<(), String> {
 /// в `$XDG_DATA_HOME`, плеер по умолчанию — через `xdg-mime` (пишет `mimeapps.list`).
 #[cfg(target_os = "linux")]
 mod linux_associations {
-    use super::{AUDIO_EXTENSIONS, VIDEO_EXTENSIONS};
+    use super::VIDEO_EXTENSIONS;
     use std::path::PathBuf;
     use std::process::Command;
 
     const DESKTOP_ID: &str = "l-mpv.desktop";
+    const LINUX_AUDIO_EXTENSIONS: &[&str] = &[".mp3", ".m4a", ".aac"];
     const ICON_PNG: &[u8] = include_bytes!("../icons/128x128@2x.png");
 
     fn mime_types(ext: &str) -> &'static [&'static str] {
@@ -1069,16 +1070,8 @@ mod linux_associations {
             ".vob" => &["video/x-ms-vob", "video/dvd"],
             ".yuv" => &["video/x-yuv"],
             ".mp3" => &["audio/mpeg"],
-            ".flac" => &["audio/flac", "audio/x-flac"],
-            ".wav" => &["audio/x-wav", "audio/wav"],
             ".aac" => &["audio/aac"],
-            ".ogg" => &["audio/ogg", "audio/x-vorbis+ogg"],
-            ".opus" => &["audio/x-opus+ogg", "audio/opus"],
             ".m4a" => &["audio/mp4", "audio/x-m4a"],
-            ".wma" => &["audio/x-ms-wma"],
-            ".ape" => &["audio/x-ape"],
-            ".wv" => &["audio/x-wavpack"],
-            ".dsf" => &["audio/x-dsf"],
             _ => &[],
         }
     }
@@ -1086,7 +1079,7 @@ mod linux_associations {
     fn associated_mime_types() -> Vec<&'static str> {
         let mut mimes: Vec<&'static str> = VIDEO_EXTENSIONS
             .iter()
-            .chain(AUDIO_EXTENSIONS.iter())
+            .chain(LINUX_AUDIO_EXTENSIONS.iter())
             .flat_map(|ext| mime_types(ext).iter().copied())
             .collect();
         mimes.dedup();
@@ -1216,7 +1209,7 @@ mod linux_associations {
 
         #[test]
         fn every_listed_extension_has_a_mime_type() {
-            for ext in VIDEO_EXTENSIONS.iter().chain(AUDIO_EXTENSIONS.iter()) {
+            for ext in VIDEO_EXTENSIONS.iter().chain(LINUX_AUDIO_EXTENSIONS.iter()) {
                 assert!(!mime_types(ext).is_empty(), "{ext}");
             }
         }

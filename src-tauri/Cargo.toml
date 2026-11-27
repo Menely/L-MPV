@@ -33,6 +33,8 @@ flate2 = "1"
 symphonia = { version = "0.6.1", default-features = false, features = ["mkv", "exp-video-codecs"] }
 fast_image_resize = { version = "6", default-features = false, features = ["std"] }
 sha2 = "0.10"
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls", "http-api", "tracing-subscriber-utils"] }
+librqbit-dualstack-sockets = "0.7"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"

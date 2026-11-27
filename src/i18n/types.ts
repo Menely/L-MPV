@@ -1380,6 +1380,7 @@ export interface TranslationDict {
     errInvalidUrl: string;
     errToolsMissing: string;
     errToolsBusy: string;
+    errTorrent: (err: string) => string;
     errInstall: (err: string) => string;
     osdResolving: string;
     osdReady: (title: string) => string;

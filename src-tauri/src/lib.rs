@@ -195,6 +195,7 @@ pub fn run() {
             commands::open_file,
             // Сетевые потоки (YouTube по ссылке)
             commands::streaming::open_url,
+            commands::torrent::open_torrent,
             commands::streaming::get_streaming_tools_status,
             commands::streaming::install_streaming_tools,
             commands::streaming::update_streaming_tools,
