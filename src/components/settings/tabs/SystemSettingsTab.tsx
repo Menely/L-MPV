@@ -6,12 +6,12 @@ import {
   Cpu,
   Download,
   Link2,
-  Loader2,
   ExternalLink,
   Trash2,
   FileText,
   FolderOpen,
 } from "lucide-react";
+import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 import {
@@ -26,6 +26,14 @@ import { CacheSettingsSection } from "../components/CacheSettingsSection";
 import { SystemDiagnosticsSummary } from "../components/SystemDiagnosticsSummary";
 import { AccordionSection } from "../components/AccordionSection";
 import "../../../styles/modals/settings/settings-system.css";
+
+/** Отрисовывает вращающийся индикатор загрузки или статичную иконку действия. */
+function renderBusyIcon(
+  loading: boolean,
+  idleIcon: React.ReactElement,
+): React.ReactElement {
+  return loading ? <RefreshMorphIcon size={14} spinning /> : idleIcon;
+}
 
 /**
  * Компактная вкладка «Система»: диагностический дашборд бинарников, DLL,
@@ -351,7 +359,7 @@ export function SystemSettingsTab(): React.ReactElement {
         <div className="system-settings__actions">
           <button type="button" disabled={busy} onClick={handleRegisterFileAssoc}
             className="settings-action-btn settings-action-btn--primary">
-            {isRegistering ? <Loader2 size={14} className="spin-animation" /> : <Link2 size={14} />}
+            {renderBusyIcon(isRegistering, <Link2 size={14} />)}
             {isRegistering ? i.statusLinkingShort : i.btnLinkFiles}
           </button>
           <button type="button" onClick={handleOpenDefaultApps}
@@ -360,7 +368,7 @@ export function SystemSettingsTab(): React.ReactElement {
           </button>
           <button type="button" disabled={busy} onClick={handleUnregisterFileAssoc}
             className="settings-action-btn settings-action-btn--danger" title={i.btnUnlinkFilesTooltip}>
-            {isUnregistering ? <Loader2 size={14} className="spin-animation" /> : <Trash2 size={14} />}
+            {renderBusyIcon(isUnregistering, <Trash2 size={14} />)}
             {isUnregistering ? i.statusUnlinkingShort : i.btnUnlinkFiles}
           </button>
         </div>
@@ -379,7 +387,7 @@ export function SystemSettingsTab(): React.ReactElement {
         <div className="system-settings__actions">
           <button type="button" disabled={busy} onClick={handleRegisterContextMenu}
             className="settings-action-btn settings-action-btn--primary">
-            {isContextMenuLoading ? <Loader2 size={14} className="spin-animation" /> : <FileText size={14} />}
+            {renderBusyIcon(isContextMenuLoading, <FileText size={14} />)}
             {isContextMenuLoading ? i.statusApplyingShort : i.btnAddCmenuShort}
           </button>
           <button type="button" disabled={busy} onClick={handleUnregisterContextMenu}

@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { Loader2 } from "lucide-react";
+import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import type { UpdateInfo } from "../../modals/UpdateModal";
@@ -117,7 +117,7 @@ export function SettingsFooter({
       className="settings-card-btn--version"
     >
       {isLoadingVersionInfo ? (
-        <Loader2 size={16} className="animate-spin" />
+        <RefreshMorphIcon size={16} spinning />
       ) : (
         <>
           <span className="settings-card-btn__label">

@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useState } from "react";
 import { X } from "lucide-react";
 import { MotionSurface } from "../../motion/MotionSurface";
 import { SpeedIcon } from "./SpeedIcon";
+import { TrackRadioDot } from "../../common/TrackRadioDot";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { getActiveUiScale } from "../../../theme/tokens";
 import type { ControlBarStyle } from "../../../theme/controlBarStyle";
@@ -212,7 +213,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
                   )}
                 </span>
                 <span className="track-popover__item-check" aria-hidden="true">
-                  {isActive && <span className="track-radio-dot" />}
+                  <TrackRadioDot active={isActive} />
                 </span>
               </button>
             );

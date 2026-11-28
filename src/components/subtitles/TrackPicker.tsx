@@ -3,6 +3,7 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 import type { TrackInfo } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { truncateMiddle } from "../../utils/textUtils";
+import { TrackRadioDot } from "../common/TrackRadioDot";
 
 interface TrackPickerProps {
   subTracks: TrackInfo[];
@@ -166,7 +167,7 @@ export function TrackPicker({
             }}
             >
             <span>{dict.subtitlesSearch.disableSubtitles}</span>
-            {!activeTrack && <span className="track-radio-dot" aria-hidden="true" />}
+            <TrackRadioDot active={!activeTrack} />
           </button>
 
           {subTracks.map((t) => {
@@ -266,7 +267,7 @@ export function TrackPicker({
                     </span>
                   )}
                 </div>
-                {isSelected && <span className="track-radio-dot" aria-hidden="true" />}
+                <TrackRadioDot active={isSelected} />
               </button>
             );
           })}

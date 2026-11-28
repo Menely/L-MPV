@@ -13,14 +13,9 @@ import {
   SkipBack,
   SkipForward,
   AudioLines,
-  Subtitles,
   Info,
   Camera,
   ListVideo,
-  Repeat,
-  Repeat1,
-  Shuffle,
-  Loader2,
   FastForward,
   FileText,
   AudioWaveform,
@@ -81,7 +76,16 @@ import {
   VolumeMorphIcon,
   FullscreenMorphIcon,
   PinMorphIcon,
+  RepeatMorphIcon,
+  SubtitlesMorphIcon,
+  ShuffleMorphIcon,
 } from "./controls";
+import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
+
+const TRACK_DOWNLOAD_SPINNER_STYLE: React.CSSProperties = {
+  flexShrink: 0,
+  color: "var(--accent-text)",
+};
 import { ControlsOverflow, type OverflowAction } from "./controls/ControlsOverflow";
 
 export function PlayerControls({
@@ -158,6 +162,7 @@ export function PlayerControls({
   }, [activePopover, closePopover]);
 
   const [repeatMode, setRepeatMode] = useState<0 | 1 | 2>(0); // 0=None, 1=File, 2=Playlist
+  const [shuffleTrigger, setShuffleTrigger] = useState(0);
 
   const [showTrackNames, setShowTrackNames] = useState<boolean>(() => {
     const saved = localStorage.getItem('l-mpv-show-track-names');
@@ -528,13 +533,14 @@ export function PlayerControls({
     return () => window.removeEventListener("l-mpv-action", handleAction);
   }, [handleToggleRepeat]);
 
-  const handleShuffle = async () => {
+  const handleShuffle = useCallback(async () => {
+    setShuffleTrigger((prev) => prev + 1);
     try {
       await invoke("toggle_shuffle");
     } catch (e) {
       console.error(e);
     }
-  };
+  }, []);
 
 
 
@@ -653,15 +659,21 @@ export function PlayerControls({
     .map((id) => utilityOverflowActionById(id))
     .filter((action): action is OverflowAction => action !== null);
 
+  const repeatLabel =
+    repeatMode === 1
+      ? dict.controls.repeatOne
+      : repeatMode === 2
+        ? dict.controls.repeatAll
+        : dict.controls.repeatOff;
+
   const overflowActions: OverflowAction[] = [
     ...(visibleButtons.repeat !== false ? [{
-      id: "repeat", label: repeatMode === 1 ? dict.controls.repeatOne
-        : repeatMode === 2 ? dict.controls.repeatAll : dict.controls.repeatOff,
-      icon: <Repeat size={18} />, priority: "low" as const,
+      id: "repeat", label: repeatLabel,
+      icon: <RepeatMorphIcon mode={repeatMode} size={18} />, priority: "low" as const,
       onSelect: handleToggleRepeat, active: repeatMode !== 0,
     }] : []),
     ...(visibleButtons.shuffle !== false ? [{
-      id: "shuffle", label: dict.controls.shuffle, icon: <Shuffle size={18} />,
+      id: "shuffle", label: dict.controls.shuffle, icon: <ShuffleMorphIcon triggerKey={shuffleTrigger} size={18} />,
       priority: "low" as const, onSelect: handleShuffle,
     }] : []),
     ...orderedUtilityOverflow.filter((a) => a.priority === "low"),
@@ -777,51 +789,58 @@ export function PlayerControls({
     </div>
   );
 
-  const renderTrackButtons = () => (
-    <>
-      <button
-        className={`control-btn ${activePopover === "audio" ? "control-btn--active" : ""} ${
-          (showTrackNames && audioLabel) || isAudioDownloading ? "control-btn--with-label" : ""
-        }`}
-        onClick={() => handleTrackButtonClick("audio", "MouseLeft")}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          handleTrackButtonClick("audio", "MouseRight");
-        }}
-        id="btn-audio-tracks"
-        aria-label={isAudioDownloading ? dict.controls.downloadingAudio : dict.controls.audioTracks}
-      >
-        <AudioLines size={18} />
-        {showTrackNames && audioLabel && (
-          <span className="control-btn__label">{audioLabel}</span>
-        )}
-        {isAudioDownloading && (
-          <Loader2 size={13} className="spin-animation" style={{ flexShrink: 0, color: "var(--accent-text)" }} />
-        )}
-      </button>
+  const renderTrackButtons = () => {
+    const trackButtons = [
+      {
+        type: "audio" as const,
+        id: "btn-audio-tracks",
+        label: audioLabel,
+        downloading: isAudioDownloading,
+        ariaLabel: isAudioDownloading
+          ? dict.controls.downloadingAudio
+          : dict.controls.audioTracks,
+        icon: <AudioLines size={18} />,
+      },
+      {
+        type: "sub" as const,
+        id: "btn-sub-tracks",
+        label: subLabel,
+        downloading: isSubDownloading,
+        ariaLabel: isSubDownloading
+          ? dict.controls.downloadingSubtitle
+          : dict.controls.subtitles,
+        icon: <SubtitlesMorphIcon active={Boolean(activeSubTrack)} size={18} />,
+      },
+    ];
 
-      <button
-        className={`control-btn ${activePopover === "sub" ? "control-btn--active" : ""} ${
-          (showTrackNames && subLabel) || isSubDownloading ? "control-btn--with-label" : ""
-        }`}
-        onClick={() => handleTrackButtonClick("sub", "MouseLeft")}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          handleTrackButtonClick("sub", "MouseRight");
-        }}
-        id="btn-sub-tracks"
-        aria-label={isSubDownloading ? dict.controls.downloadingSubtitle : dict.controls.subtitles}
-      >
-        <Subtitles size={18} />
-        {showTrackNames && subLabel && (
-          <span className="control-btn__label">{subLabel}</span>
-        )}
-        {isSubDownloading && (
-          <Loader2 size={13} className="spin-animation" style={{ flexShrink: 0, color: "var(--accent-text)" }} />
-        )}
-      </button>
-    </>
-  );
+    return (
+      <>
+        {trackButtons.map((btn) => (
+          <button
+            key={btn.type}
+            className={`control-btn ${activePopover === btn.type ? "control-btn--active" : ""} ${
+              (showTrackNames && btn.label) || btn.downloading ? "control-btn--with-label" : ""
+            }`}
+            onClick={() => handleTrackButtonClick(btn.type, "MouseLeft")}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              handleTrackButtonClick(btn.type, "MouseRight");
+            }}
+            id={btn.id}
+            aria-label={btn.ariaLabel}
+          >
+            {btn.icon}
+            {showTrackNames && btn.label && (
+              <span className="control-btn__label">{btn.label}</span>
+            )}
+            {btn.downloading && (
+              <RefreshMorphIcon size={13} spinning style={TRACK_DOWNLOAD_SPINNER_STYLE} />
+            )}
+          </button>
+        ))}
+      </>
+    );
+  };
 
   const renderVolumeSlider = () => (
     <div
@@ -869,10 +888,10 @@ export function PlayerControls({
         <button
           className={`control-btn control-btn--priority-low ${repeatMode !== 0 ? "control-btn--active" : ""}`}
           onClick={handleToggleRepeat}
-          title={repeatMode === 1 ? dict.controls.repeatOne : repeatMode === 2 ? dict.controls.repeatAll : dict.controls.repeatOff}
-          aria-label={repeatMode === 1 ? dict.controls.repeatOne : repeatMode === 2 ? dict.controls.repeatAll : dict.controls.repeatOff}
+          title={repeatLabel}
+          aria-label={repeatLabel}
         >
-          {repeatMode === 1 ? <Repeat1 size={18} /> : <Repeat size={18} />}
+          <RepeatMorphIcon mode={repeatMode} size={18} />
         </button>
       )}
 
@@ -938,7 +957,7 @@ export function PlayerControls({
           title={dict.controls.shuffle}
           aria-label={dict.controls.shuffle}
         >
-          <Shuffle size={18} />
+          <ShuffleMorphIcon triggerKey={shuffleTrigger} size={18} />
         </button>
       )}
     </>

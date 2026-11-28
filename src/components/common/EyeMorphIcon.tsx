@@ -2,6 +2,11 @@ import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
 import { useMotionAllowed } from "../motion/useMotionAllowed";
+import {
+  MorphStrokeSvg,
+  resolveMorphTransition,
+  SVG_CENTER_ORIGIN,
+} from "./morphIconPrimitives";
 
 export interface EyeMorphIconProps {
   /** Перечёркнут/скрыт ли режим (true = EyeOff / непрозрачный, false = Eye / обычный). */
@@ -14,7 +19,6 @@ export interface EyeMorphIconProps {
   strokeWidth?: number;
 }
 
-const INSTANT_TRANSITION: Transition = { duration: 0 };
 const SLASH_TRANSITION: Transition = {
   duration: 0.22,
   ease: [0.16, 1, 0.3, 1],
@@ -37,23 +41,14 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
   strokeWidth = 2.15,
 }) => {
   const motionAllowed = useMotionAllowed();
-  const slashTransition = motionAllowed ? SLASH_TRANSITION : INSTANT_TRANSITION;
-  const fadeTransition = motionAllowed ? FADE_TRANSITION : INSTANT_TRANSITION;
+  const slashTransition = resolveMorphTransition(motionAllowed, SLASH_TRANSITION);
+  const fadeTransition = resolveMorphTransition(motionAllowed, FADE_TRANSITION);
 
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
+    <MorphStrokeSvg
+      size={size}
       strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      shapeRendering="geometricPrecision"
       className={className}
-      aria-hidden="true"
       style={{ display: "block" }}
     >
       {/* Состояние: открытый глаз (полный классический контур Lucide Eye + зрачок) */}
@@ -64,7 +59,7 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
           scale: off ? 0.94 : 1,
         }}
         transition={fadeTransition}
-        style={{ transformOrigin: "12px 12px" }}
+        style={SVG_CENTER_ORIGIN}
       >
         <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
         <circle cx="12" cy="12" r="3" />
@@ -78,7 +73,7 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
           scale: off ? 1 : 0.96,
         }}
         transition={fadeTransition}
-        style={{ transformOrigin: "12px 12px" }}
+        style={SVG_CENTER_ORIGIN}
       >
         <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
         <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
@@ -98,7 +93,7 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
         }}
         transition={slashTransition}
       />
-    </svg>
+    </MorphStrokeSvg>
   );
 });
 

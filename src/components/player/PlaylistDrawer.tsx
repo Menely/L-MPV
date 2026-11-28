@@ -9,8 +9,9 @@ import { showOsd } from "../../hooks/useOsd";
 import { AnimatePresence } from "motion/react";
 import { MotionSurface } from "../motion/MotionSurface";
 import { getActiveUiScale } from "../../theme/tokens";
-import { X, Search, Play, Clapperboard, RotateCw, CheckCircle2, GripVertical } from "lucide-react";
+import { X, Search, Play, Clapperboard, CheckCircle2, GripVertical } from "lucide-react";
 import { PinMorphIcon } from "./controls/PinMorphIcon";
+import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { EmptyState } from "../settings/components/SettingBlocks";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { SavedPlaylistPanel } from "./SavedPlaylistPanel";
@@ -138,6 +139,7 @@ export function PlaylistDrawer() {
 
   const isCapsule = controlBarStyle === "capsule";
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [drawerWidth, setDrawerWidth] = useState<number>(getInitialPlaylistWidth);
   const [isResizing, setIsResizing] = useState(false);
 
@@ -286,6 +288,7 @@ export function PlaylistDrawer() {
 
   const handleRefresh = useCallback(async () => {
     if (isRefreshing) return;
+    setRefreshTrigger((prev) => prev + 1);
     setIsRefreshing(true);
     try {
       await invoke("reload_folder_playlist");
@@ -512,11 +515,15 @@ export function PlaylistDrawer() {
                 type="button"
                 hidden={activeTab !== "playlist" || savedSource}
                 disabled={activeTab !== "playlist" || savedSource}
-                className={`playlist-drawer__action-btn playlist-drawer__refresh ${isRefreshing ? "playlist-drawer__action-btn--spinning" : ""}`}
+                className="playlist-drawer__action-btn playlist-drawer__refresh"
                 onClick={handleRefresh}
                 aria-label={dict.playlist.refresh}
-                >
-                <RotateCw size={15} />
+              >
+                <RefreshMorphIcon
+                  size={15}
+                  spinning={isRefreshing}
+                  triggerKey={refreshTrigger}
+                />
               </button>
               {pinnedPanel.pinned && <button id="navigation-panel-drag" type="button" className="playlist-drawer__action-btn navigation-panel__grip"
                 aria-label={dict.playlist.movePanel} title={dict.playlist.movePanel}

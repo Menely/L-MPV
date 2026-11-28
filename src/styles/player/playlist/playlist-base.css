@@ -162,19 +162,6 @@
   transform: scale(0.92);
 }
 
-.playlist-drawer__action-btn--spinning svg {
-  animation: playlistSpin 0.75s linear infinite;
-}
-
-@keyframes playlistSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .playlist-drawer__close {
   background: transparent;
   border: none;

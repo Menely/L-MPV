@@ -1,7 +1,9 @@
 import React from "react";
-import { Check, RefreshCw, X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { DownloadProgressPayload } from "./types";
 import { useTranslation } from "../../i18n/LanguageContext";
+import { LiquidProgressFill } from "../common/LiquidProgressFill";
 
 export interface EngineDownloadProgressProps {
   /** Текущий объект состояния скачивания с бэкенда. */
@@ -83,9 +85,9 @@ export const EngineDownloadProgress: React.FC<EngineDownloadProgressProps> = Rea
               style={{ flexShrink: 0 }}
             />
           ) : (
-            <RefreshCw
+            <RefreshMorphIcon
               size={14}
-              className="refresh-morph-icon--spinning"
+              spinning
               style={{ color: "var(--accent-text)", flexShrink: 0 }}
             />
           )}
@@ -148,46 +150,64 @@ export const EngineDownloadProgress: React.FC<EngineDownloadProgressProps> = Rea
             </span>
           ) : null}
 
-          <span
-            className={`badge ${
-              isError
-                ? "badge--danger"
-                : isFinished
-                ? "badge--success"
-                : "badge--accent"
-            }`}
-            style={{ height: 22, fontSize: "var(--fs-xs)", border: "none" }}
-          >
-            {isError ? dict.settings.upscaling.errorLabel : `${activePercent}%`}
-          </span>
+          {isError && (
+            <span
+              className="badge badge--danger"
+              style={{ height: 22, fontSize: "var(--fs-xs)", border: "none" }}
+            >
+              {dict.settings.upscaling.errorLabel}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Анимированный трек прогресс-бара */}
-      <div
-        style={{
-          width: "100%",
-          height: 6,
-          background: "rgba(255, 255, 255, 0.08)",
-          borderRadius: "var(--radius-pill)",
-          overflow: "hidden",
-          position: "relative",
-        }}
-      >
+      {/* Жидкий трек прогресс-бара (при ошибке не отображается) */}
+      {!isError && (
         <div
+          className="update-modal__progress-track"
           style={{
-            width: isError ? "100%" : `${activePercent}%`,
-            height: "100%",
-            background: isError
-              ? "var(--danger-text)"
-              : isFinished
-              ? "var(--success-text)"
-              : "var(--accent)",
-            borderRadius: "var(--radius-pill)",
-            transition: "width 0.25s ease-out",
+            width: "100%",
+            height: 28,
+            borderRadius: "var(--radius-control, 8px)",
+            background: "rgba(255, 255, 255, 0.06)",
+            overflow: "hidden",
+            position: "relative",
+            display: "flex",
+            alignItems: "center",
+            border: "none",
           }}
-        />
-      </div>
+        >
+          <LiquidProgressFill
+            progress={activePercent}
+            status={isFinished ? "completed" : "running"}
+            className="track-liquid-fill--vivid"
+          />
+          <div
+            style={{
+              position: "relative",
+              zIndex: 1,
+              width: "100%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              padding: "0 12px",
+              boxSizing: "border-box",
+            }}
+          >
+            <span
+              style={{
+                fontVariantNumeric: "tabular-nums",
+                fontSize: "var(--fs-xs, 12px)",
+                fontWeight: 700,
+                color: "#ffffff",
+                textShadow: "0 1px 2px rgba(0, 0, 0, 0.5)",
+              }}
+            >
+              {activePercent}%
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 });

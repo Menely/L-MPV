@@ -2,6 +2,11 @@ import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import {
+  MORPH_EASE,
+  MorphStrokeSvg,
+  resolveMorphTransition,
+} from "../../common/morphIconPrimitives";
 
 export interface VolumeMorphIconProps {
   /** Текущий уровень громкости (0..150). При 0 — состояние Mute. */
@@ -12,7 +17,6 @@ export interface VolumeMorphIconProps {
   className?: string;
 }
 
-const INSTANT_TRANSITION: Transition = { duration: 0 };
 const MORPH_SPRING: Transition = {
   type: "spring",
   stiffness: 420,
@@ -21,7 +25,7 @@ const MORPH_SPRING: Transition = {
 };
 const WAVE_TRANSITION: Transition = {
   duration: 0.28,
-  ease: [0.22, 1, 0.36, 1],
+  ease: MORPH_EASE,
 };
 
 /**
@@ -94,28 +98,11 @@ export const VolumeMorphIcon: React.FC<VolumeMorphIconProps> = React.memo(({
 
   const { innerPath, outerPath, outerOpacity } = computeVolumeWavePaths(volume);
 
-  const pathTransition: Transition = motionAllowed
-    ? WAVE_TRANSITION
-    : INSTANT_TRANSITION;
-  const hornTransition: Transition = motionAllowed
-    ? MORPH_SPRING
-    : INSTANT_TRANSITION;
+  const pathTransition = resolveMorphTransition(motionAllowed, WAVE_TRANSITION);
+  const hornTransition = resolveMorphTransition(motionAllowed, MORPH_SPRING);
 
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.35}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      shapeRendering="geometricPrecision"
-      className={className}
-      aria-hidden="true"
-    >
+    <MorphStrokeSvg size={size} strokeWidth={2.35} className={className}>
       {/* Монолитный рупор динамика */}
       <m.path
         d={SPEAKER_HORN_PATH}
@@ -126,7 +113,7 @@ export const VolumeMorphIcon: React.FC<VolumeMorphIconProps> = React.memo(({
           x: isMuted ? -0.35 : 0,
           scale: isBoosted ? 1.04 : 1,
         }}
-        style={{ transformOrigin: "6.5px 12px" }}
+        style={{ transformOrigin: "6.5px 12px", transformBox: "view-box" }}
         transition={hornTransition}
       />
 
@@ -146,7 +133,7 @@ export const VolumeMorphIcon: React.FC<VolumeMorphIconProps> = React.memo(({
         }}
         transition={pathTransition}
       />
-    </svg>
+    </MorphStrokeSvg>
   );
 });
 

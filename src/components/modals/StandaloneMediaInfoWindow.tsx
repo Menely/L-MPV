@@ -8,18 +8,17 @@ import {
   X,
   Download,
   Search,
-  Loader2,
   AlertCircle,
   Languages,
   Minus,
-  Square,
-  Minimize2,
-  RefreshCw,
   FileUp,
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
 import { CopyCheckMorphIcon } from "../common/CopyCheckMorphIcon";
+import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
+import { MediaInfoSkeleton } from "../common/ShimmerSkeleton";
+import { WindowMaximizeMorphIcon } from "../common/WindowMaximizeMorphIcon";
 import { PinMorphIcon } from "../player/controls/PinMorphIcon";
 import { parseMediaInfoLines } from "../../utils/mediaInfoParser";
 import {
@@ -494,7 +493,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
             aria-label={isMaximized ? (useRussian ? "Восстановить" : "Restore") : (useRussian ? "Развернуть" : "Maximize")}
             onClick={handleToggleMaximize}
           >
-            {isMaximized ? <Minimize2 size={12} strokeWidth={3.2} /> : <Square size={11} strokeWidth={3.2} />}
+            <WindowMaximizeMorphIcon maximized={isMaximized} size={12} strokeWidth={3.0} />
           </button>
           <button
             type="button"
@@ -614,9 +613,10 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
       {/* ─── Основное тело отчёта ──── */}
       <div ref={bodyRef} className="mediainfo-standalone__body">
         {loading && (
-          <div className="mediainfo-standalone__center-state">
-            <Loader2 className="mediainfo-standalone__spinner" size={24} />
-            <span>{useRussian ? "Анализ медиаконтейнера..." : "Analyzing media container..."}</span>
+          <div style={{ padding: "var(--space-4)", width: "100%", overflow: "auto" }}>
+            <MediaInfoSkeleton
+              label={useRussian ? "Анализ медиаконтейнера..." : "Analyzing media container..."}
+            />
           </div>
         )}
 
@@ -640,7 +640,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
                 className="mediainfo-standalone__action-btn mt-4"
                 onClick={() => loadMediaInfoForPath(filePath)}
               >
-                <RefreshCw size={12} />
+                <RefreshMorphIcon size={12} />
                 <span>{useRussian ? "Повторить анализ" : "Retry analysis"}</span>
               </button>
             )}

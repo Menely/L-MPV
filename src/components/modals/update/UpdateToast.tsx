@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { X, AlertCircle, Loader2, RotateCw } from "lucide-react";
+import { X, AlertCircle } from "lucide-react";
+import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { useSurfaceDismiss } from "../../motion/useSurfaceDismiss";
 import { MotionSurface } from "../../motion/MotionSurface";
 import { useTranslation } from "../../../i18n/LanguageContext";
@@ -176,11 +177,7 @@ export const UpdateToast: React.FC<UpdateToastProps> = ({
         onClick={() => void updater.restartToApply()}
         disabled={isRestarting}
       >
-        {isRestarting ? (
-          <Loader2 size={13} className="animate-spin" />
-        ) : (
-          <RotateCw size={13} />
-        )}
+        <RefreshMorphIcon size={13} spinning={isRestarting} />
         <span>{dict.updateModal.toastRestart}</span>
       </button>
     </div>

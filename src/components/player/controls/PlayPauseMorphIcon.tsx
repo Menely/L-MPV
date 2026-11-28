@@ -1,8 +1,11 @@
 import React from "react";
 import * as m from "motion/react-m";
-import type { Transition } from "motion/react";
 import type { PlayerTheme } from "../../../theme/liquidGlass/preferences";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import {
+  MORPH_EASE,
+  resolveMorphTransition,
+} from "../../common/morphIconPrimitives";
 import { PLAY_PAUSE_MORPH_PATHS } from "./playPauseMorphPaths";
 
 export interface PlayPauseMorphIconProps {
@@ -15,9 +18,6 @@ export interface PlayPauseMorphIconProps {
   /** Дополнительный CSS-класс. */
   className?: string;
 }
-
-const INSTANT_TRANSITION: Transition = { duration: 0 };
-const MORPH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 /**
  * Анимированная кнопка-иконка Play <-> Pause на основе фирменного логотипа L-MPV.
@@ -33,12 +33,14 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
 }) => {
   const motionAllowed = useMotionAllowed();
 
-  const leadTransition: Transition = motionAllowed
-    ? { duration: 0.3, ease: MORPH_EASE }
-    : INSTANT_TRANSITION;
-  const followTransition: Transition = motionAllowed
-    ? { duration: 0.34, ease: MORPH_EASE }
-    : INSTANT_TRANSITION;
+  const leadTransition = resolveMorphTransition(motionAllowed, {
+    duration: 0.3,
+    ease: MORPH_EASE,
+  });
+  const followTransition = resolveMorphTransition(motionAllowed, {
+    duration: 0.34,
+    ease: MORPH_EASE,
+  });
 
   return (
     <svg

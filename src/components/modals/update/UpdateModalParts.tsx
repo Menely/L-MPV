@@ -1,6 +1,7 @@
 import React from "react";
-import { Download, Loader2, RotateCw } from "lucide-react";
+import { Download } from "lucide-react";
 import { LiquidProgressFill } from "../../common/LiquidProgressFill";
+import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { formatBytes } from "./updateTypes";
 import type { TranslationDict } from "../../../i18n/types";
 
@@ -58,7 +59,7 @@ export const UpdateActionButtons: React.FC<UpdateActionButtonsProps> = React.mem
           onClick={onRestart}
           className={primaryClass}
         >
-          <RotateCw size={14} />
+          <RefreshMorphIcon size={14} />
           <span className="nowrap">{dict.updateModal.toastRestart}</span>
         </button>
       </>
@@ -72,7 +73,7 @@ export const UpdateActionButtons: React.FC<UpdateActionButtonsProps> = React.mem
         onClick={onMinimizeToWatch}
         className={secondaryClass}
       >
-        <Loader2 size={14} className="animate-spin" />
+        <RefreshMorphIcon size={14} spinning />
         <span className="nowrap">{dict.updateModal.toastMinimizeToWatch}</span>
       </button>
     );

@@ -4,16 +4,17 @@ import {
   FolderOpen,
   Download,
   Trash2,
-  RefreshCw,
   Check,
-  ChevronDown,
   X,
 } from "lucide-react";
+import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
+import { ChevronMorphIcon } from "../common/ChevronMorphIcon";
 import { SectionHeader } from "../settings/components/SettingBlocks";
 import { UpscaleSettings, UpscaleStatus, DownloadProgressPayload } from "./types";
 import { GpuHardwareCard } from "./GpuHardwareCard";
 import { BackendOptionCard } from "./BackendOptionCard";
 import { EngineDownloadProgress } from "./EngineDownloadProgress";
+import { LiquidProgressFill } from "../common/LiquidProgressFill";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { backendNeedsUpdate, backendReady } from "../../utils/upscaleCompatibility";
 
@@ -141,13 +142,7 @@ export const BackendSelector: React.FC<BackendSelectorProps> = React.memo(({
             aria-controls={backendContentId}
             style={ICON_BTN_STYLE}
           >
-            <ChevronDown
-              size={16}
-              style={{
-                transform: isOpen ? "rotate(0deg)" : "rotate(-90deg)",
-                transition: "transform 180ms var(--ease-smooth)",
-              }}
-            />
+            <ChevronMorphIcon collapsed={!isOpen} mode="down-right" size={16} />
           </button>
 
           <button
@@ -186,26 +181,61 @@ export const BackendSelector: React.FC<BackendSelectorProps> = React.memo(({
           ) : (
             <button
               type="button"
-              className="btn btn--primary"
+              className={isActivelyDownloading ? "btn" : "btn btn--primary"}
               onClick={(event) => {
                 event.stopPropagation();
                 onDownloadEngine();
               }}
               disabled={!!status?.player_update_required || isActivelyDownloading}
               title={dict.settings.upscaling.btnDownloadLibsTitle}
-              style={{ minWidth: 140, height: 28, padding: "0 12px", fontSize: "var(--fs-xs)" }}
+              style={{
+                minWidth: 140,
+                height: 28,
+                padding: "0 12px",
+                fontSize: "var(--fs-xs)",
+                position: "relative",
+                overflow: "hidden",
+                ...(isActivelyDownloading
+                  ? {
+                      background: "rgba(255, 255, 255, 0.06)",
+                      color: "#ffffff",
+                      border: "none",
+                      opacity: 1,
+                      filter: "none",
+                      cursor: "default",
+                      textShadow: "0 1px 2px rgba(0, 0, 0, 0.45)",
+                    }
+                  : {}),
+              }}
             >
-              {isActivelyDownloading ? (
-                <RefreshCw size={14} className="refresh-morph-icon--spinning" />
-              ) : (
-                <Download size={14} />
+              {isActivelyDownloading && (
+                <LiquidProgressFill
+                  progress={activePercent}
+                  status={isFinished ? "completed" : "running"}
+                  className="track-liquid-fill--vivid"
+                />
               )}
-              <span>
-                {isActivelyDownloading
-                  ? dict.settings.upscaling.downloadingProgress(activePercent)
-                  : needsUpdate
-                  ? dict.settings.upscaling.btnUpdateEngine
-                  : dict.settings.upscaling.btnDownloadEngine}
+              <span
+                style={{
+                  position: "relative",
+                  zIndex: 1,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                {isActivelyDownloading ? (
+                  <RefreshMorphIcon size={14} spinning />
+                ) : (
+                  <Download size={14} />
+                )}
+                <span>
+                  {isActivelyDownloading
+                    ? dict.settings.upscaling.downloadingProgress(activePercent)
+                    : needsUpdate
+                    ? dict.settings.upscaling.btnUpdateEngine
+                    : dict.settings.upscaling.btnDownloadEngine}
+                </span>
               </span>
             </button>
           )}
@@ -222,7 +252,7 @@ export const BackendSelector: React.FC<BackendSelectorProps> = React.memo(({
               style={ICON_BTN_STYLE}
             >
               {isDeletingEngine ? (
-                <RefreshCw size={14} className="refresh-morph-icon--spinning" />
+                <RefreshMorphIcon size={14} spinning />
               ) : (
                 <Trash2 size={14} />
               )}

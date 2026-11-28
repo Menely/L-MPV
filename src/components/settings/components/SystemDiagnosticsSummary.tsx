@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   AppWindow,
   CheckCircle2,
@@ -9,15 +9,15 @@ import {
   Globe,
   HardDrive,
   Layers,
-  Loader2,
   Package,
-  RotateCw,
   Sparkles,
   Type,
   Zap,
 } from "lucide-react";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { CopyCheckMorphIcon } from "../../common/CopyCheckMorphIcon";
+import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
+import { DiagnosticsSkeleton } from "../../common/ShimmerSkeleton";
 import type { SystemDiagnosticsInfo } from "../lib/systemDiagnostics";
 import { DiagnosticGroupCard } from "./diagnostics/DiagnosticGroupCard";
 import { DiagnosticRow } from "./diagnostics/DiagnosticRow";
@@ -53,6 +53,7 @@ export function SystemDiagnosticsSummary({
 }: Props) {
   const { dict } = useTranslation();
   const f = dict.settings.systemFields;
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const installedRuntimes = info ? collectAiRuntimes(info) : [];
   const ffmpegText = formatFfmpegVersion(info, f);
@@ -77,10 +78,7 @@ export function SystemDiagnosticsSummary({
       )}
 
       {loading && !info ? (
-        <div className="system-diagnostics__loading" role="status">
-          <Loader2 size={16} className="spin-animation" aria-hidden="true" />
-          {f.loadingDiagnostics}
-        </div>
+        <DiagnosticsSkeleton label={f.loadingDiagnostics} />
       ) : (
         info && (
           <div className="system-diagnostics__groups">
@@ -212,14 +210,17 @@ export function SystemDiagnosticsSummary({
           <button
             type="button"
             disabled={loading}
-            onClick={onRefresh}
+            onClick={() => {
+              setRefreshTrigger((prev) => prev + 1);
+              onRefresh();
+            }}
             className="system-diagnostics__btn"
             title={f.btnRefreshTooltip}
           >
-            <RotateCw
+            <RefreshMorphIcon
+              spinning={loading}
+              triggerKey={refreshTrigger}
               size={14}
-              className={loading ? "spin-animation" : undefined}
-              aria-hidden="true"
             />
             <span>{f.btnRefresh}</span>
           </button>

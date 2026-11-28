@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { ChevronDown, Folder, ListMusic } from "lucide-react";
 import { NavigationPopover } from "./NavigationPopover";
+import { TrackRadioDot } from "../common/TrackRadioDot";
 import type { SavedPlaylist } from "../../utils/savedPlaylists";
 
 export function SavedPlaylistSource({ value, lists, folderLabel, label, disabled, onChoose }: {
@@ -19,7 +20,7 @@ export function SavedPlaylistSource({ value, lists, folderLabel, label, disabled
     {open && <NavigationPopover id={id} anchor={anchor} role="listbox" matchWidth label={label} onClose={() => setOpen(false)}>
       {options.map(option => <button key={option.id} type="button" role="option" aria-selected={option.id === value}
         onClick={() => { setOpen(false); anchor.current?.focus(); onChoose(option.id); }}>
-        {option.id ? <ListMusic size={15} /> : <Folder size={15} />}<span>{option.name}</span>{option.id === value && <i className="track-radio-dot" aria-hidden="true" />}
+        {option.id ? <ListMusic size={15} /> : <Folder size={15} />}<span>{option.name}</span><TrackRadioDot active={option.id === value} />
       </button>)}
     </NavigationPopover>}
   </>;

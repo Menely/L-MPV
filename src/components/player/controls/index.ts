@@ -10,3 +10,6 @@ export * from "./PlayPauseMorphIcon";
 export * from "./VolumeMorphIcon";
 export * from "./FullscreenMorphIcon";
 export * from "./PinMorphIcon";
+export * from "./RepeatMorphIcon";
+export * from "./SubtitlesMorphIcon";
+export * from "./ShuffleMorphIcon";

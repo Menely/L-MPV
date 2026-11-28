@@ -294,6 +294,7 @@
   background: var(--accent);
   box-shadow: none;
   display: inline-block;
+  flex: 0 0 auto;
   flex-shrink: 0;
 }
 

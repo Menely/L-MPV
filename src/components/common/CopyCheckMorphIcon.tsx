@@ -2,6 +2,7 @@ import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
 import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { MORPH_EASE, resolveMorphTransition } from "./morphIconPrimitives";
 
 export interface CopyCheckMorphIconProps {
   /** Состояние успешного копирования (true = зелёная галочка Check, false = два листочка Copy). */
@@ -14,10 +15,9 @@ export interface CopyCheckMorphIconProps {
   className?: string;
 }
 
-const INSTANT_TRANSITION: Transition = { duration: 0 };
 const FOLD_TRANSITION: Transition = {
   duration: 0.32,
-  ease: [0.22, 1, 0.36, 1],
+  ease: MORPH_EASE,
 };
 const POP_SPRING: Transition = {
   type: "spring",
@@ -57,8 +57,8 @@ export const CopyCheckMorphIcon: React.FC<CopyCheckMorphIconProps> = React.memo(
   className,
 }) => {
   const motionAllowed = useMotionAllowed();
-  const foldTransition = motionAllowed ? FOLD_TRANSITION : INSTANT_TRANSITION;
-  const popTransition = motionAllowed ? POP_SPRING : INSTANT_TRANSITION;
+  const foldTransition = resolveMorphTransition(motionAllowed, FOLD_TRANSITION);
+  const popTransition = resolveMorphTransition(motionAllowed, POP_SPRING);
 
   return (
     <m.svg
@@ -81,6 +81,7 @@ export const CopyCheckMorphIcon: React.FC<CopyCheckMorphIconProps> = React.memo(
       style={{
         color: copied ? copiedColor : "currentColor",
         transformOrigin: "12px 12px",
+        transformBox: "view-box",
         transition: "color 0.22s ease",
       }}
       transition={popTransition}

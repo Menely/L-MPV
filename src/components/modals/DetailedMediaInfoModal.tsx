@@ -6,13 +6,13 @@ import {
   X,
   Download,
   Search,
-  Loader2,
   AlertCircle,
   Languages,
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
 import { CopyCheckMorphIcon } from "../common/CopyCheckMorphIcon";
+import { MediaInfoSkeleton } from "../common/ShimmerSkeleton";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { parseMediaInfoLines } from "../../utils/mediaInfoParser";
 import { useTranslation } from "../../i18n/LanguageContext";
@@ -470,10 +470,7 @@ export function DetailedMediaInfoModal({
       {/* Тело окна со скроллом */}
       <div className="mediainfo-floating-window__body" ref={bodyRef}>
         {loading && (
-          <div className="mediainfo-floating-window__loading">
-            <Loader2 size={24} className="spin-animation t-accent"  />
-            <span>{dict.detailedMediaInfoModal.loading}</span>
-          </div>
+          <MediaInfoSkeleton label={dict.detailedMediaInfoModal.loading} />
         )}
 
         {error && !loading && (

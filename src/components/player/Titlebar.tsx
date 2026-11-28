@@ -3,10 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useMemo, memo, useState, useEffect } from "react";
 import {
   Minus,
-  Square,
-  Copy,
   X,
 } from "lucide-react";
+import { WindowMaximizeMorphIcon } from "../common/WindowMaximizeMorphIcon";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { TimeDisplay } from "./TimeDisplay";
@@ -178,11 +177,7 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
             id="titlebar-maximize"
             aria-label={isMaximized ? dict.titlebar.restore : dict.titlebar.maximize}
           >
-            {isMaximized ? (
-              <Copy size={14} strokeWidth={3.2} />
-            ) : (
-              <Square size={14} strokeWidth={3.2} />
-            )}
+            <WindowMaximizeMorphIcon maximized={isMaximized} size={14} strokeWidth={3.0} />
           </button>
           <button
             type="button"

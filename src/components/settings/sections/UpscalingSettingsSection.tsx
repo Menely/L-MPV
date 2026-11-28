@@ -7,8 +7,8 @@ import {
   Zap,
   FolderOpen,
   Layers,
-  ChevronDown,
 } from "lucide-react";
+import { ChevronMorphIcon } from "../../common/ChevronMorphIcon";
 import {
   getCustomHotkeys,
   saveCustomHotkeys,
@@ -704,13 +704,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
                 aria-controls={modelListId}
                 style={{ width: 28, height: 28, minWidth: 28, padding: 0 }}
                 >
-                <ChevronDown
-                  size={16}
-                  style={{
-                    transform: isModelsListOpen ? "rotate(0deg)" : "rotate(-90deg)",
-                    transition: "transform 180ms var(--ease-smooth)",
-                  }}
-                />
+                <ChevronMorphIcon collapsed={!isModelsListOpen} mode="down-right" size={16} />
               </button>
 
               <button

@@ -2,6 +2,12 @@ import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import {
+  MORPH_EASE,
+  MorphStrokeSvg,
+  resolveMorphTransition,
+  SVG_CENTER_ORIGIN,
+} from "../../common/morphIconPrimitives";
 
 export interface PinMorphIconProps {
   /** Активно ли закрепление (true = кнопка вертикально прикалывает окно, false = наклонена под 45°). */
@@ -12,7 +18,6 @@ export interface PinMorphIconProps {
   className?: string;
 }
 
-const INSTANT_TRANSITION: Transition = { duration: 0 };
 const PIN_SPRING_TRANSITION: Transition = {
   type: "spring",
   stiffness: 500,
@@ -21,7 +26,7 @@ const PIN_SPRING_TRANSITION: Transition = {
 };
 const PIN_MORPH_TRANSITION: Transition = {
   duration: 0.24,
-  ease: [0.22, 1, 0.36, 1],
+  ease: MORPH_EASE,
 };
 
 /**
@@ -36,28 +41,11 @@ export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
   className,
 }) => {
   const motionAllowed = useMotionAllowed();
-  const springTransition = motionAllowed
-    ? PIN_SPRING_TRANSITION
-    : INSTANT_TRANSITION;
-  const morphTransition = motionAllowed
-    ? PIN_MORPH_TRANSITION
-    : INSTANT_TRANSITION;
+  const springTransition = resolveMorphTransition(motionAllowed, PIN_SPRING_TRANSITION);
+  const morphTransition = resolveMorphTransition(motionAllowed, PIN_MORPH_TRANSITION);
 
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.35}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      shapeRendering="geometricPrecision"
-      className={className}
-      aria-hidden="true"
-    >
+    <MorphStrokeSvg size={size} strokeWidth={2.35} className={className}>
       <m.g
         initial={false}
         animate={{
@@ -65,7 +53,7 @@ export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
           y: pinned ? 0.9 : -0.4,
           scale: pinned ? 1.05 : 1,
         }}
-        style={{ transformOrigin: "12px 12px" }}
+        style={SVG_CENTER_ORIGIN}
         transition={springTransition}
       >
         {/* Шляпка канцелярской кнопки */}
@@ -101,7 +89,7 @@ export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
         }}
         transition={morphTransition}
       />
-    </svg>
+    </MorphStrokeSvg>
   );
 });
 
