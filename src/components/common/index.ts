@@ -35,3 +35,11 @@ export {
   TrackRadioDot,
   type TrackRadioDotProps,
 } from "./TrackRadioDot";
+export {
+  WatchedCheckIcon,
+  type WatchedCheckIconProps,
+} from "./WatchedCheckIcon";
+export {
+  PlayingEqualizerBars,
+  type PlayingEqualizerBarsProps,
+} from "./PlayingEqualizerBars";

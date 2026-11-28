@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useIsPresent } from "motion/react";
-import { Play, ArrowUp, Folder, FolderOpen, Clapperboard, FileAudio, FileImage, File, ListMusic, Subtitles, Search, X, MoreHorizontal, Check, CheckCircle2 } from "lucide-react";
+import { ArrowUp, Folder, FolderOpen, Clapperboard, FileAudio, FileImage, File, ListMusic, Subtitles, Search, X, MoreHorizontal, Check } from "lucide-react";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
+import { PlayingEqualizerBars } from "../common/PlayingEqualizerBars";
+import { WatchedCheckIcon } from "../common/WatchedCheckIcon";
 import { ExplorerSkeleton } from "../common/ShimmerSkeleton";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
@@ -138,14 +140,33 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
           const current = isExplorerCurrentFile(entry, mediaInfo?.path ?? "");
           const video = entry.kind === "video";
           const percent = video ? watchHistory[entry.path]?.progress_percent ?? 0 : 0;
-          const Icon = current ? Play : percent >= 90 ? CheckCircle2 : icons[entry.kind];
+          const isWatched = !current && percent >= 90;
+          const Icon = icons[entry.kind];
           return <button key={entry.path} type="button" className="explorer-panel__entry" title={entry.name} aria-current={current ? "true" : undefined}
             draggable={entry.kind === "video" || entry.kind === "audio"} onDragStart={event => {
               event.dataTransfer.setData("application/x-lmpv-media-paths", JSON.stringify([entry.path])); event.dataTransfer.effectAllowed = "copy";
             }}
             disabled={loading || opening !== null || entry.kind === "file"} onClick={() => void activate(entry)}>
-            <Icon size={17} fill={current ? "currentColor" : "none"} aria-hidden="true" className={`explorer-panel__entry-icon explorer-panel__entry-icon--${entry.kind}${!current && percent >= 90 ? " playlist-item__watched-icon" : ""}`} />
-            <span>{entry.name}</span>
+            {current ? (
+              <PlayingEqualizerBars
+                playing={!mediaInfo?.paused}
+                size={16}
+                className="explorer-panel__entry-icon"
+              />
+            ) : isWatched ? (
+              <WatchedCheckIcon
+                size={16}
+                className="explorer-panel__entry-icon playlist-item__watched-icon"
+              />
+            ) : (
+              <Icon
+                size={17}
+                fill="none"
+                aria-hidden="true"
+                className={`explorer-panel__entry-icon explorer-panel__entry-icon--${entry.kind}`}
+              />
+            )}
+            <span className="explorer-panel__entry-name">{entry.name}</span>
             {opening === entry.path && <RefreshMorphIcon size={15} spinning />}
             {video && (current && active ? <LiveWatchProgressBar fallback={percent} /> : <WatchProgressBar percent={percent} />)}
           </button>;

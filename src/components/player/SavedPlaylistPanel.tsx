@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useIsPresent } from "motion/react";
-import { Plus, MoreHorizontal, FilePlus, Pencil, Trash2, Import, Download, ArrowUp, ArrowDown, GripVertical, Play, Clapperboard, X, Check, Search, Loader2 } from "lucide-react";
+import { Plus, MoreHorizontal, FilePlus, Pencil, Trash2, Import, Download, ArrowUp, ArrowDown, GripVertical, Clapperboard, X, Check, Search } from "lucide-react";
+import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
+import { PlayingEqualizerBars } from "../common/PlayingEqualizerBars";
+import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { useSavedPlaylists } from "../../hooks/useSavedPlaylists";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { movePlaylistEntry, playlistFileName, samePlaylistFile, savedPlaylistWindow } from "../../utils/savedPlaylists";
@@ -19,6 +22,8 @@ const MEDIA_EXTENSIONS = ["mkv", "mp4", "avi", "mov", "webm", "m4v", "ts", "m2ts
 export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlaylist, onFolderRequested, onSourceChange, children }: Props) {
   const isPresent = useIsPresent();
   const { dict } = useTranslation(); const text = dict.savedPlaylist;
+  const { mediaInfo } = usePlayerState();
+  const isPlaying = !mediaInfo?.paused;
   const library = useSavedPlaylists(active);
   const [menu, setMenu] = useState(false), [editor, setEditor] = useState<Editor>(null), [name, setName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false), [query, setQuery] = useState("");
@@ -170,7 +175,7 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
     </div></div></NavigationPopover>}
     {(library.error || dialogError) && <div role="alert" className="saved-playlists__error">{text.error(library.error || dialogError || "")}
       {selected && <button type="button" disabled={blocked} onClick={() => void library.update(selected.id, {})}>{text.retry}</button>}</div>}
-    {library.loading && <p className="saved-playlists__status" role="status"><Loader2 size={15} className="spin-animation" />{text.loading}</p>}
+    {library.loading && <p className="saved-playlists__status" role="status"><RefreshMorphIcon size={15} spinning />{text.loading}</p>}
     {!library.source ? children : <section className="saved-playlists__body" aria-label={selected?.name || text.source}>
       <div className="saved-playlists__info">
       <div className="saved-playlists__tools">
@@ -196,7 +201,7 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
               <GripVertical size={13} className="saved-playlists__grip" aria-hidden="true" />
               <button type="button" className="saved-playlists__play" aria-current={current ? "true" : undefined} title={path} disabled={blocked}
                 onClick={() => void library.play(selected!.id, index).then(played => {if (played) void refreshPlaylist();})}>
-                {current ? <Play size={14} fill="currentColor" /> : <Clapperboard size={14} />}<span>{playlistFileName(path)}</span>
+                {current ? <PlayingEqualizerBars playing={isPlaying} size={14} /> : <Clapperboard size={14} />}<span>{playlistFileName(path)}</span>
               </button>
               <button type="button" data-move="up" className="playlist-drawer__action-btn" aria-label={text.moveUp} disabled={blocked || index === 0} onClick={() => reorder(index, index - 1, "up")}><ArrowUp size={14} /></button>
               <button type="button" data-move="down" className="playlist-drawer__action-btn" aria-label={text.moveDown} disabled={blocked || index === selected!.paths.length - 1} onClick={() => reorder(index, index + 1, "down")}><ArrowDown size={14} /></button>
