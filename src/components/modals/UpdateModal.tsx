@@ -372,7 +372,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 className="modal__close"
                 aria-label={dict.updateModal.ariaClose}
               >
-                <X size={18} />
+                <X size={18} strokeWidth={2.4} />
               </button>
             </div>
           </div>
@@ -390,7 +390,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           >
             <div
               style={{
-                marginBottom: errorMessage || showProgressArea ? 14 : 0,
+                marginBottom: errorMessage || showProgressArea ? 10 : 0,
                 display: "flex",
                 flexDirection: "column",
                 flex: 1,
@@ -544,7 +544,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 className="update-card__action-btn update-card__action-btn--close"
                 aria-label={dict.updateModal.ariaClose}
               >
-                <X size={18} />
+                <X size={18} strokeWidth={2.4} />
               </button>
             </div>
           </div>
@@ -587,7 +587,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             )}
 
             {showProgressArea && (
-              <div style={{ marginTop: "12px" }}>
+              <div style={{ marginTop: "10px", flexShrink: 0 }}>
                 <DownloadProgressBar
                   progress={progress}
                   downloadedBytes={downloadedBytes}

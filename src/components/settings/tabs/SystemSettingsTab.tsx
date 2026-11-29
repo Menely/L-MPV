@@ -1,6 +1,17 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Cpu, Download, Link2, Loader2, ExternalLink, Trash2, FileText, FolderOpen } from "lucide-react";
+import {
+  Braces,
+  Check,
+  Cpu,
+  Download,
+  Link2,
+  ExternalLink,
+  Trash2,
+  FileText,
+  FolderOpen,
+} from "lucide-react";
+import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 import {
@@ -16,6 +27,14 @@ import { SystemDiagnosticsSummary } from "../components/SystemDiagnosticsSummary
 import { AccordionSection } from "../components/AccordionSection";
 import "../../../styles/modals/settings/settings-system.css";
 
+/** Отрисовывает вращающийся индикатор загрузки или статичную иконку действия. */
+function renderBusyIcon(
+  loading: boolean,
+  idleIcon: React.ReactElement,
+): React.ReactElement {
+  return loading ? <RefreshMorphIcon size={14} spinning /> : idleIcon;
+}
+
 /**
  * Компактная вкладка «Система»: диагностический дашборд бинарников, DLL,
  * установленных движков ИИ, файловых ассоциаций и контекстного меню Windows Explorer.
@@ -26,6 +45,7 @@ export function SystemSettingsTab(): React.ReactElement {
   const [diag, setDiag] = useState<SystemDiagnosticsInfo | null>(cachedDiag);
   const [isLoadingDiag, setIsLoadingDiag] = useState<boolean>(!cachedDiag);
   const [isCopied, setIsCopied] = useState<boolean>(false);
+  const [isJsonCopied, setIsJsonCopied] = useState<boolean>(false);
 
   const [integrationLogs, setIntegrationLogs] = useState<string[]>([]);
   const [isRegistering, setIsRegistering] = useState<boolean>(false);
@@ -37,6 +57,7 @@ export function SystemSettingsTab(): React.ReactElement {
 
   const isMountedRef = useRef<boolean>(true);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jsonCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLinux = useMemo(
     () =>
       Boolean(diag?.os_name?.toLowerCase().includes("linux")) ||
@@ -52,6 +73,9 @@ export function SystemSettingsTab(): React.ReactElement {
       isMountedRef.current = false;
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current);
+      }
+      if (jsonCopyTimerRef.current) {
+        clearTimeout(jsonCopyTimerRef.current);
       }
     };
   }, []);
@@ -256,7 +280,7 @@ export function SystemSettingsTab(): React.ReactElement {
 
   const i = dict.settings.integrationFields;
   const f = dict.settings.systemFields;
-  const [openIntegration, setOpenIntegration] = useState<"diagnostics" | "cache" | "files" | "explorer" | null>("diagnostics");
+  const [openIntegration, setOpenIntegration] = useState<"diagnostics" | "cache" | "files" | "explorer" | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [logFilter, setLogFilter] = useState<"all" | "ok" | "warn" | "error">("all");
   useEffect(() => {
@@ -285,7 +309,18 @@ export function SystemSettingsTab(): React.ReactElement {
     if (!diag) return;
     try {
       await navigator.clipboard.writeText(JSON.stringify(diag, null, 2));
+      if (!isMountedRef.current) return;
+      setIsJsonCopied(true);
+      if (jsonCopyTimerRef.current) {
+        clearTimeout(jsonCopyTimerRef.current);
+      }
+      jsonCopyTimerRef.current = setTimeout(() => {
+        if (isMountedRef.current) {
+          setIsJsonCopied(false);
+        }
+      }, 2500);
     } catch {
+      if (!isMountedRef.current) return;
       setIntegrationLogs((prev) => [...prev, `[ERROR] ${f.copyReportError}`]);
     }
   }, [diag, f]);
@@ -309,13 +344,19 @@ export function SystemSettingsTab(): React.ReactElement {
           void fetchDiagnostics(true);
           void checkContextMenuStatus();
         }} onCopy={copyReportToClipboard} actions={<>
-        <button type="button" className="system-settings__tool" onClick={downloadReport} disabled={!diag}>
-          <Download size={13} aria-hidden />{f.btnDownloadReport}
+        <button type="button" className="system-diagnostics__btn" onClick={downloadReport} disabled={!diag}>
+          <Download size={14} aria-hidden="true" />
+          <span>{f.btnDownloadReport}</span>
         </button>
-        <button type="button" className="system-settings__tool" onClick={copyReportJson} disabled={!diag}>
-          <FileText size={13} aria-hidden />{f.btnCopyJson}
+        <button
+          type="button"
+          className={`system-diagnostics__btn${isJsonCopied ? " system-diagnostics__btn--copied" : ""}`}
+          onClick={copyReportJson}
+          disabled={!diag}
+        >
+          {isJsonCopied ? <Check size={14} aria-hidden="true" /> : <Braces size={14} aria-hidden="true" />}
+          <span>{isJsonCopied ? f.reportCopied : f.btnCopyJson}</span>
         </button>
-
       </>} />
       </AccordionSection>
       <CacheSettingsSection open={openIntegration === "cache"}
@@ -340,7 +381,7 @@ export function SystemSettingsTab(): React.ReactElement {
         <div className="system-settings__actions">
           <button type="button" disabled={busy} onClick={handleRegisterFileAssoc}
             className="settings-action-btn settings-action-btn--primary">
-            {isRegistering ? <Loader2 size={14} className="spin-animation" /> : <Link2 size={14} />}
+            {renderBusyIcon(isRegistering, <Link2 size={14} />)}
             {isRegistering ? i.statusLinkingShort : i.btnLinkFiles}
           </button>
           {!isLinux && (
@@ -351,7 +392,7 @@ export function SystemSettingsTab(): React.ReactElement {
           )}
           <button type="button" disabled={busy} onClick={handleUnregisterFileAssoc}
             className="settings-action-btn settings-action-btn--danger" title={i.btnUnlinkFilesTooltip}>
-            {isUnregistering ? <Loader2 size={14} className="spin-animation" /> : <Trash2 size={14} />}
+            {renderBusyIcon(isUnregistering, <Trash2 size={14} />)}
             {isUnregistering ? i.statusUnlinkingShort : i.btnUnlinkFiles}
           </button>
         </div>
@@ -371,7 +412,7 @@ export function SystemSettingsTab(): React.ReactElement {
           <div className="system-settings__actions">
             <button type="button" disabled={busy} onClick={handleRegisterContextMenu}
               className="settings-action-btn settings-action-btn--primary">
-              {isContextMenuLoading ? <Loader2 size={14} className="spin-animation" /> : <FileText size={14} />}
+              {renderBusyIcon(isContextMenuLoading, <FileText size={14} />)}
               {isContextMenuLoading ? i.statusApplyingShort : i.btnAddCmenuShort}
             </button>
             <button type="button" disabled={busy} onClick={handleUnregisterContextMenu}

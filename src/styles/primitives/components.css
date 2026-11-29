@@ -400,3 +400,98 @@
 /* Compilation controls use the same tokens in every player/settings style. */
 .model-compile-action { min-height: 30px; font-size: var(--fs-xs); white-space: nowrap; flex-shrink: 0; }
 .model-compile-action:disabled { cursor: not-allowed; opacity: .45; }
+
+/* ─── 7. Скелетон-карточки с мягким переливом (Shimmer Skeleton) ────── */
+
+@keyframes uiSkeletonShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.ui-skeleton {
+  display: inline-block;
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-level-3, rgba(255, 255, 255, 0.06));
+  flex-shrink: 0;
+}
+
+.ui-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.09) 50%,
+    transparent 100%
+  );
+  animation: uiSkeletonShimmer 1.45s var(--ease-smooth, ease-in-out) infinite;
+}
+
+html.no-animations .ui-skeleton::after {
+  animation: none !important;
+  opacity: 0;
+}
+
+.ui-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.ui-skeleton-caption {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  padding: 0 2px;
+}
+
+.ui-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card, 10px);
+  background: var(--surface-level-2, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border-pill, rgba(255, 255, 255, 0.07));
+}
+
+.ui-skeleton-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-skeleton-card__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ui-skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ui-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 2px;
+}
+
+.ui-skeleton-list__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-level-2, rgba(255, 255, 255, 0.02));
+}

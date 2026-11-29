@@ -557,6 +557,7 @@ export function ContextMenu({
     try {
       await invoke("set_frame_mode", { mode });
       setFrameMode(mode);
+      window.dispatchEvent(new Event("l-mpv-video-bounds-changed"));
       const labels = {
         stretch: dict.settings.cmenuUI.frameStretch,
         fit: dict.settings.cmenuUI.frameFit,
@@ -573,6 +574,7 @@ export function ContextMenu({
     try {
       await invoke("set_rotation", { degrees });
       window.dispatchEvent(new Event("l-mpv-preview-transform-changed"));
+      window.dispatchEvent(new Event("l-mpv-video-bounds-changed"));
       setCurrentRotation(degrees);
     } catch (e) {
       console.error("Ошибка установки поворота видео:", e);
@@ -589,7 +591,6 @@ export function ContextMenu({
         off: dict.settings.cmenuUI.ambientOff,
         blur: dict.settings.cmenuUI.ambientBlur,
         ambilight: dict.settings.cmenuUI.ambientAmbilight,
-        color: dict.settings.cmenuUI.ambientColor,
       };
       showOsd(dict.settings.cmenuUI.osdAmbient(labels[updated.mode] || updated.mode), { icon: "ambient" });
       window.dispatchEvent(new CustomEvent("l-mpv-ambient-changed", { detail: updated }));

@@ -4,16 +4,15 @@ import { useOverlayDismiss } from "../../hooks/useOverlayDismiss";
 import {
   FileText,
   X,
-  Copy,
-  Check,
   Download,
   Search,
-  Loader2,
   AlertCircle,
   Languages,
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
+import { CopyCheckMorphIcon } from "../common/CopyCheckMorphIcon";
+import { MediaInfoSkeleton } from "../common/ShimmerSkeleton";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { parseMediaInfoLines } from "../../utils/mediaInfoParser";
 import { useTranslation } from "../../i18n/LanguageContext";
@@ -377,7 +376,7 @@ export function DetailedMediaInfoModal({
             aria-label={dict.detailedMediaInfoModal.copyReport}
             disabled={!baseReport.rawText}
             >
-            {copied ? <Check size={14} color="var(--success-text)" /> : <Copy size={14} />}
+            <CopyCheckMorphIcon copied={copied} size={15} />
           </button>
 
           {/* Экспорт в TXT */}
@@ -400,7 +399,7 @@ export function DetailedMediaInfoModal({
 
             aria-label={dict.detailedMediaInfoModal.close}
             >
-            <X size={16} strokeWidth={2} />
+            <X size={16} strokeWidth={2.4} />
           </button>
         </div>
       </div>
@@ -475,10 +474,7 @@ export function DetailedMediaInfoModal({
       {/* Тело окна со скроллом */}
       <div className="mediainfo-floating-window__body" ref={bodyRef}>
         {loading && (
-          <div className="mediainfo-floating-window__loading">
-            <Loader2 size={24} className="spin-animation t-accent"  />
-            <span>{dict.detailedMediaInfoModal.loading}</span>
-          </div>
+          <MediaInfoSkeleton label={dict.detailedMediaInfoModal.loading} />
         )}
 
         {error && !loading && (

@@ -162,19 +162,6 @@
   transform: scale(0.92);
 }
 
-.playlist-drawer__action-btn--spinning svg {
-  animation: playlistSpin 0.75s linear infinite;
-}
-
-@keyframes playlistSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .playlist-drawer__close {
   background: transparent;
   border: none;
@@ -414,6 +401,91 @@
 
 .playlist-item__watched-icon {
   color: var(--success-text);
+  filter: drop-shadow(0 0 2px rgba(141, 203, 178, 0.35));
+  flex-shrink: 0;
+}
+
+/* ─── Анимированный эквалайзер воспроизводимого файла ─── */
+.playing-equalizer-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2px;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto !important;
+  box-sizing: border-box;
+  vertical-align: middle;
+  font-style: normal;
+}
+
+.playing-equalizer-bars__bar {
+  display: block;
+  width: 2.8px;
+  height: 100%;
+  border-radius: 1.5px;
+  background-color: currentColor;
+  transform-origin: bottom center;
+  transform: scaleY(0.35);
+  transition: transform var(--t-fast) var(--ease-smooth);
+  will-change: transform;
+}
+
+/* Режим воспроизведения: непрерывная плавная пульсация */
+.playing-equalizer-bars--playing .playing-equalizer-bars__bar--1 {
+  animation: equalizerBounce1 0.95s ease-in-out infinite alternate;
+}
+
+.playing-equalizer-bars--playing .playing-equalizer-bars__bar--2 {
+  animation: equalizerBounce2 0.78s ease-in-out infinite alternate;
+}
+
+.playing-equalizer-bars--playing .playing-equalizer-bars__bar--3 {
+  animation: equalizerBounce3 1.05s ease-in-out infinite alternate;
+}
+
+/* Режим паузы: спокойная фиксация высоты */
+.playing-equalizer-bars--paused .playing-equalizer-bars__bar--1 {
+  transform: scaleY(0.38);
+}
+
+.playing-equalizer-bars--paused .playing-equalizer-bars__bar--2 {
+  transform: scaleY(0.72);
+}
+
+.playing-equalizer-bars--paused .playing-equalizer-bars__bar--3 {
+  transform: scaleY(0.48);
+}
+
+@keyframes equalizerBounce1 {
+  0% { transform: scaleY(0.28); }
+  35% { transform: scaleY(0.9); }
+  70% { transform: scaleY(0.45); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes equalizerBounce2 {
+  0% { transform: scaleY(0.95); }
+  25% { transform: scaleY(0.35); }
+  65% { transform: scaleY(1); }
+  100% { transform: scaleY(0.5); }
+}
+
+@keyframes equalizerBounce3 {
+  0% { transform: scaleY(0.42); }
+  40% { transform: scaleY(0.95); }
+  75% { transform: scaleY(0.3); }
+  100% { transform: scaleY(0.85); }
+}
+
+html.no-animations .playing-equalizer-bars__bar {
+  animation: none !important;
+  transition: none !important;
+}
+
+.playlist-item--current .playing-equalizer-bars {
+  color: var(--accent-text);
+  filter: drop-shadow(0 0 4px var(--accent-glass, rgba(74, 222, 128, 0.35)));
 }
 
 .playlist-item__title {

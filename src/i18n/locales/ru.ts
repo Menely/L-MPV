@@ -617,8 +617,8 @@ export const ru: TranslationDict = {
       ambientDesc: "Заполнение чёрных полос размытыми краями кадра на GPU.",
       ambientOff: "Выключено",
       ambientOffDesc: "Черные полосы",
-      ambientBlur: "Ambient",
-      ambientBlurDesc: "Шейдерный Blur",
+      ambientBlur: "Blur",
+      ambientBlurDesc: "Размытые края кадра",
       ambientAmbilight: "AmbiLight",
       ambientAmbilightDesc: "Кинематографичный свет",
       ambientColor: "Цветной фон",
@@ -769,6 +769,7 @@ export const ru: TranslationDict = {
       neonTitle: "Интенсивность неонового свечения",
       neonSoft: "Мягкое свечение",
       neonBalance: "Баланс",
+      neonIntense: "Яркое",
       ambientTitle: "Blur",
       ambientOff: "Выключено",
       ambientBlur: "Blur",
@@ -776,6 +777,8 @@ export const ru: TranslationDict = {
       visualizerMode: (mode) => `Спектр: ${mode}`,
 
       visualizerOff: "Спектр: Выкл",
+      heatmapTitle: "Тепловая карта активности таймлайна",
+      heatmapLabel: (style) => `Карта: ${style}`,
       opacityTitle: "Прозрачность интерфейса",
       radiusTitleTooltip: "Скругление углов элементов",
       scaleTitle: "Масштаб интерфейса",
@@ -806,33 +809,45 @@ export const ru: TranslationDict = {
       noPresetsDesc: "Настройте желаемый визуальный стиль плеера и сохраните его с помощью формы выше.",
       builtinLabel: (count) => `Готовые стили (${count})`,
       builtinPresets: {
-        builtin_classic: {
+        builtin_classic_lmpv: {
           name: "Классический L-MPV",
-          description: "Тёмный графит, небесный акцент и плавающая панель Classic",
+          description: "Тёмный графит, лазурно-синий акцент, плавающая панель-остров, формат 00:15 / 24:00 и чистый повседневный интерфейс",
         },
-        builtin_cyberpunk: {
-          name: "Сумеречный ирис",
-          description: "Чернильный индиго, розовый акцент и капсулы со спектром в тон",
+        builtin_crystal_glass: {
+          name: "Кристальное стекло",
+          description: "Чистый прозрачный Liquid Glass без тонировки, капсулы, преломление 5, небесный акцент и парящая панель",
         },
-        builtin_cinema: {
+        builtin_night_cinema: {
           name: "Ночной кинозал",
-          description: "Глубокий OLED, янтарные детали и спокойная классическая панель",
+          description: "Глубокий OLED, пристыкованная монолитная плашка, тёплый янтарь, нулевой неон, время окончания фильма и фоновый Blur",
         },
-        builtin_minimal: {
+        builtin_pure_minimal: {
           name: "Тихий титан",
-          description: "Тёплый минеральный серый, серебряный акцент и строгая геометрия",
+          description: "Холодный матовый Nord, серебристый титан, строгие скругления 8 px, таймер слева, боковое меню и нулевой визуальный шум",
         },
-        builtin_forest: {
-          name: "Лесной нефрит",
-          description: "Лесной шалфей, мятный нефритовый акцент и мягкие парящие капсулы",
+        builtin_neon_tokyo: {
+          name: "Неоновый Токио",
+          description: "Чёрный OLED, яркая фуксия, таймер в Titlebar, тепловая карта Cyberpunk и спектр в реальном времени",
         },
-        builtin_liquid_glass: {
-          name: "Жидкое стекло",
-          description: "Кристально прозрачное стекло Liquid Glass, капсулы с преломлением и мягкий небесный акцент",
+        builtin_prismatic_aurora: {
+          name: "Призма Авроры",
+          description: "Тонированное стекло бездны Liquid Glass с максимальной призматической дисперсией, таймером по центру и картой Aurora",
         },
-        builtin_sapphire_glass: {
-          name: "Сапфировый кристалл",
-          description: "Сапфировое тонированное стекло Liquid Glass, парящая классика и ледяной бирюзовый акцент",
+        builtin_amethyst_velvet: {
+          name: "Бархатный аметист",
+          description: "Глубокий аметист, сиреневый шёлк, плазменный визуализатор Blob, карта битрейта и полный набор кнопок",
+        },
+        builtin_obsidian_telemetry: {
+          name: "Обсидиан Студио",
+          description: "Строгая студийная геометрия 0 px, шрифт JetBrains Mono, матричный спектр и блоки битрейта Thermal",
+        },
+        builtin_espresso_lounge: {
+          name: "Эспрессо Лаунж",
+          description: "Тёплая бронза, медовый акцент, время окончания сеанса, глубокий Blur 130 px и золотая волна",
+        },
+        builtin_solar_sunset: {
+          name: "Солнечный горизонт",
+          description: "Терракота, коралловый акцент, компактный масштаб 85%, таймер по центру и огненный спектр Ribbon",
         },
       },
     },
@@ -1073,7 +1088,10 @@ export const ru: TranslationDict = {
       statusUnknown: "Не определён",
       mediainfoTitle: "Библиотека MediaInfo",
       mediainfoDesc: "Детальный парсинг контейнеров и кодеков",
-      aiInferenceTitle: "Нейросетевой инференс (AnimeJaNai / aji)",
+      groupCoreTitle: "Движок и библиотеки",
+      groupGraphicsTitle: "Графика и AI",
+      groupEnvTitle: "Среда и ресурсы",
+      aiInferenceTitle: "AI-апскейлинг",
       aiInferenceDesc: "Установленные рантаймы и модели",
       aiInstalledBadge: (count) => `${count} уст.`,
       ajiBridge: "aji.dll",
@@ -1213,7 +1231,7 @@ export const ru: TranslationDict = {
       
       errRotation: (err) => `Ошибка установки поворота видео: ${err}`,
       ambientOff: "Выкл",
-      ambientBlur: "Ambient",
+      ambientBlur: "Blur",
       ambientAmbilight: "AmbiLight",
       ambientColor: "Цветной Ambient",
       osdAmbient: (mode) => `Подсветка полос: ${mode}`,
@@ -1261,7 +1279,7 @@ export const ru: TranslationDict = {
       rot270: "270° по часовой",
       ambient: "Blur",
       ambOff: "Выключено",
-      ambBlur: "Ambient (Размытие)",
+      ambBlur: "Blur",
       ambAmbilight: "AmbiLight (Кинематографичный)",
       ambColor: "Подсветка под цвет",
       speed: "Скорость воспроизведения",

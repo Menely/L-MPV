@@ -188,11 +188,16 @@ pub fn get_ambient_layout(state: State<'_, PlayerState>) -> Result<AmbientLayout
     let mb = state.mpv.get_property_double("osd-dimensions/mb").unwrap_or(0.0);
     let ml = state.mpv.get_property_double("osd-dimensions/ml").unwrap_or(0.0);
     let mr = state.mpv.get_property_double("osd-dimensions/mr").unwrap_or(0.0);
+    // Определение HDR: проверка реальной кривой переноса видеопотока (PQ/HLG)
     let gamma = state.mpv.get_property_string("video-params/gamma").unwrap_or_default();
-    let is_hdr = gamma.eq_ignore_ascii_case("pq") || gamma.eq_ignore_ascii_case("hlg")
-        || state.mpv.get_property_string("target-colorspace-hint").unwrap_or_default() == "yes";
+    let is_hdr = matches!(
+        gamma.trim().to_ascii_lowercase().as_str(),
+        "pq" | "smpte2084" | "hlg" | "arib-std-b67"
+    );
     let has_black_bars = mt > 0.5 || mb > 0.5 || ml > 0.5 || mr > 0.5;
-    Ok(AmbientLayout { w, h, mt, mb, ml, mr, is_hdr, has_black_bars })
+    Ok(AmbientLayout {
+        w, h, mt, mb, ml, mr, is_hdr, has_black_bars,
+    })
 }
 
 /// Получение текущих настроек подсветки полос (Ambient Light) из оперативной памяти без дискового I/O.
@@ -212,6 +217,12 @@ pub fn apply_ambient_preview(
     settings: AmbientSettings,
 ) -> Result<(), String> {
     state.ambient_controller.apply(&settings)
+}
+
+/// Синхронизирует активность GPU-подсветки с текущими отступами полос кадра.
+#[tauri::command]
+pub fn sync_ambient_bars(state: State<'_, PlayerState>) -> Result<(), String> {
+    state.ambient_controller.sync_for_layout()
 }
 
 /// Установка и сохранение настроек подсветки полос (Blur).

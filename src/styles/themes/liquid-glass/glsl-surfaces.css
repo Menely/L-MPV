@@ -1,81 +1,4 @@
-/* ─── WebKitGTK fallback: actual Linux video is rendered in GtkGLArea, so the mpv GLSL
-   surface is unavailable. Keep the same readable glass material instead of opaque panels. ─── */
-html[data-interface-theme="glass"][data-liquid-glass-active="fallback"] :is(
-  .player-controls-wrapper .player-controls--modern,
-  .player-controls-wrapper .player-controls--docked,
-  .player-controls-wrapper .controls-islands-row,
-  .player-controls-wrapper .controls-island--timeline,
-  .player-controls-wrapper .controls-island--time,
-  .player-controls-wrapper .time-display--floating-center,
-  .player-controls-wrapper .timeline-preview-card,
-  .player-controls-wrapper .waveform-activity-strip__badge,
-  .player-controls-wrapper .track-popover:not(.track-popover--capsule),
-  .player-controls-wrapper .track-popover--capsule .track-popover__heading,
-  .player-controls-wrapper .track-popover--capsule .track-popover__header-actions,
-  .player-controls-wrapper .track-popover--capsule .track-popover__disable-sub-card,
-  .player-controls-wrapper .track-popover--capsule .track-popover__list-surface,
-  .player-controls-wrapper .controls-overflow,
-  .glass-hud-pill,
-  .frame-osd,
-  .volume-feedback-osd,
-  .context-menu:not(.context-menu--capsule),
-  .context-menu__submenu:not(.context-menu__submenu--capsule),
-  .context-menu--capsule .context-menu__group,
-  .context-menu__submenu--capsule .context-menu__group,
-  .media-info-overlay:not(.media-info-overlay--capsule),
-  .media-info-overlay--capsule .media-info__header-left,
-  .media-info-overlay--capsule .media-info__tabs,
-  .media-info-overlay--capsule .media-info__header-actions,
-  .media-info-overlay--capsule .media-info__section,
-  .chapters-modal-card:not(.chapters-modal-card--capsule),
-  .chapters-modal-card--capsule .chapters-modal-capsule__title,
-  .chapters-modal-card--capsule .chapters-modal-capsule__actions,
-  .chapters-modal-card--capsule .chapters-modal-capsule__list,
-  .subtitles-search-card:not(.subtitles-search-card--capsule):not(.subtitles-search-card--opaque),
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card,
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__no-tracks,
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__bar,
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__list-surface,
-  .playlist-drawer:not(.playlist-drawer--capsule),
-  .playlist-drawer--capsule .playlist-drawer__header-left,
-  .playlist-drawer--capsule .playlist-drawer__tabs,
-  .playlist-drawer--capsule .playlist-drawer__header-actions,
-  .playlist-drawer--capsule .playlist-drawer__search,
-  .playlist-drawer--capsule .playlist-drawer__list-surface,
-  .playlist-drawer--capsule .explorer-panel__toolbar,
-  .playlist-drawer--capsule .saved-playlists__source,
-  .playlist-drawer--capsule .saved-playlists__editor,
-  .playlist-drawer--capsule .saved-playlists__info,
-  .navigation-popover,
-  .modal--settings,
-  .settings-side-panel,
-  .update-modal-card,
-  .update-modal-capsule,
-  .color-picker-modal,
-  .confirm-dialog
-) {
-  background: rgba(var(--glass-tint-rgb, 20, 22, 28), var(--lg-surface-alpha, 0.58)) !important;
-  border-color: rgba(255, 255, 255, 0.20) !important;
-  box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, calc(0.08 + var(--lg-rim, 0.08) * 0.5)),
-    inset 0 var(--lg-dispersion-px, 0px) var(--lg-dispersion-px, 0px)
-      rgba(255, 255, 255, 0.04) !important;
-  backdrop-filter: blur(calc(14px + var(--lg-surface-alpha, 0.58) * 22px)) saturate(145%) !important;
-  -webkit-backdrop-filter: blur(calc(14px + var(--lg-surface-alpha, 0.58) * 22px)) saturate(145%) !important;
-}
-
-html[data-interface-theme="glass"][data-liquid-glass-active="fallback"] :is(
-  .player-controls-wrapper .controls-island,
-  .player-controls-wrapper .controls-island:hover,
-  .glass-hud-pill:hover,
-  .navigation-popover:hover
-) {
-  background: rgba(var(--glass-tint-rgb, 20, 22, 28), calc(var(--lg-surface-alpha, 0.58) + 0.1)) !important;
-}
-
-
+/* ─── Полностью прозрачная CSS-подложка поверх активного GLSL-стекла ─── */
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .player-controls-wrapper .player-controls--modern,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .player-controls-wrapper .player-controls--docked,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .player-controls-wrapper .controls-islands-row,
@@ -145,6 +68,85 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .playlist-dr
   -webkit-backdrop-filter: none !important;
 }
 
+/* ─── Умная гибридная CSS-подложка для поверхностей, попадающих на полосы letterbox/pillarbox ───
+   В областях чёрных полос и Blur шейдер GLSL OUTPUT физически не вызывается.
+   Если элемент полностью находится в полосе (`data-lg-bar="full"`), возвращается цельное матовое стекло.
+   Если элемент пересекает границу видео (`data-lg-bar="partial"`), закрашиваются строго выступающие края
+   без перекрытия GLSL-стекла на самом видео. */
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-bar="full"]:not([data-lg-off]):not([hidden]) {
+  background:
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.14) 52%,
+      rgba(255, 255, 255, 0.18) 100%
+    ),
+    rgba(var(--glass-tint-rgb, 20, 22, 28), 0.36) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-bar="full"][data-lg-nested="true"]:not([data-lg-off]):not([hidden]) {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.17) 0%,
+    rgba(255, 255, 255, 0.10) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+}
+
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-bar="partial"]:not([data-lg-off]):not([hidden]) {
+  --lg-bar-fill: color-mix(in srgb, rgba(var(--glass-tint-rgb, 20, 22, 28), 0.44) 64%, rgba(255, 255, 255, 0.16));
+  --lg-bar-rim: rgba(255, 255, 255, 0.24);
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: transparent !important;
+  background-image:
+    linear-gradient(var(--lg-bar-fill), var(--lg-bar-fill)),
+    linear-gradient(var(--lg-bar-fill), var(--lg-bar-fill)),
+    linear-gradient(var(--lg-bar-fill), var(--lg-bar-fill)),
+    linear-gradient(var(--lg-bar-fill), var(--lg-bar-fill)),
+    linear-gradient(var(--lg-bar-rim), var(--lg-bar-rim)),
+    linear-gradient(var(--lg-bar-rim), var(--lg-bar-rim)),
+    linear-gradient(var(--lg-bar-rim), var(--lg-bar-rim)),
+    linear-gradient(var(--lg-bar-rim), var(--lg-bar-rim)) !important;
+  background-origin:
+    border-box, border-box, border-box, border-box,
+    border-box, border-box, border-box, border-box !important;
+  background-clip:
+    padding-box, padding-box, padding-box, padding-box,
+    border-box, border-box, border-box, border-box !important;
+  background-repeat: no-repeat !important;
+  background-position:
+    var(--lg-bar-l, 0px) 0,
+    var(--lg-bar-l, 0px) 100%,
+    0 0,
+    100% 0,
+    var(--lg-bar-l, 0px) 0,
+    var(--lg-bar-l, 0px) 100%,
+    0 0,
+    100% 0 !important;
+  background-size:
+    calc(100% - var(--lg-bar-l, 0px) - var(--lg-bar-r, 0px)) var(--lg-bar-t, 0px),
+    calc(100% - var(--lg-bar-l, 0px) - var(--lg-bar-r, 0px)) var(--lg-bar-b, 0px),
+    var(--lg-bar-l, 0px) 100%,
+    var(--lg-bar-r, 0px) 100%,
+    calc(100% - var(--lg-bar-l, 0px) - var(--lg-bar-r, 0px)) var(--lg-bar-t, 0px),
+    calc(100% - var(--lg-bar-l, 0px) - var(--lg-bar-r, 0px)) var(--lg-bar-b, 0px),
+    var(--lg-bar-l, 0px) 100%,
+    var(--lg-bar-r, 0px) 100% !important;
+}
+
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-bar="partial"][data-lg-nested="true"]:not([data-lg-off]):not([hidden]) {
+  --lg-bar-fill: rgba(255, 255, 255, 0.15);
+  --lg-bar-rim: rgba(255, 255, 255, 0.22);
+}
+
 /* Исключаем конфликтующие CSS-переходы подложки при покадровом трекинге GLSL */
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .player-controls-wrapper .track-popover--capsule .track-popover__heading,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .player-controls-wrapper .track-popover--capsule .track-popover__header-actions,
@@ -188,62 +190,62 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .update-moda
 /* Карточки Капсулы рисуются напрямую в GLSL-слоте f=2, без рваной CSS-рамки и без подсветки при наведении */
 
 /* ─── Резервная подложка, если GLSL-шейдер недоступен (аудио без видео, поворот, не gpu-next) ─── */
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .player-controls--modern,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .player-controls--docked,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .controls-islands-row,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .controls-island--timeline,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .controls-island--time,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .time-display--floating-center,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .timeline-preview-card,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .waveform-activity-strip__badge,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .track-popover:not(.track-popover--capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .track-popover--capsule .track-popover__heading,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .track-popover--capsule .track-popover__header-actions,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .track-popover--capsule .track-popover__disable-sub-card,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .track-popover--capsule .track-popover__list-surface,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .controls-overflow,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .context-menu:not(.context-menu--capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .context-menu__submenu--solid,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .context-menu--capsule .context-menu__group,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .context-menu__submenu--capsule .context-menu__group,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .media-info-overlay:not(.media-info-overlay--capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .media-info-overlay--capsule .media-info__header-left,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .media-info-overlay--capsule .media-info__tabs,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .media-info-overlay--capsule .media-info__header-actions,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .media-info-overlay--capsule .media-info__section,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .chapters-modal-card:not(.chapters-modal-card--capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .chapters-modal-card--capsule .chapters-modal-header-left,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .chapters-modal-card--capsule .chapters-modal-header-actions,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .chapters-modal-card--capsule .chapters-list,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .subtitles-search-card:not(.subtitles-search-card--capsule):not(.subtitles-search-card--opaque),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__no-tracks,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__bar,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__list-surface,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .glass-hud-pill,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .frame-osd,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .volume-feedback-osd,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .update-toast:not(.update-toast--capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .update-toast--capsule .update-toast__island,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .update-modal-card,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .update-modal-capsule .update-card,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .modal--settings:not(.modal--settings-capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .modal--settings-capsule .settings-card,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .settings-side-panel:not(.settings-side-panel--capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .settings-side-panel--capsule .settings-card,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer:not(.playlist-drawer--capsule),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer:not(.playlist-drawer--capsule)::before,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .playlist-drawer__header-left,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .navigation-panel__tabs,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .playlist-drawer__header-actions,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .playlist-drawer__search,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .playlist-drawer__content),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .explorer-panel__entries),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .saved-playlists__entries),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .explorer-panel__toolbar,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .saved-playlists__source,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .saved-playlists__editor,
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .playlist-drawer--capsule .saved-playlists__info {
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .player-controls--modern,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .player-controls--docked,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .controls-islands-row,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .controls-island--timeline,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .controls-island--time,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .time-display--floating-center,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .timeline-preview-card,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .waveform-activity-strip__badge,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .track-popover:not(.track-popover--capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .track-popover--capsule .track-popover__heading,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .track-popover--capsule .track-popover__header-actions,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .track-popover--capsule .track-popover__disable-sub-card,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .track-popover--capsule .track-popover__list-surface,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .controls-overflow,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .context-menu:not(.context-menu--capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .context-menu__submenu--solid,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .context-menu--capsule .context-menu__group,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .context-menu__submenu--capsule .context-menu__group,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .media-info-overlay:not(.media-info-overlay--capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .media-info-overlay--capsule .media-info__header-left,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .media-info-overlay--capsule .media-info__tabs,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .media-info-overlay--capsule .media-info__header-actions,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .media-info-overlay--capsule .media-info__section,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .chapters-modal-card:not(.chapters-modal-card--capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .chapters-modal-card--capsule .chapters-modal-header-left,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .chapters-modal-card--capsule .chapters-modal-header-actions,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .chapters-modal-card--capsule .chapters-list,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .subtitles-search-card:not(.subtitles-search-card--capsule):not(.subtitles-search-card--opaque),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__no-tracks,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__bar,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__list-surface,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .glass-hud-pill,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .frame-osd,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .volume-feedback-osd,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .update-toast:not(.update-toast--capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .update-toast--capsule .update-toast__island,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .update-modal-card,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .update-modal-capsule .update-card,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .modal--settings:not(.modal--settings-capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .modal--settings-capsule .settings-card,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .settings-side-panel:not(.settings-side-panel--capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .settings-side-panel--capsule .settings-card,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer:not(.playlist-drawer--capsule),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer:not(.playlist-drawer--capsule)::before,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .playlist-drawer__header-left,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .navigation-panel__tabs,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .playlist-drawer__header-actions,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .playlist-drawer__search,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .playlist-drawer__content),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .explorer-panel__entries),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .saved-playlists__entries),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .explorer-panel__toolbar,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .saved-playlists__source,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .saved-playlists__editor,
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .playlist-drawer--capsule .saved-playlists__info {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.62) !important;
   border-color: rgba(255, 255, 255, 0.16) !important;
   box-shadow: none !important;
@@ -267,8 +269,8 @@ html[data-interface-theme="glass"] .confirm-dialog {
   -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
 }
 
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .controls-islands-row .controls-island:not(.controls-island--visualizer),
-html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]):not([data-liquid-glass-active="fallback"]) .player-controls-wrapper .controls-islands-row .controls-island:not(.controls-island--visualizer):hover {
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .controls-islands-row .controls-island:not(.controls-island--visualizer),
+html[data-interface-theme="glass"]:not([data-liquid-glass-active="true"]) .player-controls-wrapper .controls-islands-row .controls-island:not(.controls-island--visualizer):hover {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.26) !important;
   border-color: rgba(255, 255, 255, 0.15) !important;
   backdrop-filter: blur(22px) saturate(155%) !important;

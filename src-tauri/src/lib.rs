@@ -296,6 +296,7 @@ pub fn run() {
             commands::sample_ambient_edges,
             commands::get_ambient_settings,
             commands::apply_ambient_preview,
+            commands::sync_ambient_bars,
             commands::set_ambient_settings,
             commands::toggle_ambient_mode,
             // Автоподхват дорожек и метаданные

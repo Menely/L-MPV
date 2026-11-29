@@ -6,22 +6,20 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   FileText,
   X,
-  Copy,
-  Check,
   Download,
   Search,
-  Loader2,
   AlertCircle,
   Languages,
   Minus,
-  Square,
-  Minimize2,
-  RefreshCw,
-  Pin,
   FileUp,
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
+import { CopyCheckMorphIcon } from "../common/CopyCheckMorphIcon";
+import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
+import { MediaInfoSkeleton } from "../common/ShimmerSkeleton";
+import { WindowMaximizeMorphIcon } from "../common/WindowMaximizeMorphIcon";
+import { PinMorphIcon } from "../player/controls/PinMorphIcon";
 import { parseMediaInfoLines } from "../../utils/mediaInfoParser";
 import {
   CategoryKey,
@@ -476,7 +474,10 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
             }
             onClick={handleToggleAlwaysOnTop}
           >
-            <Pin size={13} style={{ transform: isAlwaysOnTop ? "rotate(45deg)" : "none", color: isAlwaysOnTop ? "var(--accent-text)" : "inherit" }} />
+            <PinMorphIcon
+              pinned={isAlwaysOnTop}
+              size={14}
+            />
           </button>
           <button
             type="button"
@@ -484,7 +485,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
             aria-label={useRussian ? "Свернуть" : "Minimize"}
             onClick={handleMinimize}
           >
-            <Minus size={13} strokeWidth={2.8} />
+            <Minus size={13} strokeWidth={3.2} />
           </button>
           <button
             type="button"
@@ -492,7 +493,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
             aria-label={isMaximized ? (useRussian ? "Восстановить" : "Restore") : (useRussian ? "Развернуть" : "Maximize")}
             onClick={handleToggleMaximize}
           >
-            {isMaximized ? <Minimize2 size={12} strokeWidth={2.8} /> : <Square size={11} strokeWidth={2.8} />}
+            <WindowMaximizeMorphIcon maximized={isMaximized} size={12} strokeWidth={3.0} />
           </button>
           <button
             type="button"
@@ -500,7 +501,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
             aria-label={useRussian ? "Закрыть" : "Close"}
             onClick={handleClose}
           >
-            <X size={16} strokeWidth={2.8} />
+            <X size={16} strokeWidth={3.2} />
           </button>
         </div>
       </div>
@@ -581,7 +582,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
             onClick={handleCopy}
             disabled={!baseReport.rawText}
           >
-            {copied ? <Check size={14} color="var(--success-text)" /> : <Copy size={14} />}
+            <CopyCheckMorphIcon copied={copied} size={15} />
           </button>
 
           <button
@@ -612,9 +613,10 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
       {/* ─── Основное тело отчёта ──── */}
       <div ref={bodyRef} className="mediainfo-standalone__body">
         {loading && (
-          <div className="mediainfo-standalone__center-state">
-            <Loader2 className="mediainfo-standalone__spinner" size={24} />
-            <span>{useRussian ? "Анализ медиаконтейнера..." : "Analyzing media container..."}</span>
+          <div style={{ padding: "var(--space-4)", width: "100%", overflow: "auto" }}>
+            <MediaInfoSkeleton
+              label={useRussian ? "Анализ медиаконтейнера..." : "Analyzing media container..."}
+            />
           </div>
         )}
 
@@ -638,7 +640,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
                 className="mediainfo-standalone__action-btn mt-4"
                 onClick={() => loadMediaInfoForPath(filePath)}
               >
-                <RefreshCw size={12} />
+                <RefreshMorphIcon size={12} />
                 <span>{useRussian ? "Повторить анализ" : "Retry analysis"}</span>
               </button>
             )}

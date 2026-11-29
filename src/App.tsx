@@ -60,15 +60,17 @@ import {
   isSubtitleTrackPath,
 } from "./utils/externalTrackLoader";
 import { resetSettingsViewSession } from "./components/settings/lib/settingsViewSession";
-import { AmbientOverlay } from "./components/player/AmbientOverlay";
+import { AmbientOverlay } from "./components/player/ambient";
+import type { AmbientMode } from "./utils/ambientSettingsUtils";
 import {
   useSettingsModulePreload,
 } from "./components/settings/lib/settingsModulePreload";
 import { SettingsPresence } from "./components/settings/SettingsPresence";
-// Settings stay out of the startup bundle; warm the selected view after the first frame.
-const MediaInfoModal = lazy(() =>
-  import("./components/modals/MediaInfoModal").then((m) => ({ default: m.MediaInfoModal }))
-);
+import {
+  MediaInfoModalView,
+  useMediaInfoModulePreload,
+} from "./components/modals/media-info-overlay/mediaInfoPreload";
+// Settings and MediaInfo stay out of the startup bundle; warm them in idle time after playback.
 const ChaptersModal = lazy(() =>
   import("./components/modals/ChaptersModal").then((m) => ({ default: m.ChaptersModal }))
 );
@@ -149,10 +151,9 @@ function App() {
   });
   
   const [settingsStyle, setSettingsStyle] = useState<UiSettingsStyle>(getSavedUiSettingsStyle);
-  useSettingsModulePreload(
-    hasMedia && Boolean(mediaInfo?.video_ready || mediaInfo?.video_track === false),
-    settingsStyle,
-  );
+  const isPlaybackReady = hasMedia && Boolean(mediaInfo?.video_ready || mediaInfo?.video_track === false);
+  useSettingsModulePreload(isPlaybackReady, settingsStyle);
+  useMediaInfoModulePreload(isPlaybackReady);
   const settingsWasOpenRef = useRef(false);
 
   const openSettings = useCallback(() => {
@@ -1024,11 +1025,10 @@ function App() {
       case "toggleAmbient":
         try {
           const res = normalizeAmbientSettings(await toggleAmbientMode());
-          const labels: Record<string, string> = {
+          const labels: Record<AmbientMode, string> = {
             off: dict.settings.cmenuUI.ambientOff,
             blur: dict.settings.cmenuUI.ambientBlur,
             ambilight: dict.settings.cmenuUI.ambientAmbilight,
-            color: dict.settings.cmenuUI.ambientColor,
           };
           triggerOsd(dict.osd.ambientMode(labels[res.mode] || res.mode), 2000, false, "ambient");
           window.dispatchEvent(new CustomEvent("l-mpv-ambient-changed", { detail: res }));
@@ -1469,6 +1469,7 @@ function App() {
           hasMedia={hasMedia}
           isFullscreen={isFullscreen}
           mediaPath={mediaInfo?.path}
+          videoReady={Boolean(mediaInfo?.video_ready)}
         />
 
         {!hasMedia && <EmptyScreen />}
@@ -1476,7 +1477,7 @@ function App() {
 
       <LiquidGlassSync
         enabled={hasMedia && playerTheme === "glass"}
-        visible={isControlsVisible}
+        visible={isControlsVisible || showMediaInfo}
         videoReady={Boolean(mediaInfo?.video_ready)}
         mediaPath={mediaInfo?.path ?? ""}
       />
@@ -1557,7 +1558,7 @@ function App() {
 
         {showMediaInfo && (
           <Suspense key="media-info" fallback={null}>
-            <MediaInfoModal
+            <MediaInfoModalView
               onClose={() => setShowMediaInfo(false)}
             />
           </Suspense>

@@ -128,7 +128,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
   const [autoLoadTracks, setAutoLoadTracks] = useState<boolean>(false);
   const [autoSelectExternalAudio, setAutoSelectExternalAudio] = useState<boolean>(false);
   const [playNextOnEnd, setPlayNextOnEnd] = useState<boolean>(true);
-  const [appVersion, setAppVersion] = useState<string>("2.7.6");
+  const [appVersion, setAppVersion] = useState<string>("2.8.0");
   const [visibleButtons, setVisibleButtons] = useState<Record<string, boolean>>({});
   const [skipOpeningSeconds, setSkipOpeningSeconds] = useState<number>(() => getSavedSkipOpeningSeconds());
   const [seekStepSeconds, setSeekStepSeconds] = useState<number>(() => getSavedSeekStepSeconds());
@@ -822,15 +822,14 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           onClick={(e) => e.stopPropagation()}
         >
           {/* Шапка модального окна с шестерёнкой */}
-          <div className="modal__header" style={{ padding: "14px 18px", flexShrink: 0 }}>
+          <div className="modal__header" style={{ flexShrink: 0 }}>
             <h2
               id="settings-modal-title"
               className="modal__title"
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "var(--space-5)",
-                fontSize: "var(--fs-xl)",
+                gap: "10px",
               }}
             >
               <Settings size={20} color="var(--accent-text, var(--accent))" /> {dict.settings.title}
@@ -843,7 +842,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
               id="btn-settings-close"
               aria-label={dict.settings.close}
             >
-              <X size={18} />
+              <X size={18} strokeWidth={2.4} />
             </button>
           </div>
 
@@ -948,7 +947,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
                 id="btn-settings-close"
                 aria-label={dict.settings.close}
               >
-                <X size={20} />
+                <X size={20} strokeWidth={2.4} />
               </button>
             </div>
           </div>

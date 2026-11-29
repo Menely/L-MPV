@@ -667,12 +667,15 @@ export interface TranslationDict {
       neonTitle: string;
       neonSoft: string;
       neonBalance: string;
+      neonIntense: string;
       ambientTitle: string;
       ambientOff: string;
       ambientBlur: string;
       visualizerTitle: string;
       visualizerMode: (mode: string) => string;
       visualizerOff: string;
+      heatmapTitle: string;
+      heatmapLabel: (style: string) => string;
 
       opacityTitle: string;
       radiusTitleTooltip: string;
@@ -880,6 +883,9 @@ export interface TranslationDict {
       statusUnknown: string;
       mediainfoTitle: string;
       mediainfoDesc: string;
+      groupCoreTitle: string;
+      groupGraphicsTitle: string;
+      groupEnvTitle: string;
       aiInferenceTitle: string;
       aiInferenceDesc: string;
       aiInstalledBadge: (count: number) => string;

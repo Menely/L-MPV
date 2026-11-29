@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.7.6-blueviolet?style=for-the-badge" alt="Version 2.7.6">
+  <img src="https://img.shields.io/badge/Version-2.8.0-blueviolet?style=for-the-badge" alt="Version 2.8.0">
   <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/github/downloads/Menely/L-MPV/total?style=for-the-badge&logo=github&logoColor=white&label=Downloads" alt="Downloads"></a>
   <a href="https://t.me/+_ngzHkrUNZs5YzQ6"><img src="https://img.shields.io/badge/Telegram-Channel-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
@@ -31,7 +31,7 @@
 
 ## 🌟 О проекте
 
-<img src="https://github.com/Menely/L-MPV/blob/main/assets/L-MPV_icon_watercolor.png" width="30" height="30" align="absmiddle"> **[L-MPV](https://t.me/+_ngzHkrUNZs5YzQ6)** — это современный настольный медиаплеер для Windows, объединяющий возможности нативного видеодвижка **MPV** (`vo=gpu-next`, Direct3D 11, HDR, WASAPI, sinc-ресемплинг), аппаратный **Real-Time 4K AI Апскейлинг** (ONNX инференс через DirectML и TensorRT) и настраиваемый интерфейс в стиле **Glassmorphism**, созданный на **React 19** и **TypeScript**.
+<img src="https://github.com/Menely/L-MPV/blob/main/assets/L-MPV_icon_watercolor.png" width="30" height="30" align="absmiddle"> **[L-MPV](https://t.me/+_ngzHkrUNZs5YzQ6)** — это современный настольный медиаплеер для Windows, объединяющий возможности нативного видеодвижка **MPV** (`vo=gpu-next`, Direct3D 11, HDR, WASAPI, sinc-ресемплинг), аппаратный **Real-Time 4K AI Апскейлинг** (ONNX инференс через DirectML и TensorRT) и настраиваемый интерфейс в стилях **Glassmorphism** и **Liquid Glass** («Жидкое стекло»), созданный на **React 19** и **TypeScript**.
 
 L-MPV хранит настройки, кэш, скриншоты, ONNX-модели и нативные библиотеки в папке приложения. Для работы нужен WebView2 Runtime; AI-компоненты загружаются отдельно. Ассоциации файлов и интеграция с Проводником включаются по желанию пользователя.
 
@@ -56,6 +56,43 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
 ---
 
 ## 📸 Скриншоты Интерфейса
+
+### 🎭 Демонстрация Тем Оформления
+
+<table width="100%">
+  <tr>
+    <th width="50%" align="center">
+      <h3>🌑 Фирменная тема «L-MPV»</h3>
+      <sub>Глубокий тёмный минимализм, строгие формы и неоновые акценты</sub>
+    </th>
+    <th width="50%" align="center">
+      <h3>💎 Тема «Liquid Glass»</h3>
+      <sub>Аэродинамический стеклянный стиль, глубина размытия и живые блики</sub>
+    </th>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <b>Интерфейс плеера и окно MediaInfo:</b><br><br>
+      <a href="./assets/theme-lmpv-mediainfo.png"><img src="./assets/theme-lmpv-mediainfo.png" alt="Тема L-MPV с окном MediaInfo" width="100%" style="border-radius: 8px;"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <b>Интерфейс плеера и окно MediaInfo:</b><br><br>
+      <a href="./assets/theme-liquid-glass-mediainfo.png"><img src="./assets/theme-liquid-glass-mediainfo.png" alt="Тема Liquid Glass с окном MediaInfo" width="100%" style="border-radius: 8px;"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <b>Фирменное контекстное меню:</b><br><br>
+      <a href="./assets/theme-lmpv-context.png"><img src="./assets/theme-lmpv-context.png" alt="Контекстное меню темы L-MPV" style="border-radius: 8px; max-width: 340px; width: 85%;"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <b>Стеклянное контекстное меню:</b><br><br>
+      <a href="./assets/theme-liquid-glass-context.png"><img src="./assets/theme-liquid-glass-context.png" alt="Контекстное меню темы Liquid Glass" style="border-radius: 8px; max-width: 340px; width: 85%;"></a>
+    </td>
+  </tr>
+</table>
+
+### 🧩 Возможности и Функциональные Окна
 
 <table width="100%">
   <tr>
@@ -239,7 +276,7 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
 - **Многопоточное преобразование (`-threads 0`):** автоматическая конвертация несовместимых кодеков (например, субтитры `mov_text` автоматически конвертируются в формат `.srt`).
 - **Прямое копирование внешних файлов:** копирование уже подключенных внешних субтитров без обращения к FFmpeg (с корректным разрешением относительных путей).
 - **Гибкие пути сохранения:** возможность автоматического сохранения рядом с видеофайлом либо через системный проводник.
-- **Анимированная индикация:** спиннер в меню и статусная строка прогресса на панели управления.
+- **Органический индикатор прогресса и отмена:** живая двухслойная анимация волны жидкости, отображение точных процентов и возможность отмены извлечения по наведению мыши в меню дорожек.
 
 </details>
 
@@ -290,6 +327,7 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
   - **Физическая оптика линзы и гибкая настройка:** расчёт преломления лучей по закону Снеллиуса ($IOR = 1.52$), аналитическая мягкая нормаль фаски, суббитный дизеринг (`IGN`), регулируемая сила размытия (`0–100%`) и шкала степени преломления (`0–10`, где `0` — плоское матовое стекло, `5` — стандарт по умолчанию).
   - **Кристаллическая пигментация:** оптическая фильтрация по закону Бера—Ламбера окрашивает толщу стекла в любой из 15 оттенков тем L-MPV с кристаллическим рассеиванием света.
   - **Сплошное стеклянное покрытие экосистемы:** на жидкое стекло переведены панель управления (все 3 стиля), карточки глав, поповеры дорожек, меню ПКМ, плейлист, проводник, оверлей и отдельное окно MediaInfo, диалог и тост обновлений, а также центр Настроек и окно выбора цвета.
+  - **Адаптация к чёрным полосам (Letterbox / Pillarbox):** автоматическое определение границ видеокадра и плавная гибридная подложка, сохраняющая контрастность и целостность элементов интерфейса при их выходе за пределы активного видео на чёрные полосы.
 - **Полупрозрачные панели:**
   - **Прозрачность UI (10..100%):** точная регулировка степени прозрачности панелей управления, окон и меню с сохранением контрастности текста.
   - **Рамки и тени:** помогают различать панели и вложенные элементы интерфейса.

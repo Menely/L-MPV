@@ -3,10 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useMemo, memo, useState, useEffect } from "react";
 import {
   Minus,
-  Square,
-  Copy,
   X,
 } from "lucide-react";
+import { WindowMaximizeMorphIcon } from "../common/WindowMaximizeMorphIcon";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { TimeDisplay } from "./TimeDisplay";
@@ -167,34 +166,27 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
             className="titlebar__btn"
             onClick={handleMinimize}
             id="titlebar-minimize"
-
             aria-label={dict.titlebar.minimize}
-            >
-            <Minus size={18} strokeWidth={2.8} />
+          >
+            <Minus size={16} strokeWidth={3.2} />
           </button>
           <button
             type="button"
             className="titlebar__btn"
             onClick={handleMaximize}
             id="titlebar-maximize"
-
             aria-label={isMaximized ? dict.titlebar.restore : dict.titlebar.maximize}
-            >
-            {isMaximized ? (
-              <Copy size={16} strokeWidth={2.8} />
-            ) : (
-              <Square size={16} strokeWidth={2.8} />
-            )}
+          >
+            <WindowMaximizeMorphIcon maximized={isMaximized} size={14} strokeWidth={3.0} />
           </button>
           <button
             type="button"
             className="titlebar__btn titlebar__btn--close"
             onClick={handleClose}
             id="titlebar-close"
-
             aria-label={dict.titlebar.close}
-            >
-            <X size={18} strokeWidth={2.8} />
+          >
+            <X size={18} strokeWidth={3.2} />
           </button>
         </div>
       </div>

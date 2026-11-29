@@ -4,6 +4,7 @@ import {
   TrackDownloadActionButton,
   TrackLiquidProgressFill,
 } from "./TrackDownloadVisuals";
+import { TrackRadioDot } from "../../../common/TrackRadioDot";
 
 /**
  * Пропсы одной строки выбора дорожки во всплывающем окне.
@@ -103,7 +104,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           )}
         </span>
         <span className="track-popover__item-check" aria-hidden="true">
-          {isActive && <span className="track-radio-dot" />}
+          <TrackRadioDot active={isActive} />
         </span>
       </button>
       {downloadLabel && onDownload && (
@@ -113,7 +114,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           completedLabel={completedLabel}
           status={actionStatus}
           progress={downloadProgress}
-          iconSize={14}
+          iconSize={16}
           onDownload={onDownload}
           onCancel={onCancelDownload}
         />

@@ -614,8 +614,8 @@ export const en: TranslationDict = {
       ambientDesc: "Fill black bars with GPU-blurred video edges.",
       ambientOff: "Off",
       ambientOffDesc: "Black bars",
-      ambientBlur: "Ambient",
-      ambientBlurDesc: "Shader Blur",
+      ambientBlur: "Blur",
+      ambientBlurDesc: "Blurred video edges",
       ambientAmbilight: "AmbiLight",
       ambientAmbilightDesc: "Cinematic glow",
       ambientColor: "Color Background",
@@ -765,6 +765,7 @@ export const en: TranslationDict = {
       neonTitle: "Neon glow intensity",
       neonSoft: "Soft glow",
       neonBalance: "Balance",
+      neonIntense: "Intense",
       ambientTitle: "Blur",
       ambientOff: "Off",
       ambientBlur: "Blur",
@@ -772,6 +773,8 @@ export const en: TranslationDict = {
       visualizerMode: (mode) => `Spectrum: ${mode}`,
 
       visualizerOff: "Spectrum: Off",
+      heatmapTitle: "Timeline Activity Heatmap",
+      heatmapLabel: (style) => `Heatmap: ${style}`,
       opacityTitle: "Interface Opacity",
       radiusTitleTooltip: "Corner Radius",
       scaleTitle: "Interface Scale",
@@ -802,33 +805,45 @@ export const en: TranslationDict = {
       noPresetsDesc: "Configure the desired visual style of the player and save it using the form above.",
       builtinLabel: (count) => `Preset styles (${count})`,
       builtinPresets: {
-        builtin_classic: {
+        builtin_classic_lmpv: {
           name: "Classic L-MPV",
-          description: "Dark graphite, sky-blue accents, and a floating Classic toolbar",
+          description: "Dark graphite, sky-blue accent, floating capsule bar, 00:15 / 24:00 clock, and clean daily UI",
         },
-        builtin_cyberpunk: {
-          name: "Twilight Iris",
-          description: "Inky indigo, rose accents, and capsules with a matching spectrum",
+        builtin_crystal_glass: {
+          name: "Crystal Glass",
+          description: "Pure untinted Liquid Glass, pill capsules, refraction 5, celestial cyan accent, and floating bar",
         },
-        builtin_cinema: {
-          name: "Midnight Cinema",
-          description: "Deep OLED, amber details, and a quiet classic toolbar",
+        builtin_night_cinema: {
+          name: "Night Cinema",
+          description: "Deep OLED black, docked flush bar, warm amber, zero neon glare, finish-time clock, and ambient glow",
         },
-        builtin_minimal: {
-          name: "Quiet Titanium",
-          description: "Warm mineral grey, silver accents, and crisp geometry",
+        builtin_pure_minimal: {
+          name: "Silent Titanium",
+          description: "Matte Nord titanium, steel-silver accent, crisp 8 px corners, left remaining clock, and zero visual noise",
         },
-        builtin_forest: {
-          name: "Forest Jade",
-          description: "Forest sage, mint jade accents, and soft floating capsules",
+        builtin_neon_tokyo: {
+          name: "Neon Tokyo",
+          description: "Pure OLED black, intense fuchsia neon, titlebar clock, Cyberpunk heatmap, and live spectrum",
         },
-        builtin_liquid_glass: {
-          name: "Liquid Glass",
-          description: "Crystal-clear transparent Liquid Glass, refractive capsules, and soft sky-blue accents",
+        builtin_prismatic_aurora: {
+          name: "Aurora Prism",
+          description: "Deep abyss Liquid Glass with maximum chromatic dispersion, centered clock, and Aurora spline heatmap",
         },
-        builtin_sapphire_glass: {
-          name: "Sapphire Crystal",
-          description: "Sapphire tinted Liquid Glass, floating Classic toolbar, and icy cyan accents",
+        builtin_amethyst_velvet: {
+          name: "Velvet Amethyst",
+          description: "Deep amethyst velvet, lilac silk, plasma Blob visualizer, bitrate area heatmap, and full toolbar",
+        },
+        builtin_obsidian_telemetry: {
+          name: "Obsidian Studio",
+          description: "Precision 0 px studio geometry, JetBrains Mono font, matrix spectrum, and Thermal bitrate blocks",
+        },
+        builtin_espresso_lounge: {
+          name: "Espresso Lounge",
+          description: "Warm dark bronze, honey gold accents, finish-time clock, deep 130 px Blur, and golden waveform",
+        },
+        builtin_solar_sunset: {
+          name: "Solar Horizon",
+          description: "Terracotta clay, coral flame accents, compact 85% UI scale, centered timer, and fire Ribbon spectrum",
         },
       },
     },
@@ -1069,7 +1084,10 @@ export const en: TranslationDict = {
       statusUnknown: "Unknown",
       mediainfoTitle: "MediaInfo Library",
       mediainfoDesc: "Container and codec parsing",
-      aiInferenceTitle: "Neural Inference (AnimeJaNai / aji)",
+      groupCoreTitle: "Engine & Libraries",
+      groupGraphicsTitle: "Graphics & AI",
+      groupEnvTitle: "Environment & Resources",
+      aiInferenceTitle: "AI Upscaling",
       aiInferenceDesc: "Installed neural runtimes and models",
       aiInstalledBadge: (count) => `${count} installed`,
       ajiBridge: "aji.dll",
@@ -1209,7 +1227,7 @@ export const en: TranslationDict = {
       
       errRotation: (err) => `Video rotation set error: ${err}`,
       ambientOff: "Off",
-      ambientBlur: "Ambient",
+      ambientBlur: "Blur",
       ambientAmbilight: "AmbiLight",
       ambientColor: "Color Ambient",
       osdAmbient: (mode) => `Ambient Light: ${mode}`,
@@ -1257,7 +1275,7 @@ export const en: TranslationDict = {
       rot270: "270° clockwise",
       ambient: "Blur",
       ambOff: "Off",
-      ambBlur: "Ambient (Video blur)",
+      ambBlur: "Blur",
       ambAmbilight: "AmbiLight (Cinematic)",
       ambColor: "Color glow",
       speed: "Playback Speed",
