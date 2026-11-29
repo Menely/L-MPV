@@ -369,7 +369,72 @@ mod win_hardware {
     }
 }
 
-/// Получение комплексного отчёта о производительности и рендеринге в реальном времени.
+#[cfg(target_os = "linux")]
+mod linux_hardware {
+    use std::fs;
+    use std::sync::Mutex;
+    use std::time::Instant;
+
+    #[derive(Clone, Copy)]
+    struct CpuSnapshot {
+        at: Instant,
+        process_ticks: u64,
+        total_ticks: u64,
+        idle_ticks: u64,
+    }
+
+    static LAST_CPU: Mutex<Option<CpuSnapshot>> = Mutex::new(None);
+
+    fn proc_ticks() -> Option<u64> {
+        let stat = fs::read_to_string("/proc/self/stat").ok()?;
+        let end = stat.rfind(") ")?;
+        let fields: Vec<&str> = stat[end + 2..].split_whitespace().collect();
+        Some(fields.get(11)?.parse::<u64>().ok()?.saturating_add(fields.get(12)?.parse().ok()?))
+    }
+
+    fn system_ticks() -> Option<(u64, u64)> {
+        let line = fs::read_to_string("/proc/stat").ok()?.lines().next()?.to_string();
+        let fields: Vec<u64> = line.split_whitespace().skip(1).filter_map(|v| v.parse().ok()).collect();
+        let total = fields.iter().sum();
+        let idle = fields.get(3).copied().unwrap_or(0).saturating_add(fields.get(4).copied().unwrap_or(0));
+        Some((total, idle))
+    }
+
+    pub fn sample_cpu() -> (f64, f64) {
+        let (process, (total, idle)) = match (proc_ticks(), system_ticks()) {
+            (Some(process), Some(system)) => (process, system),
+            _ => return (0.0, 0.0),
+        };
+        let now = CpuSnapshot { at: Instant::now(), process_ticks: process, total_ticks: total, idle_ticks: idle };
+        let mut previous = LAST_CPU.lock().unwrap_or_else(|e| e.into_inner());
+        let result = previous.map(|old| {
+            let dt = now.at.duration_since(old.at).as_secs_f64();
+            if dt > 0.0 && dt < 5.0 {
+                let total_delta = now.total_ticks.saturating_sub(old.total_ticks) as f64;
+                let busy_delta = (total_delta - now.idle_ticks.saturating_sub(old.idle_ticks) as f64).max(0.0);
+                let app = now.process_ticks.saturating_sub(old.process_ticks) as f64 / total_delta.max(1.0) * 100.0;
+                (app.clamp(0.0, 100.0), (busy_delta / total_delta.max(1.0) * 100.0).clamp(0.0, 100.0))
+            } else { (0.0, 0.0) }
+        }).unwrap_or((0.0, 0.0));
+        *previous = Some(now);
+        result
+    }
+
+    pub fn sample_ram() -> (u64, u64, u64) {
+        let status = fs::read_to_string("/proc/meminfo").unwrap_or_default();
+        let value = |key: &str| status.lines().find_map(|line| line.strip_prefix(key)?.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0).saturating_mul(1024);
+        let total = value("MemTotal:");
+        let available = value("MemAvailable:");
+        let app = fs::read_to_string("/proc/self/status").ok().and_then(|s| s.lines().find_map(|l| l.strip_prefix("VmRSS:")?.split_whitespace().next()?.parse::<u64>().ok())).unwrap_or(0).saturating_mul(1024);
+        (app, total.saturating_sub(available), total)
+    }
+
+    pub fn sample_gpu() -> (String, u64, u64) {
+        let name = fs::read_dir("/sys/class/drm").ok().into_iter().flatten().filter_map(Result::ok).map(|e| e.path().join("device/uevent")).find_map(|p| fs::read_to_string(p).ok()).and_then(|s| s.lines().find(|l| l.starts_with("DRIVER=")).map(|l| l.trim_start_matches("DRIVER=").to_string())).unwrap_or_else(|| "Linux GPU".to_string());
+        (name, 0, 0)
+    }
+}
+
 #[tauri::command]
 pub fn get_rendering_and_system_stats(
     state: State<'_, PlayerState>,
@@ -377,21 +442,20 @@ pub fn get_rendering_and_system_stats(
     let mpv = &state.mpv;
 
     // ─── Замер оборудования (Hardware) ───
-    #[cfg(windows)]
-    let (cpu_app_percent, cpu_total_percent) = win_hardware::sample_cpu();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    let (cpu_app_percent, cpu_total_percent) = linux_hardware::sample_cpu();
+    #[cfg(not(any(windows, target_os = "linux")))]
     let (cpu_app_percent, cpu_total_percent) = (0.0, 0.0);
 
-    #[cfg(windows)]
-    let (ram_app_bytes, ram_total_used_bytes, ram_total_bytes) = win_hardware::sample_ram();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    let (ram_app_bytes, ram_total_used_bytes, ram_total_bytes) = linux_hardware::sample_ram();
+    #[cfg(not(any(windows, target_os = "linux")))]
     let (ram_app_bytes, ram_total_used_bytes, ram_total_bytes) = (0, 0, 0);
 
-    #[cfg(windows)]
-    let (gpu_name, vram_used_bytes, vram_total_bytes) = win_hardware::sample_vram();
-    #[cfg(not(windows))]
-    let (gpu_name, vram_used_bytes, vram_total_bytes) =
-        ("Video Adapter".to_string(), 0, 0);
+    #[cfg(target_os = "linux")]
+    let (gpu_name, vram_used_bytes, vram_total_bytes) = linux_hardware::sample_gpu();
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let (gpu_name, vram_used_bytes, vram_total_bytes) = ("Video Adapter".to_string(), 0, 0);
 
     // ─── Замер рендеринга и декодирования из mpv ───
     let hwdec_current = mpv

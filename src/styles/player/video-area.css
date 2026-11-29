@@ -88,6 +88,23 @@
   user-select: none;
 }
 
+.ambient-color-glow {
+  position: absolute;
+  inset: -8%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.45;
+  transition: opacity 320ms ease-out, filter 280ms ease-out;
+  transform: scale(1.04);
+}
+
+.ambient-color-glow__edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background-color 480ms ease-out;
+}
+
 .ambient-shadow-canvas {
   position: absolute;
   inset: 0;

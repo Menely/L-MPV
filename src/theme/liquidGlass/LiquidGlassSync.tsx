@@ -47,6 +47,25 @@ interface Props {
 const MAX_SLOTS = 24;
 const ANIMATION_TRACK_MS = T_PANEL_MS + CLOSE_BUFFER_MS + 120;
 
+/** WebKitGTK на Linux рисует видео в отдельном GtkGLArea: mpv-шейдер недоступен. */
+const IS_LINUX_WEBKIT =
+  typeof navigator !== "undefined" &&
+  /Linux/i.test(navigator.userAgent) &&
+  !/Windows/i.test(navigator.userAgent);
+
+/** Прокидывает ползунки стекла в CSS-переменные fallback-материала. */
+function applyFallbackMaterial(root: HTMLElement) {
+  const blur = getGlassBlur();
+  const refraction = getGlassRefraction();
+  const dispersion = getGlassDispersion();
+  root.style.setProperty("--lg-surface-alpha", (0.34 + (blur / 100) * 0.24).toFixed(3));
+  root.style.setProperty("--lg-rim", (0.08 + (refraction / 10) * 0.14).toFixed(3));
+  root.style.setProperty(
+    "--lg-dispersion-px",
+    `${((dispersion / 10) * 1.2).toFixed(2)}px`,
+  );
+}
+
 let pendingOptions: object | null = null;
 let pendingCallback: ((res: LiquidGlassConfigureResult) => void) | null = null;
 let sending = false;
@@ -416,6 +435,9 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       } else {
         root.removeAttribute("data-interface-theme");
         root.style.removeProperty("--glass-tint-rgb");
+        root.style.removeProperty("--lg-surface-alpha");
+        root.style.removeProperty("--lg-rim");
+        root.style.removeProperty("--lg-dispersion-px");
       }
       if (wasActiveRef.current) {
         wasActiveRef.current = false;
@@ -432,12 +454,23 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
     let disposed = false;
     let rafId = 0;
     let retryTimer = 0;
-    let unsupportedRetries = 0;
     let lastSignature = "";
     let lastTintRgbApplied = "";
 
     const flush = () => {
       if (disposed) return;
+      if (IS_LINUX_WEBKIT) {
+        // vo=libmpv + GtkGLArea не исполняет mpv gpu-next шейдер: сразу выбираем
+        // CSS-fallback и не опрашиваем поддержку шейдера на каждом кадре.
+        root.setAttribute("data-liquid-glass-active", "fallback");
+        const tint = getGlassTintShaderParams(getGlassTint());
+        if (tint.fallbackRgb !== lastTintRgbApplied) {
+          lastTintRgbApplied = tint.fallbackRgb;
+          root.style.setProperty("--glass-tint-rgb", tint.fallbackRgb);
+        }
+        applyFallbackMaterial(root);
+        return;
+      }
       const appContainer = document.querySelector<HTMLElement>(".app-container");
       const surfaces = collectGlassSurfaces(appContainer);
       const topBlur = collectTopBlur(appContainer);
@@ -471,20 +504,13 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
               scheduleFrame(120);
             }, 30);
           } else {
-            root.setAttribute("data-liquid-glass-active", res.supported ? "true" : "false");
-            if (!res.supported && unsupportedRetries < 36) {
-              // При старте видео mpv создаёт gpu-next и video-out-params асинхронно;
-              // используем мягкий шаг опроса без шторма блокировок мьютекса mpv.
-              unsupportedRetries += 1;
-              lastSignature = "";
-              window.clearTimeout(retryTimer);
-              const delayMs = unsupportedRetries <= 6 ? 30 : 80;
-              retryTimer = window.setTimeout(() => {
-                syncNow();
-                scheduleFrame(100);
-              }, delayMs);
-            } else if (res.supported) {
-              unsupportedRetries = 0;
+            // Linux uses a GtkGLArea/libmpv render surface rather than the mpv gpu-next VO.
+            // Keep the WebKitGTK glass fallback active instead of exposing a misleading
+            // "inactive" state that makes the UI look opaque or leaves stale shader geometry.
+            const shaderSupported = res.supported;
+            root.setAttribute("data-liquid-glass-active", shaderSupported ? "true" : "fallback");
+            if (shaderSupported) {
+              // Native mpv shader path is active.
             }
           }
         });

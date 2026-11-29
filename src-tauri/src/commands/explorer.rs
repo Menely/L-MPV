@@ -67,7 +67,9 @@ fn list_directory(directory: &Path) -> Result<DirectoryListing, String> {
                 use std::os::windows::fs::FileTypeExt;
                 file_type.is_symlink_dir()
             }
-            #[cfg(not(windows))] { false }
+            #[cfg(not(windows))] {
+                file_type.is_symlink() && path.metadata().map(|metadata| metadata.is_dir()).unwrap_or(false)
+            }
         };
         let (is_dir, is_file) = if directory_link { (true, false) } else if file_type.is_symlink() {
             match path.metadata() {

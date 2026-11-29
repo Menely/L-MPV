@@ -199,6 +199,180 @@ pub fn copy_bgr0_frame(
 }
 
 
+
+/// Однопроходный сэмплинг четырёх краевых полос BGr0-буфера.
+/// Порядок результата: left, top, right, bottom. При `crop_black_bars`
+/// почти чёрные пиксели исключаются из среднего, чтобы полосы кадра не
+/// давали нулевую подсветку; при недостатке светлых пикселей берётся
+/// обычное среднее по полосе.
+pub fn edge_colors_from_bgr0(
+    bytes: &[u8],
+    width: usize,
+    height: usize,
+    stride: isize,
+    edge_width_px: usize,
+    crop_black_bars: bool,
+) -> [(u8, u8, u8); 4] {
+    let fallback = [(20u8, 22u8, 28u8); 4];
+    if width == 0 || height == 0 || stride < 0 {
+        return fallback;
+    }
+    let stride = stride as usize;
+    let row_bytes = match width.checked_mul(4) {
+        Some(value) => value,
+        None => return fallback,
+    };
+    if stride < row_bytes {
+        return fallback;
+    }
+    let required = (height - 1)
+        .checked_mul(stride)
+        .and_then(|value| value.checked_add(row_bytes));
+    match required {
+        Some(required) if bytes.len() >= required => {}
+        _ => return fallback,
+    }
+
+    // Границы видимой части кадра: при `crop_black_bars` пропускаем вписанные
+    // в видео почти чёрные полосы, находя первую достаточно светлую линию.
+    let mut content_top = 0usize;
+    let mut content_bottom = height;
+    let mut content_left = 0usize;
+    let mut content_right = width;
+
+    let is_lit_px = |x: usize, y: usize| -> bool {
+        let offset = y * stride + x * 4;
+        bytes[offset] as u32 + bytes[offset + 1] as u32 + bytes[offset + 2] as u32 >= 45
+    };
+    let row_lit = |y: usize| -> bool {
+        let step = (width / 32).max(1);
+        let mut lit = 0usize;
+        let mut total = 0usize;
+        let mut x = 0;
+        while x < width {
+            total += 1;
+            if is_lit_px(x, y) {
+                lit += 1;
+            }
+            x += step;
+        }
+        lit * 2 >= total
+    };
+    let col_lit = |x: usize| -> bool {
+        let step = (height / 32).max(1);
+        let mut lit = 0usize;
+        let mut total = 0usize;
+        let mut y = 0;
+        while y < height {
+            total += 1;
+            if is_lit_px(x, y) {
+                lit += 1;
+            }
+            y += step;
+        }
+        lit * 2 >= total
+    };
+
+    if crop_black_bars {
+        let bar_y_step = (height / 64).max(1);
+        let bar_x_step = (width / 64).max(1);
+        while content_top < height / 2 && !row_lit(content_top) {
+            content_top += bar_y_step;
+        }
+        while content_bottom > height / 2 && !row_lit(content_bottom - 1) {
+            content_bottom = content_bottom.saturating_sub(bar_y_step);
+        }
+        while content_left < width / 2 && !col_lit(content_left) {
+            content_left += bar_x_step;
+        }
+        while content_right > width / 2 && !col_lit(content_right - 1) {
+            content_right = content_right.saturating_sub(bar_x_step);
+        }
+        if content_top + 2 >= content_bottom || content_left + 2 >= content_right {
+            content_top = 0;
+            content_bottom = height;
+            content_left = 0;
+            content_right = width;
+        }
+    }
+
+    let edge = edge_width_px
+        .max(1)
+        .min((width / 4).max(1))
+        .min((height / 4).max(1));
+    let top_end = (content_top + edge).min(content_bottom);
+    let bottom_start = content_bottom.saturating_sub(edge).max(content_top);
+    let left_end = (content_left + edge).min(content_right);
+    let right_start = content_right.saturating_sub(edge).max(content_left);
+
+    // side: 0 left, 1 top, 2 right, 3 bottom
+    let mut sum = [[0u64; 3]; 4];
+    let mut count = [0u64; 4];
+    let mut lit = [[0u64; 3]; 4];
+    let mut lit_count = [0u64; 4];
+
+    let mut add = |side: usize, x: usize, y: usize| {
+        let offset = y * stride + x * 4;
+        let b = bytes[offset] as u64;
+        let g = bytes[offset + 1] as u64;
+        let r = bytes[offset + 2] as u64;
+        sum[side][0] += r;
+        sum[side][1] += g;
+        sum[side][2] += b;
+        count[side] += 1;
+        if crop_black_bars && r + g + b >= 30 {
+            lit[side][0] += r;
+            lit[side][1] += g;
+            lit[side][2] += b;
+            lit_count[side] += 1;
+        }
+    };
+
+    let x_step = ((content_right - content_left) / 48).max(1);
+    let y_step = ((content_bottom - content_top) / 32).max(1);
+    let strip_step = (edge / 4).max(1);
+
+    for y in (content_top..top_end).step_by(strip_step) {
+        for x in (content_left..content_right).step_by(x_step) {
+            add(1, x, y);
+        }
+    }
+    for y in (bottom_start..content_bottom).step_by(strip_step) {
+        for x in (content_left..content_right).step_by(x_step) {
+            add(3, x, y);
+        }
+    }
+    for y in (content_top..content_bottom).step_by(y_step) {
+        for x in (content_left..left_end).step_by(strip_step) {
+            add(0, x, y);
+        }
+    }
+    for y in (content_top..content_bottom).step_by(y_step) {
+        for x in (right_start..content_right).step_by(strip_step) {
+            add(2, x, y);
+        }
+    }
+
+    let mut result = fallback;
+    for side in 0..4 {
+        let use_lit =
+            crop_black_bars && lit_count[side] >= 16 && lit_count[side] * 8 >= count[side];
+        let (channels, total) = if use_lit {
+            (&lit[side], lit_count[side])
+        } else {
+            (&sum[side], count[side])
+        };
+        if total > 0 {
+            result[side] = (
+                (channels[0] / total) as u8,
+                (channels[1] / total) as u8,
+                (channels[2] / total) as u8,
+            );
+        }
+    }
+    result
+}
+
 #[repr(C)]
 struct MpvHandle {
     _private: [u8; 0],
@@ -1147,6 +1321,24 @@ impl MpvManager {
         })
     }
 
+    /// Сэмплирует края кадра без копирования всего буфера (см. `edge_colors_from_bgr0`).
+    /// Порядок результата: left, top, right, bottom.
+    pub fn sample_ambient_edges(
+        &self,
+        edge_width_px: usize,
+        crop_black_bars: bool,
+    ) -> Result<[(u8, u8, u8); 4], String> {
+        self.with_screenshot_raw(|bytes, width, height, stride| {
+            Ok(edge_colors_from_bgr0(
+                bytes,
+                width,
+                height,
+                stride,
+                edge_width_px,
+                crop_black_bars,
+            ))
+        })
+    }
 
     pub fn video_output_status_for(
         &self,
@@ -2336,5 +2528,71 @@ mod tests {
         assert_eq!(resolve_audio_channel_count("0", "6"), "6");
         assert_eq!(resolve_audio_channel_count("0", "0"), "");
         assert_eq!(resolve_audio_channel_count("", ""), "");
+    }
+
+    fn solid_frame(width: usize, height: usize, rgb: (u8, u8, u8)) -> Vec<u8> {
+        let mut data = Vec::with_capacity(width * height * 4);
+        for _ in 0..width * height {
+            data.push(rgb.2); // B
+            data.push(rgb.1); // G
+            data.push(rgb.0); // R
+            data.push(255);   // X
+        }
+        data
+    }
+
+    #[test]
+    fn edge_colors_sample_uniform_frame() {
+        let data = solid_frame(64, 36, (200, 100, 50));
+        let edges = edge_colors_from_bgr0(&data, 64, 36, (64 * 4) as isize, 8, true);
+        for (r, g, b) in edges {
+            assert!((r as i32 - 200).abs() <= 2, "r={r}");
+            assert!((g as i32 - 100).abs() <= 2, "g={g}");
+            assert!((b as i32 - 50).abs() <= 2, "b={b}");
+        }
+    }
+
+    #[test]
+    fn edge_colors_crop_black_bars_skips_letterbox() {
+        let width = 64usize;
+        let height = 48usize;
+        let stride = width * 4;
+        let mut data = vec![0u8; width * height * 4];
+        // Чёрные полосы сверху/снизу, светлый кадр в середине.
+        for y in 0..height {
+            let is_bar = y < 12 || y >= height - 12;
+            for x in 0..width {
+                let offset = y * stride + x * 4;
+                if is_bar {
+                    data[offset] = 0;
+                    data[offset + 1] = 0;
+                    data[offset + 2] = 0;
+                } else {
+                    data[offset] = 30;        // B
+                    data[offset + 1] = 200;   // G
+                    data[offset + 2] = 40;    // R
+                }
+                data[offset + 3] = 255;
+            }
+        }
+        let cropped = edge_colors_from_bgr0(&data, width, height, stride as isize, 6, true);
+        let uncropped = edge_colors_from_bgr0(&data, width, height, stride as isize, 6, false);
+        assert!(cropped[1].1 >= 180, "top после кропа: {:?}", cropped[1]);
+        assert!(cropped[3].1 >= 180, "bottom после кропа: {:?}", cropped[3]);
+        assert!(uncropped[1].1 < cropped[1].1, "без кропа верх темнее");
+    }
+
+    #[test]
+    fn edge_colors_reject_invalid_buffers() {
+        let fallback = (20u8, 22u8, 28u8);
+        assert_eq!(edge_colors_from_bgr0(&[], 0, 0, 0, 4, true), [fallback; 4]);
+        assert_eq!(
+            edge_colors_from_bgr0(&[0u8; 8], 16, 16, 64, 4, true),
+            [fallback; 4]
+        );
+        assert_eq!(
+            edge_colors_from_bgr0(&[0u8; 128], 16, 16, -64, 4, true),
+            [fallback; 4]
+        );
     }
 }

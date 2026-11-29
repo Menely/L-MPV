@@ -1035,9 +1035,17 @@ pub fn open_path_in_explorer(path: String) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         return Ok(());
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     {
-        return Err("Только Windows".into());
+        std::process::Command::new("xdg-open")
+            .arg(&canonical_target)
+            .spawn()
+            .map_err(|e| format!("Не удалось открыть каталог через xdg-open: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        return Err("Открытие каталога не поддерживается на этой платформе".into());
     }
 }
 

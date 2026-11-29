@@ -798,6 +798,55 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
                         </div>
                       </div>
 
+                      {/* Обрезка чёрных полос при выборке цветов */}
+                      <label
+                        style={{ ...optionCardStyle, flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", cursor: "pointer" }}
+                      >
+                        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-primary)" }}>
+                            {dict.settings.appearance.ambientCropBlackBars}
+                          </span>
+                          <span style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
+                            {dict.settings.appearance.ambientCropBlackBarsDesc}
+                          </span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={ambientSettings.crop_black_bars}
+                          onChange={(e) => updateAmbient({ crop_black_bars: e.target.checked }, true)}
+                          style={{ cursor: "pointer", width: 16, height: 16, accentColor: "var(--accent)" }}
+                        />
+                      </label>
+
+                      {/* Яркость и насыщенность свечения */}
+                      <AmbientTuneRow
+                        icon={<Sparkles size={15} />}
+                        label={dict.settings.appearance.ambientBrightness}
+                        value={ambientSettings.brightness ?? 100}
+                        min={20}
+                        max={150}
+                        step={5}
+                        def={100}
+                        unit="%"
+                        resetTitle={dict.settings.appearance.reset100pct}
+                        ariaLabel={dict.settings.appearance.ambientBrightnessAria}
+                        onChange={(v) => updateAmbient({ brightness: v }, false)}
+                        onReset={() => updateAmbient({ brightness: 100 }, true)}
+                      />
+                      <AmbientTuneRow
+                        icon={<Palette size={15} />}
+                        label={dict.settings.appearance.ambientSaturation}
+                        value={ambientSettings.saturation ?? 100}
+                        min={0}
+                        max={150}
+                        step={5}
+                        def={100}
+                        unit="%"
+                        resetTitle={dict.settings.appearance.reset100Percent}
+                        ariaLabel={dict.settings.appearance.ambientSaturationAria}
+                        onChange={(v) => updateAmbient({ saturation: v }, false)}
+                        onReset={() => updateAmbient({ saturation: 100 }, true)}
+                      />
                       {/* Комфортный режим для HDR */}
                       <label
                         style={{

@@ -37,6 +37,14 @@ export function SystemSettingsTab(): React.ReactElement {
 
   const isMountedRef = useRef<boolean>(true);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isLinux = useMemo(
+    () =>
+      Boolean(diag?.os_name?.toLowerCase().includes("linux")) ||
+      (typeof navigator !== "undefined" &&
+        /Linux/i.test(navigator.userAgent) &&
+        !/Windows/i.test(navigator.userAgent)),
+    [diag?.os_name],
+  );
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -70,6 +78,7 @@ export function SystemSettingsTab(): React.ReactElement {
   }, [dict]);
 
   const checkContextMenuStatus = useCallback(async () => {
+    if (isLinux) return;
     try {
       const reg = await loadContextMenuStatus();
       if (!isMountedRef.current) return;
@@ -79,7 +88,7 @@ export function SystemSettingsTab(): React.ReactElement {
       if (!isMountedRef.current) return;
       setIsContextMenuRegistered(false);
     }
-  }, []);
+  }, [isLinux]);
 
   useEffect(() => {
     fetchDiagnostics();
@@ -127,8 +136,15 @@ export function SystemSettingsTab(): React.ReactElement {
       `Recommended AI Backend: ${diag.gpu_recommended_backend}`,
       `TensorRT Acceleration: ${diag.gpu_supports_tensorrt ? "Supported" : "Not supported"}`,
       "",
-      `[Windows Shell Integration]`,
-      `Explorer Context Menu ("L-MPV MediaInfo"): ${isContextMenuRegistered ? "Registered" : "Not registered"}`,
+      ...(isLinux
+        ? [
+            `[Linux Desktop Integration]`,
+            `Desktop Entry / MIME: l-mpv.desktop (xdg-mime)`,
+          ]
+        : [
+            `[Windows Shell Integration]`,
+            `Explorer Context Menu ("L-MPV MediaInfo"): ${isContextMenuRegistered ? "Registered" : "Not registered"}`,
+          ]),
       "========================================",
     ].join("\n");
 
@@ -314,17 +330,25 @@ export function SystemSettingsTab(): React.ReactElement {
           void checkContextMenuStatus();
         }}
         icon={<Link2 size={16} />} title={i.fileAssocTitle}>
-        <p className="system-settings__description">{i.fileAssocSubtitle}</p>
+        <p className="system-settings__description">
+          {isLinux
+            ? (locale.startsWith("ru")
+                ? "Регистрация l-mpv.desktop и назначение L-MPV плеером по умолчанию для видео и аудио через xdg-mime."
+                : "Register l-mpv.desktop and set L-MPV as the default video/audio player via xdg-mime.")
+            : i.fileAssocSubtitle}
+        </p>
         <div className="system-settings__actions">
           <button type="button" disabled={busy} onClick={handleRegisterFileAssoc}
             className="settings-action-btn settings-action-btn--primary">
             {isRegistering ? <Loader2 size={14} className="spin-animation" /> : <Link2 size={14} />}
             {isRegistering ? i.statusLinkingShort : i.btnLinkFiles}
           </button>
-          <button type="button" onClick={handleOpenDefaultApps}
-            className="settings-action-btn settings-action-btn--secondary" title={i.btnWindowsParamsTooltip}>
-            <ExternalLink size={14} />{i.btnWindowsParams}
-          </button>
+          {!isLinux && (
+            <button type="button" onClick={handleOpenDefaultApps}
+              className="settings-action-btn settings-action-btn--secondary" title={i.btnWindowsParamsTooltip}>
+              <ExternalLink size={14} />{i.btnWindowsParams}
+            </button>
+          )}
           <button type="button" disabled={busy} onClick={handleUnregisterFileAssoc}
             className="settings-action-btn settings-action-btn--danger" title={i.btnUnlinkFilesTooltip}>
             {isUnregistering ? <Loader2 size={14} className="spin-animation" /> : <Trash2 size={14} />}
@@ -333,28 +357,30 @@ export function SystemSettingsTab(): React.ReactElement {
         </div>
       </AccordionSection>
 
-      <AccordionSection isOpen={openIntegration === "explorer"}
-        onToggle={() => {
-          setOpenIntegration((current) => current === "explorer" ? null : "explorer");
-          void checkContextMenuStatus();
-        }}
-        icon={<FileText size={16} />} title={i.cmenuTitle}
-        badge={isContextMenuRegistered !== null ? <span className="system-settings__badge" data-active={isContextMenuRegistered}>
-          {isContextMenuRegistered ? i.cmenuActive : i.cmenuInactive}
-        </span> : undefined}>
-        <p className="system-settings__description">{i.cmenuSubtitle}</p>
-        <div className="system-settings__actions">
-          <button type="button" disabled={busy} onClick={handleRegisterContextMenu}
-            className="settings-action-btn settings-action-btn--primary">
-            {isContextMenuLoading ? <Loader2 size={14} className="spin-animation" /> : <FileText size={14} />}
-            {isContextMenuLoading ? i.statusApplyingShort : i.btnAddCmenuShort}
-          </button>
-          <button type="button" disabled={busy} onClick={handleUnregisterContextMenu}
-            className="settings-action-btn settings-action-btn--danger">
-            <Trash2 size={14} />{i.btnRemoveCmenuShort}
-          </button>
-        </div>
-      </AccordionSection>
+      {!isLinux && (
+        <AccordionSection isOpen={openIntegration === "explorer"}
+          onToggle={() => {
+            setOpenIntegration((current) => current === "explorer" ? null : "explorer");
+            void checkContextMenuStatus();
+          }}
+          icon={<FileText size={16} />} title={i.cmenuTitle}
+          badge={isContextMenuRegistered !== null ? <span className="system-settings__badge" data-active={isContextMenuRegistered}>
+            {isContextMenuRegistered ? i.cmenuActive : i.cmenuInactive}
+          </span> : undefined}>
+          <p className="system-settings__description">{i.cmenuSubtitle}</p>
+          <div className="system-settings__actions">
+            <button type="button" disabled={busy} onClick={handleRegisterContextMenu}
+              className="settings-action-btn settings-action-btn--primary">
+              {isContextMenuLoading ? <Loader2 size={14} className="spin-animation" /> : <FileText size={14} />}
+              {isContextMenuLoading ? i.statusApplyingShort : i.btnAddCmenuShort}
+            </button>
+            <button type="button" disabled={busy} onClick={handleUnregisterContextMenu}
+              className="settings-action-btn settings-action-btn--danger">
+              <Trash2 size={14} />{i.btnRemoveCmenuShort}
+            </button>
+          </div>
+        </AccordionSection>
+      )}
 
       {integrationLogs.length > 0 && <AccordionSection isOpen={logOpen}
         onToggle={() => setLogOpen((current) => !current)} icon={<FileText size={16} />}

@@ -15,6 +15,7 @@ export interface AmbientSettings {
   direction_left: boolean;
   direction_right: boolean;
   hdr_dim: boolean;
+  crop_black_bars: boolean;
 }
 
 export interface AmbientLayout {
@@ -25,6 +26,7 @@ export interface AmbientLayout {
   ml: number;
   mr: number;
   isHdr: boolean;
+  hasBlackBars?: boolean;
 }
 
 export interface AmbientPresetSettings {
@@ -42,6 +44,7 @@ export interface AmbientPresetSettings {
   direction_left?: boolean;
   direction_right?: boolean;
   hdr_dim?: boolean;
+  crop_black_bars?: boolean;
 }
 
 export const DEFAULT_AMBIENT_SETTINGS: AmbientSettings = {
@@ -59,6 +62,7 @@ export const DEFAULT_AMBIENT_SETTINGS: AmbientSettings = {
   direction_left: true,
   direction_right: true,
   hdr_dim: true,
+  crop_black_bars: true,
 };
 
 function clamp(value: number, min: number, max: number, fallback: number): number {
@@ -111,5 +115,6 @@ export function normalizeAmbientSettings(value: unknown): AmbientSettings {
     direction_left: readBoolean(source.direction_left, DEFAULT_AMBIENT_SETTINGS.direction_left),
     direction_right: readBoolean(source.direction_right, DEFAULT_AMBIENT_SETTINGS.direction_right),
     hdr_dim: readBoolean(source.hdr_dim, DEFAULT_AMBIENT_SETTINGS.hdr_dim),
+    crop_black_bars: readBoolean(source.crop_black_bars, DEFAULT_AMBIENT_SETTINGS.crop_black_bars),
   };
 }

@@ -57,6 +57,8 @@ pub struct AmbientSettings {
     pub direction_right: bool,
     #[serde(default = "default_true")]
     pub hdr_dim: bool,
+    #[serde(default = "default_true")]
+    pub crop_black_bars: bool,
 }
 
 impl Default for AmbientSettings {
@@ -76,6 +78,7 @@ impl Default for AmbientSettings {
             direction_left: true,
             direction_right: true,
             hdr_dim: true,
+            crop_black_bars: true,
         }
     }
 }

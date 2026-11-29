@@ -7,7 +7,7 @@ const SCHEME_RE = /^([a-z][a-z\d+.-]+):\/\//i;
 const STREAM_SCHEMES = new Set([
   "http", "https", "ytdl", "rtsp", "rtsps", "rtmp", "rtmps", "mms", "mmsh", "udp", "rtp", "srt",
 ]);
-const BARE_HOST_RE = /^(?:www\.|(?:m\.|music\.)?youtube\.com\/|youtu\.be\/)/i;
+const BARE_HOST_RE = /^(?:www\.|(?:m\.|music\.)?youtube\.com\/|youtu\.be\/|(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z]{2,}(?:[/:?#]|$))/i;
 
 /** Путь mpv указывает на сеть (`https://…`, `ytdl://…`), а не на локальный файл. */
 export function isRemoteMediaPath(path: string | null | undefined): boolean {
@@ -30,7 +30,7 @@ export function looksLikeStreamUrl(text: string | null | undefined): boolean {
   if (/^magnet:\?/i.test(value)) return true;
   const match = SCHEME_RE.exec(value);
   if (match) return STREAM_SCHEMES.has(match[1].toLowerCase()) && value.length > match[0].length;
-  return BARE_HOST_RE.test(value);
+  return BARE_HOST_RE.test(value) && !value.includes("\\") && !/^[a-z]:/i.test(value);
 }
 
 /** Ограничения качества потока (высота кадра); 0 — без ограничения. */

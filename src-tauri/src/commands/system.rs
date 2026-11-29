@@ -8,7 +8,7 @@ use super::types::{
 use crate::ambient::{AmbientController, AmbientSettings};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::State;
 
 // ─── Скриншоты ──────────────────────────────────────────
@@ -126,8 +126,60 @@ pub struct AmbientLayout {
     pub ml: f64,
     pub mr: f64,
     pub is_hdr: bool,
+    pub has_black_bars: bool,
 }
 
+#[derive(serde::Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AmbientEdgeColors {
+    pub top: String,
+    pub right: String,
+    pub bottom: String,
+    pub left: String,
+}
+
+fn edge_hex((r, g, b): (u8, u8, u8)) -> String {
+    format!("#{:02X}{:02X}{:02X}", r, g, b)
+}
+
+/// Последние краевые цвета, позиция кадра и время получения: защищает mpv от
+/// лавины параллельных screenshot-raw при 4K и на паузе.
+static EDGE_SAMPLE_CACHE: Mutex<Option<(Instant, f64, AmbientEdgeColors)>> = Mutex::new(None);
+const EDGE_SAMPLE_MIN_INTERVAL_MS: u128 = 300;
+/// Ширина краевой полосы сэмплинга (~эквивалент downscale до 16–32 px).
+const EDGE_SAMPLE_STRIP_PX: usize = 24;
+
+/// Returns small averaged edge colors for the browser-compatible ambient glow.
+#[tauri::command]
+pub fn sample_ambient_edges(state: State<'_, PlayerState>) -> Result<AmbientEdgeColors, String> {
+    let paused = state.mpv.get_property_string("pause").unwrap_or_default() == "yes";
+    let time_pos = state.mpv.get_property_double("time-pos").unwrap_or(-1.0);
+
+    if let Ok(guard) = EDGE_SAMPLE_CACHE.lock() {
+        if let Some((sampled_at, cached_pos, cached)) = guard.as_ref() {
+            if sampled_at.elapsed().as_millis() < EDGE_SAMPLE_MIN_INTERVAL_MS
+                || (paused && time_pos >= 0.0 && (time_pos - *cached_pos).abs() < 0.01)
+            {
+                return Ok(cached.clone());
+            }
+        }
+    }
+
+    let crop_black_bars = state.ambient_controller.get_settings().crop_black_bars;
+    let [left, top, right, bottom] =
+        state.mpv.sample_ambient_edges(EDGE_SAMPLE_STRIP_PX, crop_black_bars)?;
+    let colors = AmbientEdgeColors {
+        top: edge_hex(top),
+        right: edge_hex(right),
+        bottom: edge_hex(bottom),
+        left: edge_hex(left),
+    };
+
+    if let Ok(mut guard) = EDGE_SAMPLE_CACHE.lock() {
+        *guard = Some((Instant::now(), time_pos, colors.clone()));
+    }
+    Ok(colors)
+}
 #[tauri::command]
 pub fn get_ambient_layout(state: State<'_, PlayerState>) -> Result<AmbientLayout, String> {
     let w = state.mpv.get_property_double("osd-dimensions/w").unwrap_or(0.0);
@@ -136,15 +188,11 @@ pub fn get_ambient_layout(state: State<'_, PlayerState>) -> Result<AmbientLayout
     let mb = state.mpv.get_property_double("osd-dimensions/mb").unwrap_or(0.0);
     let ml = state.mpv.get_property_double("osd-dimensions/ml").unwrap_or(0.0);
     let mr = state.mpv.get_property_double("osd-dimensions/mr").unwrap_or(0.0);
-    
-    // Определение HDR: проверка гаммы pq/hlg или цветового пространства bt.2020
     let gamma = state.mpv.get_property_string("video-params/gamma").unwrap_or_default();
-    let is_hdr = gamma.eq_ignore_ascii_case("pq") || gamma.eq_ignore_ascii_case("hlg") || 
-                 state.mpv.get_property_string("target-colorspace-hint").unwrap_or_default() == "yes";
-                 
-    Ok(AmbientLayout {
-        w, h, mt, mb, ml, mr, is_hdr
-    })
+    let is_hdr = gamma.eq_ignore_ascii_case("pq") || gamma.eq_ignore_ascii_case("hlg")
+        || state.mpv.get_property_string("target-colorspace-hint").unwrap_or_default() == "yes";
+    let has_black_bars = mt > 0.5 || mb > 0.5 || ml > 0.5 || mr > 0.5;
+    Ok(AmbientLayout { w, h, mt, mb, ml, mr, is_hdr, has_black_bars })
 }
 
 /// Получение текущих настроек подсветки полос (Ambient Light) из оперативной памяти без дискового I/O.

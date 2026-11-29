@@ -180,6 +180,7 @@ pub fn normalize_stream_url(input: &str) -> Option<String> {
         || lower.starts_with("m.youtube.com/")
         || lower.starts_with("music.youtube.com/")
         || lower.starts_with("youtu.be/")
+        || (!lower.contains("://") && lower.contains('.') && !lower.contains('\\') && !lower.contains(':'))
     {
         format!("https://{trimmed}")
     } else {
@@ -869,7 +870,9 @@ mod tests {
         assert_eq!(normalize_stream_url("C:\\video.mkv"), None);
         assert_eq!(normalize_stream_url("https://"), None);
         assert_eq!(normalize_stream_url("https://a b"), None);
-        assert_eq!(normalize_stream_url("javascript:alert(1)"), None);
+        assert_eq!(normalize_stream_url("yanima.space/watch/abc").as_deref(), Some("https://yanima.space/watch/abc"));
+        assert_eq!(normalize_stream_url("https://example.org/player?id=1").as_deref(), Some("https://example.org/player?id=1"));
+        assert_eq!(normalize_stream_url("localhost:8080/video"), None);
     }
 
     #[test]

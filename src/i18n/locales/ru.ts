@@ -653,6 +653,8 @@ export const ru: TranslationDict = {
       ambientDirRight: "Справа",
       ambientHdrDim: "Комфортный HDR",
       ambientHdrDimDesc: "Автоматически приглушает размытие для HDR видео",
+      ambientCropBlackBars: "Обрезать чёрные полосы",
+      ambientCropBlackBarsDesc: "Брать цвета из изображения, а не из полос кадра",
       heatmap: {
         sectionTitle: "Тепловая карта таймлайна",
         sectionDesc: "Динамический визуальный рельеф медиафайла: отображение плотности звука, нагрузки битрейта, речевых пауз и экшен-сцен с аппаратным рендерингом.",

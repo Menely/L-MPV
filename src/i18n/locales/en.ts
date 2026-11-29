@@ -649,6 +649,8 @@ export const en: TranslationDict = {
       ambientDirRight: "Right",
       ambientHdrDim: "Comfortable HDR",
       ambientHdrDimDesc: "Automatically dims blur brightness on HDR content",
+      ambientCropBlackBars: "Crop black bars",
+      ambientCropBlackBarsDesc: "Sample colors from the video image instead of letterbox bars",
       heatmap: {
         sectionTitle: "Timeline Activity Heatmap",
         sectionDesc: "Dynamic visual media relief: displays audio density, video bitrate load, dialogue pauses, and scene action with hardware rendering.",

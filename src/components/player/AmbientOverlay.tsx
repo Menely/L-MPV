@@ -38,8 +38,8 @@ export const AmbientOverlay = memo(function AmbientOverlay({
 }: AmbientOverlayProps) {
   const [settings, setSettings] = useState<AmbientSettings>(DEFAULT_AMBIENT_SETTINGS);
   const [layout, setLayout] = useState<AmbientLayout | null>(null);
-
-  // Ссылки на Canvas и флаги жизненного цикла компонента
+  const [edges, setEdges] = useState({ top: "#000000", right: "#000000", bottom: "#000000", left: "#000000" });
+  const edgeTimerRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const isMountedRef = useRef<boolean>(true);
@@ -74,7 +74,45 @@ export const AmbientOverlay = memo(function AmbientOverlay({
     };
   }, []);
 
-  // 2. Метод обновления геометрического макета OSD с защитой от частых вызовов
+  // Цвета краёв обновляются редко (~3 Гц) и плавно сглаживаются в браузере
+  // по логике YouTube Ambient, не перегружая 4K-декодирование и GtkGLArea.
+  const hasBlackBars = layout ? layout.hasBlackBars !== false : true;
+  useEffect(() => {
+    if (!hasMedia || settings.mode !== "ambilight" || !hasBlackBars) {
+      if (edgeTimerRef.current !== null) window.clearTimeout(edgeTimerRef.current);
+      edgeTimerRef.current = null;
+      return;
+    }
+    let disposed = false;
+    const sample = async () => {
+      try {
+        const next = await invoke<typeof edges>("sample_ambient_edges");
+        if (!disposed) {
+          // Функциональное сравнение с предыдущим состоянием: идентичные цвета
+          // не вызывают ререндер на каждом тике сэмплирования.
+          setEdges((prev) =>
+            prev.top === next.top &&
+            prev.right === next.right &&
+            prev.bottom === next.bottom &&
+            prev.left === next.left
+              ? prev
+              : next,
+          );
+        }
+      } catch {
+        // Пока mpv не отдал видеокадр, старый цвет безопаснее чёрного сброса.
+      }
+      if (!disposed) edgeTimerRef.current = window.setTimeout(sample, 330);
+    };
+    void sample();
+    return () => {
+      disposed = true;
+      if (edgeTimerRef.current !== null) window.clearTimeout(edgeTimerRef.current);
+      edgeTimerRef.current = null;
+    };
+  }, [hasMedia, settings.mode, settings.crop_black_bars, hasBlackBars, mediaPath]);
+
+
   const fetchLayout = useCallback(() => {
     if (rafIdRef.current !== null) {
       return;
@@ -163,8 +201,46 @@ export const AmbientOverlay = memo(function AmbientOverlay({
     }
   }
 
+  const hdrScale = layout?.isHdr && settings.hdr_dim ? 0.65 : 1;
+  const glowOpacity = Math.max(0.08, Math.min(0.85, (settings.brightness / 135) * hdrScale));
+  const spreadStop = Math.round(18 + (settings.spread / 100) * 34);
+  const fadeStop = Math.round(spreadStop * (0.35 + (settings.fade / 100) * 0.45));
+  const glowFilter = `blur(${Math.max(10, settings.blur_radius / 2.6)}px) saturate(${Math.max(0, settings.saturation)}%)`;
+
+  const edgeLayers = [
+    { enabled: settings.direction_top, color: edges.top, mask: `linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.45) ${fadeStop}%, transparent ${spreadStop}%)` },
+    { enabled: settings.direction_bottom, color: edges.bottom, mask: `linear-gradient(0deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.45) ${fadeStop}%, transparent ${spreadStop}%)` },
+    { enabled: settings.direction_left, color: edges.left, mask: `linear-gradient(90deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.45) ${fadeStop}%, transparent ${spreadStop}%)` },
+    { enabled: settings.direction_right, color: edges.right, mask: `linear-gradient(270deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.45) ${fadeStop}%, transparent ${spreadStop}%)` },
+  ];
+
   return (
     <div className="ambient-overlay">
+      {hasBlackBars && (
+        <div
+          className="ambient-color-glow"
+          aria-hidden="true"
+          style={{
+            opacity: glowOpacity,
+            filter: glowFilter,
+            clipPath: debandingClipPath,
+          }}
+        >
+          {edgeLayers.map((edge, idx) =>
+            edge.enabled ? (
+              <div
+                key={idx}
+                className="ambient-color-glow__edge"
+                style={{
+                  backgroundColor: edge.color,
+                  maskImage: edge.mask,
+                  WebkitMaskImage: edge.mask,
+                }}
+              />
+            ) : null,
+          )}
+        </div>
+      )}
       {/* 
         Единый Canvas 512x512 с аппаратным билинейным масштабированием браузера.
         Формирует гладкие эллиптические изо-контуры затухания света на углах кадра.

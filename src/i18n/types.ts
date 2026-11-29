@@ -547,6 +547,8 @@ export interface TranslationDict {
       ambientDirRight: string;
       ambientHdrDim: string;
       ambientHdrDimDesc: string;
+      ambientCropBlackBars: string;
+      ambientCropBlackBarsDesc: string;
       heatmap: {
         sectionTitle: string;
         sectionDesc: string;
