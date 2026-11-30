@@ -4,16 +4,25 @@
 //! В Wayland встраивание чужого окна невозможно, поэтому главный `GtkBox` окна Tauri
 //! перестраивается в `GtkOverlay`: снизу `GtkGLArea`, в которую mpv рендерит кадры
 //! через `mpv_render_context_render`, сверху прозрачный WebKitWebView с интерфейсом.
-//! Работает одинаково в Wayland (EGL) и X11 (GLX).
+//! Работает одинаково в Wayland (EGL) и X11 (GLX), включая нативный OpenGL-шейдер
+//! Liquid Glass и аппаратную подсветку чёрных полос Ambient / AmbiLight.
+
+pub mod glass_gl;
 
 use std::cell::RefCell;
 use std::ffi::{c_char, c_int, c_void, CString};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use gtk::glib;
 use gtk::prelude::*;
 use libloading::Library;
 
+use self::glass_gl::{
+    current_ambient_uniforms, current_glass_uniforms, current_video_metrics, set_video_metrics,
+    GlFuncs, GlassPipeline, LinuxVideoMetrics,
+};
 use crate::mpv_manager::MpvManager;
 
 const MPV_RENDER_PARAM_INVALID: c_int = 0;
@@ -25,6 +34,18 @@ const MPV_RENDER_PARAM_X11_DISPLAY: c_int = 8;
 const MPV_RENDER_PARAM_WL_DISPLAY: c_int = 9;
 const MPV_RENDER_UPDATE_FRAME: u64 = 1;
 const GL_FRAMEBUFFER_BINDING: u32 = 0x8CA6;
+
+static GLASS_PIPELINE_READY: AtomicBool = AtomicBool::new(false);
+static METRICS_DIRTY: AtomicBool = AtomicBool::new(true);
+
+pub fn is_glass_pipeline_ready() -> bool {
+    GLASS_PIPELINE_READY.load(Ordering::Acquire)
+}
+
+pub fn notify_video_layout_changed() {
+    METRICS_DIRTY.store(true, Ordering::Release);
+    request_redraw();
+}
 
 #[repr(C)]
 struct RenderParam {
@@ -67,8 +88,12 @@ struct RenderApi {
 struct Renderer {
     api: RenderApi,
     ctx: *mut RenderContext,
+    mpv: Arc<MpvManager>,
     area: gtk::GLArea,
     gl_get_integerv: GlGetIntegerv,
+    glass: Option<GlassPipeline>,
+    last_wh: (i32, i32),
+    last_metrics_at: Option<Instant>,
     _gl_lib: Library,
 }
 
@@ -85,6 +110,17 @@ unsafe extern "C" fn get_proc_address(_ctx: *mut c_void, name: *const c_char) ->
     }
 }
 
+/// Запрашивает перерисовку `GtkGLArea` из любого потока (без опроса свойств mpv).
+pub fn request_redraw() {
+    glib::MainContext::default().invoke(|| {
+        RENDERER.with(|cell| {
+            if let Some(renderer) = cell.borrow().as_ref() {
+                renderer.area.queue_render();
+            }
+        });
+    });
+}
+
 /// Колбэк mpv вызывается из его потока: здесь нельзя трогать mpv и GTK,
 /// поэтому перерисовка передаётся в главный цикл GLib.
 unsafe extern "C" fn on_mpv_update(_ctx: *mut c_void) {
@@ -93,11 +129,56 @@ unsafe extern "C" fn on_mpv_update(_ctx: *mut c_void) {
             if let Some(renderer) = cell.borrow().as_ref() {
                 let flags = unsafe { (renderer.api.update)(renderer.ctx) };
                 if flags & MPV_RENDER_UPDATE_FRAME != 0 {
+                    METRICS_DIRTY.store(true, Ordering::Release);
                     renderer.area.queue_render();
                 }
             }
         });
     });
+}
+
+fn query_mpv_metrics(mpv: &MpvManager) -> LinuxVideoMetrics {
+    let idle = mpv
+        .get_property_string("idle-active")
+        .map(|v| v == "yes")
+        .unwrap_or(true);
+    if idle {
+        return LinuxVideoMetrics::default();
+    }
+    let has_video = mpv
+        .get_property_double("video-out-params/w")
+        .map(|v| v > 0.0)
+        .unwrap_or(false);
+    if !has_video {
+        return LinuxVideoMetrics::default();
+    }
+    let rotate = mpv
+        .get_property_double("video-out-params/rotate")
+        .unwrap_or(0.0)
+        .round() as i64;
+    let w = mpv.get_property_double("osd-dimensions/w").unwrap_or(0.0);
+    let h = mpv.get_property_double("osd-dimensions/h").unwrap_or(0.0);
+    let ml = mpv.get_property_double("osd-dimensions/ml").unwrap_or(0.0);
+    let mr = mpv.get_property_double("osd-dimensions/mr").unwrap_or(0.0);
+    let mt = mpv.get_property_double("osd-dimensions/mt").unwrap_or(0.0);
+    let mb = mpv.get_property_double("osd-dimensions/mb").unwrap_or(0.0);
+    let gamma = mpv.get_property_string("video-params/gamma").unwrap_or_default();
+    let is_hdr = matches!(
+        gamma.trim().to_ascii_lowercase().as_str(),
+        "pq" | "smpte2084" | "hlg" | "arib-std-b67"
+    );
+    let valid = w > 0.0 && h > 0.0 && (w - ml - mr) > 0.0 && (h - mt - mb) > 0.0;
+    LinuxVideoMetrics {
+        valid,
+        rotate_ok: rotate.rem_euclid(360) == 0,
+        w,
+        h,
+        ml,
+        mr,
+        mt,
+        mb,
+        is_hdr,
+    }
 }
 
 fn is_wayland() -> bool {
@@ -156,7 +237,7 @@ unsafe fn load_render_api(mpv: &MpvManager) -> Result<RenderApi, String> {
     })
 }
 
-unsafe fn create_renderer(mpv: &MpvManager, area: &gtk::GLArea) -> Result<Renderer, String> {
+unsafe fn create_renderer(mpv: &Arc<MpvManager>, area: &gtk::GLArea) -> Result<Renderer, String> {
     let wayland = is_wayland();
     let (gl_lib, lookup) = load_gl_loader(wayland)?;
     GET_PROC_ADDRESS = Some(lookup);
@@ -165,6 +246,18 @@ unsafe fn create_renderer(mpv: &MpvManager, area: &gtk::GLArea) -> Result<Render
         return Err("OpenGL не предоставляет glGetIntegerv".to_string());
     }
     let gl_get_integerv: GlGetIntegerv = std::mem::transmute(get_integerv);
+
+    let glass = match GlFuncs::load(lookup).and_then(|gl| GlassPipeline::new(gl)) {
+        Ok(pipeline) => {
+            GLASS_PIPELINE_READY.store(true, Ordering::Release);
+            Some(pipeline)
+        }
+        Err(err) => {
+            GLASS_PIPELINE_READY.store(false, Ordering::Release);
+            crate::log_error("Linux LiquidGlass (GLSL)", &err);
+            None
+        }
+    };
 
     let api = load_render_api(mpv)?;
     let api_type = CString::new("opengl").expect("static string");
@@ -190,22 +283,69 @@ unsafe fn create_renderer(mpv: &MpvManager, area: &gtk::GLArea) -> Result<Render
         return Err(format!("mpv_render_context_create вернул {code}"));
     }
     (api.set_update_callback)(ctx, Some(on_mpv_update), std::ptr::null_mut());
-    Ok(Renderer { api, ctx, area: area.clone(), gl_get_integerv, _gl_lib: gl_lib })
+    Ok(Renderer {
+        api,
+        ctx,
+        mpv: Arc::clone(mpv),
+        area: area.clone(),
+        gl_get_integerv,
+        glass,
+        last_wh: (0, 0),
+        last_metrics_at: None,
+        _gl_lib: gl_lib,
+    })
 }
 
 fn render_frame(area: &gtk::GLArea) -> glib::Propagation {
     RENDERER.with(|cell| {
-        let Some(renderer) = cell.borrow().as_ref().map(|r| (r.ctx, r.gl_get_integerv, r.api.render, r.api.report_swap)) else {
+        let mut borrow = cell.borrow_mut();
+        let Some(renderer) = borrow.as_mut() else {
             return;
         };
-        let (ctx, gl_get_integerv, render, report_swap) = renderer;
         let scale = area.scale_factor();
-        let mut fbo: c_int = 0;
-        unsafe { gl_get_integerv(GL_FRAMEBUFFER_BINDING, &mut fbo) };
+        let w = (area.allocated_width() * scale).max(1);
+        let h = (area.allocated_height() * scale).max(1);
+        let size_changed = renderer.last_wh != (w, h);
+        renderer.last_wh = (w, h);
+
+        let mut metrics = current_video_metrics();
+        let dirty = METRICS_DIRTY.load(Ordering::Acquire);
+        let cooldown_elapsed = renderer
+            .last_metrics_at
+            .map(|t| t.elapsed() >= Duration::from_millis(180))
+            .unwrap_or(true);
+        if size_changed || (!metrics.valid && dirty) || (dirty && cooldown_elapsed) {
+            METRICS_DIRTY.store(false, Ordering::Release);
+            metrics = query_mpv_metrics(&renderer.mpv);
+            set_video_metrics(metrics);
+            renderer.last_metrics_at = Some(Instant::now());
+        }
+
+        let mut out_fbo: c_int = 0;
+        unsafe { (renderer.gl_get_integerv)(GL_FRAMEBUFFER_BINDING, &mut out_fbo) };
+
+        let glass_params = current_glass_uniforms();
+        let ambient_params = current_ambient_uniforms();
+        let want_post = glass_params.active || (ambient_params.mode > 0 && metrics.valid);
+        let use_offscreen = want_post && renderer.glass.is_some();
+
+        let render_fbo = if use_offscreen {
+            if let Some(pipeline) = renderer.glass.as_mut() {
+                match unsafe { pipeline.prepare_raw_fbo(w, h) } {
+                    Ok(fbo) => fbo,
+                    Err(_) => out_fbo,
+                }
+            } else {
+                out_fbo
+            }
+        } else {
+            out_fbo
+        };
+
         let mut target = OpenglFbo {
-            fbo,
-            w: area.allocated_width() * scale,
-            h: area.allocated_height() * scale,
+            fbo: render_fbo,
+            w,
+            h,
             internal_format: 0,
         };
         let mut flip_y: c_int = 1;
@@ -215,8 +355,29 @@ fn render_frame(area: &gtk::GLArea) -> glib::Propagation {
             RenderParam { kind: MPV_RENDER_PARAM_INVALID, data: std::ptr::null_mut() },
         ];
         unsafe {
-            render(ctx, params.as_mut_ptr());
-            report_swap(ctx);
+            (renderer.api.render)(renderer.ctx, params.as_mut_ptr());
+        }
+
+        // На первом кадре нового видео osd-dimensions появляются только после render().
+        if !metrics.valid || size_changed {
+            let refreshed = query_mpv_metrics(&renderer.mpv);
+            if refreshed != metrics {
+                metrics = refreshed;
+                set_video_metrics(metrics);
+                renderer.last_metrics_at = Some(Instant::now());
+            }
+        }
+
+        if use_offscreen && render_fbo != out_fbo {
+            if let Some(pipeline) = renderer.glass.as_mut() {
+                unsafe {
+                    pipeline.render_postprocess(out_fbo, w, h, &glass_params, &ambient_params, &metrics);
+                }
+            }
+        }
+
+        unsafe {
+            (renderer.api.report_swap)(renderer.ctx);
         }
     });
     glib::Propagation::Stop
@@ -225,10 +386,14 @@ fn render_frame(area: &gtk::GLArea) -> glib::Propagation {
 /// Освобождение render-контекста. Обязано выполниться до уничтожения ядра mpv,
 /// иначе `mpv_destroy` блокируется в ожидании видеовыхода.
 pub fn shutdown() {
+    GLASS_PIPELINE_READY.store(false, Ordering::Release);
     RENDERER.with(|cell| {
-        if let Some(renderer) = cell.borrow_mut().take() {
+        if let Some(mut renderer) = cell.borrow_mut().take() {
             renderer.area.make_current();
             unsafe {
+                if let Some(mut pipeline) = renderer.glass.take() {
+                    pipeline.destroy();
+                }
                 (renderer.api.set_update_callback)(renderer.ctx, None, std::ptr::null_mut());
                 (renderer.api.free)(renderer.ctx);
             }

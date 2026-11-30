@@ -23,12 +23,39 @@ export interface AmbientOverlayProps {
   videoReady?: boolean;
 }
 
+const IS_LINUX =
+  typeof navigator !== "undefined" &&
+  /Linux/i.test(navigator.userAgent) &&
+  !/Windows/i.test(navigator.userAgent);
+
+function LinuxAmbientSync({
+  hasMedia,
+  isFullscreen,
+  mediaPath,
+  videoReady = false,
+}: AmbientOverlayProps) {
+  useEffect(() => {
+    if (!hasMedia) return;
+    const sync = () => {
+      void invoke("sync_ambient_bars").catch(() => {});
+    };
+    sync();
+    window.addEventListener("l-mpv-video-bounds-changed", sync);
+    return () => {
+      window.removeEventListener("l-mpv-video-bounds-changed", sync);
+    };
+  }, [hasMedia, mediaPath, videoReady, isFullscreen]);
+
+  return null;
+}
+
 /**
  * Модульный компонент маскирующего слоя экранной подсветки (AmbiLight).
  * Накладывается поверх холста MPV и формирует плавный радиальный спад
  * свечения с аппаратно-незаметным дизерингом (Debanding) на чёрных полосах.
+ * На Linux и Blur, и AmbiLight исполняются напрямую в OpenGL-шейдере GtkGLArea.
  */
-export const AmbientOverlay = memo(function AmbientOverlay({
+function WindowsAmbientOverlay({
   hasMedia,
   isFullscreen,
   mediaPath,
@@ -178,4 +205,6 @@ export const AmbientOverlay = memo(function AmbientOverlay({
       <canvas ref={canvasRef} className="ambient-shadow-canvas" />
     </div>
   );
-});
+}
+
+export const AmbientOverlay = memo(IS_LINUX ? LinuxAmbientSync : WindowsAmbientOverlay);

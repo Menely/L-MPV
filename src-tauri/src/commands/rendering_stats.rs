@@ -748,6 +748,7 @@ mod linux_hardware {
 }
 
 /// Разбор имени инстанса счётчика Windows GPU Engine (`pid_<PID>_luid_0x<HIGH>_0x<LOW>_phys_<P>_eng_<E>_engtype_<T>`).
+#[cfg(any(windows, test))]
 fn parse_gpu_engine_instance(name: &str) -> Option<(u32, u64, u32)> {
     let rest = name.strip_prefix("pid_")?;
     let pid_end = rest.find('_')?;

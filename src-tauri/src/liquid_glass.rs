@@ -11,11 +11,16 @@ use std::{
 };
 use tauri::State;
 
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 const SCRIPT: &str = "lmpv_liquid_glass";
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 const READY: &str = "user-data/lmpv-liquid-glass-ready";
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 const SUPPORTED: &str = "user-data/lmpv-liquid-glass-supported";
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 const VIDEO_BOUNDS: &str = "user-data/lmpv-liquid-glass-video-bounds";
 const HASH_FILE: &str = ".assets-hash";
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 const SUPPORTED_REFRESH_MS: u128 = 80;
 const ASSETS: &[(&str, &str)] = &[
     (
@@ -38,6 +43,7 @@ pub fn mark_assets_stale() {
 }
 
 /// Состояние встроенного Lua-модуля и GLSL-шейдера Liquid Glass.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub struct LiquidGlassState {
     ready: bool,
     supported: bool,
@@ -48,6 +54,7 @@ pub struct LiquidGlassState {
 }
 
 /// Разбирает строку границ активного видеокадра `left,top,right,bottom` из Lua-модуля mpv.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn parse_video_bounds(raw: &str) -> Option<[f64; 4]> {
     let trimmed = raw.trim().trim_matches('"');
     if trimmed.is_empty() {
@@ -89,6 +96,7 @@ fn compute_assets_hash() -> String {
 }
 
 /// Возвращает путь к постоянному портативному кэшу ассетов Liquid Glass внутри `data/cache/liquid_glass`.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn portable_cache_dir() -> Result<PathBuf, String> {
     Ok(get_app_dir()?.join("data").join("cache").join("liquid_glass"))
 }
@@ -133,12 +141,14 @@ fn ensure_assets_cached_in(directory: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn ensure_assets_cached() -> Result<PathBuf, String> {
     let directory = portable_cache_dir()?;
     ensure_assets_cached_in(&directory)?;
     Ok(directory)
 }
 
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn install(player: &PlayerState) -> Result<PathBuf, String> {
     let directory = ensure_assets_cached()?;
     let path = directory.join(format!("{SCRIPT}.lua"));
@@ -149,6 +159,197 @@ fn install(player: &PlayerState) -> Result<PathBuf, String> {
     Ok(directory)
 }
 
+#[cfg(target_os = "linux")]
+fn configure_linux_glass(
+    player: &PlayerState,
+    payload: &Value,
+    is_active_request: bool,
+) -> Value {
+    use crate::linux_video::glass_gl::{
+        current_video_metrics, update_glass_uniforms, LinuxGlassUniforms, MAX_SLOTS,
+    };
+
+    let _ = player;
+    if !crate::linux_video::is_glass_pipeline_ready() {
+        let _ = update_glass_uniforms(LinuxGlassUniforms::default());
+        return json!({ "ready": true, "supported": false, "videoBounds": Value::Null });
+    }
+
+    let force_bounds = payload.get("forceBounds").and_then(|v| v.as_bool()) == Some(true);
+    let metrics = current_video_metrics();
+    if (!metrics.valid && is_active_request) || force_bounds {
+        crate::linux_video::notify_video_layout_changed();
+    }
+
+    let supported = metrics.valid && metrics.rotate_ok && metrics.w > 0.0 && metrics.h > 0.0;
+    if !supported {
+        if update_glass_uniforms(LinuxGlassUniforms::default()) {
+            crate::linux_video::request_redraw();
+        }
+        return json!({ "ready": true, "supported": false, "videoBounds": Value::Null });
+    }
+
+    // OpenGL-шейдер на Linux обрабатывает всё окно GtkGLArea целиком (включая чёрные полосы
+    // и аппаратный Ambient/AmbiLight), поэтому возвращаем [0,0,1,1] без CSS-швов data-lg-bar.
+    let full_bounds = [0.0f32, 0.0, 1.0, 1.0];
+
+    if !is_active_request {
+        if update_glass_uniforms(LinuxGlassUniforms::default()) {
+            crate::linux_video::request_redraw();
+        }
+        return json!({ "ready": true, "supported": true, "videoBounds": full_bounds });
+    }
+
+    let big_w = metrics.w;
+    let big_h = metrics.h;
+    let vw_css = payload
+        .get("viewportW")
+        .and_then(|v| v.as_f64())
+        .filter(|&v| v > 0.0)
+        .unwrap_or(big_w);
+    let vh_css = payload
+        .get("viewportH")
+        .and_then(|v| v.as_f64())
+        .filter(|&v| v > 0.0)
+        .unwrap_or(big_h);
+    let raw_sx = big_w / vw_css;
+    let raw_sy = big_h / vh_css;
+    let base_dpr = payload
+        .get("dpr")
+        .and_then(|v| v.as_f64())
+        .filter(|&v| v > 0.0)
+        .unwrap_or(raw_sy);
+    let in_sync =
+        ((raw_sx - base_dpr).abs() / base_dpr < 0.04) && ((raw_sy - base_dpr).abs() / base_dpr < 0.04);
+    let sy = if in_sync { raw_sy } else { base_dpr };
+
+    let blur = (payload.get("blur").and_then(|v| v.as_f64()).unwrap_or(90.0).clamp(0.0, 100.0) / 100.0) as f32;
+    let ref_deg = payload.get("refraction").and_then(|v| v.as_f64()).unwrap_or(5.0).clamp(0.0, 10.0);
+    let ref_scale = if ref_deg <= 5.0 { ref_deg * 0.2 } else { 1.0 + (ref_deg - 5.0) * 0.24 } as f32;
+    let disp_deg = payload.get("dispersion").and_then(|v| v.as_f64()).unwrap_or(5.0).clamp(0.0, 10.0);
+    let disp_scale = if disp_deg <= 5.0 { disp_deg * 0.2 } else { 1.0 + (disp_deg - 5.0) * 0.24 } as f32;
+
+    let mut uniforms = LinuxGlassUniforms {
+        active: false,
+        blur,
+        refraction: ref_scale,
+        dispersion: disp_scale,
+        unit: (sy / big_h) as f32,
+        top_y: 0.0,
+        top_h: 0.0,
+        top_a: 0.0,
+        tint: [0.0; 4],
+        slot_count: 0,
+        slot_rect: [[0.0; 4]; MAX_SLOTS],
+        slot_meta: [[0.0; 4]; MAX_SLOTS],
+    };
+
+    let mut overlaps = false;
+    if let Some(surfaces) = payload.get("surfaces").and_then(|v| v.as_array()) {
+        for rect in surfaces.iter().take(MAX_SLOTS) {
+            let rx = rect.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let ry = rect.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let rw = rect.get("w").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let rh = rect.get("h").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            if rw <= 0.0 || rh <= 0.0 {
+                continue;
+            }
+            let (sx, sy_px, sw, mut sh);
+            if in_sync {
+                sx = rx * big_w;
+                sy_px = ry * big_h;
+                sw = rw * big_w;
+                sh = rh * big_h;
+            } else {
+                let w_px = (rw * vw_css) * sy;
+                let h_px = (rh * vh_css) * sy;
+                sh = h_px;
+                if ry + rh > 0.65 {
+                    let bottom_margin = (1.0 - (ry + rh)) * vh_css * sy;
+                    sy_px = big_h - bottom_margin - sh;
+                } else if ry < 0.35 {
+                    sy_px = (ry * vh_css) * sy;
+                } else {
+                    sy_px = (big_h - sh) * 0.5;
+                }
+                if rw > 0.82 {
+                    let left_margin = (rx * vw_css) * sy;
+                    let right_margin = (1.0 - (rx + rw)) * vw_css * sy;
+                    sx = left_margin;
+                    sw = (big_w - left_margin - right_margin).max(1.0);
+                } else if rx + rw > 0.85 && rx > 0.40 {
+                    sw = w_px;
+                    let right_margin = (1.0 - (rx + rw)) * vw_css * sy;
+                    sx = big_w - right_margin - sw;
+                } else if ((rx + rw * 0.5) - 0.5).abs() < 0.08 {
+                    sw = w_px;
+                    sx = (big_w - sw) * 0.5;
+                } else {
+                    sw = w_px;
+                    sx = (rx * vw_css) * sy;
+                }
+            }
+            let sr = rect.get("r").and_then(|v| v.as_f64()).unwrap_or(0.0).max(0.0) * sy;
+            let docked_bottom = rect.get("dockedBottom").and_then(|v| v.as_bool()).unwrap_or(false);
+            if docked_bottom && sr > 0.0 {
+                sh += sr;
+            }
+            let nx = sx / big_w;
+            let ny = sy_px / big_h;
+            let nw = sw / big_w;
+            let nh = sh / big_h;
+            let nr = sr / big_h;
+            let na = rect.get("a").and_then(|v| v.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0);
+            let nf = rect.get("f").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(0.0, 2.0);
+            if na > 0.005 && nx < 1.0 && ny < 1.0 && nx + nw > 0.0 && ny + nh > 0.0 {
+                overlaps = true;
+                let idx = uniforms.slot_count;
+                uniforms.slot_rect[idx] = [nx as f32, ny as f32, nw as f32, nh as f32];
+                uniforms.slot_meta[idx] = [nr as f32, na as f32, nf as f32, 0.0];
+                uniforms.slot_count += 1;
+            }
+        }
+    }
+
+    if let Some(top_blur) = payload.get("topBlur").and_then(|v| v.as_object()) {
+        let th = top_blur.get("h").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        if th > 0.0 {
+            let ty = top_blur.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let ta = top_blur.get("a").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(0.0, 1.0);
+            let ty_px = if in_sync { ty * big_h } else { ty * vh_css * sy };
+            let th_px = if in_sync { th * big_h } else { th * vh_css * sy };
+            let ny_t = ty_px / big_h;
+            let nh_t = th_px / big_h;
+            if ta > 0.005 && ny_t < 1.0 && ny_t + nh_t > 0.0 {
+                overlaps = true;
+                uniforms.top_y = ny_t as f32;
+                uniforms.top_h = nh_t as f32;
+                uniforms.top_a = ta as f32;
+            }
+        }
+    }
+
+    if let Some(tint) = payload.get("tint").and_then(|v| v.as_object()) {
+        uniforms.tint = [
+            tint.get("r").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+            tint.get("g").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+            tint.get("b").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+            tint.get("a").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(0.0, 1.0) as f32,
+        ];
+    }
+
+    uniforms.active = overlaps;
+    if update_glass_uniforms(uniforms) {
+        crate::linux_video::request_redraw();
+    }
+
+    json!({
+        "ready": true,
+        "supported": true,
+        "videoBounds": full_bounds
+    })
+}
+
 /// Предзагружает Lua-контроллер и регистрирует шейдер Liquid Glass при старте плеера,
 /// чтобы при открытии видео не тратить время на копирование и холодную инициализацию.
 pub fn prewarm_liquid_glass(
@@ -156,6 +357,25 @@ pub fn prewarm_liquid_glass(
     glass: &LiquidGlass,
     use_display_sync: bool,
 ) {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = (player, use_display_sync);
+        if let Ok(mut guard) = glass.0.lock() {
+            if guard.is_none() {
+                *guard = Some(LiquidGlassState {
+                    ready: true,
+                    supported: false,
+                    video_bounds: None,
+                    last_viewport: (0, 0),
+                    last_supported_check: None,
+                    display_sync_active: Some(use_display_sync),
+                });
+            }
+        }
+        return;
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
     let Ok(mut guard) = glass.0.lock() else {
         eprintln!("[LiquidGlass] Не удалось заблокировать состояние для предзагрузки");
         return;
@@ -180,6 +400,7 @@ pub fn prewarm_liquid_glass(
             eprintln!("[LiquidGlass] Ошибка предзагрузки кэша Liquid Glass: {error}");
         }
     }
+    }
 }
 
 /// Передаёт геометрию стеклянных поверхностей и параметры размытия в Lua-скрипт mpv.
@@ -194,6 +415,16 @@ pub async fn configure_liquid_glass(
         .and_then(|v| v.get("active"))
         .and_then(|v| v.as_bool())
         == Some(true);
+
+    #[cfg(target_os = "linux")]
+    {
+        let _ = glass;
+        let payload = options.unwrap_or(Value::Null);
+        return Ok(configure_linux_glass(&player, &payload, is_active_request));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
 
     if is_active_request && NEEDS_ASSETS_VERIFY.load(Ordering::Acquire) {
         let _ = ensure_assets_cached();
@@ -344,6 +575,7 @@ pub async fn configure_liquid_glass(
         "supported": supported,
         "videoBounds": video_bounds
     }))
+    }
 }
 
 #[cfg(test)]

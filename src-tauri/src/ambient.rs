@@ -127,6 +127,7 @@ impl AmbientController {
             .clone()
     }
 
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     fn has_bars(mpv: &MpvManager) -> bool {
         let osd_dim_w = mpv.get_property_double("osd-dimensions/w").unwrap_or(0.0);
         let osd_dim_h = mpv.get_property_double("osd-dimensions/h").unwrap_or(0.0);
@@ -149,67 +150,114 @@ impl AmbientController {
 
     /// Синхронизирует подсветку с текущей геометрией полос кадра (авто-включение при зум-ауте и т.п.).
     pub fn sync_for_layout(&self) -> Result<(), String> {
-        let current = self.get_settings();
-        if current.mode != AmbientMode::Off {
-            self.apply(&current)?;
+        #[cfg(target_os = "linux")]
+        {
+            crate::linux_video::notify_video_layout_changed();
+            return Ok(());
         }
-        Ok(())
+        #[cfg(not(target_os = "linux"))]
+        {
+            let current = self.get_settings();
+            if current.mode != AmbientMode::Off {
+                self.apply(&current)?;
+            }
+            Ok(())
+        }
     }
 
     pub fn apply(&self, settings: &AmbientSettings) -> Result<(), String> {
         let normalized = settings.normalized();
-        let mut effective = normalized.clone();
-        if effective.mode != AmbientMode::Off && !Self::has_bars(&self.mpv) {
-            effective.mode = AmbientMode::Off;
+
+        #[cfg(target_os = "linux")]
+        {
+            use crate::linux_video::glass_gl::{update_ambient_uniforms, LinuxAmbientUniforms};
+            let _ = (&self.mpv, &self.last_applied);
+            let mode = match normalized.mode {
+                AmbientMode::Off => 0,
+                AmbientMode::Blur => 1,
+                AmbientMode::Ambilight => 2,
+            };
+            let deband_norm = (normalized.debanding as f32 / 100.0).clamp(0.0, 1.0);
+            let dither_amp = if deband_norm > 0.0 { 1.2 + deband_norm * 1.8 } else { 0.0 };
+            let next = LinuxAmbientUniforms {
+                mode,
+                blur_norm: ((normalized.blur_radius as f32 - 5.0) / 145.0).clamp(0.0, 1.0),
+                fade_norm: (normalized.fade as f32 / 100.0).clamp(0.0, 1.0),
+                dither_amp,
+                dirs: [
+                    if normalized.direction_top { 1.0 } else { 0.0 },
+                    if normalized.direction_bottom { 1.0 } else { 0.0 },
+                    if normalized.direction_left { 1.0 } else { 0.0 },
+                    if normalized.direction_right { 1.0 } else { 0.0 },
+                ],
+                hdr_dim: normalized.hdr_dim,
+            };
+            if update_ambient_uniforms(next) {
+                crate::linux_video::request_redraw();
+            }
+            let mut settings_guard = self
+                .settings
+                .lock()
+                .map_err(|_| "Ошибка блокировки настроек Ambient".to_string())?;
+            *settings_guard = normalized;
+            return Ok(());
         }
 
-        let mut last_guard = self
-            .last_applied
-            .lock()
-            .map_err(|_| "Ошибка блокировки кэша Ambient".to_string())?;
-        let previous = last_guard.clone();
-        let mode_changed = previous
-            .as_ref()
-            .map(|value| value.mode != effective.mode)
-            .unwrap_or(true);
+        #[cfg(not(target_os = "linux"))]
+        {
+            let mut effective = normalized.clone();
+            if effective.mode != AmbientMode::Off && !Self::has_bars(&self.mpv) {
+                effective.mode = AmbientMode::Off;
+            }
 
-        match effective.mode {
-            AmbientMode::Off => {
-                if mode_changed {
-                    self.mpv.set_property_string("border-background", "color")?;
-                    self.mpv
-                        .set_property_string("background-color", "#000000")?;
+            let mut last_guard = self
+                .last_applied
+                .lock()
+                .map_err(|_| "Ошибка блокировки кэша Ambient".to_string())?;
+            let previous = last_guard.clone();
+            let mode_changed = previous
+                .as_ref()
+                .map(|value| value.mode != effective.mode)
+                .unwrap_or(true);
+
+            match effective.mode {
+                AmbientMode::Off => {
+                    if mode_changed {
+                        self.mpv.set_property_string("border-background", "color")?;
+                        self.mpv
+                            .set_property_string("background-color", "#000000")?;
+                    }
+                }
+                AmbientMode::Blur | AmbientMode::Ambilight => {
+                    let was_blur = previous
+                        .as_ref()
+                        .map(|value| matches!(value.mode, AmbientMode::Blur | AmbientMode::Ambilight))
+                        .unwrap_or(false);
+
+                    if !was_blur {
+                        self.mpv.set_property_string("border-background", "blur")?;
+                    }
+                    let radius_changed = previous
+                        .as_ref()
+                        .map(|value| !was_blur || value.blur_radius != effective.blur_radius)
+                        .unwrap_or(true);
+                    if radius_changed {
+                        self.mpv.set_property_string(
+                            "background-blur-radius",
+                            &effective.blur_radius.to_string(),
+                        )?;
+                    }
                 }
             }
-            AmbientMode::Blur | AmbientMode::Ambilight => {
-                let was_blur = previous
-                    .as_ref()
-                    .map(|value| matches!(value.mode, AmbientMode::Blur | AmbientMode::Ambilight))
-                    .unwrap_or(false);
 
-                if !was_blur {
-                    self.mpv.set_property_string("border-background", "blur")?;
-                }
-                let radius_changed = previous
-                    .as_ref()
-                    .map(|value| !was_blur || value.blur_radius != effective.blur_radius)
-                    .unwrap_or(true);
-                if radius_changed {
-                    self.mpv.set_property_string(
-                        "background-blur-radius",
-                        &effective.blur_radius.to_string(),
-                    )?;
-                }
-            }
+            *last_guard = Some(effective);
+            let mut settings_guard = self
+                .settings
+                .lock()
+                .map_err(|_| "Ошибка блокировки настроек Ambient".to_string())?;
+            *settings_guard = normalized;
+            Ok(())
         }
-
-        *last_guard = Some(effective);
-        let mut settings_guard = self
-            .settings
-            .lock()
-            .map_err(|_| "Ошибка блокировки настроек Ambient".to_string())?;
-        *settings_guard = normalized;
-        Ok(())
     }
 
     pub fn cycle_mode(current: &AmbientMode) -> AmbientMode {
