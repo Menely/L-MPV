@@ -937,6 +937,26 @@ export interface TranslationDict {
       btnClearLog: string;
       btnOpenCacheFolder: string;
     };
+    logging: {
+      title: string;
+      desc: string;
+      modePortable: string;
+      modePortableDesc: string;
+      modeAppdata: string;
+      modeAppdataDesc: string;
+      modeCustom: string;
+      modeCustomDesc: string;
+      btnBrowse: string;
+      pickFolderTitle: string;
+      currentActiveDir: string;
+      statusActiveOk: string;
+      statusFallbackWarning: string;
+      reasonLabel: string;
+      actionLabel: string;
+      btnOpenLogsFolder: string;
+      btnRefreshStatus: string;
+      fallbackNotice: string;
+    };
     contextMenuConfig: {
       cmenuConfigTitle: string;
       btnResetTitle: string;

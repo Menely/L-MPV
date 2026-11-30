@@ -649,3 +649,57 @@ pub fn report_frontend_log(level: String, context: String, message: String) {
     crate::logging::log_message(&level, &context, &message);
 }
 
+/// Получение актуального статуса подсистемы логирования (путь, режим, права записи, предупреждения).
+#[tauri::command]
+pub fn get_logging_status() -> crate::logging::LoggingStatus {
+    crate::logging::get_logging_status()
+}
+
+/// Изменение режима сохранения логов пользователем ("portable" | "appdata" | "custom").
+#[tauri::command]
+pub fn set_logging_config(
+    mode: String,
+    custom_path: Option<String>,
+) -> Result<crate::logging::LoggingStatus, String> {
+    crate::logging::set_logging_config(&mode, custom_path.as_deref())
+}
+
+/// Открытие активной папки с логами в Проводнике Windows с выделением файла лога.
+#[tauri::command]
+pub fn open_logs_folder() -> Result<(), String> {
+    let status = crate::logging::get_logging_status();
+    let logs_dir = std::path::PathBuf::from(&status.active_directory);
+    let _ = std::fs::create_dir_all(&logs_dir);
+
+    let error_log = logs_dir.join("error.log");
+    let mpv_log = logs_dir.join("mpv.log");
+    let file_to_select = if error_log.exists() {
+        Some(error_log)
+    } else if mpv_log.exists() {
+        Some(mpv_log)
+    } else {
+        None
+    };
+
+    #[cfg(windows)]
+    {
+        let mut cmd = std::process::Command::new("explorer");
+        if let Some(target) = file_to_select {
+            cmd.arg("/select,").arg(target);
+        } else {
+            cmd.arg(&logs_dir);
+        }
+        cmd.spawn()
+            .map_err(|e| format!("Не удалось открыть Проводник Windows: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&logs_dir)
+            .spawn()
+            .map_err(|e| format!("Не удалось открыть файловый менеджер: {e}"))?;
+        Ok(())
+    }
+}
+

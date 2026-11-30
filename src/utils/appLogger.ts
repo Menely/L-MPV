@@ -6,6 +6,19 @@ export type DiagnosticLevel = "INFO" | "WARN" | "ERROR";
 const MAX_DEDUP_KEYS = 256;
 const reportedDedupKeys = new Set<string>();
 
+interface QueuedLog {
+  level: DiagnosticLevel;
+  context: string;
+  message: string;
+}
+
+const MAX_QUEUED_LOGS = 64;
+const MAX_FLUSH_RETRIES = 10;
+const pendingLogQueue: QueuedLog[] = [];
+let isFlushingQueue = false;
+let flushTimeoutId: ReturnType<typeof setTimeout> | null = null;
+let consecutiveFlushFailures = 0;
+
 /**
  * Проверка наличия Tauri IPC в текущем окружении браузера/WebView2.
  */
@@ -14,6 +27,65 @@ function hasTauriRuntime(): boolean {
     typeof window !== "undefined" &&
     "__TAURI_INTERNALS__" in (window as unknown as Record<string, unknown>)
   );
+}
+
+/**
+ * Сброс активного таймера повторной отправки очереди.
+ */
+function clearScheduledFlush(): void {
+  if (flushTimeoutId !== null) {
+    clearTimeout(flushTimeoutId);
+    flushTimeoutId = null;
+  }
+}
+
+/**
+ * Планирует сброс буферизованных логов с экспоненциальной задержкой и ограничением числа попыток.
+ */
+function scheduleQueueFlush(): void {
+  if (flushTimeoutId !== null || consecutiveFlushFailures >= MAX_FLUSH_RETRIES) {
+    return;
+  }
+  const delayMs = Math.min(400 * (consecutiveFlushFailures + 1), 4000);
+  flushTimeoutId = setTimeout(() => {
+    flushTimeoutId = null;
+    void flushPendingLogs();
+  }, delayMs);
+}
+
+/**
+ * Отправляет накопленные в памяти логи в бэкенд Rust строго в порядке FIFO при готовности IPC.
+ */
+export async function flushPendingLogs(): Promise<void> {
+  if (isFlushingQueue || !hasTauriRuntime() || pendingLogQueue.length === 0) {
+    return;
+  }
+  isFlushingQueue = true;
+  try {
+    while (pendingLogQueue.length > 0) {
+      const item = pendingLogQueue[0];
+      await invoke("report_frontend_log", {
+        level: item.level,
+        context: item.context,
+        message: item.message,
+      });
+      pendingLogQueue.shift();
+      consecutiveFlushFailures = 0;
+    }
+  } catch {
+    consecutiveFlushFailures += 1;
+    scheduleQueueFlush();
+  } finally {
+    isFlushingQueue = false;
+  }
+}
+
+function enqueueLog(item: QueuedLog): void {
+  if (pendingLogQueue.length >= MAX_QUEUED_LOGS) {
+    pendingLogQueue.shift();
+  }
+  pendingLogQueue.push(item);
+  scheduleQueueFlush();
 }
 
 /**
@@ -34,6 +106,7 @@ function registerDedupKey(dedupKey: string): boolean {
 /**
  * Запись диагностического сообщения фронтенда в единый файл `logs/error.log` через Rust IPC.
  * При передаче `dedupKey` дублирующие события в рамках одной сессии пропускаются.
+ * Сохраняет строгий порядок FIFO и буферизует сообщения до готовности IPC.
  */
 export function reportDiagnostic(
   level: DiagnosticLevel,
@@ -51,11 +124,26 @@ export function reportDiagnostic(
     console.warn(`[L-MPV] [${context}] ${message}`);
   }
 
-  if (!hasTauriRuntime()) return;
+  if (!hasTauriRuntime()) {
+    enqueueLog({ level, context, message });
+    return;
+  }
 
-  invoke("report_frontend_log", { level, context, message }).catch(() => {
-    // Избегаем рекурсивного логирования, если IPC уже недоступен при закрытии окна
-  });
+  // Сохраняем строгий хронологический порядок: если в очереди уже есть ранние логи,
+  // ставим новое сообщение в конец очереди и последовательно сбрасываем её.
+  if (pendingLogQueue.length > 0 || isFlushingQueue) {
+    enqueueLog({ level, context, message });
+    void flushPendingLogs();
+    return;
+  }
+
+  invoke("report_frontend_log", { level, context, message })
+    .then(() => {
+      consecutiveFlushFailures = 0;
+    })
+    .catch(() => {
+      enqueueLog({ level, context, message });
+    });
 }
 
 /**
@@ -156,6 +244,7 @@ export function installGlobalFrontendErrorHandlers(): () => void {
   window.addEventListener("unhandledrejection", handleUnhandledRejection);
 
   return () => {
+    clearScheduledFlush();
     window.removeEventListener("error", handleWindowError);
     window.removeEventListener("unhandledrejection", handleUnhandledRejection);
   };

@@ -23,6 +23,7 @@ import {
 } from "../lib/systemDiagnostics";
 export type { SystemDiagnosticsInfo } from "../lib/systemDiagnostics";
 import { CacheSettingsSection } from "../components/CacheSettingsSection";
+import { LoggingSettingsSection } from "../components/LoggingSettingsSection";
 import { SystemDiagnosticsSummary } from "../components/SystemDiagnosticsSummary";
 import { AccordionSection } from "../components/AccordionSection";
 import "../../../styles/modals/settings/settings-system.css";
@@ -264,7 +265,7 @@ export function SystemSettingsTab(): React.ReactElement {
 
   const i = dict.settings.integrationFields;
   const f = dict.settings.systemFields;
-  const [openIntegration, setOpenIntegration] = useState<"diagnostics" | "cache" | "files" | "explorer" | null>(null);
+  const [openIntegration, setOpenIntegration] = useState<"diagnostics" | "cache" | "logging" | "files" | "explorer" | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [logFilter, setLogFilter] = useState<"all" | "ok" | "warn" | "error">("all");
   useEffect(() => {
@@ -348,6 +349,11 @@ export function SystemSettingsTab(): React.ReactElement {
         folderAction={<button type="button" className="system-cache-tool" onClick={openCacheFolder} disabled={!diag}>
           <FolderOpen size={13} aria-hidden />{f.btnOpenCacheFolder}
         </button>} />
+
+      <LoggingSettingsSection
+        open={openIntegration === "logging"}
+        onToggle={() => setOpenIntegration((current) => current === "logging" ? null : "logging")}
+      />
 
       <AccordionSection isOpen={openIntegration === "files"}
         onToggle={() => {

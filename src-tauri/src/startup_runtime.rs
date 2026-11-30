@@ -15,6 +15,26 @@ struct StartupMaintenance {
     started: Arc<AtomicBool>,
 }
 
+/// Инвалидирует устаревший кэш скриптов WebView2 при смене версии сборки,
+/// используя независимый маркер `.ui_version` (не затрагивает `settings.last_version` автообновлятора).
+fn invalidate_stale_webview_cache(exe_dir: &std::path::Path) {
+    let webview_dir = logging::resolve_webview_data_dir(exe_dir);
+    let marker_path = webview_dir.join(".ui_version");
+    let current_pkg_version = env!("CARGO_PKG_VERSION");
+
+    let recorded_version = std::fs::read_to_string(&marker_path).unwrap_or_default();
+    if recorded_version.trim() != current_pkg_version {
+        for cache_sub in ["Code Cache", "Cache"] {
+            let webview_cache_dir = webview_dir
+                .join("EBWebView")
+                .join("Default")
+                .join(cache_sub);
+            let _ = std::fs::remove_dir_all(webview_cache_dir);
+        }
+        let _ = std::fs::write(&marker_path, current_pkg_version);
+    }
+}
+
 /// The single-instance plugin must precede this plugin in Builder registration.
 pub fn player_plugin<R: Runtime>(
     exe_dir: PathBuf,
@@ -31,16 +51,15 @@ pub fn player_plugin<R: Runtime>(
             for relative in [
                 "screenshots",
                 "config",
-                "logs",
                 "data/cache",
-                "data/webview",
             ] {
                 let _ = std::fs::create_dir_all(exe_dir.join(relative));
             }
-            let logs = exe_dir.join("logs");
+            let logs = logging::init_logging_config(&exe_dir, &settings);
             // Rotate session files before libmpv opens its log, never afterwards.
             logging::prepare_session_logs(&logs);
             logging::setup_panic_hook(&logs);
+            invalidate_stale_webview_cache(&exe_dir);
             let mpv =
                 Arc::new(MpvManager::new(&exe_dir, &settings).map_err(std::io::Error::other)?);
             let _ = mpv.set_property_string(
@@ -121,7 +140,7 @@ pub fn schedule_maintenance<R: Runtime>(app: &tauri::AppHandle<R>) {
             fonts_bundle::ensure_fonts_installed(&exe_dir);
             commands::clean_stale_temp_files(&exe_dir.join("config"));
             commands::clean_stale_temp_files(&exe_dir.join("data"));
-            logging::prune_build_logs(&exe_dir.join("logs"));
+            logging::prune_build_logs(&logging::get_logs_dir());
             crate::upscale::compatibility::prune_all_stale_dirs(&exe_dir);
             crate::updater::prune_stale_staging_dirs(&exe_dir);
             // Reuse persisted digests on ordinary launches; cold verification

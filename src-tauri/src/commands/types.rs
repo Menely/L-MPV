@@ -211,6 +211,15 @@ pub struct AppSettings {
     /// `None` = `"abovenormal"` (повышенный для предотвращения микрофризов и дропов кадров).
     #[serde(default)]
     pub process_priority: Option<String>,
+
+    /// Режим сохранения логов: `"portable"` (в папке плеера), `"appdata"` (в системной папке пользователя), `"custom"` (пользовательский каталог).
+    /// `None` = `"portable"` по умолчанию.
+    #[serde(default)]
+    pub logging_directory_mode: Option<String>,
+
+    /// Пользовательский абсолютный путь к каталогу логов (при `logging_directory_mode == "custom"`).
+    #[serde(default)]
+    pub logging_custom_path: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -240,6 +249,8 @@ impl Default for AppSettings {
             audio_normalize: None,
             demuxer_cache_mb: None,
             process_priority: None,
+            logging_directory_mode: None,
+            logging_custom_path: None,
         }
     }
 }

@@ -94,10 +94,10 @@ pub fn run() {
 
     // The profile path must be set before WebView2 creation. Heavy native setup
     // runs in a plugin after single-instance has forwarded any secondary launch.
-    let webview_dir = exe_dir.join("data").join("webview");
-    std::fs::create_dir_all(&webview_dir).ok();
+    // Гарантированный выбор доступного на запись каталога профиля WebView2 (портативный или AppData fallback)
+    let webview_dir = logging::resolve_webview_data_dir(&exe_dir);
 
-    // Полная изоляция WebView2: localStorage, кэш и профиль хранятся строго в папке плеера
+    // Полная изоляция WebView2: localStorage, кэш и профиль хранятся в выбранном каталоге
     std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &webview_dir);
 
     // Оптимизация рендеринга шрифтов и хинтинга в Chromium WebView2 для экранов Full HD (96 DPI)
@@ -310,6 +310,9 @@ pub fn run() {
             commands::get_audio_spectrum,
             commands::set_visualizer_active,
             commands::report_frontend_log,
+            commands::get_logging_status,
+            commands::set_logging_config,
+            commands::open_logs_folder,
             commands::get_media_heatmap_data,
             commands::get_live_video_bitrate,
             commands::cancel_media_heatmap_analysis,

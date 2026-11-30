@@ -467,9 +467,8 @@ impl MpvManager {
                 &watch_later_path,
             );
 
-            // Настройка логирования MPV в отдельный файл (сохраняет только ошибки)
-            let log_file = portable_dir
-                .join("logs")
+            // Настройка логирования MPV в актуальный каталог логов (сохраняет только ошибки)
+            let log_file = crate::logging::get_logs_dir()
                 .join("mpv.log")
                 .to_string_lossy()
                 .to_string();

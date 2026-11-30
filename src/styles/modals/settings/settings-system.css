@@ -437,3 +437,197 @@
   .system-cache-row > th { padding-right: 8px; }
   .system-cache-name > span { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* ─── 8. Управление логированием (LoggingSettingsSection) ────── */
+
+.system-logging {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.system-logging__warning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card, 10px);
+  background: var(--warning-surface, rgba(245, 158, 11, 0.1));
+  border: 1px solid var(--warning-border, rgba(245, 158, 11, 0.35));
+  color: var(--text-primary);
+  font-size: var(--fs-xs, 12px);
+}
+
+.system-logging__warning-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning-text, #fbbf24);
+  font-size: var(--fs-sm, 13px);
+}
+
+.system-logging__warning-icon {
+  flex-shrink: 0;
+  color: var(--warning-text, #fbbf24);
+}
+
+.system-logging__warning-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.4;
+}
+
+.system-logging__warning-label {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.system-logging__warning-text {
+  color: var(--text-primary);
+}
+
+.system-logging__warning-fallback {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(245, 158, 11, 0.25);
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.system-logging__options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.system-logging__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-child, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+.system-logging__option:hover:not([aria-disabled="true"]) {
+  background: var(--hover-veil-float, rgba(255, 255, 255, 0.06));
+  border-color: var(--border-pill-hover, rgba(255, 255, 255, 0.16));
+}
+
+.system-logging__option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.system-logging__option[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.system-logging__option[data-checked="true"] {
+  background: var(--surface-accent-subtle, rgba(74, 222, 128, 0.08));
+  border-color: var(--accent, #4ade80);
+}
+
+.system-logging__option-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-level-3, rgba(255, 255, 255, 0.06));
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.system-logging__option[data-checked="true"] .system-logging__option-icon {
+  background: var(--accent);
+  color: #000000;
+}
+
+.system-logging__option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.system-logging__option-title {
+  font-size: var(--fs-sm, 13px);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.system-logging__option-desc {
+  font-size: var(--fs-xs, 12px);
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.system-logging__custom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.system-logging__custom-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-level-2, rgba(0, 0, 0, 0.25));
+  border: 1px solid var(--border-pill, rgba(255, 255, 255, 0.1));
+  color: var(--text-primary);
+  font-size: var(--fs-xs, 12px);
+  font-family: inherit;
+  outline: none;
+}
+
+.system-logging__custom-input:focus {
+  border-color: var(--accent);
+}
+
+.system-logging__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
+}
+
+.system-logging__current-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.system-logging__dir-label {
+  font-size: var(--fs-xs, 12px);
+  color: var(--text-muted);
+}
+
+.system-logging__dir-code {
+  display: block;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-level-2, rgba(0, 0, 0, 0.3));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  color: var(--accent-text, #86efac);
+  font-family: monospace;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

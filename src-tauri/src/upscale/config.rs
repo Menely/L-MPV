@@ -44,10 +44,9 @@ pub fn get_models_dir() -> PathBuf {
     models_dir
 }
 
-/// Возвращает путь к каталогу логов `logs/`
+/// Возвращает актуальный каталог логов (синхронизировано с модулем централизованного логирования).
 pub fn get_logs_dir() -> PathBuf {
-    let root = get_app_root_dir();
-    let logs_dir = root.join("logs");
+    let logs_dir = crate::logging::get_logs_dir();
     if !logs_dir.exists() {
         let _ = fs::create_dir_all(&logs_dir);
     }
