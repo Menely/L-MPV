@@ -13,7 +13,9 @@ mod liquid_glass;
 pub mod logging;
 mod media_report_cache;
 mod mediainfo;
+pub mod metadata;
 mod mpv_manager;
+pub mod smtc;
 #[cfg(windows)]
 mod process_job;
 mod startup_runtime;
@@ -159,6 +161,7 @@ pub fn run() {
         .manage(commands::LiveVideoBitrateService::default())
         .manage(commands::ThumbnailService::default())
         .manage(liquid_glass::LiquidGlass::default())
+        .manage(crate::smtc::SmtcHandle::default())
         .invoke_handler(tauri::generate_handler![
             liquid_glass::configure_liquid_glass,
             // Управление воспроизведением
@@ -349,6 +352,11 @@ pub fn run() {
             window_aspect_ratio::set_window_aspect_ratio,
             window_aspect_ratio::reset_window_aspect_ratio,
             window_aspect_ratio::get_window_aspect_ratio,
+            // Метаданные (Lofty) и Windows SMTC
+            commands::get_media_metadata,
+            commands::update_smtc_track,
+            commands::update_smtc_playback,
+            commands::clear_smtc,
         ])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
@@ -367,6 +375,13 @@ pub fn run() {
                         }
                     }
                 } else if window.label() == "main" {
+                    if let Some(smtc_handle) = window.try_state::<crate::smtc::SmtcHandle>() {
+                        if let Ok(mut lock) = smtc_handle.0.lock() {
+                            if let Some(ref mut smtc) = *lock {
+                                let _ = smtc.clear();
+                            }
+                        }
+                    }
                     window.state::<commands::ThumbnailService>().shutdown();
                     window.state::<commands::LiveVideoBitrateService>().shutdown();
                     let state = window.state::<PlayerState>();
@@ -448,6 +463,19 @@ pub fn run() {
                     logging::log_warn("ambient-blur", &msg);
                 } else {
                     println!("[L-MPV] Режим Blur инициализирован: {:?}", saved_ambient.mode);
+                }
+
+                // Инициализация Windows System Media Transport Controls (SMTC)
+                let smtc_handle = app.state::<crate::smtc::SmtcHandle>();
+                match crate::smtc::SmtcService::new(hwnd_value, app.handle().clone()) {
+                    Ok(smtc) => {
+                        if let Ok(mut lock) = smtc_handle.0.lock() {
+                            *lock = Some(smtc);
+                        }
+                    }
+                    Err(err) => {
+                        logging::log_error("smtc-init", &format!("Не удалось инициализировать SMTC: {err}"));
+                    }
                 }
             }
 

@@ -32,6 +32,8 @@ blake3 = "1.8.7"
 flate2 = "1"
 symphonia = { version = "0.6.1", default-features = false, features = ["mkv", "exp-video-codecs"] }
 fast_image_resize = { version = "6", default-features = false, features = ["std"] }
+lofty = { version = "0.25", default-features = false, features = ["id3v2_compression_support"] }
+souvlaki = { version = "0.9", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"

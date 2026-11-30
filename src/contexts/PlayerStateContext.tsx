@@ -5,6 +5,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { save } from "@tauri-apps/plugin-dialog";
 import { getDict, getEffectiveLocale } from "../i18n";
 import { playbackPollDelay } from "../utils/playbackPolling";
+import {
+  syncMediaMetadataToSmtc,
+  syncPlaybackStateToSmtc,
+  clearSmtc,
+} from "../utils/smtcSync";
 
 export interface PlaylistItem {
   index: number;
@@ -1104,6 +1109,34 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       invoke("save_position", { path, position: curPos, duration: curDur }).catch(() => {});
     }
   }, [progress.position, progress.duration, mediaInfo?.path, mediaInfo?.paused]);
+
+  // ─── Синхронизация метаданных трека и обложки с Windows SMTC ───
+  useEffect(() => {
+    const curPath = mediaInfo?.path;
+    if (curPath) {
+      void syncMediaMetadataToSmtc(curPath, mediaInfo?.duration);
+    } else {
+      void clearSmtc();
+    }
+  }, [mediaInfo?.path]);
+
+  // ─── Синхронизация статуса воспроизведения (Play/Pause/Seek) с Windows SMTC ───
+  useEffect(() => {
+    if (!mediaInfo?.path) return;
+    const isPlaying = !mediaInfo.paused;
+    void syncPlaybackStateToSmtc(isPlaying, progress.position);
+  }, [mediaInfo?.path, mediaInfo?.paused]);
+
+  // ─── Слушатель системных мультимедиа-действий от аппаратных клавиш SMTC ───
+  useEffect(() => {
+    const unlistenPromise = listen<string>("smtc-action", () => {
+      // При получении аппаратного события моментально форсируем обновление динамического состояния
+      window.dispatchEvent(new Event("l-mpv-force-poll"));
+    });
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
 
   // Гарантированное сохранение позиции перед выгрузкой страницы или закрытием окна
   useEffect(() => {
