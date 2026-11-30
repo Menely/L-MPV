@@ -1,4 +1,3 @@
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
 import { useCanvasVisibility } from "../../../hooks/useCanvasVisibility";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import React, { useEffect, useRef } from "react";
@@ -9,6 +8,7 @@ import {
   getVisualizerThemeColors,
   renderVisualizerFrame,
 } from "../../player/AudioVisualizer";
+import { reportDiagnostic } from "../../../utils/appLogger";
 
 interface VisualizerPreviewCardProps {
   config: VisualizerConfig;
@@ -23,15 +23,17 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
   isVisible,
 }) => {
   const { dict } = useTranslation();
-  const motionAllowed = useMotionAllowed();
   const { canvasRef, bindCanvas, isCanvasVisible } = useCanvasVisibility();
   const animStateRef = useRef<VisualizerAnimState>(createInitialAnimState());
+  const previewSpectrumRef = useRef<number[]>(new Array(32).fill(0));
 
-  // Сброс буфера капсул при смене режима визуализации для исключения конфликтов интерполяции
+  // Сброс буферов при смене режима визуализации без повторного выделения массивов
   useEffect(() => {
-    if (animStateRef.current) {
-      animStateRef.current.bars = new Array(48).fill(2);
-    }
+    const st = animStateRef.current;
+    st.bars.fill(2);
+    st.peaks.fill(0);
+    st.peakVels.fill(0);
+    st.particles.length = 0;
   }, [config.mode]);
 
   useEffect(() => {
@@ -39,6 +41,18 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const cachedCtx = canvas.getContext("2d");
+    if (!cachedCtx) {
+      reportDiagnostic(
+        "ERROR",
+        "audio-visualizer-preview",
+        "Не удалось получить 2D-контекст Canvas в предпросмотре визуализатора",
+        "vis-preview:ctx2d-null",
+      );
+      return;
+    }
+
+    let disposed = false;
     let animId: number | undefined;
     let lastTime = performance.now();
 
@@ -57,70 +71,68 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
     updateSize();
     const ro = new ResizeObserver(() => {
       updateSize();
-      if (!motionAllowed) render(0);
     });
     if (canvas.parentElement) {
       ro.observe(canvas.parentElement);
     }
 
     const render = (time: number) => {
+      if (disposed) return;
       const dt = Math.max(0.001, Math.min(64, Math.max(0, time - lastTime))) / 1000;
       lastTime = time;
 
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        const dpr = window.devicePixelRatio || 1;
-        const w = canvas.width / dpr;
-        const h = canvas.height / dpr;
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
 
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, w, h);
+      cachedCtx.save();
+      cachedCtx.scale(dpr, dpr);
+      cachedCtx.clearRect(0, 0, w, h);
 
-        try {
-          if (config.enabled) {
-            // Реалистичный синтез живого динамичного ритма для предпросмотра
-            const t = time / 1000;
-            const spectrum = new Array(32);
-            const beat = Math.pow(Math.sin(t * 3.4), 6) * 0.55 + 0.35;
-            for (let i = 0; i < 32; i++) {
-              const wave = Math.sin(t * 4.8 + i * 0.42) * 0.25 + Math.cos(t * 2.6 - i * 0.2) * 0.2;
-              const rollOff = Math.exp(-i / 18);
-              spectrum[i] = Math.max(0.06, Math.min(1.0, (beat * rollOff + wave + 0.32) * 0.9));
-            }
-
-            renderVisualizerFrame(
-              ctx,
-              w,
-              h,
-              config,
-              animStateRef.current,
-              spectrum,
-              dt,
-              {
-                isAudible: true,
-                isPaused: false,
-                speed: 1.0,
-              }
-            );
+      try {
+        if (config.enabled) {
+          // Реалистичный синтез живого динамичного ритма для предпросмотра без аллокации массива
+          const t = time / 1000;
+          const spectrum = previewSpectrumRef.current;
+          const beat = Math.pow(Math.sin(t * 3.4), 6) * 0.55 + 0.35;
+          for (let i = 0; i < 32; i++) {
+            const wave = Math.sin(t * 4.8 + i * 0.42) * 0.25 + Math.cos(t * 2.6 - i * 0.2) * 0.2;
+            const rollOff = Math.exp(-i / 18);
+            spectrum[i] = Math.max(0.06, Math.min(1.0, (beat * rollOff + wave + 0.32) * 0.9));
           }
-        } catch (e) {
-          console.error("Ошибка рендеринга предпросмотра визуализатора:", e);
-        } finally {
-          ctx.restore();
+
+          renderVisualizerFrame(
+            cachedCtx,
+            w,
+            h,
+            config,
+            animStateRef.current,
+            spectrum,
+            dt,
+            {
+              isAudible: true,
+              isPaused: false,
+              speed: 1.0,
+            }
+          );
         }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        reportDiagnostic("ERROR", "audio-visualizer-preview", `Ошибка рендеринга предпросмотра визуализатора: ${msg}`, "vis-preview:render");
+      } finally {
+        cachedCtx.restore();
       }
 
-      if (motionAllowed) animId = requestAnimationFrame(render);
+      if (!disposed) animId = requestAnimationFrame(render);
     };
 
-    if (motionAllowed) animId = requestAnimationFrame(render);
-    else render(0);
+    animId = requestAnimationFrame(render);
     return () => {
+      disposed = true;
       if (animId !== undefined) cancelAnimationFrame(animId);
       ro.disconnect();
     };
-  }, [config, isVisible, isCanvasVisible, motionAllowed, canvasRef]);
+  }, [config, isVisible, isCanvasVisible, canvasRef]);
 
   const themeColors = getVisualizerThemeColors(config.theme);
 

@@ -12,6 +12,7 @@ import { parseNavigationPin, readNavigationPin, saveNavigationPin, NAVIGATION_PI
 
 import { invoke } from "@tauri-apps/api/core";
 import { applyAnimationsFlagToDom } from "../utils/animationUtils";
+import { reportDiagnostic } from "../utils/appLogger";
 import { isVolumeIndicatorEnabled, setVolumeIndicatorEnabled, isVolumeOsdEnabled, setVolumeOsdEnabled } from "../utils/volumeFeedback";
 import {
   getSavedPlayerTheme,
@@ -197,7 +198,13 @@ async function flushUiSettingsQueue(): Promise<void> {
       }
     })
     .catch((error) => {
-      console.error("[UiSettingsSync] Ошибка сохранения настроек интерфейса в config/settings.json:", error);
+      const msg = error instanceof Error ? error.message : String(error);
+      reportDiagnostic(
+        "ERROR",
+        "settings-sync",
+        `Ошибка сохранения настроек интерфейса в config/settings.json: ${msg}`,
+        `settings-sync:save:${msg}`,
+      );
       if (!pendingDiskSnapshot) {
         pendingDiskSnapshot = snapshot;
         retryQueued = true;
@@ -601,7 +608,13 @@ export async function hydrateUiSettingsFromDisk(): Promise<void> {
     }
   } catch (error) {
     isApplyingHydration = false;
-    console.error("[UiSettingsSync] Ошибка гидратации визуальных настроек с диска:", error);
+    const msg = error instanceof Error ? error.message : String(error);
+    reportDiagnostic(
+      "ERROR",
+      "settings-sync",
+      `Ошибка гидратации визуальных настроек с диска: ${msg}`,
+      "settings-sync:hydrate",
+    );
   }
 
   localSnapshot = pendingHydrationSnapshot;
@@ -611,7 +624,13 @@ export async function hydrateUiSettingsFromDisk(): Promise<void> {
     try {
       applyUiSettingsSnapshot(localSnapshot);
     } catch (error) {
-      console.error("[UiSettingsSync] Ошибка применения локального снимка во время гидратации:", error);
+      const msg = error instanceof Error ? error.message : String(error);
+      reportDiagnostic(
+        "ERROR",
+        "settings-sync",
+        `Ошибка применения локального снимка во время гидратации: ${msg}`,
+        "settings-sync:local-snapshot",
+      );
     } finally {
       isApplyingHydration = false;
     }

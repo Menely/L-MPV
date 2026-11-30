@@ -309,6 +309,7 @@ pub fn run() {
             // Аудио-визуализатор и звуковая карта
             commands::get_audio_spectrum,
             commands::set_visualizer_active,
+            commands::report_frontend_log,
             commands::get_media_heatmap_data,
             commands::get_live_video_bitrate,
             commands::cancel_media_heatmap_analysis,
@@ -370,7 +371,9 @@ pub fn run() {
                     commands::save_history_to_disk();
                     upscale::shutdown_active_processes();
                     if let Err(err) = updater::apply_staged_update_on_exit() {
-                        eprintln!("[L-MPV] Ошибка отложенного применения обновления при выходе: {err}");
+                        let msg = format!("Ошибка отложенного применения обновления при выходе: {err}");
+                        eprintln!("[L-MPV] {msg}");
+                        logging::log_error("updater", &msg);
                     }
                     // Закрытие главного окна плеера обязано полностью завершать процесс приложения
                     window.app_handle().exit(0);
@@ -392,7 +395,9 @@ pub fn run() {
             // чтобы Windows Shell гарантированно получил HICON без гонки с D3D11/WebView2.
             if let Some(icon) = app.default_window_icon().cloned() {
                 if let Err(err) = window.set_icon(icon) {
-                    eprintln!("[L-MPV] Не удалось установить иконку главного окна: {err}");
+                    let msg = format!("Не удалось установить иконку главного окна: {err}");
+                    eprintln!("[L-MPV] {msg}");
+                    logging::log_warn("window-icon", &msg);
                 }
             }
 
@@ -408,7 +413,9 @@ pub fn run() {
                 // Привязка HWND к mpv (Window ID)
                 let hwnd_value = hwnd.0 as isize; 
                 if let Err(e) = state.mpv.set_property_string("wid", &hwnd_value.to_string()) {
-                    println!("[L-MPV] Ошибка привязки HWND к mpv: {}", e);
+                    let msg = format!("Ошибка привязки HWND к mpv: {}", e);
+                    println!("[L-MPV] {msg}");
+                    logging::log_error("mpv-init", &msg);
                 } else {
                     println!("[L-MPV] Успешно привязан HWND к mpv: {}", hwnd_value);
                     #[cfg(windows)]
@@ -424,14 +431,18 @@ pub fn run() {
                     if window_aspect_ratio::install_aspect_ratio_subclass(hwnd_value) {
                         println!("[L-MPV] Win32 сабкласс пропорционального масштабирования успешно установлен");
                     } else {
-                        eprintln!("[L-MPV] Не удалось установить сабкласс пропорционального масштабирования");
+                        let msg = "Не удалось установить сабкласс пропорционального масштабирования".to_string();
+                        eprintln!("[L-MPV] {msg}");
+                        logging::log_warn("window-aspect", &msg);
                     }
                 }
 
                 // Применяем сохранённые настройки подсветки полос (Blur)
                 let saved_ambient = state.ambient_controller.get_settings();
                 if let Err(e) = state.ambient_controller.apply(&saved_ambient) {
-                    println!("[L-MPV] Ошибка инициализации Blur: {}", e);
+                    let msg = format!("Ошибка инициализации Blur: {}", e);
+                    println!("[L-MPV] {msg}");
+                    logging::log_warn("ambient-blur", &msg);
                 } else {
                     println!("[L-MPV] Режим Blur инициализирован: {:?}", saved_ambient.mode);
                 }
@@ -447,7 +458,9 @@ pub fn run() {
                 let target_path = cli.file_path.as_deref().unwrap_or("");
                 let app_handle = app.handle().clone();
                 if let Err(e) = mediainfo::open_or_update_mediainfo_window(&app_handle, target_path) {
-                    eprintln!("[L-MPV] Ошибка открытия автономного окна MediaInfo: {}", e);
+                    let msg = format!("Ошибка открытия автономного окна MediaInfo: {}", e);
+                    eprintln!("[L-MPV] {msg}");
+                    logging::log_error("mediainfo-startup", &msg);
                 }
                 // Окно плеера main остается скрытым для автономного режима MediaInfo
             } else if let Some(ref path) = cli.file_path {
@@ -457,7 +470,9 @@ pub fn run() {
                     .map_err(std::io::Error::other)?;
                 if let Err(e) = commands::open_file_internal(&state, path, Some(&app_h)) {
                     let _ = commands::cancel_startup_playback(&state, true);
-                    eprintln!("[L-MPV] Ошибка открытия файла при запуске: {}", e);
+                    let msg = format!("Ошибка открытия файла при запуске ({path}): {}", e);
+                    eprintln!("[L-MPV] {msg}");
+                    logging::log_error("startup-playback", &msg);
                     window.show().ok();
                 }
             } else if let Some(resume) = updater::take_update_resume_session(&resume_exe_dir) {
@@ -475,7 +490,9 @@ pub fn run() {
                         Some(&app_h),
                     ) {
                         let _ = commands::cancel_startup_playback(&state, !resume.paused);
-                        eprintln!("[L-MPV] Ошибка восстановления видео после обновления: {}", e);
+                        let msg = format!("Ошибка восстановления видео после обновления: {}", e);
+                        eprintln!("[L-MPV] {msg}");
+                        logging::log_error("update-resume", &msg);
                         window.show().ok();
                     } else if resume.paused {
                         window.show().ok();

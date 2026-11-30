@@ -2,11 +2,11 @@ import React from "react";
 import * as m from "motion/react-m";
 import type { PlayerTheme } from "../../../theme/liquidGlass/preferences";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
-import {
-  MORPH_EASE,
-  resolveMorphTransition,
-} from "../../common/morphIconPrimitives";
+import { resolveMorphTransition } from "../../common/morphIconPrimitives";
 import { PLAY_PAUSE_MORPH_PATHS } from "./playPauseMorphPaths";
+
+/** Симметрично-органичная кривая для плавного перетекания векторных контуров Play <-> Pause. */
+const LIQUID_MORPH_EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
 
 export interface PlayPauseMorphIconProps {
   /** Текущее состояние паузы (true = отображается логотип Play, false = Пауза). */
@@ -23,8 +23,10 @@ export interface PlayPauseMorphIconProps {
  * Анимированная кнопка-иконка Play <-> Pause на основе фирменного логотипа L-MPV.
  *
  * Использует единый во всех темах сценарий перетекания «жидкого металла»:
- * звуковые волны и верхний лепесток сливаются в левую полосу паузы, а полый
- * треугольник Play перетекает в правую полосу паузы без потери резкости контуров.
+ * - Play -> Pause: внешняя волна и верхний лепесток опережающе втекают в ядро левой
+ *   полосы паузы, пока внутренняя волна и треугольник разворачиваются в две полосы.
+ * - Pause -> Play: основные полосы начинают трансформацию в волну и раскрывают центр
+ *   треугольника, а внешняя волна и лепесток с микрозадержкой расцветают наружу.
  */
 export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(({
   paused,
@@ -33,13 +35,17 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
 }) => {
   const motionAllowed = useMotionAllowed();
 
-  const leadTransition = resolveMorphTransition(motionAllowed, {
+  // В сторону Pause дуга и верхний лепесток уходят чуть быстрее (0.24с),
+  // чтобы не создавать зубцов по краю; в сторону Play — чуть позже (задержка 0.03с).
+  const accentTransition = resolveMorphTransition(
+    motionAllowed,
+    paused
+      ? { duration: 0.27, delay: 0.03, ease: LIQUID_MORPH_EASE }
+      : { duration: 0.24, ease: LIQUID_MORPH_EASE },
+  );
+  const bodyTransition = resolveMorphTransition(motionAllowed, {
     duration: 0.3,
-    ease: MORPH_EASE,
-  });
-  const followTransition = resolveMorphTransition(motionAllowed, {
-    duration: 0.34,
-    ease: MORPH_EASE,
+    ease: LIQUID_MORPH_EASE,
   });
 
   return (
@@ -54,7 +60,7 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
       className={className}
       aria-hidden="true"
     >
-      {/* Внешняя дуга перетекает и вливается в ядро левой полосы паузы */}
+      {/* Внешняя дуга втекает в ядро левой полосы паузы */}
       <m.path
         initial={false}
         animate={{
@@ -62,10 +68,10 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
             ? PLAY_PAUSE_MORPH_PATHS.outerWavePlay
             : PLAY_PAUSE_MORPH_PATHS.outerWavePause,
         }}
-        transition={leadTransition}
+        transition={accentTransition}
       />
 
-      {/* Верхний лепесток стекает в верхнюю часть левой полосы паузы */}
+      {/* Верхний лепесток мягко сливается в верхнюю область левой полосы паузы */}
       <m.path
         initial={false}
         animate={{
@@ -73,10 +79,10 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
             ? PLAY_PAUSE_MORPH_PATHS.topLobePlay
             : PLAY_PAUSE_MORPH_PATHS.topLobePause,
         }}
-        transition={leadTransition}
+        transition={accentTransition}
       />
 
-      {/* Внутренняя дуга выпрямляется в полноразмерную левую полосу паузы */}
+      {/* Внутренняя дуга выпрямляется в полноразмерный контур левой полосы паузы */}
       <m.path
         initial={false}
         animate={{
@@ -84,14 +90,10 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
             ? PLAY_PAUSE_MORPH_PATHS.innerWavePlay
             : PLAY_PAUSE_MORPH_PATHS.innerWavePause,
         }}
-        transition={
-          motionAllowed && paused
-            ? { duration: 0.34, ease: MORPH_EASE, delay: 0.02 }
-            : followTransition
-        }
+        transition={bodyTransition}
       />
 
-      {/* Полый треугольник Play перетекает в полноразмерную правую полосу паузы */}
+      {/* Полый треугольник Play раскрывается/закрывается в правую полосу паузы */}
       <m.path
         initial={false}
         fillRule="evenodd"
@@ -101,7 +103,7 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
             ? PLAY_PAUSE_MORPH_PATHS.triPlay
             : PLAY_PAUSE_MORPH_PATHS.triPause,
         }}
-        transition={followTransition}
+        transition={bodyTransition}
       />
     </svg>
   );

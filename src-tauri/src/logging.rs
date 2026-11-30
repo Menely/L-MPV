@@ -3,6 +3,13 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+/// Синхронизация потоков при записи и ротации `logs/error.log`.
+static LOG_WRITE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Максимальная длина одной диагностической записи в символах.
+const MAX_LOG_DETAILS_CHARS: usize = 2000;
 
 /// Максимальный размер файла лога ошибок перед ротацией (2 МБ).
 pub const MAX_ERROR_LOG_SIZE: u64 = 2 * 1024 * 1024;
@@ -108,8 +115,31 @@ pub fn get_logs_dir() -> PathBuf {
         .join("logs")
 }
 
-/// Запись системной ошибки бэкенда в файл `logs/error.log` с проверкой ротации.
-pub fn log_error(context: &str, error_details: &str) {
+/// Нормализация текста сообщения в одну строку с ограничением длины.
+fn sanitize_log_fragment(text: &str, max_chars: usize) -> String {
+    let normalized = text.replace(['\r', '\n'], " ");
+    let trimmed = normalized.trim();
+    if trimmed.chars().count() <= max_chars {
+        return trimmed.to_string();
+    }
+    let truncated: String = trimmed.chars().take(max_chars).collect();
+    format!("{truncated}...")
+}
+
+/// Запись сообщения произвольного уровня (`ERROR`, `WARN`, `INFO`) в `logs/error.log`.
+pub fn log_message(level: &str, context: &str, details: &str) {
+    let normalized_level = match level.trim().to_ascii_uppercase().as_str() {
+        "ERROR" => "ERROR",
+        "WARN" | "WARNING" => "WARN",
+        "INFO" => "INFO",
+        _ => "WARN",
+    };
+    let clean_context = sanitize_log_fragment(context, 96);
+    let clean_details = sanitize_log_fragment(details, MAX_LOG_DETAILS_CHARS);
+
+    let _guard = LOG_WRITE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let logs_dir = get_logs_dir();
     let _ = fs::create_dir_all(&logs_dir);
     let error_log_path = logs_dir.join("error.log");
@@ -124,10 +154,25 @@ pub fn log_error(context: &str, error_details: &str) {
         let timestamp = format_local_timestamp();
         let _ = writeln!(
             file,
-            "[{}] [ERROR] [{}] {}",
-            timestamp, context, error_details
+            "[{}] [{}] [{}] {}",
+            timestamp, normalized_level, clean_context, clean_details
         );
     }
+}
+
+/// Запись системной ошибки бэкенда в файл `logs/error.log` с проверкой ротации.
+pub fn log_error(context: &str, error_details: &str) {
+    log_message("ERROR", context, error_details);
+}
+
+/// Запись предупреждения о деградации функции по умолчанию в `logs/error.log`.
+pub fn log_warn(context: &str, details: &str) {
+    log_message("WARN", context, details);
+}
+
+/// Запись диагностического события уровня INFO (например, восстановление подсистемы).
+pub fn log_info(context: &str, details: &str) {
+    log_message("INFO", context, details);
 }
 
 /// Безопасная запись отчёта о панике с каскадным резервированием путей без паник и без записи в CWD.

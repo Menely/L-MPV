@@ -642,3 +642,10 @@ pub fn set_visualizer_active(
     state.audio_capture.set_active(active);
 }
 
+/// Запись диагностического события фронтенда (UI, анимации, визуализатор, ошибки JS)
+/// в общий файл `logs/error.log`.
+#[tauri::command]
+pub fn report_frontend_log(level: String, context: String, message: String) {
+    crate::logging::log_message(&level, &context, &message);
+}
+

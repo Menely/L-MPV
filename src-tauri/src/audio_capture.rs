@@ -11,8 +11,8 @@ use std::thread;
 use std::time::Duration;
 
 use windows::Win32::Media::Audio::{
-    eMultimedia, eRender, IAudioCaptureClient, IAudioClient,
-    MMDeviceEnumerator, IMMDeviceEnumerator,
+    eConsole, eMultimedia, eRender, IAudioCaptureClient, IAudioClient,
+    IMMDeviceEnumerator, MMDeviceEnumerator,
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK,
 };
 use windows::Win32::System::Com::{
@@ -20,18 +20,20 @@ use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED,
 };
 
-/// Размер блока FFT (1024 отсчета = ~46.8 Гц разрешение на бин при 48 кГц).
+/// Размер блока FFT (1024 отсчёта = ~46.8 Гц разрешение на бин при 48 кГц).
 const FFT_SIZE: usize = 1024;
-/// Количество полос спектра (соответствует третьоктавному студийному эквалайзеру).
+/// Количество логарифмических полос спектра (третьоктавный студийный эквалайзер).
 const BANDS_COUNT: usize = 32;
+/// Максимальный поддерживаемый шаг задержки в потоке сна (80 мс).
+const IDLE_SLEEP_DURATION: Duration = Duration::from_millis(80);
 
-/// GUID подтипа KSDATAFORMAT_SUBTYPE_PCM (00000001-0000-0010-8000-00aa00389b71) в байтовом представлении LE.
+/// GUID подтипа KSDATAFORMAT_SUBTYPE_PCM (00000001-0000-0010-8000-00aa00389b71) в байтах LE.
 const KSDATAFORMAT_SUBTYPE_PCM_BYTES: [u8; 16] = [
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
     0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
 ];
 
-/// GUID подтипа KSDATAFORMAT_SUBTYPE_IEEE_FLOAT (00000003-0000-0010-8000-00aa00389b71) в байтовом представлении LE.
+/// GUID подтипа KSDATAFORMAT_SUBTYPE_IEEE_FLOAT (00000003-0000-0010-8000-00aa00389b71) в байтах LE.
 const KSDATAFORMAT_SUBTYPE_IEEE_FLOAT_BYTES: [u8; 16] = [
     0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
     0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
@@ -41,10 +43,24 @@ const KSDATAFORMAT_SUBTYPE_IEEE_FLOAT_BYTES: [u8; 16] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SampleFormat {
     Float32,
+    Pcm8,
     Pcm16,
     Pcm24,
     Pcm32,
     Unsupported(u16, u16),
+}
+
+/// RAII-обёртка для автоматического освобождения памяти COM через `CoTaskMemFree`.
+struct CoTaskMemGuard(*const core::ffi::c_void);
+
+impl Drop for CoTaskMemGuard {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            unsafe {
+                CoTaskMemFree(Some(self.0));
+            }
+        }
+    }
 }
 
 /// Определение формата сэмплов по полям `WAVEFORMATEX` и `SubFormat` (для `WAVE_FORMAT_EXTENSIBLE`).
@@ -57,6 +73,7 @@ fn detect_sample_format(
     match format_tag {
         3 if bits_per_sample == 32 => SampleFormat::Float32,
         1 => match bits_per_sample {
+            8 => SampleFormat::Pcm8,
             16 => SampleFormat::Pcm16,
             24 => SampleFormat::Pcm24,
             32 => SampleFormat::Pcm32,
@@ -67,6 +84,7 @@ fn detect_sample_format(
                 SampleFormat::Float32
             }
             Some(guid) if guid == KSDATAFORMAT_SUBTYPE_PCM_BYTES => match bits_per_sample {
+                8 => SampleFormat::Pcm8,
                 16 => SampleFormat::Pcm16,
                 24 => SampleFormat::Pcm24,
                 32 => SampleFormat::Pcm32,
@@ -78,7 +96,7 @@ fn detect_sample_format(
     }
 }
 
-/// Построение логарифмических границ частотных полос (от 25 Гц до 19 кГц) с учётом реальной частоты дискретизации.
+/// Построение логарифмических границ частотных полос (25 Гц..19 кГц) по частоте дискретизации.
 fn build_band_indices(sample_rate: u32) -> [usize; BANDS_COUNT + 1] {
     let effective_rate = sample_rate.max(8_000) as f32;
     let nyquist = (effective_rate * 0.5 - 100.0).max(1_000.0);
@@ -105,25 +123,252 @@ fn build_band_indices(sample_rate: u32) -> [usize; BANDS_COUNT + 1] {
     band_indices
 }
 
+/// Защита от `NaN`/`Inf` и ограничение значения сэмпла в диапазон `[-1.0 .. 1.0]`.
+#[inline]
+fn sanitize_sample(sample: f32) -> f32 {
+    if sample.is_finite() {
+        sample.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Универсальное сведение многоканального кадра в нормализованный моно-отсчёт `[-1.0 .. 1.0]`.
+#[inline]
+fn downmix_mono_sample(channels: usize, get_ch: impl Fn(usize) -> f32) -> f32 {
+    if channels == 0 {
+        return 0.0;
+    }
+    let mono = if channels == 1 {
+        sanitize_sample(get_ch(0))
+    } else if channels == 2 {
+        (sanitize_sample(get_ch(0)) + sanitize_sample(get_ch(1))) * 0.5
+    } else if channels >= 6 {
+        // 5.1 / 7.1: акцентируем Center (голос = ch 2) и LFE (сабвуфер = ch 3)
+        (sanitize_sample(get_ch(0)) * 0.5
+            + sanitize_sample(get_ch(1)) * 0.5
+            + sanitize_sample(get_ch(2)) * 0.8
+            + sanitize_sample(get_ch(3)) * 1.5)
+            / 1.7
+    } else {
+        // 3..5 каналов (например, 3.1 или 4.0 квадро): равномерное усреднение
+        let mut sum = 0.0f32;
+        for ch in 0..channels {
+            sum += sanitize_sample(get_ch(ch));
+        }
+        sum / channels as f32
+    };
+    mono.clamp(-1.0, 1.0)
+}
+
+/// Дедупликация повторяющихся диагностических ошибок WASAPI, чтобы не переполнять `logs/error.log`.
+fn report_wasapi_error_once(last_error: &mut Option<String>, message: String) {
+    if last_error.as_deref() != Some(message.as_str()) {
+        crate::logging::log_error("audio-visualizer", &message);
+        *last_error = Some(message);
+    }
+}
+
 /// Сведение одного многоканального кадра 32-bit PCM (`i32`) в нормализованный моно-отсчёт `[-1.0 .. 1.0]`.
 fn decode_pcm32_frame_mono(frame: &[i32], channels: usize) -> f32 {
     const SCALE: f32 = 2_147_483_648.0;
-    if frame.is_empty() {
-        return 0.0;
+    let effective_channels = channels.min(frame.len());
+    downmix_mono_sample(effective_channels, |idx| frame[idx] as f32 / SCALE)
+}
+
+/// Инкапсулированный процессор БПФ 1024 и 32-полосного логарифмического анализатора.
+struct SpectrumProcessor {
+    samples_buffer: [f32; FFT_SIZE],
+    buffer_pos: usize,
+    fft_input: [f32; FFT_SIZE],
+    real: [f32; FFT_SIZE],
+    imag: [f32; FFT_SIZE],
+    smoothed_bands: [f32; BANDS_COUNT],
+    bit_rev: [usize; FFT_SIZE],
+    hann_window: [f32; FFT_SIZE],
+    twiddles: Vec<(f32, f32)>,
+}
+
+impl SpectrumProcessor {
+    /// Создание процессора с предрасчётом таблиц bit-reversal, окна Ханна и твиддл-факторов БПФ.
+    fn new() -> Self {
+        let mut bit_rev = [0usize; FFT_SIZE];
+        let mut hann_window = [0.0f32; FFT_SIZE];
+        let denom = (FFT_SIZE - 1) as f32;
+
+        for i in 0..FFT_SIZE {
+            let mut rev = 0usize;
+            let mut temp = i;
+            for _ in 0..10 {
+                rev = (rev << 1) | (temp & 1);
+                temp >>= 1;
+            }
+            bit_rev[i] = rev;
+            hann_window[i] = 0.5 * (1.0 - (2.0 * std::f32::consts::PI * i as f32 / denom).cos());
+        }
+
+        // Предрасчёт всех 1023 комплексных множителей Radix-2 для устранения sin_cos() на каждом кадре
+        let mut twiddles = Vec::with_capacity(FFT_SIZE - 1);
+        let mut half = 1usize;
+        while half < FFT_SIZE {
+            let step = half << 1;
+            let angle_step = -2.0 * std::f32::consts::PI / step as f32;
+            for j in 0..half {
+                let (w_im, w_re) = (angle_step * j as f32).sin_cos();
+                twiddles.push((w_re, w_im));
+            }
+            half = step;
+        }
+
+        Self {
+            samples_buffer: [0.0f32; FFT_SIZE],
+            buffer_pos: 0,
+            fft_input: [0.0f32; FFT_SIZE],
+            real: [0.0f32; FFT_SIZE],
+            imag: [0.0f32; FFT_SIZE],
+            smoothed_bands: [0.0f32; BANDS_COUNT],
+            bit_rev,
+            hann_window,
+            twiddles,
+        }
     }
-    let f0 = frame[0] as f32 / SCALE;
-    let mono = if channels == 1 || frame.len() < 2 {
-        f0
-    } else if channels == 2 || frame.len() < 6 {
-        let f1 = frame[1] as f32 / SCALE;
-        (f0 + f1) * 0.5
-    } else {
-        let f1 = frame[1] as f32 / SCALE;
-        let fc = frame[2] as f32 / SCALE;
-        let flfe = frame[3] as f32 / SCALE;
-        (f0 * 0.5 + f1 * 0.5 + fc * 0.8 + flfe * 1.5) / 1.7
-    };
-    mono.clamp(-1.0, 1.0)
+
+    /// Сброс кольцевого буфера и сглаженных полос при переходе визуализатора в сон.
+    fn reset(&mut self) {
+        self.samples_buffer.fill(0.0);
+        self.buffer_pos = 0;
+        self.smoothed_bands.fill(0.0);
+    }
+
+    /// Запись одного моно-отсчёта в кольцевой буфер.
+    #[inline]
+    fn push_sample(&mut self, sample: f32) {
+        self.samples_buffer[self.buffer_pos] = sample;
+        self.buffer_pos = (self.buffer_pos + 1) % FFT_SIZE;
+    }
+
+    /// Заполнение `frames` отсчётов тишиной (при `AUDCLNT_BUFFERFLAGS_SILENT` или неподдерживаемом формате).
+    fn push_silent(&mut self, frames: u32) {
+        let count = (frames as usize).min(FFT_SIZE);
+        for _ in 0..count {
+            self.push_sample(0.0);
+        }
+    }
+
+    /// Декодирование сырого аудиопакета WASAPI в кольцевой буфер.
+    unsafe fn decode_packet(
+        &mut self,
+        data_ptr: *mut u8,
+        frames: u32,
+        channels: u32,
+        sample_format: SampleFormat,
+    ) {
+        let ch = channels as usize;
+        let total = (frames * channels) as usize;
+        match sample_format {
+            SampleFormat::Float32 => {
+                let slice = std::slice::from_raw_parts(data_ptr as *const f32, total);
+                for frame in slice.chunks_exact(ch) {
+                    self.push_sample(downmix_mono_sample(ch, |idx| frame[idx]));
+                }
+            }
+            SampleFormat::Pcm8 => {
+                let slice = std::slice::from_raw_parts(data_ptr as *const u8, total);
+                for frame in slice.chunks_exact(ch) {
+                    self.push_sample(downmix_mono_sample(ch, |idx| (frame[idx] as f32 - 128.0) / 128.0));
+                }
+            }
+            SampleFormat::Pcm16 => {
+                let slice = std::slice::from_raw_parts(data_ptr as *const i16, total);
+                for frame in slice.chunks_exact(ch) {
+                    self.push_sample(downmix_mono_sample(ch, |idx| frame[idx] as f32 / 32768.0));
+                }
+            }
+            SampleFormat::Pcm24 => {
+                let slice = std::slice::from_raw_parts(data_ptr as *const u8, total * 3);
+                for frame in slice.chunks_exact(ch * 3) {
+                    self.push_sample(downmix_mono_sample(ch, |idx| {
+                        let off = idx * 3;
+                        let raw = (frame[off] as i32)
+                            | ((frame[off + 1] as i32) << 8)
+                            | (((frame[off + 2] as i8) as i32) << 16);
+                        raw as f32 / 8388608.0
+                    }));
+                }
+            }
+            SampleFormat::Pcm32 => {
+                let slice = std::slice::from_raw_parts(data_ptr as *const i32, total);
+                for frame in slice.chunks_exact(ch) {
+                    self.push_sample(decode_pcm32_frame_mono(frame, ch));
+                }
+            }
+            SampleFormat::Unsupported(_, _) => self.push_silent(frames),
+        }
+    }
+
+    /// Вычисление 1024-точечного БПФ и обновление 32 сглаженных полос спектра.
+    fn compute_bands(&mut self, band_indices: &[usize; BANDS_COUNT + 1]) -> [f32; BANDS_COUNT] {
+        for i in 0..FFT_SIZE {
+            self.fft_input[i] = self.samples_buffer[(self.buffer_pos + i) % FFT_SIZE];
+            let rev = self.bit_rev[i];
+            self.real[rev] = self.fft_input[i] * self.hann_window[i];
+            self.imag[rev] = 0.0;
+        }
+
+        let mut half = 1usize;
+        while half < FFT_SIZE {
+            let step = half << 1;
+            let twiddle_offset = half - 1;
+            for j in 0..half {
+                let (w_re, w_im) = self.twiddles[twiddle_offset + j];
+                let mut group = 0;
+                while group < FFT_SIZE {
+                    let idx1 = group + j;
+                    let idx2 = idx1 + half;
+                    let v_re = self.real[idx2] * w_re - self.imag[idx2] * w_im;
+                    let v_im = self.real[idx2] * w_im + self.imag[idx2] * w_re;
+                    self.real[idx2] = self.real[idx1] - v_re;
+                    self.imag[idx2] = self.imag[idx1] - v_im;
+                    self.real[idx1] += v_re;
+                    self.imag[idx1] += v_im;
+                    group += step;
+                }
+            }
+            half = step;
+        }
+
+        for b in 0..BANDS_COUNT {
+            let start_bin = band_indices[b];
+            let end_bin = band_indices[b + 1];
+            let count = (end_bin - start_bin).max(1) as f32;
+
+            let mut max_mag = 0.0f32;
+            let mut sum_sq = 0.0f32;
+            for k in start_bin..end_bin {
+                let mag_sq = self.real[k] * self.real[k] + self.imag[k] * self.imag[k];
+                let mag = mag_sq.sqrt();
+                if mag > max_mag {
+                    max_mag = mag;
+                }
+                sum_sq += mag_sq;
+            }
+
+            let rms_mag = (sum_sq / count).sqrt();
+            let combined_mag = max_mag * 0.7 + rms_mag * 0.3;
+            let norm_mag = (combined_mag * 4.0 / FFT_SIZE as f32).max(1e-5);
+            let db = 20.0 * norm_mag.log10();
+            let adjusted_db = db + (b as f32) * 0.75;
+            let normalized = ((adjusted_db + 46.0) / 46.0).clamp(0.0, 1.0);
+
+            if normalized > self.smoothed_bands[b] {
+                self.smoothed_bands[b] = self.smoothed_bands[b] * 0.15 + normalized * 0.85;
+            } else {
+                self.smoothed_bands[b] *= 0.82;
+            }
+        }
+
+        self.smoothed_bands
+    }
 }
 
 /// Потокобезопасный контроллер захвата звука и вычисления спектра.
@@ -134,6 +379,8 @@ pub struct AudioCaptureManager {
     is_active: Arc<AtomicBool>,
     /// Буфер последних вычисленных 32 полос спектра [0.0 .. 1.0].
     spectrum: Arc<Mutex<[f32; BANDS_COUNT]>>,
+    /// Дескриптор фонового потока для мгновенного пробуждения и корректного join при выходе.
+    thread_handle: Option<thread::JoinHandle<()>>,
 }
 
 impl AudioCaptureManager {
@@ -147,19 +394,29 @@ impl AudioCaptureManager {
         let active_clone = is_active.clone();
         let spectrum_clone = spectrum.clone();
 
-        thread::Builder::new()
+        let handle = thread::Builder::new()
             .name("l-mpv-audio-capture".to_string())
             .spawn(move || {
                 run_capture_loop(running_clone, active_clone, spectrum_clone);
             })
             .expect("Не удалось запустить фоновый поток захвата звука");
 
-        Self { is_running, is_active, spectrum }
+        Self {
+            is_running,
+            is_active,
+            spectrum,
+            thread_handle: Some(handle),
+        }
     }
 
     /// Установка активности захвата (включается при отображении UI визуализатора).
     pub fn set_active(&self, active: bool) {
-        self.is_active.store(active, Ordering::SeqCst);
+        let was_active = self.is_active.swap(active, Ordering::SeqCst);
+        if active && !was_active {
+            if let Some(ref handle) = self.thread_handle {
+                handle.thread().unpark();
+            }
+        }
     }
 
     /// Получение текущего среза спектра (32 нормализованных значения от 0.0 до 1.0).
@@ -176,56 +433,72 @@ impl Drop for AudioCaptureManager {
     fn drop(&mut self) {
         self.is_running.store(false, Ordering::SeqCst);
         self.is_active.store(false, Ordering::SeqCst);
+        if let Some(handle) = self.thread_handle.take() {
+            handle.thread().unpark();
+            let _ = handle.join();
+        }
     }
 }
 
-/// Быстрое преобразование Фурье (Radix-2 Cooley-Tukey FFT на 1024 отсчета) с окном Ханна.
-fn compute_fft(
-    input: &[f32; FFT_SIZE],
-    real: &mut [f32; FFT_SIZE],
-    imag: &mut [f32; FFT_SIZE],
-    bit_rev: &[usize; FFT_SIZE],
-    hann_window: &[f32; FFT_SIZE],
-) {
-    // 1. Оконная функция Ханна и 10-битная перестановка (Bit-reversal) по предрасчитанной таблице
-    for i in 0..FFT_SIZE {
-        let rev = bit_rev[i];
-        real[rev] = input[i] * hann_window[i];
-        imag[rev] = 0.0;
-    }
-
-    // 2. Итеративные бабочки FFT (Radix-2)
-    let mut step = 2;
-    while step <= FFT_SIZE {
-        let half = step / 2;
-        let angle_step = -2.0 * std::f32::consts::PI / step as f32;
-
-        for j in 0..half {
-            let angle = angle_step * j as f32;
-            let (w_im, w_re) = angle.sin_cos();
-
-            let mut group = 0;
-            while group < FFT_SIZE {
-                let idx1 = group + j;
-                let idx2 = idx1 + half;
-
-                let u_re = real[idx1];
-                let u_im = imag[idx1];
-
-                let v_re = real[idx2] * w_re - imag[idx2] * w_im;
-                let v_im = real[idx2] * w_im + imag[idx2] * w_re;
-
-                real[idx1] = u_re + v_re;
-                imag[idx1] = u_im + v_im;
-
-                real[idx2] = u_re - v_re;
-                imag[idx2] = u_im - v_im;
-
-                group += step;
-            }
+/// Чтение всех доступных аудиопакетов WASAPI за один цикл кадра.
+fn drain_wasapi_packets(
+    capture_client: &IAudioCaptureClient,
+    processor: &mut SpectrumProcessor,
+    channels: u32,
+    sample_format: SampleFormat,
+    last_error: &mut Option<String>,
+) -> bool {
+    let mut packet_length = match unsafe { capture_client.GetNextPacketSize() } {
+        Ok(len) => len,
+        Err(err) => {
+            report_wasapi_error_once(
+                last_error,
+                format!("Поток WASAPI GetNextPacketSize прерван: {}", err),
+            );
+            return false;
         }
-        step <<= 1;
+    };
+
+    if packet_length == 0 {
+        thread::sleep(Duration::from_millis(6));
+        return true;
     }
+
+    while packet_length > 0 {
+        let mut data_ptr = std::ptr::null_mut();
+        let mut frames_available = 0u32;
+        let mut flags = 0u32;
+
+        let hr = unsafe {
+            capture_client.GetBuffer(&mut data_ptr, &mut frames_available, &mut flags, None, None)
+        };
+
+        if hr.is_ok() && !data_ptr.is_null() && frames_available > 0 {
+            let is_silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0;
+            if is_silent {
+                processor.push_silent(frames_available);
+            } else {
+                unsafe {
+                    processor.decode_packet(data_ptr, frames_available, channels, sample_format);
+                }
+            }
+            unsafe {
+                let _ = capture_client.ReleaseBuffer(frames_available);
+            }
+        } else {
+            if let Err(err) = hr {
+                report_wasapi_error_once(
+                    last_error,
+                    format!("Ошибка IAudioCaptureClient::GetBuffer: {}", err),
+                );
+            }
+            return false;
+        }
+
+        packet_length = unsafe { capture_client.GetNextPacketSize() }.unwrap_or_default();
+    }
+
+    true
 }
 
 /// Главный рабочий цикл потока WASAPI Loopback.
@@ -234,264 +507,87 @@ fn run_capture_loop(
     is_active: Arc<AtomicBool>,
     spectrum: Arc<Mutex<[f32; BANDS_COUNT]>>,
 ) {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-    }
-
-    let mut samples_buffer = [0.0f32; FFT_SIZE];
-    let mut buffer_pos = 0usize;
-
-    let mut fft_input = [0.0f32; FFT_SIZE];
-    let mut real = [0.0f32; FFT_SIZE];
-    let mut imag = [0.0f32; FFT_SIZE];
-    let mut smoothed_bands = [0.0f32; BANDS_COUNT];
-
-    // Предрасчёт таблицы битовой перестановки и коэффициентов окна Ханна для БПФ
-    let mut bit_rev = [0usize; FFT_SIZE];
-    let mut hann_window = [0.0f32; FFT_SIZE];
-    for i in 0..FFT_SIZE {
-        let mut rev = 0usize;
-        let mut temp = i;
-        for _ in 0..10 {
-            rev = (rev << 1) | (temp & 1);
-            temp >>= 1;
+    let co_res = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    // RPC_E_CHANGED_MODE (0x80010106) не мешает работе в потоке с уже заданной моделью COM
+    if let Err(err) = co_res {
+        if err.code().0 != -2147417850 {
+            crate::logging::log_error(
+                "audio-visualizer",
+                &format!("Ошибка CoInitializeEx в потоке WASAPI: {}", err),
+            );
         }
-        bit_rev[i] = rev;
-        hann_window[i] = 0.5 * (1.0 - (2.0 * std::f32::consts::PI * i as f32 / (FFT_SIZE - 1) as f32).cos());
     }
+
+    let mut processor = SpectrumProcessor::new();
+    let mut last_error: Option<String> = None;
+    let mut logged_console_fallback = false;
 
     while is_running.load(Ordering::Relaxed) {
-        // Если визуализатор выключен или UI скрыт — засыпаем (0% CPU)
         if !is_active.load(Ordering::Relaxed) {
+            processor.reset();
             if let Ok(mut guard) = spectrum.lock() {
                 if guard.iter().any(|&v| v > 0.001) {
                     *guard = [0.0f32; BANDS_COUNT];
                 }
             }
-            thread::sleep(Duration::from_millis(80));
+            thread::park_timeout(IDLE_SLEEP_DURATION);
             continue;
         }
 
-        // Инициализация WASAPI Loopback
-        let capture_res = unsafe { init_wasapi_loopback() };
-        let (audio_client, capture_client, channels, sample_rate, sample_format) = match capture_res {
-            Ok(c) => c,
-            Err(_) => {
-                thread::sleep(Duration::from_millis(300));
-                continue;
-            }
-        };
-
-        let band_indices = build_band_indices(sample_rate);
-
-        if unsafe { audio_client.Start() }.is_err() {
-            thread::sleep(Duration::from_millis(200));
-            continue;
-        }
-
-        // Внутренний цикл чтения аудио-пакетов
-        while is_running.load(Ordering::Relaxed) && is_active.load(Ordering::Relaxed) {
-            let mut packet_length = match unsafe { capture_client.GetNextPacketSize() } {
-                Ok(len) => len,
-                Err(_) => break,
+        let (audio_client, capture_client, channels, sample_rate, sample_format) =
+            match unsafe { init_wasapi_loopback(&mut logged_console_fallback) } {
+                Ok(client) => client,
+                Err(err) => {
+                    report_wasapi_error_once(&mut last_error, err);
+                    thread::park_timeout(Duration::from_millis(300));
+                    continue;
+                }
             };
 
-            if packet_length == 0 {
-                thread::sleep(Duration::from_millis(6));
-                continue;
+        if let SampleFormat::Unsupported(tag, bits) = sample_format {
+            report_wasapi_error_once(
+                &mut last_error,
+                format!(
+                    "Неподдерживаемый аудиоформат WASAPI Loopback: format_tag=0x{:04X}, bits={}, channels={}, rate={} Гц",
+                    tag, bits, channels, sample_rate
+                ),
+            );
+        }
+
+        if let Err(err) = unsafe { audio_client.Start() } {
+            report_wasapi_error_once(
+                &mut last_error,
+                format!("Ошибка запуска IAudioClient::Start: {}", err),
+            );
+            thread::park_timeout(Duration::from_millis(200));
+            continue;
+        }
+
+        if !matches!(sample_format, SampleFormat::Unsupported(_, _)) && last_error.take().is_some() {
+            crate::logging::log_info(
+                "audio-visualizer",
+                &format!(
+                    "WASAPI Loopback восстановлен ({} Гц, {} кан., формат {:?})",
+                    sample_rate, channels, sample_format
+                ),
+            );
+        }
+
+        let band_indices = build_band_indices(sample_rate);
+        while is_running.load(Ordering::Relaxed) && is_active.load(Ordering::Relaxed) {
+            if !drain_wasapi_packets(
+                &capture_client,
+                &mut processor,
+                channels,
+                sample_format,
+                &mut last_error,
+            ) {
+                break;
             }
-
-            while packet_length > 0 {
-                let mut data_ptr = std::ptr::null_mut();
-                let mut frames_available = 0u32;
-                let mut flags = 0u32;
-
-                let hr = unsafe {
-                    capture_client.GetBuffer(
-                        &mut data_ptr,
-                        &mut frames_available,
-                        &mut flags,
-                        None,
-                        None,
-                    )
-                };
-
-                if hr.is_ok() && !data_ptr.is_null() && frames_available > 0 {
-                    let is_silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0;
-
-                    if is_silent {
-                        for _ in 0..frames_available {
-                            samples_buffer[buffer_pos] = 0.0;
-                            buffer_pos = (buffer_pos + 1) % FFT_SIZE;
-                        }
-                    } else {
-                        match sample_format {
-                            SampleFormat::Float32 => {
-                                let slice = unsafe {
-                                    std::slice::from_raw_parts(
-                                        data_ptr as *const f32,
-                                        (frames_available * channels) as usize,
-                                    )
-                                };
-                                for frame in slice.chunks_exact(channels as usize) {
-                                    let mono = if channels == 1 {
-                                        frame[0]
-                                    } else if channels == 2 {
-                                        (frame[0] + frame[1]) * 0.5
-                                    } else if channels >= 6 {
-                                        // 5.1 / 7.1: LFE (взрывы/сабвуфер = frame[3]) и Center (голос = frame[2])
-                                        (frame[0] * 0.5
-                                            + frame[1] * 0.5
-                                            + frame[2] * 0.8
-                                            + frame[3] * 1.5)
-                                            / 1.7
-                                    } else {
-                                        frame[0]
-                                    };
-                                    samples_buffer[buffer_pos] = mono.clamp(-1.0, 1.0);
-                                    buffer_pos = (buffer_pos + 1) % FFT_SIZE;
-                                }
-                            }
-                            SampleFormat::Pcm16 => {
-                                let slice = unsafe {
-                                    std::slice::from_raw_parts(
-                                        data_ptr as *const i16,
-                                        (frames_available * channels) as usize,
-                                    )
-                                };
-                                for frame in slice.chunks_exact(channels as usize) {
-                                    let f0 = frame[0] as f32 / 32768.0;
-                                    let mono = if channels == 1 {
-                                        f0
-                                    } else if channels == 2 {
-                                        (f0 + (frame[1] as f32 / 32768.0)) * 0.5
-                                    } else if channels >= 6 {
-                                        let f1 = frame[1] as f32 / 32768.0;
-                                        let fc = frame[2] as f32 / 32768.0;
-                                        let flfe = frame[3] as f32 / 32768.0;
-                                        (f0 * 0.5 + f1 * 0.5 + fc * 0.8 + flfe * 1.5) / 1.7
-                                    } else {
-                                        f0
-                                    };
-                                    samples_buffer[buffer_pos] = mono.clamp(-1.0, 1.0);
-                                    buffer_pos = (buffer_pos + 1) % FFT_SIZE;
-                                }
-                            }
-                            SampleFormat::Pcm24 => {
-                                let total_bytes = (frames_available * channels * 3) as usize;
-                                let slice = unsafe {
-                                    std::slice::from_raw_parts(
-                                        data_ptr as *const u8,
-                                        total_bytes,
-                                    )
-                                };
-                                let frame_size = (channels * 3) as usize;
-                                for frame in slice.chunks_exact(frame_size) {
-                                    let ch0_raw = (frame[0] as i32)
-                                        | ((frame[1] as i32) << 8)
-                                        | (((frame[2] as i8) as i32) << 16);
-                                    let f0 = ch0_raw as f32 / 8388608.0;
-                                    let mono = if channels >= 2 && frame.len() >= 6 {
-                                        let ch1_raw = (frame[3] as i32)
-                                            | ((frame[4] as i32) << 8)
-                                            | (((frame[5] as i8) as i32) << 16);
-                                        let f1 = ch1_raw as f32 / 8388608.0;
-                                        (f0 + f1) * 0.5
-                                    } else {
-                                        f0
-                                    };
-                                    samples_buffer[buffer_pos] = mono.clamp(-1.0, 1.0);
-                                    buffer_pos = (buffer_pos + 1) % FFT_SIZE;
-                                }
-                            }
-                            SampleFormat::Pcm32 => {
-                                let slice = unsafe {
-                                    std::slice::from_raw_parts(
-                                        data_ptr as *const i32,
-                                        (frames_available * channels) as usize,
-                                    )
-                                };
-                                for frame in slice.chunks_exact(channels as usize) {
-                                    samples_buffer[buffer_pos] =
-                                        decode_pcm32_frame_mono(frame, channels as usize);
-                                    buffer_pos = (buffer_pos + 1) % FFT_SIZE;
-                                }
-                            }
-                            SampleFormat::Unsupported(_, _) => {
-                                for _ in 0..frames_available {
-                                    samples_buffer[buffer_pos] = 0.0;
-                                    buffer_pos = (buffer_pos + 1) % FFT_SIZE;
-                                }
-                            }
-                        }
-                    }
-
-                    unsafe {
-                        let _ = capture_client.ReleaseBuffer(frames_available);
-                    }
-                } else {
-                    break;
-                }
-
-                packet_length = unsafe { capture_client.GetNextPacketSize() }.unwrap_or_default();
-            }
-
-            // Разворачиваем кольцевой буфер для непрерывности временной функции
-            for i in 0..FFT_SIZE {
-                fft_input[i] = samples_buffer[(buffer_pos + i) % FFT_SIZE];
-            }
-
-            // Вычисляем 1024-точечное FFT с предрасчитанными таблицами
-            compute_fft(&fft_input, &mut real, &mut imag, &bit_rev, &hann_window);
-
-            // Логарифмический спектральный анализ по 32 полосам
-            for b in 0..BANDS_COUNT {
-                let start_bin = band_indices[b];
-                let end_bin = band_indices[b + 1];
-
-                let mut max_mag = 0.0f32;
-                let mut sum_sq = 0.0f32;
-                let count = (end_bin - start_bin) as f32;
-
-                for k in start_bin..end_bin {
-                    let mag = (real[k] * real[k] + imag[k] * imag[k]).sqrt();
-                    if mag > max_mag {
-                        max_mag = mag;
-                    }
-                    sum_sq += mag * mag;
-                }
-
-                let rms_mag = (sum_sq / count).sqrt();
-                // 70% пиковая магнитуда для мгновенной реакции + 30% RMS плотность
-                let combined_mag = max_mag * 0.7 + rms_mag * 0.3;
-
-                // Нормализация амплитуды окна Ханна (A = 4 * |X| / N)
-                let norm_mag = (combined_mag * 4.0 / FFT_SIZE as f32).max(1e-5);
-
-                // Перевод в децибелы (dBFS)
-                let db = 20.0 * norm_mag.log10();
-
-                // Частотная компенсация высоких частот (+0.75 dB на полосу для розового шума музыки)
-                let tilt_boost = (b as f32) * 0.75;
-                let adjusted_db = db + tilt_boost;
-
-                // Рабочий диапазон от -46 dB (тишина) до 0 dB (максимальный пик/взрыв)
-                let normalized = ((adjusted_db - (-46.0)) / 46.0).clamp(0.0, 1.0);
-
-                // Профессиональная баллистика: мгновенный рывок вверх (Attack 0.85) и мягкий спад (Decay 0.82)
-                if normalized > smoothed_bands[b] {
-                    smoothed_bands[b] = smoothed_bands[b] * 0.15 + normalized * 0.85;
-                } else {
-                    smoothed_bands[b] *= 0.82;
-                }
-            }
-
-            // Передаем спектр во фронтенд
+            let bands = processor.compute_bands(&band_indices);
             if let Ok(mut guard) = spectrum.lock() {
-                *guard = smoothed_bands;
+                *guard = bands;
             }
-
-            // Частота кадров спектрального анализа ~50 FPS
             thread::sleep(Duration::from_millis(20));
         }
 
@@ -504,13 +600,39 @@ fn run_capture_loop(
 }
 
 /// Инициализация интерфейса WASAPI Loopback Capture на устройстве по умолчанию.
-unsafe fn init_wasapi_loopback() -> Result<(IAudioClient, IAudioCaptureClient, u32, u32, SampleFormat), String> {
+unsafe fn init_wasapi_loopback(
+    logged_console_fallback: &mut bool,
+) -> Result<(IAudioClient, IAudioCaptureClient, u32, u32, SampleFormat), String> {
     let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
         .map_err(|e| format!("Ошибка создания MMDeviceEnumerator: {}", e))?;
 
-    let device = enumerator
-        .GetDefaultAudioEndpoint(eRender, eMultimedia)
-        .map_err(|e| format!("Ошибка получения аудиоустройства по умолчанию: {}", e))?;
+    let device = match enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia) {
+        Ok(dev) => {
+            *logged_console_fallback = false;
+            dev
+        }
+        Err(err_mm) => match enumerator.GetDefaultAudioEndpoint(eRender, eConsole) {
+            Ok(dev) => {
+                if !*logged_console_fallback {
+                    *logged_console_fallback = true;
+                    crate::logging::log_warn(
+                        "audio-visualizer",
+                        &format!(
+                            "Не найдено устройство eMultimedia ({}), использован fallback eConsole",
+                            err_mm
+                        ),
+                    );
+                }
+                dev
+            }
+            Err(err_console) => {
+                return Err(format!(
+                    "Ошибка получения аудиоустройства по умолчанию (eMultimedia: {}; eConsole: {})",
+                    err_mm, err_console
+                ));
+            }
+        },
+    };
 
     let audio_client: IAudioClient = device
         .Activate(CLSCTX_ALL, None)
@@ -519,6 +641,7 @@ unsafe fn init_wasapi_loopback() -> Result<(IAudioClient, IAudioCaptureClient, u
     let mix_format_ptr = audio_client
         .GetMixFormat()
         .map_err(|e| format!("Ошибка получения MixFormat: {}", e))?;
+    let _mix_format_guard = CoTaskMemGuard(mix_format_ptr as *const core::ffi::c_void);
 
     let wave_format = &*mix_format_ptr;
     let channels = (wave_format.nChannels as u32).max(1);
@@ -556,10 +679,24 @@ unsafe fn init_wasapi_loopback() -> Result<(IAudioClient, IAudioCaptureClient, u
         None,
     );
 
-    // Освобождаем выделенную память CoTaskMemAlloc для WAVEFORMATEX
-    CoTaskMemFree(Some(mix_format_ptr as *const _));
-
-    init_result.map_err(|e| format!("Ошибка инициализации loopback audio client: {}", e))?;
+    if let Err(err_20ms) = init_result {
+        // Некоторые аудиодрайверы отклоняют фиксированные 20ms: повторяем с длительностью по умолчанию (0)
+        audio_client
+            .Initialize(
+                AUDCLNT_SHAREMODE_SHARED,
+                AUDCLNT_STREAMFLAGS_LOOPBACK,
+                0,
+                0,
+                mix_format_ptr,
+                None,
+            )
+            .map_err(|err_auto| {
+                format!(
+                    "Ошибка инициализации loopback audio client (20ms: {}; auto: {})",
+                    err_20ms, err_auto
+                )
+            })?;
+    }
 
     let capture_client: IAudioCaptureClient = audio_client
         .GetService()
@@ -610,6 +747,10 @@ mod tests {
             ),
             SampleFormat::Pcm16
         );
+        assert_eq!(
+            detect_sample_format(1, 8, 0, None),
+            SampleFormat::Pcm8
+        );
         // Без валидного SubFormat 32-bit extensible не должен слепо считаться Float32
         assert_eq!(
             detect_sample_format(0xFFFE, 32, 0, None),
@@ -618,10 +759,16 @@ mod tests {
     }
 
     #[test]
-    fn тест_декодирования_32_битного_pcm() {
+    fn тест_декодирования_32_битного_pcm_и_защиты_от_nan() {
         let half_pos = i32::MAX / 2;
         let mono = decode_pcm32_frame_mono(&[half_pos, half_pos], 2);
         assert!((mono - 0.5).abs() < 0.001, "mono={mono}");
+
+        let quad = downmix_mono_sample(4, |idx| [0.2, 0.4, 0.6, 0.8][idx]);
+        assert!((quad - 0.5).abs() < 0.001, "quad={quad}");
+
+        let nan_guarded = downmix_mono_sample(2, |idx| [f32::NAN, f32::INFINITY][idx]);
+        assert_eq!(nan_guarded, 0.0);
     }
 
     #[test]
@@ -639,8 +786,26 @@ mod tests {
                 assert!(bands[i] <= FFT_SIZE / 2);
             }
         }
-        // При 96 кГц шаг бина в 2 раза шире (93.75 Гц против 46.875 Гц), поэтому верхний бин 19 кГц меньше
         assert!(bands_96k[BANDS_COUNT] < bands_48k[BANDS_COUNT]);
         assert!(bands_48k[BANDS_COUNT] <= bands_44k[BANDS_COUNT]);
+    }
+
+    #[test]
+    fn тест_процессора_бпф_и_сброса_состояния() {
+        let mut proc = SpectrumProcessor::new();
+        let bands_idx = build_band_indices(48_000);
+        // Генерируем 1024 отсчёта синусоиды 1 кГц при 48 кГц
+        for i in 0..FFT_SIZE {
+            let t = i as f32 / 48_000.0;
+            proc.push_sample((2.0 * std::f32::consts::PI * 1000.0 * t).sin());
+        }
+        let bands = proc.compute_bands(&bands_idx);
+        assert!(
+            bands.iter().any(|&v| v > 0.2),
+            "Синусоида 1 кГц должна формировать заметный отклик в спектре: {bands:?}"
+        );
+        proc.reset();
+        let empty = proc.compute_bands(&bands_idx);
+        assert!(empty.iter().all(|&v| v == 0.0));
     }
 }

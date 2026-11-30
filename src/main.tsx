@@ -12,6 +12,12 @@ import {
   initUiSettingsAutoSync,
   applyAllVisualSettings,
 } from "./theme/settingsSync";
+import { PlayerMotionProvider } from "./components/motion/PlayerMotionProvider";
+import {
+  installGlobalFrontendErrorHandlers,
+  installMotionDiagnostics,
+  reportDiagnostic,
+} from "./utils/appLogger";
 
 const PlayerRoot = React.lazy(() => import("./PlayerRoot"));
 const StandaloneMediaInfoWindow = React.lazy(() =>
@@ -52,8 +58,10 @@ if (typeof document !== "undefined") {
     __lMpvUiRuntimeCleanup?: () => void;
   };
   runtimeWindow.__lMpvUiRuntimeCleanup?.();
+  const cleanupGlobalErrorHandlers = installGlobalFrontendErrorHandlers();
   const cleanupSurfaceHierarchy = initSurfaceHierarchy();
   const cleanupScrollEdgeFade = initScrollEdgeFade();
+  const cleanupMotionDiagnostics = installMotionDiagnostics();
 
   const handleStorage = () => applyAllVisualSettings();
   const handlePlayerThemeChanged = (event: Event) => {
@@ -86,8 +94,10 @@ if (typeof document !== "undefined") {
   }
 
   runtimeWindow.__lMpvUiRuntimeCleanup = () => {
+    cleanupGlobalErrorHandlers();
     cleanupSurfaceHierarchy();
     cleanupScrollEdgeFade();
+    cleanupMotionDiagnostics();
     cleanupUiSync();
     window.removeEventListener("storage", handleStorage);
     window.removeEventListener("l-mpv-player-theme-changed", handlePlayerThemeChanged);
@@ -112,6 +122,14 @@ class GlobalErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("[L-MPV] Ошибка рендеринга:", error, errorInfo);
+    const componentStack = errorInfo.componentStack
+      ? errorInfo.componentStack.replace(/\s+/g, " ").slice(0, 400)
+      : "";
+    reportDiagnostic(
+      "ERROR",
+      "react-error-boundary",
+      `${error.message}${componentStack ? ` | Stack: ${componentStack}` : ""}`,
+    );
   }
 
   render() {
@@ -166,7 +184,9 @@ ReactDOM.createRoot(
     <GlobalErrorBoundary>
       <React.Suspense fallback={null}>
       {isMediaInfoWindow ? (
-        <StandaloneMediaInfoWindow />
+        <PlayerMotionProvider>
+          <StandaloneMediaInfoWindow />
+        </PlayerMotionProvider>
       ) : (
         <PlayerRoot />
       )}
