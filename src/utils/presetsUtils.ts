@@ -5,7 +5,8 @@ import { saveAmbientSettings } from "./ambientPreviewQueue";
 // а также мгновенное применение любых пресетов в рантайме.
 
 import { invoke } from "@tauri-apps/api/core";
-import { save, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { saveTextWithDialog } from "./saveDialogExport";
 import { setAnimationsEnabled } from "./animationUtils";
 import {
   applyAccentColor,
@@ -1282,81 +1283,35 @@ export async function saveUserPresets(presets: SettingsPreset[]): Promise<void> 
 }
 
 /**
- * Вспомогательная функция безопасного скачивания JSON-файла с освобождением URL.
- */
-function downloadJson(filename: string, data: unknown): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/**
- * Экспорт выбранного пресета с открытием нативного проводника Windows.
+ * Экспорт выбранного пресета с обязательным диалогом выбора места сохранения.
  */
 export async function exportPresetToFile(preset: SettingsPreset): Promise<string | null> {
   const cleanName = preset.name.replace(/[\\/:*?"<>|]/g, "_").trim() || "preset";
   const defaultFileName = `l-mpv-preset-${cleanName}.json`;
 
-  try {
-    const selectedPath = await save({
-      title: `Экспорт пресета «${preset.name}»`,
-      defaultPath: defaultFileName,
-      filters: [
-        {
-          name: "Пресет L-MPV (*.json)",
-          extensions: ["json"],
-        },
-      ],
-    });
-
-    if (!selectedPath) return null;
-
-    const content = JSON.stringify(preset, null, 2);
-    await invoke("write_text_file", { path: selectedPath, content });
-    return selectedPath;
-  } catch (e) {
-    console.error("Ошибка нативного экспорта пресета:", e);
-    // Фолбэк на скачивание через браузерный Blob если вызов Tauri отклонён
-    downloadJson(defaultFileName, preset);
-    return defaultFileName;
-  }
+  return saveTextWithDialog({
+    title: `Экспорт пресета «${preset.name}»`,
+    defaultFileName,
+    filterName: "Пресет L-MPV (*.json)",
+    extensions: ["json"],
+    content: JSON.stringify(preset, null, 2),
+  });
 }
 
 /**
- * Экспорт всех пользовательских пресетов в один файл backup с открытием нативного проводника.
+ * Экспорт всех пользовательских пресетов с обязательным диалогом выбора места сохранения.
  */
 export async function exportAllPresetsToFile(presets: SettingsPreset[]): Promise<string | null> {
   const userOnly = presets.filter((p) => !p.isBuiltIn);
   const defaultFileName = `l-mpv-presets-all-${new Date().toISOString().slice(0, 10)}.json`;
 
-  try {
-    const selectedPath = await save({
-      title: "Экспорт всех пресетов настроек",
-      defaultPath: defaultFileName,
-      filters: [
-        {
-          name: "Пресеты L-MPV (*.json)",
-          extensions: ["json"],
-        },
-      ],
-    });
-
-    if (!selectedPath) return null;
-
-    const content = JSON.stringify(userOnly, null, 2);
-    await invoke("write_text_file", { path: selectedPath, content });
-    return selectedPath;
-  } catch (e) {
-    console.error("Ошибка нативного экспорта всех пресетов:", e);
-    downloadJson(defaultFileName, userOnly);
-    return defaultFileName;
-  }
+  return saveTextWithDialog({
+    title: "Экспорт всех пресетов настроек",
+    defaultFileName,
+    filterName: "Пресеты L-MPV (*.json)",
+    extensions: ["json"],
+    content: JSON.stringify(userOnly, null, 2),
+  });
 }
 
 /**

@@ -525,6 +525,7 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 - **Explorer Context Menu:** Integrates “L-MPV MediaInfo” into the Windows Explorer right-click context menu for media analysis without launching playback.
 - **Windows SMTC & Media Keys:** Supports hardware media keys (Play, Pause, Next, Previous) and the Windows 10/11 media overlay with track title, artist, and embedded cover art extracted from file tags.
 - **Configurable Logging with Fallback:** Choose where logs are saved in System settings (portable folder, `AppData\Local`, or a custom directory). When a folder is not writable, the UI shows the cause and recommendation while falling back to a writable directory.
+- **Local Analytics Dashboard:** The System tab includes an on-device Analytics section (no network telemetry) showing playback KPIs, 7/14/30-day activity and time-of-day charts, interactive donut charts for resolutions and video codecs, GPU vs CPU decode and AI-upscale usage bars, format/top-media tables, JSON export, pause toggle, and reset.
 - **Support Report Generation:** “Copy Report” creates a clean, structured diagnostic report including paths, versions, and hardware specs ready for GitHub Issues.
 - **Collapsible Windows integration:** File associations and the Explorer context menu have separate collapsible sections. The menu status refreshes on opening and with Refresh, including changes made outside the player.
 - **Operation log:** Appears when there are results or errors and can be collapsed.

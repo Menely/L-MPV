@@ -11,6 +11,7 @@ import {
   FileText,
   FolderOpen,
 } from "lucide-react";
+import { saveTextWithDialog } from "../../../utils/saveDialogExport";
 import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
@@ -24,6 +25,7 @@ import {
 export type { SystemDiagnosticsInfo } from "../lib/systemDiagnostics";
 import { CacheSettingsSection } from "../components/CacheSettingsSection";
 import { LoggingSettingsSection } from "../components/LoggingSettingsSection";
+import { AnalyticsSettingsSection } from "../components/AnalyticsSettingsSection";
 import { SystemDiagnosticsSummary } from "../components/SystemDiagnosticsSummary";
 import { AccordionSection } from "../components/AccordionSection";
 import "../../../styles/modals/settings/settings-system.css";
@@ -265,7 +267,7 @@ export function SystemSettingsTab(): React.ReactElement {
 
   const i = dict.settings.integrationFields;
   const f = dict.settings.systemFields;
-  const [openIntegration, setOpenIntegration] = useState<"diagnostics" | "cache" | "logging" | "files" | "explorer" | null>(null);
+  const [openIntegration, setOpenIntegration] = useState<"diagnostics" | "analytics" | "cache" | "logging" | "files" | "explorer" | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [logFilter, setLogFilter] = useState<"all" | "ok" | "warn" | "error">("all");
   useEffect(() => {
@@ -279,16 +281,21 @@ export function SystemSettingsTab(): React.ReactElement {
     return integrationLogs.filter((line) => line.includes(needle));
   }, [integrationLogs, logFilter]);
 
-  const downloadReport = useCallback(() => {
+  const downloadReport = useCallback(async () => {
     if (!diag) return;
-    const blob = new Blob([JSON.stringify(diag, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `l-mpv-diagnostics-${diag.app_version}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, [diag]);
+    try {
+      await saveTextWithDialog({
+        title: f.btnDownloadReport,
+        defaultFileName: `l-mpv-diagnostics-${diag.app_version}.json`,
+        filterName: "JSON (*.json)",
+        extensions: ["json"],
+        content: JSON.stringify(diag, null, 2),
+      });
+    } catch (e) {
+      if (!isMountedRef.current) return;
+      setIntegrationLogs((prev) => [...prev, `[ERROR] ${String(e)}`]);
+    }
+  }, [diag, f.btnDownloadReport]);
 
   const copyReportJson = useCallback(async () => {
     if (!diag) return;
@@ -344,6 +351,10 @@ export function SystemSettingsTab(): React.ReactElement {
         </button>
       </>} />
       </AccordionSection>
+      <AnalyticsSettingsSection
+        open={openIntegration === "analytics"}
+        onToggle={() => setOpenIntegration((current) => current === "analytics" ? null : "analytics")}
+      />
       <CacheSettingsSection open={openIntegration === "cache"}
         onToggle={() => setOpenIntegration(current => current === "cache" ? null : "cache")}
         folderAction={<button type="button" className="system-cache-tool" onClick={openCacheFolder} disabled={!diag}>
@@ -385,10 +396,7 @@ export function SystemSettingsTab(): React.ReactElement {
           setOpenIntegration((current) => current === "explorer" ? null : "explorer");
           void checkContextMenuStatus();
         }}
-        icon={<FileText size={16} />} title={i.cmenuTitle}
-        badge={isContextMenuRegistered !== null ? <span className="system-settings__badge" data-active={isContextMenuRegistered}>
-          {isContextMenuRegistered ? i.cmenuActive : i.cmenuInactive}
-        </span> : undefined}>
+        icon={<FileText size={16} />} title={i.cmenuTitle}>
         <p className="system-settings__description">{i.cmenuSubtitle}</p>
         <div className="system-settings__actions">
           <button type="button" disabled={busy} onClick={handleRegisterContextMenu}

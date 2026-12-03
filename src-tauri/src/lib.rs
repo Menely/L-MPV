@@ -4,6 +4,7 @@
 //! и регистрирует все IPC-команды для фронтенда.
 
 mod ambient;
+pub mod analytics;
 mod app_cache;
 pub mod app_icon;
 mod audio_capture;
@@ -331,6 +332,7 @@ pub fn run() {
             commands::rename_preset_file,
             commands::open_presets_folder,
             commands::write_text_file,
+            commands::write_binary_file,
             commands::read_text_file,
             // Раскладка контекстного меню (config/context_menu.json)
             commands::get_context_menu_layout,
@@ -363,6 +365,10 @@ pub fn run() {
             // Иконка приложения
             app_icon::set_app_icon_variant,
             app_icon::sync_window_app_icon,
+            // Локальная аналитика
+            analytics::get_analytics_summary,
+            analytics::set_analytics_enabled,
+            analytics::reset_analytics,
         ])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
@@ -393,6 +399,7 @@ pub fn run() {
                     let state = window.state::<PlayerState>();
                     commands::save_current_playback_position(&state);
                     commands::save_history_to_disk();
+                    analytics::flush_to_disk();
                     upscale::shutdown_active_processes();
                     let staged_applied = match updater::apply_staged_update_on_exit() {
                         Ok(applied) => applied,
@@ -492,6 +499,9 @@ pub fn run() {
             }
 
             let cli = parse_cli_args(std::env::args());
+            if !cli.open_mediainfo {
+                analytics::on_app_launch(initial_glass_theme);
+            }
             if initial_glass_theme && !cli.open_mediainfo {
                 let state = app.state::<PlayerState>();
                 let glass_state = app.state::<liquid_glass::LiquidGlass>();

@@ -738,11 +738,12 @@ pub(crate) fn normalize_video_codec(raw: &str) -> String {
         .split(" - ")
         .next()
         .unwrap_or("")
-        .split(['[', '('])
+        .split(['[', '(', '/'])
         .next()
         .unwrap_or("")
         .trim()
         .to_ascii_lowercase();
+    let full_lower = raw.trim().to_ascii_lowercase();
     match short.as_str() {
         "" => String::new(),
         "hevc" | "h265" | "h.265" => "H265/HEVC".to_string(),
@@ -761,6 +762,15 @@ pub(crate) fn normalize_video_codec(raw: &str) -> String {
         "dnxhd" => "DNxHD".to_string(),
         "mjpeg" => "MJPEG".to_string(),
         "ffv1" => "FFV1".to_string(),
+        _ if full_lower.contains("hevc") || full_lower.contains("h.265") || full_lower.contains("h265") => {
+            "H265/HEVC".to_string()
+        }
+        _ if full_lower.contains("h.264") || full_lower.contains("h264") || full_lower.contains("avc") => {
+            "H264/AVC".to_string()
+        }
+        _ if full_lower.contains("av1") || full_lower.contains("av01") => "AV1".to_string(),
+        _ if full_lower.contains("vp9") => "VP9".to_string(),
+        _ if full_lower.contains("vp8") => "VP8".to_string(),
         other => other.to_ascii_uppercase(),
     }
 }
@@ -936,6 +946,7 @@ pub fn get_playback_state(
 ) -> Result<PlaybackState, String> {
     let mut snapshot = state.mpv.get_playback_state_snapshot()?;
     state.ebu128.observe(&state.mpv, &snapshot.path, &snapshot.current_aid);
+    crate::analytics::observe_playback_tick(&state.mpv, &snapshot);
     let current_vid = snapshot.current_vid.trim().parse::<i64>().ok();
     if let Some(exact_bps) = live_bitrate.peek_cached_bitrate(
         &snapshot.path,

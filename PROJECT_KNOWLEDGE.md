@@ -261,6 +261,13 @@ L-MPV/
 │   │   │   │   ├── AppIconSettingsSection.tsx # Выбор одной из 20 расцветок логотипа L-MPV (10 градиентных и 10 однотонных) в реальном времени
 │   │   │   │   └── HeatmapSettingsSection.tsx # Компактная секция настроек тепловой карты (стили, источники данных, палитры, геометрия, очистка кэша)
 │   │   │   ├── components/                # Переиспользуемые компоненты настроек:
+│   │   │   │   ├── AnalyticsSettingsSection.tsx # Секция локальной аналитики во вкладке «Система» (KPI, графики, диаграммы, таблицы)
+│   │   │   │   ├── analytics/                # Модульные визуализации аналитики:
+│   │   │   │   │   ├── AnalyticsKpiGrid.tsx  # 4 KPI-карточки (время, файлы/скорость, AI-апскейл, запуски/GPU/дропы)
+│   │   │   │   │   ├── AnalyticsActivityChart.tsx # График активности по дням (7/14/30д) и 24-часовой профиль времени суток
+│   │   │   │   │   ├── AnalyticsDonutCard.tsx # Интерактивные кольцевые диаграммы (разрешения, видеокодеки)
+│   │   │   │   │   ├── AnalyticsFeatureBars.tsx # Полосы долей (GPU vs CPU, AI, субтитры, Liquid Glass)
+│   │   │   │   │   └── AnalyticsTables.tsx   # Таблицы форматов/контейнеров и топ-контента
 │   │   │   │   ├── CacheSettingsSection.tsx # Категория кеша: загрузка, очистка и копирование путей
 │   │   │   │   ├── LoggingSettingsSection.tsx # Секция управления расположением, статусом и диагностикой лог-файлов
 │   │   │   │   ├── logging/                  # Модульные подкомпоненты настроек логирования:
@@ -517,6 +524,10 @@ L-MPV/
 │   │   │   ├── downloader.rs             # Загрузчик DirectML/TensorRT, распаковка архивов tar.exe, очистка
 │   │   │   ├── engine_builder.rs         # Сборка движков TensorRT (.engine), автоконвертация FP32 в FP16, aji_harness и trtexec
 │   │   │   └── controller.rs             # Применение настроек к libmpv, переключение по хоткеям, перерисовка кадров
+│   │   ├── analytics/                    # Модульная подсистема локальной аналитики (config/analytics.json):
+│   │   │   ├── mod.rs                    # Фасад модуля и IPC-команды (get_analytics_summary, set_analytics_enabled, reset_analytics)
+│   │   │   ├── types.rs                  # Структуры AnalyticsStore, DailyAnalytics, MediaConsumptionItem, AnalyticsSummary
+│   │   │   └── collector.rs              # Безопасный аккумулятор тиков воспроизведения, классификация и атомарный сброс на диск
 │   │   ├── ambient.rs                    # Контроллер подсветки полос (Off / Blur / AmbiLight / Color)
 │   │   ├── app_icon/                     # Модульная подсистема динамических расцветок иконки приложения:
 │   │   │   ├── mod.rs                    # Фасад модуля, IPC-команды set_app_icon_variant/sync_window_app_icon и координация окон
@@ -760,7 +771,7 @@ L-MPV/
 - **Запуск приложения (`startup_runtime.rs`):** плагин `single-instance` регистрируется до `player-runtime`. Повторный запуск передаёт аргументы существующему экземпляру и завершается до создания mpv, ротации логов и проверки шрифтов. Автономный MediaInfo и разрешённые несколько окон сохраняют отдельные экземпляры. Настройки, прочитанные для выбора режима экземпляров, передаются в `MpvManager::new` одним снимком; Blur при привязке окна берётся из уже созданного контроллера. Это снимок инициализации, не постоянный кэш настроек: последующие команды читают актуальный файл.
 - После показа любого окна `schedule_maintenance` один раз планирует необязательную установку встроенных шрифтов, удаление временных файлов старше 24 ч и очистку логов компиляции. Задача ждёт отсутствия фонового открытия и 500 мс допуска I/O; если допуск не появился за 60 с, обслуживание пропускается. Ротация текущих `mpv.log`/`error.log` остаётся до открытия логов mpv, в `prepare_session_logs`. Явный запрос списка/данных шрифтов обеспечивает установку сразу; мьютекс защищает её от конкурирующей фоновой распаковки.
 - **Загрузка интерфейса:** `main.tsx` применяет общую тему, затем через `React.lazy`/`Suspense` загружает `PlayerRoot` либо `StandaloneMediaInfoWindow`. `PlayerStateProvider` и `LanguageProvider` основного плеера находятся в `PlayerRoot`; автономное окно их не монтирует. Ошибки загрузки попадают в общий ErrorBoundary. В конфигурации Tauri у `mediainfo` стоит `create:false`: обычный запуск не создаёт второй WebView. Первый запрос строит окно через `WebviewWindowBuilder::from_config`; async-команды открытия/переключения сериализованы, чтобы создание не блокировало UI Windows. Закрытие сохраняет окно скрытым для повторного использования.
-- Регистрирует все **177 IPC-команд** в `tauri::Builder`.
+- Регистрирует все **180 IPC-команд** в `tauri::Builder`.
 
 </details>
 
@@ -1071,6 +1082,9 @@ L-MPV/
 |  | `get_custom_fonts` | — | `Result<Vec<CustomFontItem>, String>` | Список пользовательских шрифтов с настоящими типографическими именами |
 |  | `load_font_data` | `file_name: String` | `Result<String, String>` | Чтение бинарных данных шрифта (base64) для FontFace API |
 | **Статистика рендеринга и системы** | `get_rendering_and_system_stats` | — | `Result<RenderingAndSystemStats, String>` | Показатели CPU/RAM/VRAM, декодера, цвета, дисплея и синхронизации для вкладки «Рендеринг». |
+| **Локальная аналитика** | `get_analytics_summary` | `days: Option<u32>` | `AnalyticsSummary` | Агрегированная сводка локальной статистики за 7–90 дней (KPI, ряд по дням, 24 ч, разрешения, кодеки, форматы, топ медиа) |
+|  | `set_analytics_enabled` | `enabled: bool` | `Result<(), String>` | Включение или постановка на паузу локального сбора аналитики с сохранением в `config/analytics.json` |
+|  | `reset_analytics` | — | `Result<(), String>` | Сброс накопленной статистики аналитики с сохранением флага `enabled` |
 | **Liquid Glass (Шейдерное стекло)** | `configure_liquid_glass` | `options: Option<Value>` | `Result<Value, String>` | Конфигурация шейдера mpv: слоты окон `mzg_*`, сила размытия, преломление, дисперсия, оттенок, возврат `videoBounds` и статуса поддержки |
 
 Параметры сверены с Rust-сигнатурами; внедряемые Tauri `State` и `AppHandle` не передаются из JavaScript и в таблице опущены. В `invoke` имена аргументов по умолчанию записываются в camelCase; поля с ведущим `_` сохраняют имя сигнатуры и могут не использоваться обработчиком. Реестр регистрации — `src-tauri/src/lib.rs`.
@@ -2761,6 +2775,23 @@ L-MPV/
     - `win_assoc_icon.rs`: формирует файл `lmpv_assoc_<variant>.ico` в `data/icons` (или `%LOCALAPPDATA%/L-MPV/icons`) и при наличии зарегистрированных в `HKCU\Software\Classes` ключей `L-MPV.Video`, `L-MPV.Audio` и `*\shell\LMPV.MediaInfo` обновляет их `DefaultIcon` / `Icon` на новый путь `.ico` со сбросом кэша через `SHChangeNotify(SHCNE_ASSOCCHANGED | SHCNF_FLUSH)`. При последующих запусках `sync_icon_assets_on_startup` автоматически проверяет актуальность `.ico` и маркера `.exe`.
     - `win_exe_resource.rs`: обновляет PE-ресурсы (`RT_ICON #1..#6` и `RT_GROUP_ICON #32512`) файла `l-mpv.exe` на диске через `MoveFileExW` (без флага POSIX delete) и фоновое переименование, а если ОС блокирует замену запущенного образа — сохраняет пропатченную копию `*.icon.pending.exe` в `data/cache` и применяет её сразу после завершения процесса при выходе (`apply_pending_exe_icon_on_exit` в `CloseRequested` / `ExitRequested`) с оповещением Проводника (`SHCNE_UPDATEITEM`, `SHCNE_UPDATEDIR`, `SHCNE_ASSOCCHANGED`).
     - **Защита сохранения при гидратации:** `collectCurrentUiSettings()` передаёт `app_icon_variant: undefined` пока ключ отсутствует в `localStorage`, `save_ui_settings` сохраняет существующее значение `app_icon_variant` при `None`, а `flushUiSettingsNow()` не перезаписывает конфиг во время гидратации.
+
+---
+
+</details>
+
+<details>
+<summary><strong>5.49. Локальная аналитика воспроизведения и производительности во вкладке «Система»</strong></summary>
+
+- **Сбор и хранение (`src-tauri/src/analytics/`):**
+  - Все данные собираются исключительно локально без сетевых запросов и сохраняются атомарно в `config/analytics.json` (временный файл `analytics.json.tmp` с переименованием/резервной записью).
+  - Накопление идёт в памяти через `AnalyticsManager` при каждом тике `get_playback_state` (`observe_playback_tick`), без лишних операций I/O: сброс на диск выполняется в фоне раз в 30 секунд при наличии изменений (`dirty`), а также синхронно при закрытии плеера (`CloseRequested`, `ExitRequested`) и перед автообновлением (`updater.rs`).
+  - Фиксируются: запуски главного окна (`on_app_launch`), открытые и досмотренные (≥ 90% длительности) файлы, время воспроизведения видео и аудио отдельно, время с AI-апскейлом (и бэкендом `TensorRT` / `DirectML` по состоянию `MpvManager::is_ai_upscale_active`), аппаратное (`hwdec`) vs программное декодирование, время с субтитрами и в теме `Liquid Glass`, прирост сброшенных кадров (`dropped_frames`), средняя скорость воспроизведения, разбивка по разрешениям (`4K UHD`, `1440p QHD`, `1080p FHD`, `720p HD`, `SD`, `Audio`), видео- и аудиокодекам, контейнерам (`MKV`, `MP4`, `FLAC` и др.), а также суточная статистика (до 365 дней), 24-часовой профиль времени суток и до 120 записей топ-контента.
+  - Календарные вычисления переиспользуют общие функции `civil_from_days`, `days_from_civil` и `current_local_date_parts` из `logging.rs`.
+
+- **Визуализация во вкладке «Система» (`AnalyticsSettingsSection.tsx`):**
+  - Вкладки управления: переключатель сбора (`Вкл / Выкл`), диапазон графика (`7 / 14 / 30` дней), обновление, экспорт отчёта в JSON и двухшаговый сброс статистики.
+  - Четыре KPI-карточки (`AnalyticsKpiGrid.tsx`), столбчатый стековый график активности по дням + 24-часовая кривая времени суток (`AnalyticsActivityChart.tsx`), две интерактивные кольцевые диаграммы на базе общего `CacheUsageRing` (`AnalyticsDonutCard.tsx` для разрешений и видеокодеков с поддержкой стиля «Капсула»), полосы режимов и декодера (`AnalyticsFeatureBars.tsx`), а также таблицы форматов и наиболее часто открываемого контента (`AnalyticsTables.tsx`).
 
 ---
 

@@ -326,18 +326,30 @@ pub fn open_presets_folder() -> Result<(), String> {
 
 // ─── Вспомогательный IO ─────────────────────────────────
 
-/// Запись текстового/JSON файла по указанному пути (для нативного экспорта пресетов).
+/// Запись произвольных байтов по указанному пути для диалогового экспорта.
+fn write_bytes_to_path(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let p = std::path::Path::new(path);
+    super::types::write_atomic(p, bytes, false).map_err(|e| {
+        format!("Ошибка записи файла по пути {path}: {e}")
+    })
+}
+
+/// Запись текстового/JSON файла по указанному пути (для нативного экспорта).
 #[tauri::command]
 pub fn write_text_file(
     path: String,
     content: String,
 ) -> Result<(), String> {
-    let p = std::path::Path::new(&path);
-    super::types::write_atomic(p, content.as_bytes(), false).map_err(|e| {
-        format!(
-            "Ошибка записи файла по пути {path}: {e}"
-        )
-    })
+    write_bytes_to_path(&path, content.as_bytes())
+}
+
+/// Запись бинарного файла (например PNG) по указанному пути (для нативного экспорта).
+#[tauri::command]
+pub fn write_binary_file(
+    path: String,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    write_bytes_to_path(&path, &bytes)
 }
 
 /// Чтение содержимого текстового файла по указанному пути (для нативного импорта пресетов).

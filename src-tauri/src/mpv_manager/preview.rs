@@ -147,6 +147,7 @@ impl PreviewCore {
                 handle: Mutex::new(handle),
                 api,
                 track_cache: Mutex::new(None),
+                ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
             }
         };
         for (key, value) in options {

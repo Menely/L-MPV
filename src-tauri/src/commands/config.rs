@@ -231,6 +231,9 @@ pub fn save_ui_settings(
             new_ui.app_icon_variant = settings.ui.app_icon_variant.clone();
         }
         settings.ui = new_ui;
+        crate::analytics::set_liquid_glass_active(
+            settings.ui.player_interface_theme.as_deref() == Some("glass"),
+        );
     })
     .map(|_| ())
 }

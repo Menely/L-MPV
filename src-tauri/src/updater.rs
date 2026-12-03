@@ -874,6 +874,8 @@ pub async fn restart_and_apply_update(
         bitrate.shutdown();
     }
 
+    crate::commands::save_history_to_disk();
+    crate::analytics::flush_to_disk();
     apply_staged_state(staged, true)?;
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     std::process::exit(0);
@@ -932,6 +934,8 @@ pub async fn download_and_install_update(
 ) -> Result<(), String> {
     let _session = UpdateSession::acquire()?;
     let staged = prepare_and_stage_update(&app, tag).await?;
+    crate::commands::save_history_to_disk();
+    crate::analytics::flush_to_disk();
     apply_staged_state(staged, true)?;
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     std::process::exit(0);

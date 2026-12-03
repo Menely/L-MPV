@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatCacheSize, cachedCacheUsage, loadCacheUsage, clearCacheUsage, type CacheUsage } from "../lib/cacheUsage";
+import { cachedCacheUsage, loadCacheUsage, clearCacheUsage, type CacheUsage } from "../lib/cacheUsage";
 import { CacheUsageChart } from "./CacheUsageChart";
 import { Database, RefreshCw, Trash2 } from "lucide-react";
 import { useTranslation } from "../../../i18n/LanguageContext";
@@ -69,7 +69,6 @@ export function CacheSettingsSection({ open, onToggle, folderAction }: { open: b
     const timer = setTimeout(() => void load(), open ? 0 : 200);
     return () => clearTimeout(timer);
   }, [open, load]);
-  const total = rows.reduce((sum, row) => sum + row.bytes, 0);
   const copyPath = async (path: string) => {
     try {
       await navigator.clipboard.writeText(path);
@@ -79,8 +78,7 @@ export function CacheSettingsSection({ open, onToggle, folderAction }: { open: b
     }
   };
   return <AccordionSection isOpen={open} onToggle={onToggle}
-    icon={<Database size={16} />} title={text.title}
-    badge={rows.length ? <span>{formatCacheSize(total, locale)}</span> : undefined}>
+    icon={<Database size={16} />} title={text.title}>
     <CacheUsageChart rows={rows} busy={busy} locale={locale} labels={text} onCopyPath={path => void copyPath(path)}
       onClear={category => void load(true, false, category)}
       actions={<>

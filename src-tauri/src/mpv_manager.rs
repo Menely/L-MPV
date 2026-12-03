@@ -386,6 +386,7 @@ pub struct MpvManager {
     handle: Mutex<*mut MpvHandle>,
     api: MpvApi,
     track_cache: Mutex<Option<CachedTrackInfo>>,
+    ai_upscale_active: std::sync::atomic::AtomicBool,
 }
 
 unsafe impl Send for MpvManager {}
@@ -715,6 +716,7 @@ impl MpvManager {
                 handle: Mutex::new(handle),
                 api,
                 track_cache: Mutex::new(None),
+                ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
             };
 
             if let Some(ref mode) = saved_settings.deinterlace_mode {
@@ -1953,6 +1955,7 @@ impl MpvManager {
             eprintln!("[L-MPV][Upscale] Ошибка переключения слота {}: {}", slot, e);
             return Err(format!("Не удалось переключить слот апскейлинга на {}: {}", slot, e));
         }
+        self.ai_upscale_active.store(slot > 0, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     }
 
@@ -1968,10 +1971,16 @@ impl MpvManager {
 
     /// Полностью отключает фильтр AI-апскейлинга в mpv, очищая видеоцепочку
     pub fn disable_ai_upscale(&self) -> Result<(), String> {
+        self.ai_upscale_active.store(false, std::sync::atomic::Ordering::Relaxed);
         let _ = self.command("vf-command aji slot 0");
         let _ = self.command("vf remove @aji");
         let _ = self.set_property_string("hwdec", "auto-safe");
         Ok(())
+    }
+
+    /// Возвращает признак того, активирован ли сейчас фильтр AI-апскейлинга.
+    pub fn is_ai_upscale_active(&self) -> bool {
+        self.ai_upscale_active.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Переключает активный слот инференса в фильтре AnimeJaNai на лету
@@ -2256,6 +2265,7 @@ mod tests {
                 handle: Mutex::new(handle),
                 api,
                 track_cache: Mutex::new(None),
+                ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
             };
 
             mgr.set_deinterlace_mode("yadif").unwrap();

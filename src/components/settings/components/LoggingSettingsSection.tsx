@@ -2,8 +2,6 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   ScrollText,
   FolderOpen,
-  AlertTriangle,
-  CheckCircle2,
   HardDrive,
   User,
   Folder,
@@ -144,31 +142,12 @@ export const LoggingSettingsSection: React.FC<LoggingSettingsSectionProps> = Rea
       }
     }, []);
 
-    const badge = status ? (
-      status.is_fallback_active ? (
-        <span className="system-settings__badge system-settings__badge--warn" title={l.statusFallbackWarning}>
-          <AlertTriangle size={11} aria-hidden />
-          Fallback
-        </span>
-      ) : (
-        <span className="system-settings__badge system-settings__badge--accent" data-active="true">
-          <CheckCircle2 size={11} aria-hidden />
-          {status.configured_mode === "portable"
-            ? "Portable"
-            : status.configured_mode === "appdata"
-              ? "AppData"
-              : "Custom"}
-        </span>
-      )
-    ) : undefined;
-
     return (
       <AccordionSection
         isOpen={isOpen}
         onToggle={onToggle}
         icon={<ScrollText size={16} />}
         title={l.title}
-        badge={badge}
       >
         <div className="system-logging">
           <p className="system-settings__description">{l.desc}</p>

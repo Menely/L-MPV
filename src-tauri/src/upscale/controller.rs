@@ -21,6 +21,11 @@ pub(super) fn get_last_applied_state() -> Option<AppliedState> {
     LAST_APPLIED.lock().ok().and_then(|state| state.clone())
 }
 
+/// Возвращает имя последнего активного вычислительного бэкенда AI-апскейлинга (`TensorRT` / `DirectML`).
+pub fn get_active_backend_name() -> Option<String> {
+    get_last_applied_state().map(|state| state.backend)
+}
+
 pub(super) fn remember_applied(backend: &str, slot: u32) {
     let models = super::config::scan_onnx_models_internal();
     let filename = models.iter().find(|model| model.slot == slot).map(|model| model.filename.clone());
