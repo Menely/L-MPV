@@ -227,6 +227,9 @@ pub fn save_ui_settings(
         if new_ui.settings_style.is_none() {
             new_ui.settings_style = settings.ui.settings_style.clone();
         }
+        if new_ui.app_icon_variant.is_none() {
+            new_ui.app_icon_variant = settings.ui.app_icon_variant.clone();
+        }
         settings.ui = new_ui;
     })
     .map(|_| ())

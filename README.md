@@ -357,6 +357,8 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
   - Strict 40px center-to-center grid rhythm and 22px visual gap across audio tracks, subtitles, and volume buttons;
   - Micro-optical compensation for circular Play/Pause button (`transform: translateX(1px)`) aligning the triangle centroid;
   - Custom vector **Play** button (`AppPlayIcon`) and empty-state emblem shaped after the L-MPV app icon, automatically tinted to the active theme accent;
+  - **App Icon Color Schemes (10 Gradient & 10 Solid Presets):** Choose a gradient or solid logo color in the Appearance tab, updating the emblem across the UI, Windows taskbar icon, registered video/audio file icons, and `l-mpv.exe` (when the directory is writable);
+  - Compact interface animations toggle (`On / Off`) integrated directly into the Interface Settings card;
   - Standardized transport button scale (`size=18` for Repeat and Shuffle) and relaxed token spacing (`gap: var(--space-2)`) for Skip Opening;
   - Enhanced nested card opacity differentiation for Capsule mode (`--capsule-island-fill`);
   - First-line alignment for settings checkboxes and options with unified `SettingsIcon` slots.
@@ -520,7 +522,9 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 - **Neural Inference Monitoring (AnimeJaNai / aji):** Accurately surfaces installed runtimes (`TensorRT 11`, `DirectML`, `aji v0.25.0`), along with ONNX model and compiled `.engine` counters, avoiding false "Not installed" noise.
 - **Hardware Acceleration (GPU):** Displays detected graphics hardware, dedicated video memory (VRAM), and compute microarchitecture (`sm120`, `sm89`, `sm86`, etc.).
 - **Windows File Associations:** One-click registration for video and audio formats in the Windows Registry, safe unlinking, and shortcut to Windows Default Apps settings.
-- **Explorer Context Menu:** Integrates “L-MPV MediaInfo” into the Windows Explorer right-click context menu for instant media analysis without launching playback.
+- **Explorer Context Menu:** Integrates “L-MPV MediaInfo” into the Windows Explorer right-click context menu for media analysis without launching playback.
+- **Windows SMTC & Media Keys:** Supports hardware media keys (Play, Pause, Next, Previous) and the Windows 10/11 media overlay with track title, artist, and embedded cover art extracted from file tags.
+- **Configurable Logging with Fallback:** Choose where logs are saved in System settings (portable folder, `AppData\Local`, or a custom directory). When a folder is not writable, the UI shows the cause and recommendation while falling back to a writable directory.
 - **Support Report Generation:** “Copy Report” creates a clean, structured diagnostic report including paths, versions, and hardware specs ready for GitHub Issues.
 - **Collapsible Windows integration:** File associations and the Explorer context menu have separate collapsible sections. The menu status refreshes on opening and with Refresh, including changes made outside the player.
 - **Operation log:** Appears when there are results or errors and can be collapsed.

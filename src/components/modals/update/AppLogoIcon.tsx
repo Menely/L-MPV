@@ -33,7 +33,8 @@ export const AppLogoIcon: React.FC<AppLogoIconProps> = React.memo(({
 
   const effectiveVariant = variant ?? activeVariant;
   const preset = getAppIconPreset(effectiveVariant);
-  const useSolidColor = Boolean(color) && !variant;
+  const directSolidColor = Boolean(color) && !variant ? color : preset.solidColor;
+  const stops = preset.stops ?? [];
 
   return (
     <svg
@@ -45,7 +46,7 @@ export const AppLogoIcon: React.FC<AppLogoIconProps> = React.memo(({
       className={className}
       style={{ display: "block", flexShrink: 0 }}
     >
-      {!useSolidColor && (
+      {!directSolidColor && (
         <defs>
           <linearGradient
             id={gradientId}
@@ -55,14 +56,14 @@ export const AppLogoIcon: React.FC<AppLogoIconProps> = React.memo(({
             y2={APP_ICON_GRADIENT_COORDS.y2}
             gradientUnits="userSpaceOnUse"
           >
-            {preset.stops.map((stop, idx) => (
+            {stops.map((stop, idx) => (
               <stop key={idx} offset={stop.offset} stopColor={stop.color} />
             ))}
           </linearGradient>
         </defs>
       )}
       <path
-        fill={useSolidColor ? color : `url(#${gradientId})`}
+        fill={directSolidColor ?? `url(#${gradientId})`}
         d={APP_ICON_PATH_D}
       />
     </svg>

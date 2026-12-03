@@ -499,6 +499,8 @@ export interface TranslationDict {
         sectionTitle: string;
         paletteLabel: string;
         resetTitle: string;
+        gradientsGroup: string;
+        solidsGroup: string;
         variants: {
           aqua: string;
           arctic: string;
@@ -508,8 +510,18 @@ export interface TranslationDict {
           lime: string;
           sakura: string;
           gold: string;
-          cyber: string;
+          pearl: string;
           monochrome: string;
+          solid_white: string;
+          solid_gray: string;
+          solid_blue: string;
+          solid_cyan: string;
+          solid_green: string;
+          solid_yellow: string;
+          solid_orange: string;
+          solid_red: string;
+          solid_pink: string;
+          solid_purple: string;
         };
       };
       visibilitySection: string;

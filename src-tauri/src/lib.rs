@@ -139,6 +139,7 @@ pub fn run() {
                         let _ = window.show();
                         let _ = window.unminimize();
                         let _ = window.set_focus();
+                        app_icon::apply_app_icon_to_window(&window, app_icon::get_saved_app_icon_variant());
                     }
                 }
             } else {
@@ -147,6 +148,7 @@ pub fn run() {
                     let _ = window.show();
                     let _ = window.unminimize();
                     let _ = window.set_focus();
+                    app_icon::apply_app_icon_to_window(&window, app_icon::get_saved_app_icon_variant());
                 }
             }
         }));
@@ -360,6 +362,7 @@ pub fn run() {
             commands::clear_smtc,
             // Иконка приложения
             app_icon::set_app_icon_variant,
+            app_icon::sync_window_app_icon,
         ])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
@@ -391,13 +394,20 @@ pub fn run() {
                     commands::save_current_playback_position(&state);
                     commands::save_history_to_disk();
                     upscale::shutdown_active_processes();
-                    if let Err(err) = updater::apply_staged_update_on_exit() {
-                        let msg = format!("Ошибка отложенного применения обновления при выходе: {err}");
-                        eprintln!("[L-MPV] {msg}");
-                        logging::log_error("updater", &msg);
-                    }
+                    let staged_applied = match updater::apply_staged_update_on_exit() {
+                        Ok(applied) => applied,
+                        Err(err) => {
+                            let msg = format!("Ошибка отложенного применения обновления при выходе: {err}");
+                            eprintln!("[L-MPV] {msg}");
+                            logging::log_error("updater", &msg);
+                            false
+                        }
+                    };
                     app_icon::cleanup_window_icons();
                     app_icon::cleanup_stale_exe_icon_backups();
+                    if !staged_applied {
+                        app_icon::apply_pending_exe_icon_on_exit();
+                    }
                     // Закрытие главного окна плеера обязано полностью завершать процесс приложения
                     window.app_handle().exit(0);
                 }
@@ -419,6 +429,7 @@ pub fn run() {
             // чтобы Windows Shell гарантированно получил HICON без гонки с D3D11/WebView2.
             let initial_icon_variant = app_icon::get_saved_app_icon_variant();
             app_icon::apply_app_icon_to_window(&window, initial_icon_variant);
+            app_icon::sync_icon_assets_on_startup(initial_icon_variant);
 
 
             #[cfg(target_os = "windows")]
@@ -550,7 +561,10 @@ pub fn run() {
                 let state = app_handle.state::<PlayerState>();
                 commands::save_current_playback_position(&state);
                 commands::save_history_to_disk();
-                let _ = updater::apply_staged_update_on_exit();
+                let staged_applied = updater::apply_staged_update_on_exit().unwrap_or(false);
+                if !staged_applied {
+                    app_icon::apply_pending_exe_icon_on_exit();
+                }
             }
         });
 }

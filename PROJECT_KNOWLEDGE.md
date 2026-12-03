@@ -258,7 +258,7 @@ L-MPV/
 │   │   │   │   ├── PresetsSection.tsx        # Секция управления пресетами («Мои пресеты» и «Готовые стили») с унифицированными кнопками
 │   │   │   │   ├── UpscalingSettingsSection.tsx # Управление 4K AI апскейлингом (DirectML / TensorRT, библиотека ONNX моделей, порядок моделей мышкой, хоткеи)
 │   │   │   │   ├── VisualizerSettingsSection.tsx # Секция настроек аудио-визуалайзера (размещение, режимы, палитры, locked-состояния)
-│   │   │   │   ├── AppIconSettingsSection.tsx # Выбор одной из 10 градиентных расцветок логотипа L-MPV в реальном времени
+│   │   │   │   ├── AppIconSettingsSection.tsx # Выбор одной из 20 расцветок логотипа L-MPV (10 градиентных и 10 однотонных) в реальном времени
 │   │   │   │   └── HeatmapSettingsSection.tsx # Компактная секция настроек тепловой карты (стили, источники данных, палитры, геометрия, очистка кэша)
 │   │   │   ├── components/                # Переиспользуемые компоненты настроек:
 │   │   │   │   ├── CacheSettingsSection.tsx # Категория кеша: загрузка, очистка и копирование путей
@@ -393,7 +393,7 @@ L-MPV/
 │   │   ├── colorMath.ts                  # Вычисление пяти тонов глубины в OKLCH и контраста readableColor
 │   │   ├── colors.ts                     # Токены цветовой системы, атомарное применение CSS-переменных
 │   │   ├── tokens.ts                     # Скругления, UI Scale, прозрачность и шрифты (FontFace API)
-│   │   ├── appIcons.ts                   # Реестр 10 градиентных расцветок логотипа L-MPV (assets/app-icon-svg.svg) и синхронизация
+│   │   ├── appIcons.ts                   # Реестр 20 расцветок логотипа L-MPV (10 градиентных и 10 однотонных) и синхронизация
 │   │   ├── controlBarStyle.ts            # Стили панели («Капсула», «Модерн», «Классический»)
 │   │   ├── surfaceHierarchy.ts           # Назначение data-surface-depth и изоляция меню/капсул
 │   │   ├── settingsSync.ts               # Синхронизация системных переменных, палитр и стилей с DOM
@@ -519,10 +519,11 @@ L-MPV/
 │   │   │   └── controller.rs             # Применение настроек к libmpv, переключение по хоткеям, перерисовка кадров
 │   │   ├── ambient.rs                    # Контроллер подсветки полос (Off / Blur / AmbiLight / Color)
 │   │   ├── app_icon/                     # Модульная подсистема динамических расцветок иконки приложения:
-│   │   │   ├── mod.rs                    # Фасад модуля, IPC-команда set_app_icon_variant и координация окон
-│   │   │   ├── presets.rs                # 10 градиентных расцветок, парсинг 6 слоёв icon.ico и сборка GRPICONDIR
-│   │   │   ├── win_window_icon.rs        # Нативное Win32 обновление ICON_BIG (панель задач / Alt+Tab) и ICON_SMALL через WM_SETICON
-│   │   │   └── win_exe_resource.rs       # Атомарный патч RT_ICON/RT_GROUP_ICON файла exe на диске и SHChangeNotify для Проводника
+│   │   │   ├── mod.rs                    # Фасад модуля, IPC-команды set_app_icon_variant/sync_window_app_icon и координация окон
+│   │   │   ├── presets.rs                # 20 расцветок (10 градиентных и 10 однотонных), 6 слоёв icon.ico, GRPICONDIR и .ico
+│   │   │   ├── win_assoc_icon.rs         # Генерация lmpv_assoc_<variant>.ico и обновление DefaultIcon видео/аудио ассоциаций
+│   │   │   ├── win_window_icon.rs        # Win32 обновление ICON_BIG/ICON_SMALL (WM_SETICON) и GCLP_HICON/GCLP_HICONSM
+│   │   │   └── win_exe_resource.rs       # Атомарный патч RT_ICON/RT_GROUP_ICON файла exe (на лету или при выходе) и SHChangeNotify
 │   │   ├── audio_capture.rs              # Нативный захват звука WASAPI Loopback, быстрый БПФ (FFT Radix-2), 32 логарифмические полосы
 │   │   ├── audio_filter.rs               # Модульная сборка и валидация lavfi аудиофильтров, матрица нормализации (dynaudnorm) и ночного режима (acompressor)
 │   │   ├── fonts_bundle.rs               # Автономная распаковка встроенных гарнитур, WinAPI AddFontResourceExW, IPC шрифтов
@@ -759,7 +760,7 @@ L-MPV/
 - **Запуск приложения (`startup_runtime.rs`):** плагин `single-instance` регистрируется до `player-runtime`. Повторный запуск передаёт аргументы существующему экземпляру и завершается до создания mpv, ротации логов и проверки шрифтов. Автономный MediaInfo и разрешённые несколько окон сохраняют отдельные экземпляры. Настройки, прочитанные для выбора режима экземпляров, передаются в `MpvManager::new` одним снимком; Blur при привязке окна берётся из уже созданного контроллера. Это снимок инициализации, не постоянный кэш настроек: последующие команды читают актуальный файл.
 - После показа любого окна `schedule_maintenance` один раз планирует необязательную установку встроенных шрифтов, удаление временных файлов старше 24 ч и очистку логов компиляции. Задача ждёт отсутствия фонового открытия и 500 мс допуска I/O; если допуск не появился за 60 с, обслуживание пропускается. Ротация текущих `mpv.log`/`error.log` остаётся до открытия логов mpv, в `prepare_session_logs`. Явный запрос списка/данных шрифтов обеспечивает установку сразу; мьютекс защищает её от конкурирующей фоновой распаковки.
 - **Загрузка интерфейса:** `main.tsx` применяет общую тему, затем через `React.lazy`/`Suspense` загружает `PlayerRoot` либо `StandaloneMediaInfoWindow`. `PlayerStateProvider` и `LanguageProvider` основного плеера находятся в `PlayerRoot`; автономное окно их не монтирует. Ошибки загрузки попадают в общий ErrorBoundary. В конфигурации Tauri у `mediainfo` стоит `create:false`: обычный запуск не создаёт второй WebView. Первый запрос строит окно через `WebviewWindowBuilder::from_config`; async-команды открытия/переключения сериализованы, чтобы создание не блокировало UI Windows. Закрытие сохраняет окно скрытым для повторного использования.
-- Регистрирует все **168 IPC-команд** в `tauri::Builder`.
+- Регистрирует все **177 IPC-команд** в `tauri::Builder`.
 
 </details>
 
@@ -1052,7 +1053,8 @@ L-MPV/
 |  | `clear_smtc` | — | `Result<(), String>` | Сброс метаданных и перевод Windows SMTC в остановленное состояние |
 | **UI-настройки** | `get_ui_settings` | — | `Result<UiSettings, String>` | Чтение визуальных настроек (тема, акцент, скругление, масштаб) из `config/settings.json` |
 |  | `save_ui_settings` | `ui: UiSettings` | `Result<(), String>` | Атомарное сохранение UI-настроек в `config/settings.json` |
-|  | `set_app_icon_variant` | `variant: String` | `Result<String, String>` | Смена градиентной расцветки системной иконки окон (`main`, `mediainfo`) в реальном времени с сохранением в `config/settings.json` |
+|  | `set_app_icon_variant` | `variant: String` | `Result<String, String>` | Смена расцветки системной иконки окон (`main`, `mediainfo`), ассоциаций файлов и `.exe` с сохранением в `config/settings.json` |
+|  | `sync_window_app_icon` | — | `String` | Повторное применение сохранённой расцветки к открытым окнам (включая вызов после показа скрытого окна) |
 | **Оптимизация видео- и аудиотракта** | `get_video_audio_settings` | — | `Result<serde_json::Value, String>` | Чтение параметров видео/аудио из `config/settings.json` (лимитер, тонемаппинг, дизеринг, бандинг, задержка) |
 |  | `set_audio_limiter_setting` | `enabled: bool` | `Result<(), String>` | Включение/выключение пикового лимитера звука (`lavfi alimiter`, limit=1, 0 dBFS, семпловые пики) |
 |  | `set_hdr_tone_mapping_setting` | `algorithm: String` | `Result<(), String>` | Выбор алгоритма тонемаппинга HDR (`auto`, `bt.2446a`, `spline`, `bt.2390`) |
@@ -2732,31 +2734,33 @@ L-MPV/
   - Реализация модуля интеграции с системным оверлеем Windows 10/11 через библиотеку `souvlaki` (v0.9).
   - Привязка контроллера к HWND главного окна приложения (`raw_window_handle`) при инициализации в хуке `setup` Tauri.
   - **Двусторонняя аппаратная синхронизация:**
-    - **Из системы в плеер (Hardware Media Keys & Windows Overlay):** перехват физических мультимедиа-клавиш клавиатур, пультов ДУ и Bluetooth-гарнитур (Play, Pause, Toggle, Next, Previous, Stop, Seek), а также кликов по кнопкам в системном всплывающем окне громкости Windows. Команды транслируются напрямую в ядро `mpv` (`set_property_string pause`, `cycle pause`, `playlist-next`, `playlist-prev`, `stop`, `seek absolute`) с одновременной генерацией события `smtc-action` для мгновенного обновления React-интерфейса.
+    - **Из системы в плеер (Hardware Media Keys & Windows Overlay):** перехват физических мультимедиа-клавиш клавиатур, пультов ДУ и Bluetooth-гарнитур (Play, Pause, Toggle, Next, Previous, Stop, Seek), а также кликов по кнопкам в системном всплывающем окне громкости Windows. Команды транслируются напрямую в ядро `mpv` (`set_property_string pause`, `cycle pause`, `playlist-next`, `playlist-prev`, `stop`, `seek absolute`) с одновременной генерацией события `smtc-action` для обновления React-интерфейса.
     - **Из плеера в систему (Now Playing Info & Timeline):** при смене медиафайла или дорожки модуль сохраняет встроенную обложку из Lofty во временный файл `%TEMP%\lmpv_smtc_cover.jpg` и передает в WinRT URI `file:///...`, название, имя исполнителя, альбом и хронометраж. При изменении паузы и перемотке передается `MediaPlayback::Playing` / `MediaPlayback::Paused` с актуальной позицией.
-    - При закрытии файла или завершении работы приложения SMTC переводится в состояние `Stopped` (`clear_smtc`), гарантируя очистку системного оверлея.
-  - Модульный фасад (`smtc/mod.rs`): для платформы Windows используется полная реализация через `manager.rs`, для остальных ОС автоматически компилируется no-op заглушка (`dummy`), обеспечивая строгую переносимость кода.
-  - Фронтенд-мост `src/utils/smtcSync.ts` и синхронизация в `PlayerStateContext.tsx` гарантируют отсутствие гонок за счёт монотонных счетчиков сессий (`lastSyncRequestId`).
+    - При закрытии файла или завершении работы приложения SMTC переводится в состояние `Stopped` (`clear_smtc`), очищая системный оверлей.
+  - Модульный фасад (`smtc/mod.rs`): для платформы Windows используется полная реализация через `manager.rs`, для остальных ОС компилируется no-op заглушка (`dummy`), обеспечивая переносимость кода.
+  - Фронтенд-мост `src/utils/smtcSync.ts` и синхронизация в `PlayerStateContext.tsx` защищают от гонок запросов за счёт монотонных счетчиков сессий (`lastSyncRequestId`). Для видеопотоков без аудиотегов в `extractor.rs` используется тихий fallback без записи `[ERROR]` в `error.log`.
 
 ---
 
 </details>
 
 <details>
-<summary><strong>5.48. Компактная настройка анимаций и 10 градиентных расцветок логотипа приложения</strong></summary>
+<summary><strong>5.48. Компактная настройка анимаций и 20 расцветок логотипа приложения</strong></summary>
 
 - **Компактное размещение анимаций интерфейса (`InterfaceAnimationsCard.tsx`):**
   - Отдельный сворачиваемый блок анимаций удалён из вкладки «Кастом» (`AppearanceSettingsTab.tsx`).
   - Создан компактный модуль `InterfaceAnimationsCard.tsx` с коротким заголовком («Анимации интерфейса» / «Interface Animations») и сегментным переключателем «Вкл / Выкл» (без громоздких текстовых подсказок).
   - Карточка объединена в общую 2-колоночную строку `.player-appearance-compact-row` рядом с «Окно настроек» (`SettingsWindowCard`) непосредственно внутри раздела «Настройки интерфейса».
 
-- **Выбор расцветки иконки приложения (10 градиентных пресетов на базе `assets/app-icon-svg.svg`):**
-  - В раздел «Кастом» добавлена секция-аккордеон `AppIconSettingsSection.tsx` с выбором из **10 гладких градиентных вариаций** фирменного логотипа (`aqua` / Классика — оригинальный градиент `app-icon-svg.svg`, `arctic` / Арктика, `amethyst` / Аметист, `sunset` / Закат, `emerald` / Изумруд, `lime` / Лайм, `sakura` / Сакура, `gold` / Янтарь, `cyber` / Киберпанк, `monochrome` / Титан).
-  - Реализован общий векторный компонент `AppLogoIcon.tsx` (`src/theme/appIcons.ts`), сохраняющий оригинальный контур `viewBox 0 0 603.87 546.58` и координаты вектора градиента `x1=495.76, y1=609 -> x2=108.11, y2=-62.42` со стопами `0.2..0.9`. Расцветка реактивно применяется во всех точках UI (`UpdateModal`, `UpdateToast`, `FileDragPreview`, заголовок секции настроек).
-  - **Системное обновление иконок окон, панели задач и `.exe` файла (`src-tauri/src/app_icon/`):**
-    - `presets.rs`: декодирует 6 эталонных PNG-слоёв (`16×16`..`256×256`) из `icon.ico` и окрашивает каждый слой по точной проекции SVG-градиента с сохранением оригинального сглаживания.
-    - `win_window_icon.rs`: создаёт нативные 32-битные `HICON` для обоих системных размеров (`64×64` для `ICON_BIG` и `32×32` для `ICON_SMALL`) и отправляет `WM_SETICON` через `SendMessageTimeoutW`, обходя ограничение Tauri `set_icon` (который меняет только `ICON_SMALL`), благодаря чему иконка в **Панели задач Windows** и **Alt+Tab** обновляется мгновенно. Предыдущие `HICON` освобождаются через `DestroyIcon`.
-    - `win_exe_resource.rs`: асинхронно обновляет PE-ресурсы (`RT_ICON #1..#6` и `RT_GROUP_ICON #32512`) самого исполняемого файла `l-mpv.exe` на диске (`BeginUpdateResourceW`/`UpdateResourceW`/`EndUpdateResourceW`) с атомарной заменой, откатом при ошибке, очисткой временных файлов при следующем старте/выходе и оповещением Проводника через `SHChangeNotify(SHCNE_UPDATEITEM | SHCNE_ASSOCCHANGED)`, чтобы расцветка менялась и у `.exe`-файла рядом в папке.
+- **Выбор расцветки иконки приложения (10 градиентных и 10 однотонных пресетов на базе `assets/app-icon-svg.svg`):**
+  - В раздел «Кастом» добавлена секция-аккордеон `AppIconSettingsSection.tsx` с двумя сгруппированными сетками: **10 гладких градиентных вариаций** (`aqua` / Классика — оригинальный градиент `app-icon-svg.svg`, `arctic` / Арктика, `amethyst` / Аметист, `sunset` / Закат, `emerald` / Изумруд, `lime` / Лайм, `sakura` / Сакура, `gold` / Янтарь, `pearl` / Жемчуг, `monochrome` / Титан) и **10 однотонных цветов** (`solid_white` / Белый, `solid_gray` / Серый, `solid_blue` / Синий, `solid_cyan` / Голубой, `solid_green` / Зелёный, `solid_yellow` / Жёлтый, `solid_orange` / Оранжевый, `solid_red` / Красный, `solid_pink` / Розовый, `solid_purple` / Фиолетовый). В заголовке секции и карточки используется однотонная иконка `currentColor` (`var(--accent-text)`), а превью карточек выводятся размером `44px` без тёмной подложки.
+  - Реализован общий векторный компонент `AppLogoIcon.tsx` (`src/theme/appIcons.ts`), сохраняющий оригинальный контур `viewBox 0 0 603.87 546.58` и координаты вектора градиента `x1=495.76, y1=609 -> x2=108.11, y2=-62.42` со стопами `0.2..0.9` (для однотонных пресетов используется прямая заливка `fill` без `<linearGradient>`). Расцветка реактивно применяется в `UpdateModal`, `UpdateToast` и `FileDragPreview`.
+  - **Системное обновление иконок окон, панели задач, видеофайлов и `.exe` файла (`src-tauri/src/app_icon/`):**
+    - `presets.rs`: декодирует 6 эталонных PNG-слоёв (`16×16`..`256×256`) из `icon.ico`, окрашивает каждый слой по проекции SVG-градиента либо прямой сплошной заливкой (`is_solid()`) и собирает как `GRPICONDIR` для PE-ресурсов, так и многослойный файл `.ico` (`build_ico_bytes`).
+    - `win_window_icon.rs`: создаёт нативные 32-битные `HICON` (`64×64` для `ICON_BIG` и `32×32` для `ICON_SMALL`), применяет их через `WM_SETICON` и обновляет иконку класса окна через `SetClassLongPtrW` (`GCLP_HICON` / `GCLP_HICONSM`). Повторная синхронизация выполняется после показа окна (`sync_window_app_icon`), а предыдущие `HICON` освобождаются через `DestroyIcon` только если не используются другими окнами.
+    - `win_assoc_icon.rs`: формирует файл `lmpv_assoc_<variant>.ico` в `data/icons` (или `%LOCALAPPDATA%/L-MPV/icons`) и при наличии зарегистрированных в `HKCU\Software\Classes` ключей `L-MPV.Video`, `L-MPV.Audio` и `*\shell\LMPV.MediaInfo` обновляет их `DefaultIcon` / `Icon` на новый путь `.ico` со сбросом кэша через `SHChangeNotify(SHCNE_ASSOCCHANGED | SHCNF_FLUSH)`. При последующих запусках `sync_icon_assets_on_startup` автоматически проверяет актуальность `.ico` и маркера `.exe`.
+    - `win_exe_resource.rs`: обновляет PE-ресурсы (`RT_ICON #1..#6` и `RT_GROUP_ICON #32512`) файла `l-mpv.exe` на диске через `MoveFileExW` (без флага POSIX delete) и фоновое переименование, а если ОС блокирует замену запущенного образа — сохраняет пропатченную копию `*.icon.pending.exe` в `data/cache` и применяет её сразу после завершения процесса при выходе (`apply_pending_exe_icon_on_exit` в `CloseRequested` / `ExitRequested`) с оповещением Проводника (`SHCNE_UPDATEITEM`, `SHCNE_UPDATEDIR`, `SHCNE_ASSOCCHANGED`).
+    - **Защита сохранения при гидратации:** `collectCurrentUiSettings()` передаёт `app_icon_variant: undefined` пока ключ отсутствует в `localStorage`, `save_ui_settings` сохраняет существующее значение `app_icon_variant` при `None`, а `flushUiSettingsNow()` не перезаписывает конфиг во время гидратации.
 
 ---
 

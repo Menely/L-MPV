@@ -451,6 +451,7 @@ function App() {
       try {
         await getCurrentWindow().show();
         isWindowRevealedRef.current = true;
+        void invoke("sync_window_app_icon").catch(() => {});
         window.dispatchEvent(new Event("l-mpv-window-revealed"));
       } catch { return; }
     }

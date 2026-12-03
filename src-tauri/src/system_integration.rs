@@ -91,6 +91,12 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
 
         let video_prog_id = "L-MPV.Video";
         let audio_prog_id = "L-MPV.Audio";
+        let active_variant = crate::app_icon::get_saved_app_icon_variant();
+        let assoc_icon_spec = crate::app_icon::resolve_assoc_icon_spec(active_variant, &exe_path_str);
+        let menu_icon_spec = assoc_icon_spec
+            .strip_suffix(",0")
+            .map(|p| format!("\"{p}\",0"))
+            .unwrap_or_else(|| format!("\"{exe_path_str}\",0"));
 
         // 1. Создаем ProgID для видео
         match classes.create_subkey(video_prog_id) {
@@ -98,7 +104,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
                 let video_desc = if is_ru { "Видеофайл L-MPV" } else { "L-MPV Video File" };
                 let _ = prog_key.set_value("", &video_desc);
                 if let Ok((icon_key, _)) = prog_key.create_subkey("DefaultIcon") {
-                    let _ = icon_key.set_value("", &format!("{},0", exe_path_str));
+                    let _ = icon_key.set_value("", &assoc_icon_spec);
                 }
                 if let Ok((cmd_key, _)) = prog_key.create_subkey("shell\\open\\command") {
                     let _ = cmd_key.set_value("", &format!("\"{}\" \"%1\"", exe_path_str));
@@ -125,7 +131,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
                 let audio_desc = if is_ru { "Аудиофайл L-MPV" } else { "L-MPV Audio File" };
                 let _ = prog_key.set_value("", &audio_desc);
                 if let Ok((icon_key, _)) = prog_key.create_subkey("DefaultIcon") {
-                    let _ = icon_key.set_value("", &format!("{},0", exe_path_str));
+                    let _ = icon_key.set_value("", &assoc_icon_spec);
                 }
                 if let Ok((cmd_key, _)) = prog_key.create_subkey("shell\\open\\command") {
                     let _ = cmd_key.set_value("", &format!("\"{}\" \"%1\"", exe_path_str));
@@ -227,7 +233,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
         // 6. Регистрация пункта в контекстном меню Windows Explorer
         if let Ok((shell_key, _)) = classes.create_subkey("*\\shell\\LMPV.MediaInfo") {
             let _ = shell_key.set_value("", &"L-MPV MediaInfo");
-            let _ = shell_key.set_value("Icon", &format!("\"{}\",0", exe_path_str));
+            let _ = shell_key.set_value("Icon", &menu_icon_spec);
             if let Ok((cmd_key, _)) = shell_key.create_subkey("command") {
                 let _ = cmd_key.set_value("", &format!("\"{}\" --mediainfo \"%1\"", exe_path_str));
             }

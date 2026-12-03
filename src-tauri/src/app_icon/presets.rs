@@ -17,12 +17,12 @@ pub const WIN32_ICON_LANG_ID: u16 = 1033;
 /// Идентификатор главной группы иконок в PE-ресурсах Windows (`IDI_APPLICATION`).
 pub const WIN32_MAIN_GROUP_ICON_ID: u16 = 32512;
 
-/// Описание пресета градиентной расцветки иконки приложения.
+/// Описание пресета расцветки иконки приложения (градиентной или однотонной).
 #[derive(Debug, Clone, Copy)]
 pub struct AppIconGradientPreset {
     /// Уникальный идентификатор расцветки.
     pub id: &'static str,
-    /// Начальный цвет градиента (`offset = 0.2`), RGB.
+    /// Начальный цвет градиента (`offset = 0.2`) или сплошной цвет, RGB.
     pub start: [u8; 3],
     /// Опциональный промежуточный цвет (`offset = 0.55`), RGB.
     pub middle: Option<[u8; 3]>,
@@ -30,7 +30,28 @@ pub struct AppIconGradientPreset {
     pub end: [u8; 3],
 }
 
-/// Десять официальных расцветок логотипа L-MPV с гладким градиентом.
+impl AppIconGradientPreset {
+    /// Создаёт однотонный (сплошной) пресет без градиентной интерполяции.
+    pub const fn solid(id: &'static str, color: [u8; 3]) -> Self {
+        Self {
+            id,
+            start: color,
+            middle: None,
+            end: color,
+        }
+    }
+
+    /// Проверяет, является ли пресет однотонным.
+    #[inline]
+    pub const fn is_solid(&self) -> bool {
+        self.middle.is_none()
+            && self.start[0] == self.end[0]
+            && self.start[1] == self.end[1]
+            && self.start[2] == self.end[2]
+    }
+}
+
+/// Двадцать официальных расцветок логотипа L-MPV (10 градиентных и 10 однотонных).
 pub const APP_ICON_PRESETS: &[AppIconGradientPreset] = &[
     AppIconGradientPreset {
         id: "aqua",
@@ -82,10 +103,10 @@ pub const APP_ICON_PRESETS: &[AppIconGradientPreset] = &[
         end: [0xfd, 0xe0, 0x47],
     },
     AppIconGradientPreset {
-        id: "cyber",
-        start: [0x7c, 0x3a, 0xed],
-        middle: Some([0x3b, 0x82, 0xf6]),
-        end: [0x2d, 0xd4, 0xbf],
+        id: "pearl",
+        start: [0xe2, 0xe8, 0xf0],
+        middle: None,
+        end: [0xff, 0xff, 0xff],
     },
     AppIconGradientPreset {
         id: "monochrome",
@@ -93,6 +114,16 @@ pub const APP_ICON_PRESETS: &[AppIconGradientPreset] = &[
         middle: None,
         end: [0xf1, 0xf5, 0xf9],
     },
+    AppIconGradientPreset::solid("solid_white", [0xff, 0xff, 0xff]),
+    AppIconGradientPreset::solid("solid_gray", [0x94, 0xa3, 0xb8]),
+    AppIconGradientPreset::solid("solid_blue", [0x3b, 0x82, 0xf6]),
+    AppIconGradientPreset::solid("solid_cyan", [0x06, 0xb6, 0xd4]),
+    AppIconGradientPreset::solid("solid_green", [0x22, 0xc5, 0x5e]),
+    AppIconGradientPreset::solid("solid_yellow", [0xea, 0xb3, 0x08]),
+    AppIconGradientPreset::solid("solid_orange", [0xf9, 0x73, 0x16]),
+    AppIconGradientPreset::solid("solid_red", [0xef, 0x44, 0x44]),
+    AppIconGradientPreset::solid("solid_pink", [0xec, 0x48, 0x99]),
+    AppIconGradientPreset::solid("solid_purple", [0x8b, 0x5c, 0xf6]),
 ];
 
 /// Вшитый оригинальный мульти-иконочный файл `icon.ico` (6 разрешений от 16×16 до 256×256).
@@ -286,6 +317,18 @@ fn sample_gradient(
 /// Окрашивает переданную альфа-маску в цвета заданного пресета, возвращая RGBA-буфер.
 pub fn render_mask_rgba(mask: &AlphaIconMask, preset: &AppIconGradientPreset) -> Vec<u8> {
     let mut rgba = Vec::with_capacity((mask.width * mask.height * 4) as usize);
+    if preset.is_solid() {
+        let [r, g, b] = preset.start;
+        for &alpha in &mask.alphas {
+            if alpha == 0 {
+                rgba.extend_from_slice(&[0, 0, 0, 0]);
+            } else {
+                rgba.extend_from_slice(&[r, g, b, alpha]);
+            }
+        }
+        return rgba;
+    }
+
     for py in 0..mask.height {
         let row_offset = (py * mask.width) as usize;
         for px in 0..mask.width {
@@ -342,6 +385,21 @@ pub fn render_icon_frames_png(variant_id: &str) -> Result<Vec<EncodedIconFrame>,
     Ok(frames)
 }
 
+/// Вспомогательная запись первых 10 общих байтов (`width`, `height`, `planes`, `bit_count`, `size`)
+/// для структур `GRPICONDIRENTRY` и `ICONDIRENTRY`.
+#[inline]
+fn push_icon_entry_prefix(out: &mut Vec<u8>, frame: &EncodedIconFrame) {
+    let w_byte = if frame.width >= 256 { 0 } else { frame.width as u8 };
+    let h_byte = if frame.height >= 256 { 0 } else { frame.height as u8 };
+    out.push(w_byte);
+    out.push(h_byte);
+    out.push(0); // bColorCount
+    out.push(0); // bReserved
+    out.extend_from_slice(&1u16.to_le_bytes()); // wPlanes
+    out.extend_from_slice(&32u16.to_le_bytes()); // wBitCount
+    out.extend_from_slice(&(frame.png_bytes.len() as u32).to_le_bytes());
+}
+
 /// Собирает бинарный заголовок `GRPICONDIR` (`RT_GROUP_ICON`) для PE-ресурсов Windows.
 pub fn build_grp_icon_dir(frames: &[EncodedIconFrame]) -> Vec<u8> {
     let mut out = Vec::with_capacity(6 + frames.len() * 14);
@@ -350,19 +408,36 @@ pub fn build_grp_icon_dir(frames: &[EncodedIconFrame]) -> Vec<u8> {
     out.extend_from_slice(&(frames.len() as u16).to_le_bytes());
 
     for frame in frames {
-        let w_byte = if frame.width >= 256 { 0 } else { frame.width as u8 };
-        let h_byte = if frame.height >= 256 { 0 } else { frame.height as u8 };
-        out.push(w_byte);
-        out.push(h_byte);
-        out.push(0); // bColorCount
-        out.push(0); // bReserved
-        out.extend_from_slice(&1u16.to_le_bytes()); // wPlanes
-        out.extend_from_slice(&32u16.to_le_bytes()); // wBitCount
-        out.extend_from_slice(&(frame.png_bytes.len() as u32).to_le_bytes());
+        push_icon_entry_prefix(&mut out, frame);
         out.extend_from_slice(&frame.resource_id.to_le_bytes());
     }
 
     out
+}
+
+/// Собирает полноценный многослойный `.ico`-файл (6 PNG-слоёв) для ассоциаций Windows Explorer.
+pub fn build_ico_bytes(variant_id: &str) -> Result<Vec<u8>, String> {
+    let frames = render_icon_frames_png(variant_id)?;
+    let header_len = 6 + frames.len() * 16;
+    let payload_len: usize = frames.iter().map(|f| f.png_bytes.len()).sum();
+    let mut out = Vec::with_capacity(header_len + payload_len);
+
+    out.extend_from_slice(&0u16.to_le_bytes()); // idReserved
+    out.extend_from_slice(&1u16.to_le_bytes()); // idType = 1 (Icon)
+    out.extend_from_slice(&(frames.len() as u16).to_le_bytes());
+
+    let mut offset = header_len as u32;
+    for frame in &frames {
+        push_icon_entry_prefix(&mut out, frame);
+        out.extend_from_slice(&offset.to_le_bytes());
+        offset = offset.saturating_add(frame.png_bytes.len() as u32);
+    }
+
+    for frame in &frames {
+        out.extend_from_slice(&frame.png_bytes);
+    }
+
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -370,8 +445,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_ten_presets_render_six_png_layers_and_group() {
-        assert_eq!(APP_ICON_PRESETS.len(), 10);
+    fn all_twenty_presets_render_six_png_layers_and_group() {
+        assert_eq!(APP_ICON_PRESETS.len(), 20);
         for preset in APP_ICON_PRESETS {
             let frames = render_icon_frames_png(preset.id).expect("PNG слои должны строиться");
             assert_eq!(frames.len(), 6);
@@ -385,8 +460,28 @@ mod tests {
     }
 
     #[test]
+    fn solid_presets_preserve_exact_rgb_color() {
+        let solid = find_preset("solid_red");
+        assert!(solid.is_solid());
+        let (_, _, rgba) = render_rgba_for_size("solid_red", 32).expect("RGBA буфер должен строиться");
+        let opaque_px = rgba
+            .chunks_exact(4)
+            .find(|px| px[3] > 0)
+            .expect("В маске должны быть непрозрачные пиксели");
+        assert_eq!(&opaque_px[..3], &[0xef, 0x44, 0x44]);
+    }
+
+    #[test]
     fn unknown_variant_falls_back_to_aqua() {
         assert_eq!(normalize_variant_id("unknown"), DEFAULT_APP_ICON_VARIANT);
         assert_eq!(normalize_variant_id("SUNSET"), "sunset");
+    }
+
+    #[test]
+    fn build_ico_bytes_produces_valid_multi_layer_ico() {
+        let ico = build_ico_bytes("solid_blue").expect("ICO должен собираться");
+        assert!(ico.len() > 1000);
+        // Reserved = 0, Type = 1 (Icon), Count = 6
+        assert_eq!(&ico[0..6], &[0, 0, 1, 0, 6, 0]);
     }
 }

@@ -13,8 +13,8 @@ mod windows_impl {
     use tauri::WebviewWindow;
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIcon, DestroyIcon, SendMessageTimeoutW, HICON, ICON_BIG, ICON_SMALL,
-        SMTO_ABORTIFHUNG, WM_SETICON,
+        CreateIcon, DestroyIcon, SendMessageTimeoutW, SetClassLongPtrW, GCLP_HICON,
+        GCLP_HICONSM, HICON, ICON_BIG, ICON_SMALL, SMTO_ABORTIFHUNG, WM_SETICON,
     };
 
     /// Пара активных GDI-иконок, привязанных к окну.
@@ -123,11 +123,15 @@ mod windows_impl {
             }
         };
 
-        // Сначала передаём окну новые дескрипторы HICON
+        // Сначала передаём окну и классу окна новые дескрипторы HICON
         send_wm_seticon(hwnd, ICON_BIG, new_big);
         send_wm_seticon(hwnd, ICON_SMALL, new_small);
+        unsafe {
+            SetClassLongPtrW(hwnd, GCLP_HICON, new_big.0 as isize);
+            SetClassLongPtrW(hwnd, GCLP_HICONSM, new_small.0 as isize);
+        }
 
-        // Затем заменяем запись в кэше и освобождаем предыдущие HICON (без утечек GDI)
+        // Затем заменяем запись в кэше и освобождаем предыдущие HICON только если они не заняты другим окном
         let store = ACTIVE_WINDOW_HICONS.get_or_init(|| Mutex::new(HashMap::new()));
         if let Ok(mut map) = store.lock() {
             if let Some(prev) = map.insert(
@@ -137,9 +141,15 @@ mod windows_impl {
                     small: new_small,
                 },
             ) {
+                let big_in_use = map.values().any(|p| p.big.0 == prev.big.0);
+                let small_in_use = map.values().any(|p| p.small.0 == prev.small.0);
                 unsafe {
-                    let _ = DestroyIcon(prev.big);
-                    let _ = DestroyIcon(prev.small);
+                    if !big_in_use {
+                        let _ = DestroyIcon(prev.big);
+                    }
+                    if !small_in_use {
+                        let _ = DestroyIcon(prev.small);
+                    }
                 }
             }
         }
