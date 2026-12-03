@@ -94,10 +94,7 @@ export const UpdateToast: React.FC<UpdateToastProps> = ({
   const headerInfoContent = (
     <div className="update-toast__title-group">
       <div className="update-toast__icon">
-        <AppLogoIcon
-          size={16}
-          color="var(--accent-text)"
-        />
+        <AppLogoIcon size={16} />
       </div>
       <div className="update-toast__title-text">
         <div className="update-toast__title">{titleText}</div>

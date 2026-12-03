@@ -38,6 +38,8 @@ pub struct UiSettings {
     #[serde(default)]
     pub glow_intensity: Option<String>,
     #[serde(default)]
+    pub app_icon_variant: Option<String>,
+    #[serde(default)]
     pub ui_opacity: Option<f64>,
     #[serde(default)]
     pub ui_radius_level: Option<String>,

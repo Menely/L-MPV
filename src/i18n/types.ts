@@ -492,8 +492,26 @@ export interface TranslationDict {
       timeFormat: string;
       resetElapsedTotal: string;
       animationsSection: string;
-      animationsDesc1: string;
-      animationsDesc2: string;
+      animationsOn: string;
+      animationsOff: string;
+      resetAnimations: string;
+      appIcon: {
+        sectionTitle: string;
+        paletteLabel: string;
+        resetTitle: string;
+        variants: {
+          aqua: string;
+          arctic: string;
+          amethyst: string;
+          sunset: string;
+          emerald: string;
+          lime: string;
+          sakura: string;
+          gold: string;
+          cyber: string;
+          monochrome: string;
+        };
+      };
       visibilitySection: string;
       visSeekButtons: string;
       visRepeat: string;

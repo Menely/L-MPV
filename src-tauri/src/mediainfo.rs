@@ -283,6 +283,8 @@ pub fn open_or_update_mediainfo_window(app: &tauri::AppHandle, path: &str) -> Re
             .build()
             .map_err(|e| e.to_string())?;
         let _ = created.set_always_on_top(true);
+        let icon_variant = crate::app_icon::get_saved_app_icon_variant();
+        crate::app_icon::apply_app_icon_to_window(&created, icon_variant);
         created
     };
     let _ = win.show();

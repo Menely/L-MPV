@@ -5,6 +5,7 @@
 
 mod ambient;
 mod app_cache;
+pub mod app_icon;
 mod audio_capture;
 pub mod audio_filter;
 pub mod commands;
@@ -357,6 +358,8 @@ pub fn run() {
             commands::update_smtc_track,
             commands::update_smtc_playback,
             commands::clear_smtc,
+            // Иконка приложения
+            app_icon::set_app_icon_variant,
         ])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
@@ -393,6 +396,8 @@ pub fn run() {
                         eprintln!("[L-MPV] {msg}");
                         logging::log_error("updater", &msg);
                     }
+                    app_icon::cleanup_window_icons();
+                    app_icon::cleanup_stale_exe_icon_backups();
                     // Закрытие главного окна плеера обязано полностью завершать процесс приложения
                     window.app_handle().exit(0);
                 }
@@ -403,6 +408,7 @@ pub fn run() {
             _ => {}
         })
         .setup(move |app| {
+            app_icon::cleanup_stale_exe_icon_backups();
             let window = app.get_webview_window("main").unwrap();
             let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
                 width: 1280.0,
@@ -411,13 +417,8 @@ pub fn run() {
 
             // Явно устанавливаем иконку главного окна до привязки mpv и до показа окна,
             // чтобы Windows Shell гарантированно получил HICON без гонки с D3D11/WebView2.
-            if let Some(icon) = app.default_window_icon().cloned() {
-                if let Err(err) = window.set_icon(icon) {
-                    let msg = format!("Не удалось установить иконку главного окна: {err}");
-                    eprintln!("[L-MPV] {msg}");
-                    logging::log_warn("window-icon", &msg);
-                }
-            }
+            let initial_icon_variant = app_icon::get_saved_app_icon_variant();
+            app_icon::apply_app_icon_to_window(&window, initial_icon_variant);
 
 
             #[cfg(target_os = "windows")]

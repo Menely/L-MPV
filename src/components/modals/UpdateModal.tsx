@@ -341,7 +341,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   flexShrink: 0,
                 }}
               >
-                <AppLogoIcon size={20} color="var(--accent-text, var(--accent))" />
+                <AppLogoIcon size={20} />
               </div>
               <div style={{ minWidth: 0 }}>
                 <h3
@@ -514,7 +514,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         >
           <div className={`update-capsule-header${isVersionInfo ? " update-capsule-header--compact" : ""}`}>
             <div className="update-card update-card--logo">
-              <AppLogoIcon size={28} color="var(--accent-text, var(--accent))" />
+              <AppLogoIcon size={28} />
             </div>
 
             <div

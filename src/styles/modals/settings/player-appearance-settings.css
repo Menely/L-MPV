@@ -177,3 +177,119 @@
 
 /* All controls contribute their full height to the scrollable content. */
 .player-appearance__details-content > * { flex-shrink: 0; }
+
+/* Compact two-column row for SettingsWindowCard and InterfaceAnimationsCard. */
+.player-appearance-compact-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: stretch;
+}
+
+@media (max-width: 620px) {
+  .player-appearance-compact-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+/* App icon color scheme selector inside Appearance tab. */
+.app-icon-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--padding-card);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.app-icon-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.app-icon-card__header-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.app-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .app-icon-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+}
+
+@container settings-shell (max-width: 560px) {
+  .app-icon-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.app-icon-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--surface-child);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease-smooth),
+              border-color var(--t-fast) var(--ease-smooth),
+              color var(--t-fast) var(--ease-smooth),
+              transform var(--t-fast) var(--ease-smooth),
+              box-shadow var(--t-fast) var(--ease-smooth);
+}
+
+.app-icon-option:hover {
+  background: var(--hover-veil);
+  border-color: var(--hover-frame);
+  color: var(--text-primary);
+}
+
+.app-icon-option:active {
+  transform: scale(0.97);
+}
+
+.app-icon-option:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.app-icon-option--active {
+  background: var(--surface-accent-subtle);
+  border-color: var(--selection-frame);
+  color: var(--text-primary);
+  box-shadow: var(--selection-shadow);
+}
+
+.app-icon-option--active:hover {
+  background: var(--surface-accent-hover);
+}
+
+.app-icon-option__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}

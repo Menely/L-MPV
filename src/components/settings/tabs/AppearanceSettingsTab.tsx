@@ -1,14 +1,15 @@
 import { PlayerAppearanceCard } from "../appearance/PlayerAppearanceCard";
 import { SettingsWindowCard } from "../appearance/SettingsWindowCard";
+import { InterfaceAnimationsCard } from "../appearance/InterfaceAnimationsCard";
 import { SettingsIcon } from "../components/SettingsIcon";
 import { useState, useCallback, useEffect } from "react";
 import {
-  Palette, Type, Maximize2, SlidersHorizontal, Square, Zap, FolderOpen, Eye
+  Palette, Type, Maximize2, SlidersHorizontal, Square, FolderOpen, Eye
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { setAnimationsEnabled as applyAnimationsEnabledToDom } from "../../../utils/animationUtils";
 import { AccordionSection } from "../components/AccordionSection";
 import { ColorSchemeSection } from "../components/ColorSchemeSection";
+import { AppIconSettingsSection } from "../sections/AppIconSettingsSection";
 import { AmbientSettingsSection } from "../sections/AmbientSettingsSection";
 import { VisualizerSettingsSection } from "../sections/VisualizerSettingsSection";
 import { HeatmapSettingsSection } from "../sections/HeatmapSettingsSection";
@@ -514,49 +515,25 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
                       </div>
 
 
-                      <SettingsWindowCard />
+                      <div className="player-appearance-compact-row">
+                        <SettingsWindowCard />
+                        <InterfaceAnimationsCard
+                          animationsEnabled={animationsEnabled}
+                          setAnimationsEnabled={setAnimationsEnabled}
+                        />
+                      </div>
                     </>
                   );
                 })()}
               </AccordionSection>
 
-              {/* 4. Плавные анимации интерфейса */}
-              <AccordionSection
-                isOpen={!!openSections["app_animations"]}
-                onToggle={() => toggleSection("app_animations")}
-                icon={<Zap size={18} />}
-                title={dict.settings.appearance.animationsSection}
-                >
-                <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
-                  <div style={optionCardStyle} className="option-card">
-                    <label className="option-row" style={{ cursor: "pointer" }}>
-                      <input
-                        type="checkbox"
-                        className="ui-checkbox"
-                        checked={animationsEnabled}
-                        onChange={(e) => {
-                          const val = e.target.checked;
-                          setAnimationsEnabled(val);
-                          applyAnimationsEnabledToDom(val);
-                        }}
-                      />
-                      <div className="option-body">
-                        <div className="row-center row-gap-3">
-                          <Zap size={14} className="t-accent" />
-                          <span className="font-semibold text-sm">
-                            {dict.settings.appearance.animationsDesc1}
-                          </span>
-                        </div>
-                        <span className="t-label-xs" style={{ fontWeight: 400, lineHeight: 1.45 }}>
-                          {dict.settings.appearance.animationsDesc2}
-                        </span>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-              </AccordionSection>
+              {/* 3. Иконка приложения (10 градиентных расцветок логотипа L-MPV) */}
+              <AppIconSettingsSection
+                isOpen={!!openSections["app_icon"]}
+                onToggle={() => toggleSection("app_icon")}
+              />
 
-              {/* 5. Тепловая карта таймлайна (Activity Heatmap) */}
+              {/* 4. Тепловая карта таймлайна (Activity Heatmap) */}
               <HeatmapSettingsSection
                 isOpen={!!openSections["app_heatmap"]}
                 onToggle={() => toggleSection("app_heatmap")}

@@ -24,15 +24,10 @@ pub fn extract_metadata(path: &Path, options: &MetadataExtractOptions) -> MediaM
         .and_then(|s| s.to_str())
         .map(|s| s.to_string());
 
-    // Открываем и анализируем файл через Lofty Probe
-    let probe_result = Probe::open(path).map_err(|e| e.to_string());
-    let tagged_file = match probe_result.and_then(|p| p.read().map_err(|e| e.to_string())) {
-        Ok(file) => file,
-        Err(err) => {
-            log_extraction_warning(path, &err);
-            info.title = fallback_title;
-            return info;
-        }
+    // Открываем и анализируем файл через Lofty Probe (видео/потоки без аудиотегов штатно уходят в fallback)
+    let Ok(tagged_file) = Probe::open(path).and_then(|p| p.read()) else {
+        info.title = fallback_title;
+        return info;
     };
 
     // Считываем техническую длительность дорожки
@@ -54,7 +49,7 @@ pub fn extract_metadata(path: &Path, options: &MetadataExtractOptions) -> MediaM
         info.year = t
             .get_string(ItemKey::Year)
             .or_else(|| t.get_string(ItemKey::RecordingDate))
-            .and_then(|s| s.chars().take(4).collect::<String>().parse::<u32>().ok());
+            .and_then(|s| s.get(..4).and_then(|y| y.parse::<u32>().ok()));
         info.track_number = t.track();
         info.track_total = t.track_total();
         info.disc_number = t.disk();
@@ -110,28 +105,16 @@ fn extract_picture(
             let encoded = base64::engine::general_purpose::STANDARD.encode(data);
             info.cover_data_url = Some(format!("data:{};base64,{}", mime_type, encoded));
         } else {
-            crate::logging::log_error(
+            crate::logging::log_warn(
                 "LoftyMetadata",
                 &format!(
-                    "Обложка превышает лимит размера (байт: {}, лимит: {})",
+                    "Обложка превышает лимит размера ({} > {} байт)",
                     data.len(),
                     options.max_cover_bytes
                 ),
             );
         }
     }
-}
-
-/// Выводит диагностическое предупреждение в журнал при неудачном разборе тегов.
-fn log_extraction_warning(path: &Path, err: &str) {
-    crate::logging::log_error(
-        "LoftyMetadata",
-        &format!(
-            "Файл {:?} не содержит стандартных тегов Lofty: {}",
-            path.file_name().unwrap_or_default(),
-            err
-        ),
-    );
 }
 
 #[cfg(test)]

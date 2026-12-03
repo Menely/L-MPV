@@ -175,6 +175,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
   .preset-card,
   .player-appearance,
   .player-appearance-window,
+  .app-icon-card,
   .control-buttons-preview,
   .system-diagnostics__card,
   .cmenu-editor__header,
@@ -196,6 +197,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
   .ui-option-btn:not(.ui-option-btn--selected),
   .visual-bar-card:not(.visual-bar-card--active),
   .ambient-choice:not(.ambient-choice--active):not([aria-pressed="true"]),
+  .app-icon-option:not(.app-icon-option--active),
   .player-appearance__style:not([aria-pressed="true"])
 ) {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.15);
@@ -214,6 +216,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
   .visual-bar-card--active,
   .ambient-choice--active,
   .ambient-choice[aria-pressed="true"],
+  .app-icon-option--active,
   .player-appearance__style[aria-pressed="true"]
 ) {
   background: linear-gradient(var(--surface-accent-subtle), var(--surface-accent-subtle)), rgba(var(--glass-tint-rgb, 20, 22, 28), 0.22);

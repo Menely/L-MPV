@@ -49,9 +49,9 @@ impl SmtcService {
             })
             .map_err(|e| format!("Ошибка привязки обработчика событий SMTC: {:?}", e))?;
 
-        crate::logging::log_error(
+        crate::logging::log_info(
             "SMTC",
-            &format!("Сервис Windows SMTC успешно инициализирован для HWND: {:#x}", raw_hwnd),
+            &format!("Сервис Windows SMTC инициализирован для HWND: {:#x}", raw_hwnd),
         );
 
         Ok(Self {
@@ -130,21 +130,14 @@ impl SmtcService {
     }
 }
 
-/// Сохраняет Base64 Data URL обложки в локальный файл для доступа WinRT API.
+/// Сохраняет Base64 Data URL обложки во временный файл для WinRT API.
 fn save_cover_data_url_to_cache(data_url: &str) -> Option<PathBuf> {
-    let parts: Vec<&str> = data_url.splitn(2, ',').collect();
-    if parts.len() != 2 {
-        return None;
-    }
-
-    let base64_data = parts[1];
+    let (_, base64_data) = data_url.split_once(',')?;
     let decoded = base64::engine::general_purpose::STANDARD
         .decode(base64_data)
         .ok()?;
 
-    let cache_dir = crate::logging::get_logs_dir();
-    let cover_file_path = cache_dir.join("current_smtc_cover.jpg");
-
+    let cover_file_path = std::env::temp_dir().join("lmpv_smtc_cover.jpg");
     let mut file = File::create(&cover_file_path).ok()?;
     file.write_all(&decoded).ok()?;
 
