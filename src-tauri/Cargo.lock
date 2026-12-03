@@ -2451,7 +2451,7 @@ dependencies = [
 
 [[package]]
 name = "l-mpv"
-version = "2.8.1"
+version = "2.8.2"
 dependencies = [
  "arboard",
  "base64 0.23.1",

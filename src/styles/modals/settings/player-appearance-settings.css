@@ -194,47 +194,21 @@
 }
 
 /* App icon color scheme selector inside Appearance tab. */
-.app-icon-card {
+.app-icon-cards {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.app-icon-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   padding: var(--padding-card);
   background: var(--surface-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-}
-
-.app-icon-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.app-icon-card__header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.app-icon-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.app-icon-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.app-icon-group__title {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-muted);
 }
 
 .app-icon-grid {
