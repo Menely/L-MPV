@@ -1021,6 +1021,9 @@ export interface TranslationDict {
       totalLabel: string;
       resolutionsTitle: string;
       codecsTitle: string;
+      languagesTitle: string;
+      audioLangTitle: string;
+      subLangTitle: string;
       featuresTitle: string;
       gpuVsCpu: string;
       gpuShort: string;

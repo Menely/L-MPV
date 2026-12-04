@@ -1885,6 +1885,80 @@ impl MpvManager {
         .unwrap_or_default()
     }
 
+    /// Возвращает `(язык_аудио, язык_субтитров)` для текущих активных дорожек `aid`/`sid`.
+    pub fn get_active_track_languages(&self) -> (String, String) {
+        self.with_handle(|handle| unsafe {
+            let current_aid = Self::get_string_raw(&self.api, handle, c"aid");
+            let current_sid = Self::get_string_raw(&self.api, handle, c"sid");
+            let want_audio = !current_aid.trim().is_empty() && current_aid.trim() != "no";
+            let want_sub = !current_sid.trim().is_empty() && current_sid.trim() != "no";
+            if !want_audio && !want_sub {
+                return Ok((String::new(), String::new()));
+            }
+
+            let target_aid = current_aid.trim().parse::<i64>().ok();
+            let target_sid = current_sid.trim().parse::<i64>().ok();
+            let count_raw = Self::get_double_raw(&self.api, handle, c"track-list/count");
+            let count = if count_raw > 0.0 {
+                (count_raw as i64).min(256)
+            } else {
+                0
+            };
+
+            let mut audio_lang = if want_audio { Some(String::new()) } else { None };
+            let mut sub_lang = if want_sub { Some(String::new()) } else { None };
+            let mut found_audio = !want_audio;
+            let mut found_sub = !want_sub;
+            let mut prop_buf = [0u8; 64];
+
+            for i in 0..count {
+                if found_audio && found_sub {
+                    break;
+                }
+                let track_type = Self::get_track_prop_string_raw(
+                    &self.api, handle, i, "type", &mut prop_buf,
+                );
+                if track_type == "audio" && !found_audio {
+                    let is_match = if let Some(aid_id) = target_aid {
+                        Self::get_track_prop_int_raw(&self.api, handle, i, "id", &mut prop_buf)
+                            == Some(aid_id)
+                    } else {
+                        Self::track_prop_equals_raw(
+                            &self.api, handle, i, "selected", b"yes", &mut prop_buf,
+                        )
+                    };
+                    if is_match {
+                        audio_lang = Some(Self::get_track_prop_string_raw(
+                            &self.api, handle, i, "lang", &mut prop_buf,
+                        ));
+                        found_audio = true;
+                    }
+                } else if track_type == "sub" && !found_sub {
+                    let is_match = if let Some(sid_id) = target_sid {
+                        Self::get_track_prop_int_raw(&self.api, handle, i, "id", &mut prop_buf)
+                            == Some(sid_id)
+                    } else {
+                        Self::track_prop_equals_raw(
+                            &self.api, handle, i, "selected", b"yes", &mut prop_buf,
+                        )
+                    };
+                    if is_match {
+                        sub_lang = Some(Self::get_track_prop_string_raw(
+                            &self.api, handle, i, "lang", &mut prop_buf,
+                        ));
+                        found_sub = true;
+                    }
+                }
+            }
+
+            Ok((
+                audio_lang.unwrap_or_default(),
+                sub_lang.unwrap_or_default(),
+            ))
+        })
+        .unwrap_or_default()
+    }
+
     /// Активирует фильтр AI-апскейлинга AnimeJaNai в mpv или переключает слот инференса
     pub fn enable_ai_upscale(
         &self,

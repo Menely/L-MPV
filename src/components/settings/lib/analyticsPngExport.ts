@@ -10,6 +10,7 @@ import { saveBinaryWithDialog } from "../../../utils/saveDialogExport";
 import {
   formatAnalyticsDuration,
   formatAnalyticsNumber,
+  formatLanguageLabel,
   formatShortDate,
   formatVideoCodecLabel,
   mergeBreakdownRows,
@@ -42,6 +43,9 @@ export interface AnalyticsPngLabels {
   peakLabel: string;
   resolutionsTitle: string;
   codecsTitle: string;
+  languagesTitle: string;
+  audioLangTitle: string;
+  subLangTitle: string;
   audioCodecsLabel: string;
   totalLabel: string;
   featuresTitle: string;
@@ -1014,6 +1018,138 @@ function drawTopMediaCard(
   ctx.restore();
 }
 
+function drawLanguageColumn(
+  ctx: CanvasRenderingContext2D,
+  theme: CanvasTheme,
+  subtitle: string,
+  rows: AnalyticsBreakdownRow[],
+  locale: string,
+  emptyLabel: string,
+  x: number,
+  y: number,
+  w: number,
+) {
+  ctx.fillStyle = theme.textSecondary;
+  ctx.font = `650 12.5px ${FONT_SANS}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(subtitle, x, y);
+
+  const visible = rows.filter((r) => r.seconds > 0).slice(0, 4);
+  if (visible.length === 0) {
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = `500 12px ${FONT_SANS}`;
+    ctx.fillText(emptyLabel, x, y + 32);
+    return;
+  }
+
+  visible.forEach((row, idx) => {
+    const ry = y + 26 + idx * 34;
+    const color = theme.palette[idx % theme.palette.length];
+    roundRectPath(ctx, x, ry + 3, 9, 9, 3);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    const pct = Math.min(100, Math.max(0, row.share_pct));
+    const pctStr = `${Math.round(pct)}%`;
+    const timeStr = formatAnalyticsDuration(row.seconds, locale);
+    ctx.font = `650 10.5px ${FONT_SANS}`;
+    const pctW = Math.ceil(ctx.measureText(pctStr).width + 12);
+    const pctX = x + w - pctW;
+
+    roundRectPath(ctx, pctX, ry - 1, pctW, 18, 999);
+    ctx.fillStyle = theme.bgCardAlt;
+    ctx.fill();
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    ctx.fillStyle = theme.textSecondary;
+    ctx.fillText(pctStr, pctX + pctW / 2, ry + 8.5);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = theme.textPrimary;
+    ctx.font = `650 12px ${FONT_SANS}`;
+    ctx.fillText(timeStr, pctX - 8, ry + 8.5);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = theme.textSecondary;
+    ctx.font = `600 12px ${FONT_SANS}`;
+    const nameW = pctX - 8 - ctx.measureText(timeStr).width - 10 - (x + 15);
+    ctx.fillText(fitText(ctx, formatLanguageLabel(row.key, locale), nameW), x + 15, ry + 8.5);
+
+    roundRectPath(ctx, x, ry + 20, w, 6, 999);
+    ctx.fillStyle = theme.bgTrack;
+    ctx.fill();
+    if (pct > 0) {
+      const fillW = Math.max(7, (pct / 100) * w);
+      roundRectPath(ctx, x, ry + 20, fillW, 6, 999);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  });
+}
+
+function drawLanguagesPanel(
+  ctx: CanvasRenderingContext2D,
+  theme: CanvasTheme,
+  summary: AnalyticsSummary,
+  locale: string,
+  labels: AnalyticsPngLabels,
+  y: number,
+  h: number,
+): number {
+  drawCardShell(ctx, theme, PAD_X, y, CONTENT_W, h, 14);
+  ctx.save();
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  ctx.fillStyle = theme.textPrimary;
+  ctx.font = `700 14.5px ${FONT_SANS}`;
+  ctx.fillText(labels.languagesTitle, PAD_X + 18, y + 16);
+
+  const colW = (CONTENT_W - 36 - 36) / 2;
+  const colLeftX = PAD_X + 18;
+  const colRightX = colLeftX + colW + 36;
+  const contentY = y + 48;
+
+  drawLanguageColumn(
+    ctx,
+    theme,
+    labels.audioLangTitle,
+    summary.audio_languages,
+    locale,
+    labels.emptyTable,
+    colLeftX,
+    contentY,
+    colW,
+  );
+
+  // Деликатный разделитель между колонками озвучки и субтитров
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(colLeftX + colW + 18, contentY);
+  ctx.lineTo(colLeftX + colW + 18, y + h - 18);
+  ctx.stroke();
+
+  drawLanguageColumn(
+    ctx,
+    theme,
+    labels.subLangTitle,
+    summary.subtitle_languages,
+    locale,
+    labels.emptyTable,
+    colRightX,
+    contentY,
+    colW,
+  );
+  ctx.restore();
+
+  return y + h + GAP;
+}
+
 /**
  * Генерирует широкоформатный PNG-постер в фирменном стиле L-MPV и запрашивает путь сохранения.
  * Возвращает `true`, если файл сохранён, и `false`, если пользователь отменил диалог.
@@ -1040,8 +1176,15 @@ export async function exportAnalyticsToPng({
   const mediaH = 90 + Math.max(1, Math.min(5, summary.top_media.length)) * 52;
   const row3H = Math.max(326, donutH, fmtH, mediaH);
 
+  const langCount = Math.max(
+    1,
+    Math.min(4, summary.audio_languages.filter((r) => r.seconds > 0).length),
+    Math.min(4, summary.subtitle_languages.filter((r) => r.seconds > 0).length),
+  );
+  const row4H = 84 + langCount * 34;
+
   const row2H = 276;
-  const totalHeight = 28 + 72 + 104 + GAP + row2H + GAP + row3H + GAP + 32;
+  const totalHeight = 28 + 72 + 104 + GAP + row2H + GAP + row3H + GAP + row4H + GAP + 32;
 
   const scale = 2;
   const canvas = document.createElement("canvas");
@@ -1127,6 +1270,8 @@ export async function exportAnalyticsToPng({
     row3H,
   );
   y += row3H + GAP;
+
+  y = drawLanguagesPanel(ctx, theme, summary, locale, labels, y, row4H);
 
   ctx.fillStyle = theme.textMuted;
   ctx.font = `500 12px ${FONT_SANS}`;

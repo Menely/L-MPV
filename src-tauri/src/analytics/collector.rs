@@ -34,6 +34,10 @@ struct SessionTracker {
     resolution: &'static str,
     video_codec: String,
     audio_codec: String,
+    last_aid: String,
+    last_sid: String,
+    audio_lang: String,
+    sub_lang: String,
     hwdec_active: bool,
     counted_completed: bool,
     metadata_sampled: bool,
@@ -60,11 +64,14 @@ struct AnalyticsInner {
 struct MetadataProbePlan {
     need_hwdec: bool,
     need_codecs: bool,
+    need_track_langs: bool,
+    refresh_audio_codec: bool,
 }
 
 struct ProbedMetadata {
     hwdec_active: Option<bool>,
     codecs: Option<(String, String, &'static str)>,
+    track_langs: Option<(String, String, String, String, Option<String>)>,
 }
 
 /// Защитный RAII-страж сброса флага фоновой записи даже при панике потока.
@@ -467,6 +474,35 @@ pub fn set_liquid_glass_active(active: bool) {
     LIQUID_GLASS_ACTIVE.store(active, Ordering::Relaxed);
 }
 
+/// Приводит код языка дорожки (ISO 639-1/2/BCP-47) к единому 3-буквенному ключу.
+pub fn normalize_language_code(raw: &str) -> String {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.is_empty() || trimmed == "und" || trimmed == "unknown" || trimmed == "none" {
+        return "UND".to_string();
+    }
+    let primary = trimmed.split(['-', '_', ' ', '/']).next().unwrap_or("");
+    match primary {
+        "" | "und" => "UND".to_string(),
+        "ja" | "jpn" | "jp" => "JPN".to_string(),
+        "ru" | "rus" => "RUS".to_string(),
+        "en" | "eng" => "ENG".to_string(),
+        "uk" | "ukr" => "UKR".to_string(),
+        "de" | "deu" | "ger" => "DEU".to_string(),
+        "fr" | "fra" | "fre" => "FRA".to_string(),
+        "ko" | "kor" => "KOR".to_string(),
+        "zh" | "zho" | "chi" => "CHI".to_string(),
+        "es" | "spa" => "SPA".to_string(),
+        "it" | "ita" => "ITA".to_string(),
+        "pt" | "por" => "POR".to_string(),
+        "pl" | "pol" => "POL".to_string(),
+        "tr" | "tur" => "TUR".to_string(),
+        "ar" | "ara" => "ARA".to_string(),
+        "kk" | "kaz" => "KAZ".to_string(),
+        "be" | "bel" => "BEL".to_string(),
+        other => other.chars().take(6).collect::<String>().to_ascii_uppercase(),
+    }
+}
+
 /// Планирует опрос редких FFI-свойств mpv без удержания мьютекса аналитики.
 fn plan_metadata_probe(snapshot: &PlaybackState, session: &SessionTracker) -> MetadataProbePlan {
     let trimmed = snapshot.path.trim();
@@ -486,13 +522,22 @@ fn plan_metadata_probe(snapshot: &PlaybackState, session: &SessionTracker) -> Me
     };
     let need_codecs = !session.metadata_sampled
         && (snapshot.video_ready || (!snapshot.has_video && snapshot.duration > 0.0));
+
+    let tracks_ready = snapshot.track_count > 0 || snapshot.video_ready || snapshot.duration > 0.0;
+    let aid_changed = session.last_aid != snapshot.current_aid;
+    let sid_changed = session.last_sid != snapshot.current_sid;
+    let need_track_langs = tracks_ready && (aid_changed || sid_changed);
+    let refresh_audio_codec = session.metadata_sampled && tracks_ready && aid_changed;
+
     MetadataProbePlan {
         need_hwdec,
         need_codecs,
+        need_track_langs,
+        refresh_audio_codec,
     }
 }
 
-/// Считывает редкие свойства mpv (кодеки и `hwdec-current`) вне блокировки `MANAGER`.
+/// Считывает редкие свойства mpv (кодеки, языки и `hwdec-current`) вне блокировки `MANAGER`.
 fn probe_mpv_metadata(
     mpv: &MpvManager,
     snapshot: &PlaybackState,
@@ -523,9 +568,41 @@ fn probe_mpv_metadata(
         None
     };
 
+    let track_langs = if plan.need_track_langs {
+        let (raw_al, raw_sl) = mpv.get_active_track_languages();
+        let aid = snapshot.current_aid.trim();
+        let sid = snapshot.current_sid.trim();
+        let audio_lang = if !aid.is_empty() && aid != "no" {
+            normalize_language_code(&raw_al)
+        } else {
+            String::new()
+        };
+        let sub_lang = if !sid.is_empty() && sid != "no" {
+            normalize_language_code(&raw_sl)
+        } else {
+            String::new()
+        };
+        let updated_ac = if plan.refresh_audio_codec && !aid.is_empty() && aid != "no" {
+            let (raw_ac, _) = mpv.get_active_audio_info();
+            Some(normalize_audio_codec_short(&raw_ac))
+        } else {
+            None
+        };
+        Some((
+            snapshot.current_aid.clone(),
+            snapshot.current_sid.clone(),
+            audio_lang,
+            sub_lang,
+            updated_ac,
+        ))
+    } else {
+        None
+    };
+
     ProbedMetadata {
         hwdec_active,
         codecs,
+        track_langs,
     }
 }
 
@@ -547,6 +624,15 @@ fn apply_probed_metadata(
         session.audio_codec = audio_codec;
         session.resolution = resolution;
         session.metadata_sampled = true;
+    }
+    if let Some((aid, sid, audio_lang, sub_lang, updated_ac)) = probed.track_langs {
+        session.last_aid = aid;
+        session.last_sid = sid;
+        session.audio_lang = audio_lang;
+        session.sub_lang = sub_lang;
+        if let Some(ac) = updated_ac {
+            session.audio_codec = ac;
+        }
     }
 }
 
@@ -697,8 +783,17 @@ fn apply_tick_to_inner(
     add_map_f64(&mut state.store.by_audio_codec, &state.session.audio_codec, dt);
     add_map_f64(&mut state.store.by_container_sec, &state.session.container, dt);
 
-    if !snapshot.current_sid.trim().is_empty() && snapshot.current_sid.trim() != "no" {
+    let aid_trimmed = snapshot.current_aid.trim();
+    if !aid_trimmed.is_empty() && aid_trimmed != "no" && !state.session.audio_lang.is_empty() {
+        add_map_f64(&mut state.store.by_audio_language, &state.session.audio_lang, dt);
+    }
+
+    let sid_trimmed = snapshot.current_sid.trim();
+    if !sid_trimmed.is_empty() && sid_trimmed != "no" {
         state.store.subtitles_watch_sec += dt;
+        if !state.session.sub_lang.is_empty() {
+            add_map_f64(&mut state.store.by_subtitle_language, &state.session.sub_lang, dt);
+        }
     }
     if liquid_glass {
         state.store.liquid_glass_sec += dt;
@@ -784,7 +879,7 @@ pub fn observe_playback_tick(mpv: &MpvManager, snapshot: &PlaybackState) {
         return;
     };
 
-    if probe_plan.need_hwdec || probe_plan.need_codecs {
+    if probe_plan.need_hwdec || probe_plan.need_codecs || probe_plan.need_track_langs {
         let probed = probe_mpv_metadata(mpv, snapshot, probe_plan);
         let trimmed = snapshot.path.trim();
         let probe_now = Instant::now();
@@ -924,6 +1019,8 @@ fn build_summary_from_store(store: &AnalyticsStore, date_keys: Vec<String>) -> A
         resolutions: build_breakdown_by_time(&store.by_resolution, 6),
         video_codecs: build_breakdown_by_time(&store.by_video_codec, 6),
         audio_codecs: build_breakdown_by_time(&store.by_audio_codec, 6),
+        audio_languages: build_breakdown_by_time(&store.by_audio_language, 6),
+        subtitle_languages: build_breakdown_by_time(&store.by_subtitle_language, 6),
         containers: build_container_breakdown(&store.by_container, &store.by_container_sec, 8),
         upscale_backends: build_breakdown_by_time(&store.upscale_by_backend, 4),
         top_media,
@@ -1144,5 +1241,50 @@ mod tests {
         assert_eq!(map.len(), 2);
         assert_eq!(map.get("H264/AVC"), Some(&74.0));
         assert_eq!(map.get("H265/HEVC"), Some(&24.0));
+    }
+
+    #[test]
+    fn language_normalization_and_accumulation_works() {
+        assert_eq!(normalize_language_code("ja"), "JPN");
+        assert_eq!(normalize_language_code("jpn"), "JPN");
+        assert_eq!(normalize_language_code("ru-RU"), "RUS");
+        assert_eq!(normalize_language_code("en-US"), "ENG");
+        assert_eq!(normalize_language_code(""), "UND");
+
+        let mut state = sample_state_container();
+        let t0 = Instant::now();
+        let snap1 = sample_playback_state(r"D:\Anime\Ep01.mkv", false, 10.0, 100.0);
+        apply_tick_to_inner(&mut state, &snap1, None, false, "2026-12-03", 20, t0, 1_000);
+        state.session.audio_lang = "JPN".to_string();
+        state.session.sub_lang = "RUS".to_string();
+
+        let snap2 = sample_playback_state(r"D:\Anime\Ep01.mkv", false, 12.0, 100.0);
+        apply_tick_to_inner(
+            &mut state,
+            &snap2,
+            None,
+            false,
+            "2026-12-03",
+            20,
+            t0 + Duration::from_secs(2),
+            1_002,
+        );
+        assert_eq!(state.store.by_audio_language.get("JPN"), Some(&2.0));
+        assert_eq!(state.store.by_subtitle_language.get("RUS"), Some(&2.0));
+
+        let mut snap3 = sample_playback_state(r"D:\Anime\Ep01.mkv", false, 14.0, 100.0);
+        snap3.current_sid = "no".to_string();
+        apply_tick_to_inner(
+            &mut state,
+            &snap3,
+            None,
+            false,
+            "2026-12-03",
+            20,
+            t0 + Duration::from_secs(4),
+            1_004,
+        );
+        assert_eq!(state.store.by_audio_language.get("JPN"), Some(&4.0));
+        assert_eq!(state.store.by_subtitle_language.get("RUS"), Some(&2.0));
     }
 }

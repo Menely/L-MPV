@@ -1293,6 +1293,71 @@
   text-align: center;
 }
 
+.system-analytics-empty--compact {
+  min-height: 56px;
+}
+
+.system-analytics-lang-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.system-analytics-lang-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.system-analytics-lang-col__head {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.system-analytics-lang-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.system-analytics-lang-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.system-analytics-lang-row__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.system-analytics-lang-row__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-weight: 550;
+}
+
+.system-analytics-lang-row__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.system-analytics-lang-row__name i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
 @container system-settings (max-width: 720px) {
   .system-analytics-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1302,7 +1367,8 @@
 @container system-settings (max-width: 520px) {
   .system-analytics-charts-grid,
   .system-analytics-donuts-grid,
-  .system-analytics-feature-list {
+  .system-analytics-feature-list,
+  .system-analytics-lang-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

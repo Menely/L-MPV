@@ -9,6 +9,7 @@ import { AnalyticsKpiGrid } from "./analytics/AnalyticsKpiGrid";
 import { AnalyticsActivityChart } from "./analytics/AnalyticsActivityChart";
 import { AnalyticsDonutCard } from "./analytics/AnalyticsDonutCard";
 import { AnalyticsFeatureBars } from "./analytics/AnalyticsFeatureBars";
+import { AnalyticsLanguagesCard } from "./analytics/AnalyticsLanguagesCard";
 import { AnalyticsTables } from "./analytics/AnalyticsTables";
 import {
   formatVideoCodecLabel,
@@ -199,6 +200,9 @@ export function AnalyticsSettingsSection({
           peakLabel: labels.peakLabel,
           resolutionsTitle: labels.resolutionsTitle,
           codecsTitle: labels.codecsTitle,
+          languagesTitle: labels.languagesTitle,
+          audioLangTitle: labels.audioLangTitle,
+          subLangTitle: labels.subLangTitle,
           audioCodecsLabel: locale === "ru" ? "Аудиокодеки" : "Audio codecs",
           totalLabel: labels.totalLabel,
           featuresTitle: labels.featuresTitle,
@@ -282,6 +286,16 @@ export function AnalyticsSettingsSection({
       colFile: labels.colFile,
       colPlays: labels.colPlays,
       emptyTable: labels.noActivity,
+    }),
+    [labels],
+  );
+
+  const languageLabels = useMemo(
+    () => ({
+      title: labels.languagesTitle,
+      audioTitle: labels.audioLangTitle,
+      subTitle: labels.subLangTitle,
+      emptyLabel: labels.noActivity,
     }),
     [labels],
   );
@@ -459,6 +473,13 @@ export function AnalyticsSettingsSection({
               summary={summary}
               locale={locale}
               labels={featureLabels}
+            />
+
+            <AnalyticsLanguagesCard
+              audioLanguages={summary.audio_languages}
+              subtitleLanguages={summary.subtitle_languages}
+              locale={locale}
+              labels={languageLabels}
             />
 
             <AnalyticsTables

@@ -52,6 +52,8 @@ export interface AnalyticsSummary {
   resolutions: AnalyticsBreakdownRow[];
   video_codecs: AnalyticsBreakdownRow[];
   audio_codecs: AnalyticsBreakdownRow[];
+  audio_languages: AnalyticsBreakdownRow[];
+  subtitle_languages: AnalyticsBreakdownRow[];
   containers: AnalyticsBreakdownRow[];
   upscale_backends: AnalyticsBreakdownRow[];
   top_media: MediaConsumptionItem[];
@@ -167,4 +169,53 @@ export function mergeBreakdownRows(
     item.share_pct = totalSec > 0 ? (item.seconds / totalSec) * 100 : 0;
   }
   return { merged, totalSec };
+}
+
+const LANG_NAMES_RU: Record<string, string> = {
+  JPN: "Японский",
+  RUS: "Русский",
+  ENG: "Английский",
+  UKR: "Украинский",
+  DEU: "Немецкий",
+  FRA: "Французский",
+  KOR: "Корейский",
+  CHI: "Китайский",
+  SPA: "Испанский",
+  ITA: "Итальянский",
+  POR: "Португальский",
+  POL: "Польский",
+  TUR: "Турецкий",
+  ARA: "Арабский",
+  KAZ: "Казахский",
+  BEL: "Белорусский",
+};
+
+const LANG_NAMES_EN: Record<string, string> = {
+  JPN: "Japanese",
+  RUS: "Russian",
+  ENG: "English",
+  UKR: "Ukrainian",
+  DEU: "German",
+  FRA: "French",
+  KOR: "Korean",
+  CHI: "Chinese",
+  SPA: "Spanish",
+  ITA: "Italian",
+  POR: "Portuguese",
+  POL: "Polish",
+  TUR: "Turkish",
+  ARA: "Arabic",
+  KAZ: "Kazakh",
+  BEL: "Belarusian",
+};
+
+/** Форматирует код языка дорожки (`JPN` -> `Японский · JPN`, `UND` -> `Без тега`). */
+export function formatLanguageLabel(code: string, locale: string): string {
+  const upper = code.trim().toUpperCase();
+  if (!upper || upper === "UND") {
+    return locale === "ru" ? "Без тега" : "Untagged";
+  }
+  const dict = locale === "ru" ? LANG_NAMES_RU : LANG_NAMES_EN;
+  const name = dict[upper];
+  return name ? `${name} (${upper})` : upper;
 }
