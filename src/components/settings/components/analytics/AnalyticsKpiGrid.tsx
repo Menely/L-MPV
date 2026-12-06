@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Activity, Clock, Film, Sparkles } from "lucide-react";
+import { Activity, Clock, Film, Scaling } from "lucide-react";
 import {
   formatAnalyticsDuration,
   formatAnalyticsNumber,
@@ -49,7 +49,7 @@ export const AnalyticsKpiGrid = memo(function AnalyticsKpiGrid({
     },
     {
       id: "upscale",
-      icon: <Sparkles size={15} aria-hidden="true" />,
+      icon: <Scaling size={15} aria-hidden="true" />,
       title: labels.upscaleTitle,
       value: formatAnalyticsDuration(summary.upscale_watch_sec, locale),
       sub: topBackend

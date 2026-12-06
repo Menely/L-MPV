@@ -124,3 +124,23 @@ html[data-interface-theme="glass"] .time-display--titlebar:hover {
 .player-appearance--glass .visual-bar-preview__progress {
   background: var(--accent, #ffffff);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-interface-theme="glass"] :is(
+    .glass-hud-pill,
+    .glass-hud-pill--closing,
+    .frame-osd,
+    .frame-osd--closing,
+    .volume-feedback-osd,
+    .volume-feedback-osd--closing,
+    .side-panel,
+    .side-panel--closing,
+    .mediainfo-floating-window,
+    .mediainfo-floating-window--closing,
+    .version-picker-popover,
+    .navigation-popover,
+    .preset-toast
+  ) {
+    animation: none !important;
+  }
+}

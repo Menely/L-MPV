@@ -95,6 +95,13 @@
   background: var(--border);
 }
 
+.settings-side-panel__nav-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
 .settings-side-panel__nav-btn {
   width: 34px;
   height: 34px;
@@ -125,6 +132,19 @@
   box-shadow: var(--selection-shadow);
 }
 
+.settings-side-panel__active-label {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-4);
+  margin-right: var(--space-4);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .settings-side-panel__nav-btn--active:hover {
   background: var(--surface-accent-hover);
   color: var(--accent-text);
@@ -137,19 +157,19 @@
 
 .settings-side-panel__close {
   margin-left: auto;
-  width: 30px;
-  height: 30px;
+  width: var(--size-action, 32px);
+  height: var(--size-action, 32px);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   padding: 0;
   background: transparent;
-  border: 0;
+  border: 1px solid transparent;
   color: var(--text-secondary);
   cursor: pointer;
   border-radius: var(--radius-control);
-  transition: background var(--t-fast) var(--ease-smooth), color var(--t-fast) var(--ease-smooth), transform var(--t-fast) var(--ease-out);
+  transition: background var(--t-fast) var(--ease-smooth), color var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth), transform var(--t-fast) var(--ease-out);
 }
 
 .settings-side-panel__close:hover {

@@ -60,10 +60,22 @@ export const BackendOptionCard: React.FC<BackendOptionCardProps> = React.memo(({
     .filter(Boolean)
     .join(" ");
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect();
+    }
+  };
+
   return (
     <div
       className={tileClassName}
+      role="radio"
+      aria-checked={isSelected}
+      aria-disabled={disabled ? "true" : undefined}
+      tabIndex={0}
       onClick={onSelect}
+      onKeyDown={handleKeyDown}
       style={{
         padding: "12px 14px",
         borderRadius: "var(--radius-card, 10px)",
@@ -122,8 +134,8 @@ export const BackendOptionCard: React.FC<BackendOptionCardProps> = React.memo(({
             style={{
               ...BADGE_BASE_STYLE,
               background: isInstalled
-                ? "rgba(46, 204, 113, 0.16)"
-                : "rgba(241, 196, 15, 0.14)",
+                ? "var(--success-surface)"
+                : "var(--warning-surface)",
               color: isInstalled
                 ? "var(--success-text)"
                 : "var(--warning-text)",
@@ -138,7 +150,7 @@ export const BackendOptionCard: React.FC<BackendOptionCardProps> = React.memo(({
                 ...BADGE_BASE_STYLE,
                 background:
                   recommendedVariant === "success"
-                    ? "rgba(46, 204, 113, 0.16)"
+                    ? "var(--success-surface)"
                     : "var(--surface-accent-subtle)",
                 color:
                   recommendedVariant === "success"

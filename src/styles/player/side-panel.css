@@ -151,3 +151,10 @@ html[data-glow="off"] .side-panel__item--active svg {
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .side-panel,
+  .side-panel--closing {
+    animation: none !important;
+  }
+}

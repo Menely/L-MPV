@@ -88,7 +88,7 @@ export const GpuHardwareCard: React.FC<GpuHardwareCardProps> = React.memo(({ gpu
             alignItems: "center",
             background:
               gpuInfo.recommended_backend === "TensorRT"
-                ? "rgba(46, 204, 113, 0.16)"
+                ? "var(--success-surface)"
                 : "var(--surface-accent-subtle)",
             color:
               gpuInfo.recommended_backend === "TensorRT"

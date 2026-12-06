@@ -595,7 +595,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth);
 }
 
 .confirm-dialog__btn--cancel {
@@ -610,14 +610,21 @@
 }
 
 .confirm-dialog__btn--confirm {
-  color: #fff;
+  color: var(--on-accent, #101216);
 }
 
 .confirm-dialog__btn--danger {
-  background: rgba(239, 68, 68, 0.85);
+  background: var(--danger-text);
 }
 
 .confirm-dialog__btn--danger:hover {
-  background: rgba(239, 68, 68, 1);
+  filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preset-toast,
+  .confirm-overlay {
+    animation: none !important;
+  }
 }
 

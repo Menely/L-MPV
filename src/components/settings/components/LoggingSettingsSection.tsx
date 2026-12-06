@@ -193,6 +193,7 @@ export const LoggingSettingsSection: React.FC<LoggingSettingsSectionProps> = Rea
                   <input
                     type="text"
                     readOnly
+                    aria-label={l.pickFolderTitle}
                     className="system-logging__custom-input"
                     value={status.configured_custom_path || ""}
                     placeholder={l.pickFolderTitle}

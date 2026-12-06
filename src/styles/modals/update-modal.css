@@ -192,8 +192,7 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-muted, #9ca3af);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
   padding: var(--space-2) 8px 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   margin-bottom: var(--space-2);
@@ -251,9 +250,9 @@
 }
 
 .version-picker-badge--current {
-  background: rgba(34, 197, 94, 0.18);
+  background: var(--success-surface);
   color: var(--success-text);
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  border: 1px solid var(--success-border);
 }
 
 .version-picker-badge--latest {
@@ -487,8 +486,7 @@
   font-size: var(--fs-xs, 12px);
   font-weight: 600;
   color: var(--text-secondary, #d1d5db);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
 }
 
 .update-modal-capsule .update-card__github-btn {
@@ -1090,5 +1088,12 @@
   background: var(--surface-accent-hover);
   border-color: var(--border-pill-hover);
   color: var(--accent-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .version-picker-popover,
+  .update-modal__spinner {
+    animation: none !important;
+  }
 }
 

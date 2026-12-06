@@ -169,20 +169,20 @@
   padding: 0;
   margin: 0;
   flex-shrink: 0;
-  transition: transform var(--t-fast) var(--ease-spring-smooth),
+  transition: transform var(--t-fast) var(--ease-smooth),
               box-shadow var(--t-fast) var(--ease-smooth),
               border-color var(--t-fast) var(--ease-smooth);
 }
 
 .color-picker-swatch-btn:hover {
-  transform: scale(1.18);
+  transform: scale(1.06);
   border-color: #ffffff;
   z-index: 2;
 }
 
 .color-picker-swatch-btn--active {
   box-shadow: 0 0 0 2px var(--bg-modal-solid, #11141c), 0 0 0 3.5px var(--focus-ring);
-  transform: scale(1.1);
+  transform: scale(1);
   border-color: #ffffff;
 }
 

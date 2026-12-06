@@ -80,7 +80,6 @@ export const ModelHotkeyButton: React.FC<ModelHotkeyButtonProps> = React.memo(({
         fontWeight: 600,
         color: isRecording ? "var(--text-primary)" : "var(--accent-text)",
         cursor: "pointer",
-        outline: "none",
         display: "inline-flex",
         alignItems: "center",
         gap: "var(--space-2)",

@@ -120,7 +120,6 @@ export const VerticalSlider = memo(function VerticalSlider({
         touchAction: "none",
         userSelect: "none",
         flexShrink: 0,
-        outline: "none",
         padding: "0 4px",
       }}
       >

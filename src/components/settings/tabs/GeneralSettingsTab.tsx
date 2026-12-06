@@ -409,7 +409,6 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
                   color: "var(--text-primary)",
                   fontSize: "var(--fs-sm)",
                   fontFamily: "var(--font-mono, monospace)",
-                  outline: "none",
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",

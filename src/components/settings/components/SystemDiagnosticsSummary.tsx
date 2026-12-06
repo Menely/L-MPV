@@ -10,7 +10,7 @@ import {
   HardDrive,
   Layers,
   Package,
-  Sparkles,
+  Scaling,
   Type,
   Zap,
 } from "lucide-react";
@@ -159,7 +159,7 @@ export function SystemDiagnosticsSummary({
               </DiagnosticRow>
 
               <DiagnosticRow
-                icon={<Sparkles size={14} />}
+                icon={<Scaling size={14} />}
                 label={f.aiInferenceTitle}
                 status={installedRuntimes.length ? "ok" : "warn"}
               >

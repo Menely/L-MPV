@@ -95,7 +95,6 @@ export function SubtitleSearchBar({
             borderRadius: "var(--radius-control)",
             color: "var(--text-primary)",
             fontSize: "var(--fs-sm)",
-            outline: "none",
             transition: "border-color 0.15s ease",
           }}
         />

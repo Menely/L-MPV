@@ -196,9 +196,8 @@ export const ModelTensorRtAction: React.FC<ModelTensorRtActionProps> = React.mem
             <span
               style={{
                 fontVariantNumeric: "tabular-nums",
-                letterSpacing: "-0.01em",
                 fontSize: "var(--fs-xs, 12px)",
-                fontWeight: 700,
+                fontWeight: 600,
                 color: "#ffffff",
                 textShadow: "0 1px 2px rgba(0, 0, 0, 0.6)",
               }}
@@ -238,7 +237,7 @@ export const ModelTensorRtAction: React.FC<ModelTensorRtActionProps> = React.mem
             lineHeight: 1,
             whiteSpace: "nowrap",
             border: "none",
-            background: "rgba(46, 204, 113, 0.16)",
+            background: "var(--success-surface)",
             color: "var(--success-text)",
             flex: 1,
             minWidth: 0,

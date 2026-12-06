@@ -513,6 +513,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
           <input
             ref={searchInputRef}
             type="text"
+            aria-label={useRussian ? "Поиск по свойствам" : "Search properties"}
             className="mediainfo-standalone__search-input"
             placeholder={useRussian ? "Поиск по свойствам... (Ctrl+F)" : "Search properties... (Ctrl+F)"}
             value={searchQuery}

@@ -27,9 +27,7 @@
 
 .color-column-card__title {
   font-size: var(--fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
@@ -61,7 +59,7 @@
   align-items: center;
   justify-content: center;
   border: 1.5px solid rgba(255, 255, 255, 0.18);
-  transition: transform var(--t-spring) var(--ease-spring-bounce),
+  transition: transform var(--t-fast) var(--ease-smooth),
               box-shadow var(--t-fast) var(--ease-smooth),
               border-color var(--t-fast) var(--ease-smooth);
   outline: none;
@@ -78,22 +76,22 @@
 }
 
 .color-circle--palette:hover:not(:disabled) {
-  transition-timing-function: var(--ease-spring-bounce), var(--ease-smooth), var(--ease-smooth);
+  transition-timing-function: var(--ease-smooth);
 }
 
 .color-circle:hover:not(:disabled):not(.color-circle--empty) {
-  transform: scale(1.18);
+  transform: scale(1.06);
 }
 
 .color-circle:active:not(:disabled):not(.color-circle--empty) {
-  transform: scale(0.92);
+  transform: scale(0.95);
 }
 
 .color-circle--active {
   border-width: 2px;
   border-color: #ffffff !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
-  transform: scale(1.12);
+  transform: scale(1);
 }
 
 html.no-animations .color-circle--palette { will-change: auto; }
@@ -142,33 +140,39 @@ html.no-animations .color-circle--palette { will-change: auto; }
   pointer-events: none;
 }
 
+.color-swatch-slot {
+  position: relative;
+  display: inline-flex;
+}
+
 .color-circle__remove-btn {
   position: absolute;
   top: -4px;
   right: -4px;
   width: 14px;
   height: 14px;
+  padding: 0;
   border-radius: 50%;
-  background: #ef4444;
-  color: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.5);
+  background: var(--danger-text);
+  color: var(--on-accent, #101216);
+  border: 1px solid rgba(0, 0, 0, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--t-fast) var(--ease-smooth), transform var(--t-fast) var(--ease-smooth);
+  transition: opacity var(--t-fast) var(--ease-smooth), filter var(--t-fast) var(--ease-smooth);
   z-index: var(--z-in-raised);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
-.color-circle:hover .color-circle__remove-btn {
+.color-swatch-slot:hover .color-circle__remove-btn,
+.color-swatch-slot:focus-within .color-circle__remove-btn {
   opacity: 1;
 }
 
 .color-circle__remove-btn:hover {
-  transform: scale(1.15);
-  background: #dc2626;
+  filter: brightness(1.08);
 }
 
 @media (max-width: 600px) {

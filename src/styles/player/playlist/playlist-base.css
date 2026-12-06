@@ -483,6 +483,13 @@ html.no-animations .playing-equalizer-bars__bar {
   transition: none !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .playing-equalizer-bars__bar {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .playlist-item--current .playing-equalizer-bars {
   color: var(--accent-text);
   filter: drop-shadow(0 0 4px var(--accent-glass, rgba(74, 222, 128, 0.35)));

@@ -1603,9 +1603,9 @@ export const ru: TranslationDict = {
     upscaleFavoriteLabel: "Избранная модель",
     upscaleError: (err: string) => `Ошибка апскейлинга: ${err}`,
     upscaleStatsAi: (slot: number, name: string, engine: string, stats: string) =>
-      `✨ 4K AI Upscaling: Включен (Слот ${slot})\nМодель: ${name}\nДвижок: ${engine}${stats}`,
+      `4K AI Upscaling: Включен (Слот ${slot})\nМодель: ${name}\nДвижок: ${engine}${stats}`,
     upscaleStatsOff: (gpuHint: string) =>
-      `✨ 4K AI Upscaling: Выключен (Исходное видео)${gpuHint}\nБыстрое включение: Shift+\` (Выкл), Shift+1..9 (Модели 1–9), U (Избранная)`,
+      `4K AI Upscaling: Выключен (Исходное видео)${gpuHint}\nБыстрое включение: Shift+\` (Выкл), Shift+1..9 (Модели 1–9), U (Избранная)`,
     visualizerStatus: (enabled: boolean) => `Визуализатор: ${enabled ? "Включен" : "Выключен"}`,
     visualizerMode: (mode: string) => `Визуализатор: ${mode}`,
     rotation: (degrees: number) => `Поворот: ${degrees}°`,

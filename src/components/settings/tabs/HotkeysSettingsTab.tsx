@@ -556,7 +556,6 @@ export function HotkeysSettingsTab({
                                       ? "var(--text-primary)"
                                       : "var(--accent-text)",
                                     cursor: "pointer",
-                                    outline: "none",
                                     borderTopRightRadius: 0,
                                     borderBottomRightRadius: 0,
                                     transition: "background-color var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth), box-shadow var(--t-fast) var(--ease-smooth), color var(--t-fast) var(--ease-smooth)",
@@ -574,11 +573,11 @@ export function HotkeysSettingsTab({
                                   aria-label={dict.settings.hotkeys.btnRemove}
                                   style={{
                                     padding: "4px 6px",
-                                    background: "rgba(255, 50, 50, 0.15)",
-                                    border: "1px solid rgba(255, 50, 50, 0.3)",
+                                    background: "var(--danger-surface)",
+                                    border: "1px solid var(--danger-border)",
                                     borderLeft: "none",
                                     borderRadius: "0 var(--radius-control) var(--radius-control) 0",
-                                    color: "#ff8888",
+                                    color: "var(--danger-text)",
                                     cursor: "pointer",
                                     display: "flex",
                                     alignItems: "center",
@@ -614,7 +613,6 @@ export function HotkeysSettingsTab({
                                     fontWeight: 600,
                                     color: "var(--text-primary)",
                                     cursor: "pointer",
-                                    outline: "none",
                                   }}
                                   >
                                   {dict.settings.hotkeys.pressKey}

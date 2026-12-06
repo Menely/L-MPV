@@ -10,7 +10,7 @@ import {
   Keyboard,
   SlidersHorizontal,
   Palette,
-  Sparkles,
+  Scaling,
   Layers,
   X,
   Settings,
@@ -89,7 +89,7 @@ const SECTION_DEFS = [
   { id: "section-general",     Icon: SlidersHorizontal, labelKey: "general"      },
   { id: "section-appearance",  Icon: Palette,           labelKey: "appearance"   },
   { id: "section-presets",     Icon: Layers,            labelKey: "presets"      },
-  { id: "section-upscaling",   Icon: Sparkles,          labelKey: "upscaling"    },
+  { id: "section-upscaling",   Icon: Scaling,           labelKey: "upscaling"    },
   { id: "section-hotkeys",     Icon: Keyboard,          labelKey: "hotkeys"      },
   { id: "section-system",      Icon: Cpu,               labelKey: "system"       },
 ] as const;
@@ -871,7 +871,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
 
       <SectionBlock
         id="section-upscaling"
-        Icon={Sparkles}
+        Icon={Scaling}
         label={dict.settings.tabs.upscaling}
         isMounted={mountedSections.has("section-upscaling")}
       >
@@ -918,6 +918,14 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     />
   );
 
+  const sectionItems = SECTION_DEFS.map(({ id, Icon, labelKey }) => ({
+    id,
+    Icon,
+    label: dict.settings.tabs[labelKey as keyof typeof dict.settings.tabs],
+  }));
+  const activeSectionLabel =
+    sectionItems.find((item) => item.id === activeSection)?.label ?? "";
+
   return (
     <div className="settings-panel-overlay">
       <MotionSurface kind="sidebar"
@@ -944,9 +952,8 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
 
               {/* Card 2: Category navigation tabs */}
               <SelectionRail activeKey={activeSection} className="settings-card settings-card--tabs">
-                {SECTION_DEFS.map(({ id, Icon, labelKey }) => {
+                {sectionItems.map(({ id, Icon, label }) => {
                   const isActive = activeSection === id;
-                  const label = dict.settings.tabs[labelKey as keyof typeof dict.settings.tabs];
                   return (
                     <button
                       key={id}
@@ -988,7 +995,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
           </>
         ) : (
           <>
-            <SelectionRail activeKey={activeSection} className="settings-side-panel__nav">
+            <div className="settings-side-panel__nav">
               <h2 className="settings-side-panel__nav-title" data-tauri-drag-region>
                 <SlidersHorizontal size={19} color="var(--accent-text, var(--accent))" />
                 {dict.settings.title}
@@ -996,18 +1003,30 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
 
               <div className="settings-side-panel__nav-sep" />
 
-              {SECTION_DEFS.map(({ id, Icon, labelKey }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`settings-side-panel__nav-btn ${activeSection === id ? "settings-side-panel__nav-btn--active" : ""}`}
-                  onClick={() => scrollToSection(id)}
-                  aria-label={dict.settings.tabs[labelKey as keyof typeof dict.settings.tabs]}
-                  aria-current={activeSection === id ? "true" : undefined}
-                >
-                  <Icon size={17} />
-                </button>
-              ))}
+              <SelectionRail activeKey={activeSection} className="settings-side-panel__nav-tabs">
+                {sectionItems.map(({ id, Icon, label }) => {
+                  const isActive = activeSection === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`settings-side-panel__nav-btn ${isActive ? "settings-side-panel__nav-btn--active" : ""}`}
+                      onClick={() => scrollToSection(id)}
+                      aria-label={label}
+                      title={label}
+                      aria-current={isActive ? "true" : undefined}
+                    >
+                      <Icon size={17} />
+                    </button>
+                  );
+                })}
+              </SelectionRail>
+
+              {activeSectionLabel && (
+                <span className="settings-side-panel__active-label" aria-hidden="true">
+                  {activeSectionLabel}
+                </span>
+              )}
 
               <button
                 type="button"
@@ -1017,7 +1036,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
               >
                 <X size={18} strokeWidth={2.4} />
               </button>
-            </SelectionRail>
+            </div>
 
             <div className="settings-side-panel__scroll" ref={scrollRef}>
               {renderSections()}

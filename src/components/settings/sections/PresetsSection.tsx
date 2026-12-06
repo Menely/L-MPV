@@ -903,6 +903,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         <form onSubmit={handleSaveCurrent} className="presets-creator__form">
           <input
             type="text"
+            aria-label={dict.settings.presets.savePlaceholder}
             className="presets-creator__input"
             placeholder={dict.settings.presets.savePlaceholder}
             value={newPresetName}

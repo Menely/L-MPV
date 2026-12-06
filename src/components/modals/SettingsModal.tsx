@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
   Palette,
   Link,
-  Sparkles,
+  Scaling,
   Layers,
   X,
   Settings,
@@ -718,7 +718,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     { id: "general" as const, label: dict.settings.tabs.general, icon: SlidersHorizontal },
     { id: "appearance" as const, label: dict.settings.tabs.appearance, icon: Palette },
     { id: "presets" as const, label: dict.settings.tabs.presets, icon: Layers },
-    { id: "upscaling" as const, label: dict.settings.tabs.upscaling, icon: Sparkles },
+    { id: "upscaling" as const, label: dict.settings.tabs.upscaling, icon: Scaling },
     { id: "hotkeys" as const, label: dict.settings.tabs.hotkeys, icon: Keyboard },
     { id: "integration" as const, label: dict.settings.tabs.integration, icon: Link },
   ];

@@ -67,7 +67,15 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onSeek(line)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSeek(line);
+        }
+      }}
       style={{
         display: "flex",
         flexDirection: "column",

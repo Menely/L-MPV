@@ -440,3 +440,11 @@
     transform: scale(0.9);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .chapter-thumb-img,
+  .chapter-thumb-placeholder,
+  .pulse-subtle {
+    animation: none !important;
+  }
+}

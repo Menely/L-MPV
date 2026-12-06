@@ -378,22 +378,25 @@ export const ColorSchemeSection: React.FC<ColorSchemeSectionProps> = React.memo(
 
               {/* 2. List of user-added custom colors */}
               {customColors.map((hex, idx) => (
-                <div key={`${hex}-${idx}`} style={{ position: "relative" }}>
+                <div key={`${hex}-${idx}`} className="color-swatch-slot">
                   <ColorSwatch
                     onClick={() => handleSelectAccentColor(hex)}
                     selected={activeColor.toLowerCase() === hex.toLowerCase()}
                     color={hex}
-                    >
-                    <span
-                      className="color-circle__remove-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRemoveCustomColor(idx);
-                      }}
-                      >
-                      <X size={10} />
-                    </span>
-                  </ColorSwatch>
+                    aria-label={hex}
+                  />
+                  <button
+                    type="button"
+                    className="color-circle__remove-btn"
+                    aria-label={`${dict.settings.hotkeys.btnRemove} ${hex}`}
+                    title={dict.settings.hotkeys.btnRemove}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveCustomColor(idx);
+                    }}
+                  >
+                    <X size={10} />
+                  </button>
                 </div>
               ))}
 

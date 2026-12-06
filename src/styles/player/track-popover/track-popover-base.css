@@ -359,11 +359,10 @@
 
 .track-download-btn__percent {
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   color: var(--accent-text);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
   pointer-events: none;
   transition: opacity var(--t-fast) var(--ease-smooth),
               transform var(--t-fast) var(--ease-smooth);
@@ -465,6 +464,13 @@
 html.no-animations .track-liquid-fill--completed,
 html.no-animations .track-download-btn__done {
   animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-liquid-fill--completed,
+  .track-download-btn__done {
+    animation: none !important;
+  }
 }
 
 .track-popover__divider {
