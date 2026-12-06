@@ -239,7 +239,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
      };
   }, []);
 
-  // Навигация клавишами
+  // Keyboard navigation
   useEffect(() => {
     if (!isPresent) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -566,7 +566,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     return ambientSaveQueueRef.current;
   }, []);
 
-  // Единый cleanup: таймеры проверки обновлений + ambient RAF/таймаут
+  // Unified cleanup: update check timers + ambient RAF/timeout
   useEffect(() => {
     return () => {
       updateRequestRef.current += 1;
@@ -928,13 +928,13 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
       >
         {isCapsule ? (
           <>
-            {/* Верхний ряд: 3 самостоятельные карточки-островка */}
+            {/* Top row: 3 standalone island cards */}
             <div className="settings-capsule-header">
               <h2 id="settings-panel-title" className="sr-only">
                 {dict.settings.title}
               </h2>
 
-              {/* Карточка 1: Шестерёнка */}
+              {/* Card 1: Gear */}
               <div
                 className="settings-card settings-card--gear"
                 aria-label={dict.settings.title}
@@ -942,7 +942,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
                 <Settings size={20} color="var(--accent-text, var(--accent))" />
               </div>
 
-              {/* Карточка 2: Вкладки-навигация по разделам */}
+              {/* Card 2: Category navigation tabs */}
               <SelectionRail activeKey={activeSection} className="settings-card settings-card--tabs">
                 {SECTION_DEFS.map(({ id, Icon, labelKey }) => {
                   const isActive = activeSection === id;
@@ -963,7 +963,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
                 })}
               </SelectionRail>
 
-              {/* Карточка 3: Крестик */}
+              {/* Card 3: Close cross */}
               <div className="settings-card settings-card--close">
                 <button
                   type="button"
@@ -976,14 +976,14 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
               </div>
             </div>
 
-            {/* Карточка 2: Основное тело настроек со скроллом */}
+            {/* Card 2: Scrollable main settings body */}
             <div className="settings-card settings-card--body">
               <div className="settings-card__scroll-container" ref={scrollRef}>
                 {renderSections()}
               </div>
             </div>
 
-            {/* Нижний ряд: 4 карточки-островка футера */}
+            {/* Bottom row: 4 footer island cards */}
             {footerElement}
           </>
         ) : (

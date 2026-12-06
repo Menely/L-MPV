@@ -1,4 +1,4 @@
-/* ─── Окна настроек (SettingsModal и SettingsPanel), вложенные карточки, списки и ColorPickerModal ─── */
+/* ─── Settings windows (SettingsModal & SettingsPanel), nested cards, lists, and ColorPickerModal ─── */
 html[data-interface-theme="glass"] .modal-overlay.settings-modal-overlay {
   background: rgba(0, 0, 0, 0.30);
 }
@@ -8,10 +8,10 @@ html[data-interface-theme="glass"] .confirm-overlay {
   background: rgba(0, 0, 0, 0.44);
 }
 
-/* Единая система стеклянных слоёв глубины [data-surface-depth="0..4"] внутри настроек:
-   внешний каркас рисуется GLSL-шейдером, а все внутренние секции, аккордеоны, элементы
-   и списки используют мягкий анти-матрёшечный бюджет прозрачности (--glass-tint-rgb)
-   с сильным локальным размытием (без тяжёлого затемнения при наложении слоёв). */
+/* Unified glass depth-layer system [data-surface-depth="0..4"] inside settings:
+   the outer shell is drawn by the GLSL shader, while all inner sections, accordions, items,
+   and lists use a soft anti-nesting opacity budget (--glass-tint-rgb)
+   with strong local blur (avoiding heavy darkening when layers stack). */
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel, .color-picker-modal, .confirm-dialog) {
   --surface-fill-0: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.12);
   --surface-fill-hover-0: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.20);
@@ -44,7 +44,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel, .
   color: #ffffff;
 }
 
-/* Шапка, панель вкладок и футер в классических/модерн режимах без чёрных полос */
+/* Header, tab bar, and footer in classic/modern modes without black bars */
 html[data-interface-theme="glass"] .modal--settings .modal__header,
 html[data-interface-theme="glass"] .color-picker-modal--modern .modal__header,
 html[data-interface-theme="glass"] .color-picker-modal--docked .modal__header,
@@ -72,7 +72,7 @@ html[data-interface-theme="glass"] .settings-side-panel__nav-sep {
   background: rgba(255, 255, 255, 0.15);
 }
 
-/* Вкладки настроек (модалка и панель) с акцентами L-MPV */
+/* Settings tabs (modal and panel) with L-MPV accents */
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-tab-btn,
 html[data-interface-theme="glass"] .settings-side-panel__nav-btn {
   color: rgba(255, 255, 255, 0.86);
@@ -104,7 +104,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   color: var(--accent-text) !important;
 }
 
-/* Кнопки футера настроек */
+/* Settings footer buttons */
 html[data-interface-theme="glass"] .settings-footer__divider {
   background: rgba(255, 255, 255, 0.18);
 }
@@ -236,7 +236,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   box-shadow: none;
 }
 
-/* Поля ввода и выпадающие списки внутри настроек (без внутренних полей ColorPicker, чтобы не дублировать рамку) */
+/* Input fields and dropdowns inside settings (excluding inner ColorPicker inputs to avoid double borders) */
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel, .color-picker-modal) :is(
   input[type="text"]:not(.color-picker-hex-field),
   input[type="number"]:not(.color-picker-rgb-field),
@@ -275,7 +275,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) s
   color: #ffffff;
 }
 
-/* Редактор контекстного меню, конструктор кнопок и портальные клоны при перетаскивании (рендерятся в document.body) */
+/* Context menu editor, button builder, and portal drag clones (rendered in document.body) */
 html[data-interface-theme="glass"] .cmenu-entry--overlay,
 html[data-interface-theme="glass"] .control-buttons-builder__chip--dragging {
   background: rgba(var(--glass-tint-rgb, 16, 19, 26), 0.84) !important;
@@ -307,7 +307,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   border-color: var(--border-pill-hover);
 }
 
-/* Конструктор кнопок панели управления в настройках */
+/* Control bar button builder in settings */
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .control-buttons-builder__canvas {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.16);
   border-color: rgba(255, 255, 255, 0.15);
@@ -319,7 +319,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   box-shadow: none;
 }
 
-/* Палитра выбора цвета (ColorPickerModal) и диалог подтверждения поверх стекла */
+/* ColorPickerModal and confirmation dialog over glass */
 html[data-interface-theme="glass"] .color-picker-modal .color-picker-values-card {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.22);
   border-color: rgba(255, 255, 255, 0.14);

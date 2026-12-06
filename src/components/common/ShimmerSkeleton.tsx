@@ -1,24 +1,24 @@
 import React from "react";
 
 /**
- * Пропсы универсального блока скелетон-загрузки с мягким переливом (Shimmer).
+ * Props for a universal skeleton loader block with soft shimmer.
  */
 export interface SkeletonBlockProps {
-  /** Ширина блока (по умолчанию `100%`). */
+  /** Block width (default `100%`). */
   width?: number | string;
-  /** Высота блока в пикселях (по умолчанию `14`). */
+  /** Block height in pixels (default `14`). */
   height?: number | string;
-  /** Скругление углов (по умолчанию `var(--radius-sm, 6px)`). */
+  /** Corner radius (default `var(--radius-sm, 6px)`). */
   borderRadius?: number | string;
-  /** Дополнительные стили. */
+  /** Additional inline styles. */
   style?: React.CSSProperties;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
 /**
- * Базовый блок скелетона с мягким диагональным переливом,
- * автоматически уважающий настройку `html.no-animations`.
+ * Base skeleton block with soft diagonal shimmer,
+ * automatically respecting the `html.no-animations` setting.
  */
 export const SkeletonBlock: React.FC<SkeletonBlockProps> = React.memo(({
   width = "100%",
@@ -37,33 +37,33 @@ export const SkeletonBlock: React.FC<SkeletonBlockProps> = React.memo(({
 SkeletonBlock.displayName = "SkeletonBlock";
 
 /**
- * Пропсы параметризованной группы скелетон-карточек (заголовок + табличные строки).
+ * Props for a parameterized group of skeleton cards (header + table rows).
  */
 export interface SkeletonCardGroupProps {
-  /** Массив карточек, где каждый элемент задаёт ширины правых значений строк. */
+  /** Array of cards where each item defines the widths of the right-hand row values. */
   groups: ReadonlyArray<ReadonlyArray<string>>;
-  /** Текстовая метка состояния загрузки для screen reader. */
+  /** Loading state text label for screen readers. */
   label?: string;
-  /** Отображать ли видимую подпись над карточками. */
+  /** Whether to display a visible caption above the cards. */
   showCaption?: boolean;
-  /** CSS-класс внешнего контейнера. */
+  /** Outer container CSS class. */
   containerClassName?: string;
-  /** Ширина левой колонки ключей в строках. */
+  /** Width of the left key column in rows. */
   keyWidth?: string;
-  /** Размер иконки в заголовке карточки. */
+  /** Icon size in the card header. */
   headerIconSize?: number;
-  /** Скругление иконки в заголовке карточки. */
+  /** Corner radius of the icon in the card header. */
   headerIconRadius?: string;
-  /** Базовая ширина заголовка первой карточки. */
+  /** Base title width of the first card. */
   headerBaseWidth?: number;
-  /** Прирост ширины заголовка для каждой следующей карточки. */
+  /** Title width increment for each subsequent card. */
   headerStepWidth?: number;
-  /** Высота заголовка карточки. */
+  /** Card header height. */
   headerHeight?: number;
 }
 
 /**
- * Универсальный скелетон структурированных карточек со строками «ключ — значение».
+ * Universal skeleton for structured cards with "key — value" rows.
  */
 export const SkeletonCardGroup: React.FC<SkeletonCardGroupProps> = React.memo(({
   groups,
@@ -121,7 +121,7 @@ const DIAGNOSTICS_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
 const EXPLORER_ROW_WIDTHS = ["72%", "58%", "84%", "64%", "76%", "52%", "68%"] as const;
 
 /**
- * Скелетон-карточки для окон подробного анализа медиаконтейнера (MediaInfo).
+ * Skeleton cards for detailed media container analysis windows (MediaInfo).
  */
 export const MediaInfoSkeleton: React.FC<{ label?: string }> = React.memo(({ label }) => (
   <SkeletonCardGroup
@@ -139,7 +139,7 @@ export const MediaInfoSkeleton: React.FC<{ label?: string }> = React.memo(({ lab
 MediaInfoSkeleton.displayName = "MediaInfoSkeleton";
 
 /**
- * Скелетон для сводки системной диагностики в настройках.
+ * Skeleton for system diagnostics summary in settings.
  */
 export const DiagnosticsSkeleton: React.FC<{ label?: string }> = React.memo(({ label }) => (
   <SkeletonCardGroup
@@ -155,7 +155,7 @@ export const DiagnosticsSkeleton: React.FC<{ label?: string }> = React.memo(({ l
 DiagnosticsSkeleton.displayName = "DiagnosticsSkeleton";
 
 /**
- * Скелетон списка файлов и папок в панели проводника (ExplorerPanel).
+ * Skeleton for the file and folder list in the explorer panel (ExplorerPanel).
  */
 export const ExplorerSkeleton: React.FC<{ label?: string; count?: number }> = React.memo(({
   label,

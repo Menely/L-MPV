@@ -1,9 +1,9 @@
-//! IPC-команда для быстрого извлечения метаданных и обложек медиафайлов.
+//! IPC command for fast extraction of media file metadata and cover art.
 
 use crate::metadata::{extract_metadata, MediaMetadataInfo, MetadataExtractOptions};
 use std::path::Path;
 
-/// Возвращает метаданные медиафайла (название, автор, альбом, обложка) через Lofty.
+/// Returns media file metadata (title, artist, album, cover art) via Lofty.
 #[tauri::command]
 pub async fn get_media_metadata(
     path: String,

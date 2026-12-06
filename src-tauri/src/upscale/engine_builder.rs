@@ -1,4 +1,4 @@
-//! Модуль для фоновой ручной предкомпиляции TensorRT движков и подготовки ONNX моделей.
+//! Module for background manual precompilation of TensorRT engines and ONNX model preparation.
 
 use super::config::{
     get_inference_dir, get_logs_dir, get_models_dir, get_upscale_conf_path,
@@ -22,7 +22,7 @@ fn active_pids() -> &'static Mutex<Vec<u32>> {
 #[cfg(windows)]
 use crate::process_job as win_job;
 
-/// RAII-регистратор дочернего процесса компилятора/конвертера.
+/// RAII registrar for a compiler/converter child process.
 struct ChildProcessRegistration {
     pid: u32,
 }
@@ -50,7 +50,7 @@ impl Drop for ChildProcessRegistration {
     }
 }
 
-/// Принудительно завершает все активные дочерние процессы компиляции TensorRT и конвертации ONNX при выходе из плеера.
+/// Forcefully terminates all active TensorRT compilation and ONNX conversion child processes on player exit.
 pub fn shutdown_active_processes() {
     SHUTTING_DOWN.store(true, Ordering::SeqCst);
     let pids = active_pids()
@@ -63,7 +63,7 @@ pub fn shutdown_active_processes() {
     }
 }
 
-/// Параметры конфигурации запуска компилятора TensorRT (trtexec)
+/// Launch configuration parameters for the TensorRT compiler (trtexec)
 struct TrtBuildOptions<'a> {
     trtexec_path: &'a std::path::Path,
     inf_dir: &'a std::path::Path,
@@ -75,7 +75,7 @@ struct TrtBuildOptions<'a> {
     workspace_mem: &'a str,
 }
 
-/// RAII-гарда для гарантированной остановки фонового мониторинга при выходе из области видимости
+/// RAII guard guaranteeing background monitor stop when leaving scope
 struct MonitorGuard {
     is_running: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
@@ -87,9 +87,9 @@ impl Drop for MonitorGuard {
     }
 }
 
-/// Определяет целевые бэкенд и слот для восстановления после компиляции 1080p движка TensorRT.
+/// Determines target backend and slot to restore after compiling a 1080p TensorRT engine.
 ///
-/// Если пользователь работал на `DirectML`, его активный бэкенд и слот сохраняются неизменными.
+/// If the user was running on `DirectML`, their active backend and slot remain unchanged.
 fn resolve_post_compile_restore_target(
     prev_backend: &str,
     prev_slot: u32,
@@ -114,7 +114,7 @@ fn compiles_active_model(
     }
 }
 
-/// RAII-гарда для гарантированного восстановления фильтра AnimeJaNai и паузы в mpv после компиляции
+/// RAII guard guaranteeing restoration of the AnimeJaNai filter and mpv pause state after compilation
 struct VramGuard {
     app: tauri::AppHandle,
     had_active_ai: AtomicBool,
@@ -186,7 +186,7 @@ fn spawn_build_task<T: Send + 'static>(
     })
 }
 
-/// Считывание текущего бэкенда, активного слота и сырого текста из upscale.conf
+/// Reads current backend, active slot, and raw text from upscale.conf
 fn read_current_upscale_state() -> (Option<String>, Option<u32>, Option<String>) {
     let conf_path = get_upscale_conf_path();
     let Ok(content) = std::fs::read_to_string(conf_path) else {
@@ -228,7 +228,7 @@ fn configured_model_identity(raw: Option<&str>, slot: u32) -> Option<String> {
     None
 }
 
-/// Проверка, указывает ли журнал ошибок на нехватку видеопамяти (CUDA Out of Memory)
+/// Checks whether the error log indicates out-of-VRAM (CUDA Out of Memory)
 fn is_oom_error(log_content: &str) -> bool {
     let lower = log_content.to_lowercase();
     lower.contains("out of memory")
@@ -239,13 +239,13 @@ fn is_oom_error(log_content: &str) -> bool {
         || lower.contains("error code 1: cuda runtime")
 }
 
-/// Извлечение точных строк фатальных ошибок из журнала trtexec без мусорных сообщений
+/// Extracts exact fatal error lines from trtexec log without noisy messages
 fn extract_trtexec_errors(log_txt: &str, exit_code: Option<i32>) -> String {
     let err_lines: Vec<&str> = log_txt
         .lines()
         .filter(|line| {
             let trim = line.trim();
-            // Исключаем информационные строки [I] и предупреждения [W]
+            // Exclude informational [I] and warning [W] lines
             let is_info = trim.starts_with("[I]") || trim.contains("] [I] ");
             let is_warn = (trim.starts_with("[W]") || trim.contains("] [W] "))
                 && !trim.to_lowercase().contains("could not be allocated");
@@ -295,7 +295,7 @@ fn extract_trtexec_errors(log_txt: &str, exit_code: Option<i32>) -> String {
     }
 }
 
-/// Вызов компилятора trtexec с изолированными потоками ввода-вывода и контролем рабочей памяти
+/// Invokes trtexec compiler with isolated I/O streams and workspace memory control
 fn run_trtexec_build(
     opts: &TrtBuildOptions<'_>,
 ) -> Result<std::process::ExitStatus, String> {
@@ -334,7 +334,7 @@ fn run_trtexec_build(
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW: предотвращает моргание консольного окна
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW: prevents console window flicker
     }
 
     let mut child = cmd
@@ -343,7 +343,7 @@ fn run_trtexec_build(
     let _child_reg = ChildProcessRegistration::register(&child);
 
     let start = std::time::Instant::now();
-    let timeout = std::time::Duration::from_secs(15 * 60); // 15 минут максимальный бюджет времени
+    let timeout = std::time::Duration::from_secs(15 * 60); // 15-minute maximum time budget
     loop {
         if SHUTTING_DOWN.load(Ordering::Relaxed) {
             let _ = child.kill();
@@ -372,7 +372,7 @@ fn run_trtexec_build(
     }
 }
 
-/// Фоновый мониторинг этапов сборки движка по лог-файлу в реальном времени
+/// Background real-time monitoring of engine build stages from the log file
 fn spawn_build_monitor(
     app: tauri::AppHandle,
     slot: u32,
@@ -433,7 +433,7 @@ fn spawn_build_monitor(
                 }
             }
 
-            // Плавный прирост процентов до расчетной целевой отметки
+            // Smooth percentage ramp toward the estimated target milestone
             if current_percent < detected_target {
                 current_percent = (current_percent + 2.5).min(detected_target);
             } else if current_percent < 98.5 {
@@ -473,7 +473,7 @@ impl Drop for CompilationGuard {
     }
 }
 
-/// Фоновая предварительная компиляция TensorRT .engine для конкретной модели под разрешение 1080p
+/// Background precompilation of TensorRT .engine for a specific model at 1080p resolution
 pub async fn precompile_model_engine_1080p_impl(
     app: tauri::AppHandle,
     slot: u32,
@@ -518,7 +518,7 @@ pub async fn precompile_model_engine_1080p_impl(
 
     super::config::ensure_inference_environment();
 
-    // Считываем текущий работающий бэкенд и слот без перезаписи upscale.conf на TensorRT
+    // Read current running backend and slot without overwriting upscale.conf to TensorRT
     let (conf_backend, conf_slot, prev_conf_raw) = read_current_upscale_state();
     let applied = super::controller::get_last_applied_state();
     let prev_backend = applied.as_ref().map(|state| state.backend.clone())
@@ -536,7 +536,7 @@ pub async fn precompile_model_engine_1080p_impl(
     let models_dir = get_models_dir();
     let logs_dir = get_logs_dir();
 
-    // Очищаем временные блокировки кэшей и поврежденные пустые кэши
+    // Clean up temporary cache locks and corrupted empty caches
     if let Ok(entries) = std::fs::read_dir(&models_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -556,10 +556,10 @@ pub async fn precompile_model_engine_1080p_impl(
         }
     }
 
-    // Временная разгрузка VRAM и ресурсов GPU:
-    // 1. Если видео сейчас воспроизводится, ставим его на паузу (как в mpv-AnimeJaNai),
-    // чтобы остановить аппаратное декодирование (NVDEC/D3D11) и рендеринг кадров.
-    // 2. Если активен AI-фильтр AnimeJaNai, отключаем его для освобождения контекста инференса.
+    // Temporarily unload VRAM and GPU resources:
+    // 1. If video is currently playing, pause it (as in mpv-AnimeJaNai)
+    //    to stop hardware decoding (NVDEC/D3D11) and frame rendering.
+    // 2. If AnimeJaNai AI filter is active, disable it to free the inference context.
     let (had_active_ai, was_playing) = if let Some(player_state) =
         app.try_state::<crate::commands::PlayerState>()
     {
@@ -593,7 +593,7 @@ pub async fn precompile_model_engine_1080p_impl(
         (false, false)
     };
 
-    // RAII-гарда для гарантированного восстановления фильтра и состояния паузы в mpv при завершении
+    // RAII guard guaranteeing restoration of filter and mpv pause state on completion
     let vram_guard = std::sync::Arc::new(VramGuard {
         app: app.clone(),
         had_active_ai: AtomicBool::new(had_active_ai),
@@ -607,7 +607,7 @@ pub async fn precompile_model_engine_1080p_impl(
         operation: operation.clone(),
     });
 
-    // Отправляем начальное событие запуска компиляции
+    // Emit initial compilation start event
     let _ = app.emit(
         "upscale-compile-progress",
         UpscaleCompileProgress {
@@ -627,8 +627,8 @@ pub async fn precompile_model_engine_1080p_impl(
 
     let onnx_path = models_dir.join(&filename);
 
-    // Проверяем формат тензоров ONNX модели (FP16 vs FP32) в пуле blocking-задач,
-    // чтобы не блокировать основной асинхронный исполнитель Tokio
+    // Check ONNX model tensor format (FP16 vs FP32) in the blocking task pool
+    // so we don't block the main Tokio async executor
     let onnx_path_fp16 = onnx_path.clone();
     let inf_dir_fp16 = inf_dir.clone();
     spawn_build_task(&operation, &vram_guard, move || {
@@ -637,7 +637,7 @@ pub async fn precompile_model_engine_1080p_impl(
     .await
     .map_err(|e| format!("Ошибка задачи проверки FP16: {}", e))?;
 
-    // Подготавливаем команду сборки TensorRT движка
+    // Prepare TensorRT engine build command
     let model_stem = filename
         .strip_suffix(".onnx")
         .or_else(|| filename.strip_suffix(".ONNX"))
@@ -645,38 +645,38 @@ pub async fn precompile_model_engine_1080p_impl(
         .to_string();
     let crc = super::config::crc32_ieee(model_stem.as_bytes());
 
-    // Очистка имени GPU строго по правилам libaji (sanitize_token)
+    // Sanitize GPU name strictly per libaji rules (sanitize_token)
     let gpu_clean = super::hardware::sanitize_gpu_token(&gpu.name);
-    // Определение поколения архитектуры для суффикса имени движка (-sm12, -sm8, -sm7, -sm6)
+    // Determine architecture generation for engine filename suffix (-sm12, -sm8, -sm7, -sm6)
     let sm_suffix =
         super::hardware::determine_nvidia_sm_major(&gpu.name, &gpu.sm_architecture);
 
-    // ВАЖНО: Хэш 780037328 соответствует настройке aji.dll: 
+    // IMPORTANT: Hash 780037328 matches aji.dll's setting:
     // "--builderOptimizationLevel=5 --optShapes=input:1x3x1080x1920 --skipInference"
-    // aji.dll загружает движок именно с таким хэшем для 1080p.
+    // aji.dll loads the engine with this exact hash for 1080p.
     let engine_filename = format!(
         "aji-{:08x}.780037328.trt-{}.gpu-{}-{}.engine",
         crc, super::config::TRT_CACHE_VERSION, gpu_clean, sm_suffix
     );
     let save_engine_path = models_dir.join(&engine_filename);
 
-    // Сохраняем логи сборки в постоянную папку logs/, чтобы пользователи могли присылать их при ошибках
+    // Save build logs to persistent logs/ folder so users can send them on errors
     let build_log_path = logs_dir.join(format!("compile_{}.log", engine_filename));
 
-    // Предварительно удаляем старый лог, если он остался от прошлых запусков
+    // Pre-remove old log if left over from previous runs
     let _ = std::fs::remove_file(&build_log_path);
 
-    // Расчет безопасного размера пула памяти рабочей области (--memPoolSize=workspace:<size>)
-    // Предотвращает неконтролируемое выделение гигабайтов VRAM под тяжелые тактики TRT
+    // Calculate safe workspace memory pool size (--memPoolSize=workspace:<size>)
+    // Prevents uncontrolled allocation of gigabytes of VRAM for heavy TRT tactics
     let vram_gb = gpu.vram_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
     let (primary_workspace_pool, fallback_workspace_pool) = if vram_gb <= 6.5 {
-        ("1024M", "768M") // Для видеокарт 6 ГБ и менее (RTX 2060 6GB, ноутбучные GPU)
+        ("1024M", "768M") // For GPUs with 6 GB or less (RTX 2060 6GB, laptop GPUs)
     } else if vram_gb <= 8.5 {
-        ("2048M", "1024M") // Для видеокарт 8 ГБ (RTX 4060, 3070, 3060 Ti, 2070/2080)
+        ("2048M", "1024M") // For 8 GB GPUs (RTX 4060, 3070, 3060 Ti, 2070/2080)
     } else if vram_gb <= 12.5 {
-        ("3072M", "1536M") // Для 12 ГБ видеокарт (RTX 4070, 3060 12GB)
+        ("3072M", "1536M") // For 12 GB GPUs (RTX 4070, 3060 12GB)
     } else {
-        ("4096M", "2048M") // Для 16+ ГБ видеокарт (RTX 4080, 4090)
+        ("4096M", "2048M") // For 16+ GB GPUs (RTX 4080, 4090)
     };
 
     let tcache = models_dir.join(format!("{}.timing.cache", model_stem));
@@ -702,7 +702,7 @@ pub async fn precompile_model_engine_1080p_impl(
     }
     super::compatibility::archive_model_cache(&onnx_path)?;
 
-    // Попытка 1: Уровень оптимизации 5 с безопасным пулом памяти
+    // Attempt 1: Optimization level 5 with safe memory pool
     let is_running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
     let monitor_guard = MonitorGuard {
         is_running: is_running.clone(),
@@ -743,7 +743,7 @@ pub async fn precompile_model_engine_1080p_impl(
     drop(monitor_guard);
     let _ = monitor_handle.await;
 
-    // Проверяем, произошел ли сбой из-за Out of Memory
+    // Check whether failure was due to Out of Memory
     let mut fallback_applied = false;
     if !status.success() {
         let log_content = std::fs::read_to_string(&build_log_path).unwrap_or_default();
@@ -752,7 +752,7 @@ pub async fn precompile_model_engine_1080p_impl(
                 "[L-MPV][Upscale] Зафиксирована нехватка VRAM при уровне 5. Запуск безопасного режима (Level 3, workspace 1024M)..."
             );
 
-            // Очищаем поврежденный кэш, частичный движок и лог перед повторной попыткой
+            // Clean up corrupted cache, partial engine, and log before retrying
             let _ = std::fs::remove_file(&save_engine_path);
             let _ = std::fs::remove_file(&tcache);
             let _ = std::fs::remove_file(&tcache_lock);
@@ -770,7 +770,7 @@ pub async fn precompile_model_engine_1080p_impl(
                 },
             );
 
-            // Попытка 2: Безопасный профиль (Level 3, workspace 1024M)
+            // Attempt 2: Safe profile (Level 3, workspace 1024M)
             let is_running_fallback =
                 std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
             let monitor_fallback_guard = MonitorGuard {
@@ -819,7 +819,7 @@ pub async fn precompile_model_engine_1080p_impl(
         let log_txt = std::fs::read_to_string(&build_log_path).unwrap_or_default();
         let err_detail = extract_trtexec_errors(&log_txt, status.code());
 
-        // Удаляем битый/пустой файл .engine и поврежденный кэш, если они были созданы
+        // Delete broken/empty .engine file and corrupted cache if created
         let _ = std::fs::remove_file(&save_engine_path);
         let _ = std::fs::remove_file(&tcache);
         let _ = std::fs::remove_file(&tcache_lock);
@@ -844,7 +844,7 @@ pub async fn precompile_model_engine_1080p_impl(
         return Err(format!("Ошибка компиляции TensorRT: {}", err_detail));
     }
 
-    // Проверяем фактическое создание файла движка на диске и его ненулевой размер
+    // Verify actual .engine file creation on disk and non-zero size
     let engine_created = save_engine_path.exists()
         && std::fs::metadata(&save_engine_path)
             .map(|m| m.len() > 0)
@@ -895,7 +895,7 @@ pub async fn precompile_model_engine_1080p_impl(
         },
     );
 
-    // Создаем понятный файл-описание для пользователя, чтобы было видно соответствие ONNX и .engine
+    // Create a human-readable descriptor file so the user can see ONNX <-> .engine mapping
     let info_filename = format!("{}.engine.info.txt", model_stem);
     let info_content = format!(
         "=== Скомпилированный движок NVIDIA TensorRT 1080p ===\n\
@@ -925,9 +925,9 @@ pub async fn precompile_model_engine_1080p_impl(
     Ok(format!("Модель {} успешно оптимизирована для 1080p!", filename))
 }
 
-/// Проверяет разрядность тензоров ONNX модели и при необходимости преобразует FP32 в FP16.
-/// Библиотека aji.dll передает на вход тензора буфер формата FP16 (__half).
-/// Если граф модели находится в FP32, происходит сдвиг байтов и появление радужного шума.
+/// Checks ONNX model tensor bitness and converts FP32 to FP16 if needed.
+/// aji.dll passes an FP16 (__half) buffer to the model input tensor.
+/// If the model graph is in FP32, byte misalignment causes rainbow noise.
 fn ensure_onnx_model_fp16(onnx_path: &std::path::Path, inf_dir: &std::path::Path) {
     #[cfg(windows)]
     {

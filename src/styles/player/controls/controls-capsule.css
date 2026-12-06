@@ -1,5 +1,5 @@
-/* ─── Стиль «Капсула»: общий dock с группами + отдельный таймлайн ── */
-/* Обертка капсулы: стандартная высота от нижнего края экрана (12px) */
+/* ─── "Capsule" Style: shared dock with groups + separate timeline ──── */
+/* Capsule wrapper: standard height above the bottom screen edge (12px) */
 .player-controls-wrapper--capsule {
   bottom: 12px;
 }
@@ -32,7 +32,7 @@
   -webkit-backdrop-filter: blur(28px) saturate(180%);
 }
 
-/* Верхний ряд: парящий таймлайн и отдельная карточка времени */
+/* Top row: floating timeline and separate time card */
 .controls-timeline-wrap {
   display: flex;
   align-items: stretch;
@@ -54,7 +54,7 @@
   margin-bottom: 0;
 }
 
-/* Явная привязка геометрии таймлайна в стиле «Капсула» */
+/* Explicit timeline geometry binding in "Capsule" style */
 .controls-island--timeline .timeline-col,
 .timeline-col--capsule {
   position: relative;
@@ -65,7 +65,7 @@
   justify-content: flex-end;
 }
 
-/* Позиционирование всплывающей плашки времени над таймлайном в стиле «Капсула» */
+/* Positioning of floating time badge above timeline in "Capsule" style */
 .player-controls--capsule .timeline-preview-card,
 .controls-island--timeline .timeline-preview-card,
 .timeline-col--capsule .timeline-preview-card {
@@ -76,7 +76,7 @@
   bottom: calc(100% + var(--visualizer-height, 22px) + 17px);
 }
 
-/* Карточка времени — полноценный интерактивный элемент <button> с кликом по всей площади */
+/* Time card — full interactive <button> element clickable across its entire area */
 button.controls-island--time,
 .controls-island--time {
   appearance: none;
@@ -123,7 +123,7 @@ button.controls-island--time,
   padding: 0;
   background: transparent !important;
   border-radius: 0;
-  pointer-events: none; /* Клик ловит вся карточка-кнопка целиком */
+  pointer-events: none; /* Clicks are handled by the entire button card */
 }
 
 .controls-island--time .time-display:focus-visible {
@@ -135,9 +135,9 @@ button.controls-island--time,
   color: var(--accent-text);
 }
 
-/* Нижний ряд: единая внешняя карточка-панель (Floating Dock).
-   Объединяет все нижние островки в одну общую просторную стеклянную подложку,
-   строго согласованную по длине с верхней строкой таймлайна. */
+/* Bottom row: unified outer card panel (Floating Dock).
+   Unites all bottom islands into one spacious shared glass backdrop,
+   strictly aligned in length with the top timeline row. */
 .controls-islands-row {
   position: relative;
   display: grid;
@@ -159,7 +159,7 @@ button.controls-island--time,
   box-sizing: border-box;
 }
 
-/* Группы карточек слева и справа: прозрачные флекс-контейнеры с комфортными отступами */
+/* Left and right card groups: transparent flex containers with comfortable gaps */
 .controls-group {
   display: flex;
   align-items: center;
@@ -172,25 +172,25 @@ button.controls-island--time,
   padding: 0 !important;
 }
 
-/* Левая станция: дорожки, звук, визуализатор (прижаты к левому краю) */
+/* Left station: tracks, volume, visualizer (aligned to left edge) */
 .controls-group--left {
   justify-self: start;
   min-width: 0;
   max-width: 100%;
 }
 
-/* Правая станция: служебные утилиты и полный экран (прижаты к правому краю) */
+/* Right station: utility actions and fullscreen (aligned to right edge) */
 .controls-group--right {
   justify-self: end;
   min-width: 0;
   max-width: 100%;
 }
 
-/* Все дочерние карточки-островки: уменьшенные, компактные, изящные на фоне крупной подложки.
-   Концентрическое скругление: внутренний радиус = внешний радиус − отступы − рамка.
-   Радиус берётся у РЕАЛЬНОГО внешнего контейнера (--radius-controls), а не у
-   --radius-surface: иначе внутренние карточки «схлопывались» в почти прямые
-   углы (5×8px) и кнопка во всю ширину превращалась в квадрат. */
+/* All child island cards: smaller, compact, refined against the large backdrop.
+   Concentric rounding: inner radius = outer radius - padding - border.
+   Radius is taken from the REAL outer container (--radius-controls), not from
+   --radius-surface: otherwise inner cards collapsed into near-sharp
+   corners (5x8px) and a full-width button turned into a square. */
 .controls-islands-row .controls-island {
   position: relative;
   display: inline-flex;
@@ -206,7 +206,7 @@ button.controls-island--time,
   box-sizing: border-box;
 }
 
-/* Островок 1: Аудиодорожки и субтитры */
+/* Island 1: Audio tracks and subtitles */
 .controls-island--tracks {
   gap: var(--space-2);
   padding: 0 8px;
@@ -230,7 +230,7 @@ button.controls-island--time,
   white-space: nowrap;
 }
 
-/* В полноэкранном режиме или на широких экранах увеличиваем ограничение на названия дорожек */
+/* In fullscreen mode or on wide screens, increase max-width limit for track names */
 .player-controls--capsule.player-controls--fullscreen .controls-island--tracks .control-btn--with-label,
 .player-controls-wrapper--fullscreen .player-controls--capsule .controls-island--tracks .control-btn--with-label {
   max-width: 260px !important;
@@ -251,7 +251,7 @@ button.controls-island--time,
   }
 }
 
-/* Островок 2: Звук (громкость) — математически выверенная зеркальная симметрия */
+/* Island 2: Sound (volume) — mathematically tuned mirror symmetry */
 .controls-island--volume {
   gap: var(--space-2);
   padding: 0 10px 0 6px;
@@ -310,7 +310,7 @@ button.controls-island--time,
   padding-right: 8px;
 }
 
-/* Островок 3: Аудиовизуализатор (отдельная самостоятельная карточка) */
+/* Island 3: Audio visualizer (standalone card) */
 .controls-island--visualizer {
   justify-content: center;
   padding: 0 8px;
@@ -330,7 +330,7 @@ button.controls-island--time,
   max-width: 80px;
 }
 
-/* Островок 4: Центральный транспорт (Play/Pause/Seek) — строго по центру */
+/* Island 4: Center transport (Play/Pause/Seek) — strictly centered */
 .controls-island--transport {
   justify-self: center;
   justify-content: center;
@@ -341,7 +341,7 @@ button.controls-island--time,
   pointer-events: auto;
 }
 
-/* Островок 5: Кнопки утилит (+90c, закрепление, субтитры, плейлист) */
+/* Island 5: Utility buttons (+90s, pin, subtitles, playlist) */
 .controls-island--utilities {
   justify-content: flex-end;
   gap: var(--space-2);
@@ -350,7 +350,7 @@ button.controls-island--time,
   flex-shrink: 1;
 }
 
-/* Островок 6: Отдельная карточка полноэкранного режима */
+/* Island 6: Standalone fullscreen card */
 .controls-island--fullscreen {
   width: 42px;
   height: 42px;
@@ -369,9 +369,9 @@ button.controls-island--time,
   border-radius: var(--radius-control);
 }
 
-/* ─── Адаптивные медиа-правила стиля «Капсула» ─── */
+/* ─── Responsive media rules for "Capsule" style ─── */
 
-/* 1. Плавная адаптация при умеренном сужении окна (<= 1240px) */
+/* 1. Smooth adaptation on moderate window narrowing (<= 1240px) */
 @container controls (max-width: 1240px) {
   .controls-islands-row {
     column-gap: 8px;
@@ -385,7 +385,7 @@ button.controls-island--time,
   }
 }
 
-/* 2. Компактный оконный режим (<= 1080px, стандартные окна 1024px и меньше) */
+/* 2. Compact windowed mode (<= 1080px, standard 1024px windows and smaller) */
 @container controls (max-width: 1080px) {
   .controls-islands-row {
     column-gap: 6px;
@@ -399,7 +399,7 @@ button.controls-island--time,
     gap: 6px;
     padding: 0 10px;
   }
-  /* Компактный режим кнопок дорожек: текстовые метки скрываются, остаются аккуратные иконки 32x32px */
+  /* Compact track buttons mode: text labels hidden, leaving neat 32x32px icons */
   .player-controls--capsule .controls-island--tracks .control-btn__label {
     display: none !important;
   }
@@ -409,7 +409,7 @@ button.controls-island--time,
     padding: 0 !important;
     justify-content: center !important;
   }
-  /* Компактная кнопка пропуска опенинга: подпись скрыта, иконка 32x32px сохраняется в панели */
+  /* Compact skip intro button: label hidden, 32x32px icon stays in the bar */
   .player-controls--capsule #btn-skip-opening .control-btn__label {
     display: none !important;
   }
@@ -419,14 +419,14 @@ button.controls-island--time,
     padding: 0 !important;
     justify-content: center !important;
   }
-  /* Компактный тулбарный спектроанализатор */
+  /* Compact toolbar spectrum analyzer */
   .player-controls--capsule .controls-island--visualizer .audio-visualizer--toolbar {
     max-width: 52px;
     width: 52px;
   }
 }
 
-/* 3. Малый оконный режим (<= 760px) */
+/* 3. Small windowed mode (<= 760px) */
 @container controls (max-width: 760px) {
   .player-controls--capsule {
     max-width: 100%;
@@ -518,13 +518,13 @@ button.controls-island--time,
   }
 }
 
-/* Скругление кнопок дорожек с подписями в стиле «Капсула» */
+/* Border radius of labeled track buttons in "Capsule" style */
 .player-controls--capsule .control-btn--with-label {
   border-radius: var(--radius-control) !important;
 }
 
 
-/* Кнопки в группе — самостоятельные действия; их форма не зависит от padding группы. */
+/* Buttons in a group are independent actions; their shape does not depend on group padding. */
 .player-controls--capsule .control-btn {
   border-radius: var(--radius-control);
 }
@@ -545,7 +545,7 @@ button.controls-island--time,
   --fullscreen-inset: calc((var(--fullscreen-island-size) - var(--fullscreen-button-size)) / 2);
   width: var(--fullscreen-button-size);
   height: var(--fullscreen-button-size);
-  /* Концентрическое скругление относительно реального --island-radius с сохранением 0px при прямоугольном стиле */
+  /* Concentric rounding relative to real --island-radius, preserving 0px in rectangular style */
   border-radius: min(var(--island-radius, var(--radius-control)), max(var(--radius-control, 0px), calc(var(--island-radius, var(--radius-control)) - var(--fullscreen-inset))));
 }
 @container controls (max-width: 760px) {

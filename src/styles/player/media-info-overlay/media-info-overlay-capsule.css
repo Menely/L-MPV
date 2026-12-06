@@ -1,11 +1,11 @@
-/* ─── Всплывающее окно информации о файле (клавиша I): стиль «Капсула» ───
-   Контейнер становится прозрачным, а содержимое распадается
-   на независимые парящие островки с зазором ровно 6px:
-   [ Инфо о файле          ]  [ X ]
-   [ Контейнер секций (со скроллом) ]
-     [ Карточка файла            ]
-     [ Карточка видео и битрейта ]
-     [ Карточка звука            ] */
+/* ─── File Info Popup Window (I key): "Capsule" style ───────────────────
+   Container becomes transparent and content splits
+   into independent floating islands with an exact 6px gap:
+   [ File Info             ]  [ X ]
+   [ Scrollable sections container  ]
+     [ File card                 ]
+     [ Video and bitrate card    ]
+     [ Audio card                ] */
 .media-info-overlay.media-info-overlay--capsule {
   background: transparent !important;
   border: none !important;
@@ -21,7 +21,7 @@
   flex-direction: column !important;
 }
 
-/* Шапка в стиле «Капсула»: фиксированная строка между островками */
+/* Header in "Capsule" style: fixed row between islands */
 .media-info-overlay--capsule .media-info__header {
   flex-shrink: 0 !important;
   background: transparent !important;
@@ -34,7 +34,7 @@
   gap: 6px !important;
 }
 
-/* Островок 1: Название окна */
+/* Island 1: Window title */
 .media-info-overlay--capsule .media-info__header-left {
   background: var(--bg-glass);
   border: 1px solid var(--border-pill);
@@ -63,7 +63,7 @@
   white-space: nowrap;
 }
 
-/* Островок 2: Панель вкладок (Сводка, Рендеринг, Дорожки) в стиле «Капсула» */
+/* Island 2: Tab bar (Summary, Rendering, Tracks) in "Capsule" style */
 .media-info-overlay--capsule .media-info__tabs {
   background: var(--bg-glass) !important;
   border: 1px solid var(--border-pill) !important;
@@ -138,7 +138,7 @@
   }
 }
 
-/* Островок 3: Кнопка закрытия */
+/* Island 3: Close button */
 .media-info-overlay--capsule .media-info__header-actions {
   --media-action-padding: 4px;
   --media-action-border: 1px;
@@ -194,9 +194,9 @@
   border-radius: var(--radius-list-row) !important;
 }
 
-/* Скролл-контейнер секций информации:
-   Безопасные отступы (padding: 6px 14px 10px 14px / margin: 0 -14px)
-   полностью исключают срез боковых теней карточек при прокрутке */
+/* Scrollable info sections container:
+   Safe padding (padding: 6px 14px 10px 14px / margin: 0 -14px)
+   completely prevents clipping of side card shadows during scrolling */
 .media-info-overlay--capsule .media-info__body {
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -218,8 +218,8 @@
   height: 0 !important;
 }
 
-/* Островки секций сведений (Файл, Видео, Аудио):
-   Мягкая деликатная тень без тяжелой грязи в зазорах между карточками */
+/* Info section islands (File, Video, Audio):
+   Soft delicate shadow without muddy buildup in gaps between cards */
 .media-info-overlay--capsule .media-info__section {
   background: var(--bg-glass);
   border: 1px solid var(--border-pill) !important;
@@ -234,7 +234,7 @@
   box-sizing: border-box;
 }
 
-/* Стилизация скроллбара списков в стиле «Капсула» */
+/* Scrollbar styling for lists in "Capsule" style */
 .media-info-overlay--capsule .media-info__stream-list {
   padding-right: 4px !important;
 }

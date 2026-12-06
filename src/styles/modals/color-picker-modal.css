@@ -1,18 +1,18 @@
 /* ─── Color Picker Modal (L-MPV Design System) ───────────── */
-/* Поддержка стилей интерфейса: "modern", "docked" (классический) и "capsule" */
+/* Supports UI styles: "modern", "docked" (classic), and "capsule" */
 
 .color-picker-overlay {
   z-index: 11000 !important;
 }
 
-/* Базовый контейнер модального окна */
+/* Base modal container */
 .color-picker-modal {
   width: 320px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
 }
 
-/* ─── 1. Стиль «Модерн» (Парящее цельное стекло) ─── */
+/* ─── 1. "Modern" style (Floating unified glass) ─── */
 .color-picker-modal--modern {
   background: var(--bg-glass, rgba(16, 19, 27, 0.96));
   border: 1px solid var(--border-pill, rgba(255, 255, 255, 0.12));
@@ -24,7 +24,7 @@
   overflow: hidden;
 }
 
-/* ─── 2. Стиль «Классический» (Строгое плотное окно) ─── */
+/* ─── 2. "Classic" (Docked) style (Strict dense window) ─── */
 .color-picker-modal--docked {
   background: var(--bg-modal-solid, #13151c);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
@@ -34,7 +34,7 @@
   overflow: hidden;
 }
 
-/* Заголовок и футер для стилей Modern и Docked */
+/* Header and footer for Modern and Docked styles */
 .color-picker-modal--modern .modal__header,
 .color-picker-modal--docked .modal__header {
   padding: 12px 16px;
@@ -61,7 +61,7 @@
   width: 100%;
 }
 
-/* ─── 3. Стиль «Капсула» (Островные карточки) ─── */
+/* ─── 3. "Capsule" style (Island cards) ─── */
 .color-picker-modal--capsule {
   background: transparent !important;
   border: none !important;
@@ -86,7 +86,7 @@
   box-sizing: border-box;
 }
 
-/* Верхний ряд островков Капсулы */
+/* Top row of Capsule islands */
 .color-picker-capsule-header {
   display: flex;
   align-items: center;
@@ -128,7 +128,7 @@
   margin: 0;
 }
 
-/* Тело капсулы */
+/* Capsule body */
 .color-picker-capsule-card--body {
   padding: 14px 16px;
   display: flex;
@@ -136,7 +136,7 @@
   gap: 12px;
 }
 
-/* Футер капсулы */
+/* Capsule footer */
 .color-picker-capsule-card--footer {
   --cp-footer-pad: 6px;
   --cp-footer-border: 1px;
@@ -147,9 +147,9 @@
   box-sizing: border-box;
 }
 
-/* ─── Внутренние компоненты колорпикера ─── */
+/* ─── Inner color picker components ─── */
 
-/* Быстрые палитры */
+/* Quick color presets */
 .color-picker-presets-row {
   display: flex;
   align-items: center;
@@ -186,7 +186,7 @@
   border-color: #ffffff;
 }
 
-/* Спектральный круг с концентрической динамической обводкой */
+/* Spectral color wheel with concentric dynamic border */
 .color-picker-wheel-wrap {
   position: relative;
   width: 192px;
@@ -227,7 +227,7 @@
   box-sizing: border-box;
 }
 
-/* Слайдер яркости */
+/* Brightness slider */
 .color-picker-brightness-wrap {
   display: flex;
   flex-direction: column;
@@ -285,7 +285,7 @@
   transform: scale(1.15);
 }
 
-/* Блок значений (Сплит-превью + инпуты) */
+/* Values block (Split preview + inputs) */
 .color-picker-values-card {
   background: var(--surface-level-2, rgba(255, 255, 255, 0.03));
   border: 1px solid var(--border);
@@ -298,7 +298,7 @@
   width: 100%;
 }
 
-/* Двойной сплит-сватч цвета */
+/* Dual split color swatch */
 .color-picker-dual-swatch {
   width: 48px;
   height: 58px;
@@ -345,7 +345,7 @@
   opacity: 1;
 }
 
-/* Колонки ввода HEX и RGB */
+/* HEX and RGB input columns */
 .color-picker-inputs-wrap {
   flex: 1;
   min-width: 0;
@@ -435,7 +435,7 @@
   color: var(--text-primary);
 }
 
-/* RGB строка */
+/* RGB row */
 .color-picker-rgb-row {
   display: flex;
   align-items: center;
@@ -509,7 +509,7 @@
   margin: 0;
 }
 
-/* Сетка кнопок действий (Симметричный сбалансированный футер) */
+/* Action button grid (Symmetric balanced footer) */
 .color-picker-actions-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

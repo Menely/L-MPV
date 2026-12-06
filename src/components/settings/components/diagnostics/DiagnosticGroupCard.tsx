@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 
 export interface DiagnosticGroupCardProps {
-  /** Иконка заголовка смыслового блока. */
+  /** Semantic block header icon. */
   icon: ReactNode;
-  /** Локализованный заголовок смысловой группы. */
+  /** Localized semantic group title. */
   title: string;
-  /** Строки диагностики внутри блока. */
+  /** Diagnostic rows inside the block. */
   children: ReactNode;
 }
 
 /**
- * Смысловая мини-карточка системных компонентов (блок в едином дизайне L-MPV).
+ * Semantic mini-card for system components (unified L-MPV design block).
  */
 export function DiagnosticGroupCard({ icon, title, children }: DiagnosticGroupCardProps) {
   return (

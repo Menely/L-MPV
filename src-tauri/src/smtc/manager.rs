@@ -1,7 +1,7 @@
-//! Менеджер взаимодействия с подсистемой Windows System Media Transport Controls (SMTC).
+//! Manager for interacting with Windows System Media Transport Controls (SMTC).
 //!
-//! Обеспечивает интеграцию плеера с системным всплывающим окном управления мультимедиа
-//! и обработку аппаратных мультимедийных клавиш (Play, Pause, Next, Prev, Stop).
+//! Provides player integration with the system media overlay popup
+//! and handling of hardware media keys (Play, Pause, Next, Prev, Stop).
 
 use super::types::{SmtcPlaybackPayload, SmtcTrackPayload};
 use base64::Engine;
@@ -16,20 +16,20 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
-/// Сервис управления System Media Transport Controls.
+/// System Media Transport Controls management service.
 pub struct SmtcService {
-    /// Внутренний контроллер Souvlaki для взаимодействия с платформенным API.
+    /// Internal Souvlaki controller for interacting with the platform API.
     controls: MediaControls,
-    /// Путь к закэшированному локальному файлу текущей обложки.
+    /// Path to the cached local file of the current cover art.
     cached_cover_path: Option<PathBuf>,
 }
 
 impl SmtcService {
-    /// Инициализирует сервис SMTC с привязкой к HWND главного окна приложения.
+    /// Initializes the SMTC service bound to the main application window's HWND.
     ///
-    /// # Параметры
-    /// - `raw_hwnd`: Дескриптор окна Win32 (HWND), к которому привязывается диспетчер сообщений.
-    /// - `app_handle`: Дескриптор приложения Tauri для передачи команд в плеер при событиях клавиш.
+    /// # Parameters
+    /// - `raw_hwnd`: Win32 window handle (HWND) to which the message dispatcher attaches.
+    /// - `app_handle`: Tauri application handle for dispatching commands to the player on key events.
     pub fn new(raw_hwnd: isize, app_handle: AppHandle) -> Result<Self, String> {
         let config = PlatformConfig {
             dbus_name: "l_mpv",
@@ -40,7 +40,7 @@ impl SmtcService {
         let mut controls = MediaControls::new(config)
             .map_err(|e| format!("Ошибка создания MediaControls: {:?}", e))?;
 
-        // Клонируем AppHandle для передачи в замыкание обработчика событий
+        // Clone AppHandle for transfer into the event handler closure
         let app_handle_for_events = app_handle.clone();
 
         controls
@@ -60,9 +60,9 @@ impl SmtcService {
         })
     }
 
-    /// Обновляет отображаемые метаданные текущего трека (название, автор, альбом, обложка).
+    /// Updates displayed metadata for the current track (title, artist, album, cover).
     pub fn update_track(&mut self, payload: SmtcTrackPayload) -> Result<(), String> {
-        // Если передан Base64 Data URL, сохраняем его во временный файл для WinRT
+        // If a Base64 Data URL was passed, save it to a temporary file for WinRT
         if let Some(ref data_url) = payload.cover_data_url {
             if let Some(path) = save_cover_data_url_to_cache(data_url) {
                 self.cached_cover_path = Some(path);
@@ -99,7 +99,7 @@ impl SmtcService {
         Ok(())
     }
 
-    /// Обновляет статус воспроизведения (Play/Pause и текущий прогресс).
+    /// Updates playback status (Play/Pause and current progress).
     pub fn update_playback(&mut self, payload: SmtcPlaybackPayload) -> Result<(), String> {
         let progress = payload
             .position_sec
@@ -119,7 +119,7 @@ impl SmtcService {
         Ok(())
     }
 
-    /// Сбрасывает метаданные и переводит SMTC в остановленное состояние.
+    /// Clears metadata and transitions SMTC into stopped state.
     pub fn clear(&mut self) -> Result<(), String> {
         self.controls
             .set_playback(MediaPlayback::Stopped)
@@ -130,7 +130,7 @@ impl SmtcService {
     }
 }
 
-/// Сохраняет Base64 Data URL обложки во временный файл для WinRT API.
+/// Saves a cover art Base64 Data URL to a temporary file for WinRT API.
 fn save_cover_data_url_to_cache(data_url: &str) -> Option<PathBuf> {
     let (_, base64_data) = data_url.split_once(',')?;
     let decoded = base64::engine::general_purpose::STANDARD
@@ -144,7 +144,7 @@ fn save_cover_data_url_to_cache(data_url: &str) -> Option<PathBuf> {
     Some(cover_file_path)
 }
 
-/// Обрабатывает входящее мультимедийное событие от Windows (гарнитура, клавиатура, оверлей).
+/// Handles an incoming media event from Windows (headset, keyboard, overlay).
 fn handle_incoming_smtc_event(app_handle: &AppHandle, event: MediaControlEvent) {
     let state = app_handle.state::<crate::commands::PlayerState>();
 
@@ -182,6 +182,6 @@ fn handle_incoming_smtc_event(app_handle: &AppHandle, event: MediaControlEvent) 
     }
 }
 
-/// Потокобезопасный дескриптор экземпляра SmtcService для регистрации в Tauri State.
+/// Thread-safe handle to the SmtcService instance for Tauri State registration.
 #[derive(Clone, Default)]
 pub struct SmtcHandle(pub Arc<Mutex<Option<SmtcService>>>);

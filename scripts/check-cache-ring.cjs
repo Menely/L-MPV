@@ -9,19 +9,19 @@ new Function("module", "exports", compiled.outputFiles[0].text)(scope, scope.exp
 const { cacheRingSegments, roundedCacheArc } = scope.exports;
 const close = (a, b) => assert(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 
-// 1. Пустые и нулевые категории
+// 1. Empty and zero categories
 assert.deepEqual(cacheRingSegments([]), []);
 assert.deepEqual(cacheRingSegments([0, 0]), []);
 assert.deepEqual(cacheRingSegments([42]), [{ index: 0, start: 0, size: 360 }]);
 
-// 2. Все положительные категории включаются (даже субпиксельные)
+// 2. All positive categories are included (even sub-pixel slices)
 assert.deepEqual(
   cacheRingSegments([1000, 0.001, 30]).map(segment => segment.index),
   [0, 1, 2],
   "all positive slices get visible guaranteed minimum sectors"
 );
 
-// 3. Проверка геометрии распределения и зазоров
+// 3. Distribution geometry and gap checks
 for (const weights of [
   [100, 1],
   [327100000, 7200000, 3100000, 68000, 3500],
@@ -43,22 +43,22 @@ for (const weights of [
     const segment = segments[i];
     assert(segment.size > 0, "segment size must be positive");
 
-    // Зазор между сегментами строго одинаковый, включая замыкание круга
+    // Gap between segments is strictly uniform, including wrap-around
     const next = segments[(i + 1) % segments.length];
     const actualGap = (next.start + (i === segments.length - 1 ? 360 : 0)) - (segment.start + segment.size);
     close(actualGap, gap);
 
-    // Геометрия дуги строится без ошибок и без NaN/Infinity
+    // Arc path builds without errors or NaN/Infinity
     const path = roundedCacheArc(segment.start, segment.size);
     assert(path.length > 0);
     assert(!/NaN|Infinity/.test(path), `path contains NaN/Infinity: ${path}`);
   }
 
-  // Общая сумма дуг и зазоров строго равна 360°
+  // Total sum of arcs and gaps equals exactly 360°
   close(arcTotal + gap * segments.length, 360);
 }
 
-// 4. Проверка граничных случаев для дуги
+// 4. Edge cases for arc path geometry
 assert(!/NaN|Infinity/.test(roundedCacheArc(0, 0)));
 assert(!/NaN|Infinity/.test(roundedCacheArc(12, 1e-9)));
 assert(!/NaN|Infinity/.test(roundedCacheArc(45, 6.5)));

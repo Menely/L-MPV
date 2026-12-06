@@ -1,4 +1,4 @@
-/* ─── Экранный индикатор громкости поверх кадра ────────────────────────── */
+/* ─── On-screen Volume Indicator Over Frame ────────────────────────────── */
 .volume-feedback {
   position: absolute;
   top: calc(76% - 42px);

@@ -1,7 +1,7 @@
-//! Реализация извлечения метаданных и обложек медиафайлов с помощью библиотеки Lofty.
+//! Media metadata and cover art extraction implemented with the Lofty library.
 //!
-//! Обеспечивает безопасное и быстрое чтение ID3v1, ID3v2, Vorbis, FLAC, MP4/M4A тегов
-//! и встроенных графических обложек без блокировки основного потока приложения.
+//! Provides safe and fast reading of ID3v1, ID3v2, Vorbis, FLAC, MP4/M4A tags
+//! and embedded cover images without blocking the main application thread.
 
 use super::types::{MediaMetadataInfo, MetadataExtractOptions};
 use base64::Engine;
@@ -11,32 +11,32 @@ use lofty::probe::Probe;
 use lofty::tag::{Accessor, ItemKey};
 use std::path::Path;
 
-/// Извлекает метаданные медиафайла по указанному пути.
+/// Extracts media file metadata for the given path.
 ///
-/// Если файл не содержит поддерживаемых тегов или произошла ошибка разбора,
-/// функция формирует запасной ответ на основе имени файла без паники.
+/// If the file has no supported tags or a parse error occurs,
+/// builds a fallback response from the filename without panicking.
 pub fn extract_metadata(path: &Path, options: &MetadataExtractOptions) -> MediaMetadataInfo {
     let mut info = MediaMetadataInfo::default();
 
-    // Запасное имя файла на случай отсутствия тегов
+    // Fallback filename in case tags are missing
     let fallback_title = path
         .file_stem()
         .and_then(|s| s.to_str())
         .map(|s| s.to_string());
 
-    // Открываем и анализируем файл через Lofty Probe (видео/потоки без аудиотегов штатно уходят в fallback)
+    // Open and probe the file via Lofty Probe (videos/streams without audio tags fall back cleanly)
     let Ok(tagged_file) = Probe::open(path).and_then(|p| p.read()) else {
         info.title = fallback_title;
         return info;
     };
 
-    // Считываем техническую длительность дорожки
+    // Read technical track duration
     let duration = tagged_file.properties().duration();
     if !duration.is_zero() {
         info.duration_sec = Some(duration.as_secs_f64());
     }
 
-    // Извлекаем первичный или любой доступный тег
+    // Extract primary tag or any available tag
     let tag = tagged_file
         .primary_tag()
         .or_else(|| tagged_file.first_tag());
@@ -54,16 +54,16 @@ pub fn extract_metadata(path: &Path, options: &MetadataExtractOptions) -> MediaM
         info.track_total = t.track_total();
         info.disc_number = t.disk();
 
-        // Считываем исполнителя альбома при наличии
+        // Read album artist if present
         info.album_artist = t
             .get_string(ItemKey::AlbumArtist)
             .map(|s| s.trim().to_string());
 
-        // Поиск фронтальной обложки
+        // Search for front cover art
         extract_picture(t.pictures(), options, &mut info);
     }
 
-    // Если тег не содержал названия, используем имя файла
+    // If tag contained no title, fall back to filename
     if info.title.as_deref().unwrap_or("").trim().is_empty() {
         info.title = fallback_title;
     }
@@ -71,7 +71,7 @@ pub fn extract_metadata(path: &Path, options: &MetadataExtractOptions) -> MediaM
     info
 }
 
-/// Извлекает встроенную обложку из коллекции изображений тега.
+/// Extracts embedded cover art from a tag's picture collection.
 fn extract_picture(
     pictures: &[lofty::picture::Picture],
     options: &MetadataExtractOptions,
@@ -81,7 +81,7 @@ fn extract_picture(
         return;
     }
 
-    // Ищем приоритетно переднюю обложку (CoverFront), иначе берём первую доступную
+    // Prefer front cover (CoverFront), otherwise pick the first available picture
     let picture = pictures
         .iter()
         .find(|p| p.pic_type() == PictureType::CoverFront)
@@ -98,7 +98,7 @@ fn extract_picture(
         .unwrap_or_else(|| "image/jpeg".to_string());
     info.cover_mime = Some(mime_type.clone());
 
-    // Конвертируем в Base64 Data URL только если явно запрошено клиентом
+    // Convert to Base64 Data URL only when explicitly requested by the client
     if options.include_cover {
         let data = pic.data();
         if data.len() <= options.max_cover_bytes {

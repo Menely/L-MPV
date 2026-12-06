@@ -1,9 +1,9 @@
 /**
- * React Context и хук useTranslation для системы i18n плеера L-MPV.
+ * React Context and useTranslation hook for the L-MPV i18n system.
  *
- * Обеспечивает реактивное обновление всех компонентов при смене языка
- * без перезагрузки страницы. Подписывается на событие l-mpv-settings-changed
- * для синхронизации со стандартным механизмом настроек плеера.
+ * Provides reactive updates across all components on language change
+ * without page reloads. Subscribes to l-mpv-settings-changed
+ * to stay in sync with the player's settings mechanism.
  */
 
 import React, {
@@ -22,36 +22,36 @@ import {
   getSavedLocale,
 } from "./index";
 
-// ─── Типы контекста ────────────────────────────────────────────────────────
+// ─── Context types ─────────────────────────────────────────────────────────
 
 interface LanguageContextValue {
-  /** Текущая активная локаль. */
+  /** Currently active locale. */
   locale: Locale;
-  /** Словарь переводов текущей локали. */
+  /** Translation dictionary for the current locale. */
   dict: TranslationDict;
   /**
-   * Переключить язык интерфейса.
-   * Сохраняет выбор в localStorage и обновляет все подписанные компоненты.
+   * Switch UI language.
+   * Persists the selection to localStorage and updates subscribed components.
    */
   setLocale: (locale: Locale) => void;
 }
 
-// ─── Создание контекста ────────────────────────────────────────────────────
+// ─── Context creation ──────────────────────────────────────────────────────
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
-// ─── Провайдер ─────────────────────────────────────────────────────────────
+// ─── Provider ──────────────────────────────────────────────────────────────
 
 interface LanguageProviderProps {
   children: React.ReactNode;
 }
 
 /**
- * Провайдер локализации приложения.
+ * Application localization provider.
  *
- * Оборачивает дерево компонентов и предоставляет текущий словарь переводов
- * через контекст. Подписывается на системное событие l-mpv-settings-changed
- * для синхронизации при внешнем изменении настроек (например, из файла).
+ * Wraps the component tree and exposes the current translation dictionary
+ * via context. Subscribes to the l-mpv-settings-changed event
+ * to synchronize on external settings changes (e.g., loaded from file).
  */
 export function LanguageProvider({
   children,
@@ -61,7 +61,7 @@ export function LanguageProvider({
   );
 
   /**
-   * Изменить локаль: обновить состояние React + персистировать в localStorage.
+   * Change locale: update React state and persist in localStorage.
    */
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
@@ -69,8 +69,8 @@ export function LanguageProvider({
   }, []);
 
   /**
-   * Синхронизация с внешними изменениями настроек — например, при загрузке
-   * конфига из config/settings.json в UiSettingsSync.
+   * Sync with external settings updates — e.g., when loading
+   * config from config/settings.json in UiSettingsSync.
    */
   useEffect(() => {
     const handleSettingsChanged = () => {
@@ -110,18 +110,18 @@ export function LanguageProvider({
   );
 }
 
-// ─── Хук ───────────────────────────────────────────────────────────────────
+// ─── Hook ──────────────────────────────────────────────────────────────────
 
 /**
- * Хук для доступа к переводам в компонентах.
+ * Hook for accessing translations in components.
  *
- * Использование:
+ * Usage:
  * ```tsx
  * const { dict, locale, setLocale } = useTranslation();
- * // dict.controls.audioTracks → "Аудиодорожки" | "Audio Tracks"
+ * // dict.controls.audioTracks -> "Audio Tracks" (or localized equivalent)
  * ```
  *
- * Компонент автоматически перерисовывается при смене языка.
+ * Automatically re-renders the component when the language changes.
  */
 export function useTranslation(): LanguageContextValue {
   const ctx = useContext(LanguageContext);

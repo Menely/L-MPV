@@ -256,7 +256,7 @@
 .system-settings__log [data-level="error"] { color: var(--error-text, #f87171); }
 .system-settings__log [data-level="warning"] { color: var(--accent-text); }
 
-/* ─── Строки диагностики: статусы и действия ─── */
+/* ─── Diagnostic Rows: statuses and actions ─── */
 .system-diagnostics__row[data-status="bad"] dd { color: var(--error-text, inherit); }
 .system-diagnostics__value { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; flex: 1; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .system-diagnostics__actions { display: inline-flex; gap: 2px; margin-left: auto; }
@@ -271,7 +271,7 @@
   .system-diagnostics__mini-btn { opacity: 1; }
 }
 
-/* ─── Фильтры лога ─── */
+/* ─── Log Filters ─── */
 .system-log-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .system-log-filter {
   padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border);
@@ -447,7 +447,7 @@
   .system-cache-name > span { white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* ─── 8. Управление логированием (LoggingSettingsSection) ────── */
+/* ─── 8. Logging Management (LoggingSettingsSection) ─────────── */
 
 .system-logging {
   display: flex;
@@ -647,7 +647,7 @@
   text-overflow: ellipsis;
 }
 
-/* ─── 9. Локальная аналитика (AnalyticsSettingsSection) ─────── */
+/* ─── 9. Local Analytics (AnalyticsSettingsSection) ──────────── */
 
 .system-analytics {
   display: flex;

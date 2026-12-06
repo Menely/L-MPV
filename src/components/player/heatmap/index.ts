@@ -1,14 +1,14 @@
 /**
- * Публичный фасад модуля кинематографичной тепловой карты таймлайна (Activity Heatmap).
+ * Public facade for the cinematic timeline Activity Heatmap module.
  *
- * Архитектура подпапки `components/player/heatmap/`:
- * - `heatmapTypes.ts` — типы данных, контракты IPC и персистентность конфигурации;
- * - `heatmapHoverUtils.ts` — чистый расчёт метрик в точке наведения курсора;
- * - `waveformPalette.ts` — термодинамические палитры, метрики Canvas и LRU-кэш в памяти;
- * - `heatmapDisplay.ts` — адаптивная агрегация аудиоэнергии и битрейта;
- * - `waveformDrawer.ts` / `waveformShapes.ts` — шесть стилей Canvas;
- * - `waveformCacheClient.ts` — клиентский кэш, дедупликация in-flight запросов и предзагрузка;
- * - `WaveformActivityStrip.tsx` — React-компонент полосы тепловой карты.
+ * Subfolder `components/player/heatmap/` architecture:
+ * - `heatmapTypes.ts` — data types, IPC contracts, and configuration persistence;
+ * - `heatmapHoverUtils.ts` — pure metric calculation at cursor hover position;
+ * - `waveformPalette.ts` — thermodynamic palettes, Canvas metrics, and in-memory LRU cache;
+ * - `heatmapDisplay.ts` — adaptive aggregation of audio energy and bitrate;
+ * - `waveformDrawer.ts` / `waveformShapes.ts` — six Canvas rendering styles;
+ * - `waveformCacheClient.ts` — client cache, in-flight request deduplication, and preloading;
+ * - `WaveformActivityStrip.tsx` — React component for the heatmap strip.
  */
 
 export * from "./heatmapTypes";

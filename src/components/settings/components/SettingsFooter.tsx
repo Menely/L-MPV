@@ -6,7 +6,7 @@ import type { UpdateInfo } from "../../modals/UpdateModal";
 import { SettingsUpdateAction } from "./SettingsUpdateAction";
 
 /**
- * Векторная иконка GitHub для ссылки на репозиторий.
+ * Vector GitHub icon for the repository link.
  */
 const GithubIcon: React.FC<{ size?: number; className?: string }> = ({
   size = 20,
@@ -28,7 +28,7 @@ const GithubIcon: React.FC<{ size?: number; className?: string }> = ({
 );
 
 /**
- * Векторная иконка Telegram для ссылки на сообщество.
+ * Vector Telegram icon for the community link.
  */
 const TelegramIcon: React.FC<{ size?: number; className?: string }> = ({
   size = 20,
@@ -58,7 +58,7 @@ interface SettingsFooterProps {
 }
 
 /**
- * Единый нижний футер настроек для стилей «Капсула» и «Классический / Модерн».
+ * Unified bottom settings footer for "Capsule" and "Classic / Modern" styles.
  */
 export const SettingsFooter = React.memo(function SettingsFooter({
   isCapsule,

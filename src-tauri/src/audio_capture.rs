@@ -1,9 +1,9 @@
-//! Модуль захвата системного звука через Windows WASAPI Loopback.
+//! System audio capture module via Windows WASAPI Loopback.
 //!
-//! Захватывает PCM-аудиопоток с устройства вывода по умолчанию,
-//! выполняет быстрое преобразование Фурье (FFT 1024) на 32 студийные
-//! полосы частот (глубокий суб-бас, панч, голос, верхняя середина, воздух)
-//! с логарифмической шкалой децибел (dBFS) и отдаёт спектр в UI.
+//! Captures the PCM audio stream from the default output device,
+//! performs a Fast Fourier Transform (FFT 1024) into 32 studio
+//! frequency bands (deep sub-bass, punch, vocal, upper mids, air)
+//! on a logarithmic decibel scale (dBFS), and streams the spectrum to the UI.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -20,26 +20,26 @@ use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED,
 };
 
-/// Размер блока FFT (1024 отсчёта = ~46.8 Гц разрешение на бин при 48 кГц).
+/// FFT block size (1024 samples = ~46.8 Hz bin resolution at 48 kHz).
 const FFT_SIZE: usize = 1024;
-/// Количество логарифмических полос спектра (третьоктавный студийный эквалайзер).
+/// Number of logarithmic spectrum bands (third-octave studio equalizer).
 const BANDS_COUNT: usize = 32;
-/// Максимальный поддерживаемый шаг задержки в потоке сна (80 мс).
+/// Maximum supported sleep-loop delay step (80 ms).
 const IDLE_SLEEP_DURATION: Duration = Duration::from_millis(80);
 
-/// GUID подтипа KSDATAFORMAT_SUBTYPE_PCM (00000001-0000-0010-8000-00aa00389b71) в байтах LE.
+/// KSDATAFORMAT_SUBTYPE_PCM GUID (00000001-0000-0010-8000-00aa00389b71) in LE bytes.
 const KSDATAFORMAT_SUBTYPE_PCM_BYTES: [u8; 16] = [
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
     0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
 ];
 
-/// GUID подтипа KSDATAFORMAT_SUBTYPE_IEEE_FLOAT (00000003-0000-0010-8000-00aa00389b71) в байтах LE.
+/// KSDATAFORMAT_SUBTYPE_IEEE_FLOAT GUID (00000003-0000-0010-8000-00aa00389b71) in LE bytes.
 const KSDATAFORMAT_SUBTYPE_IEEE_FLOAT_BYTES: [u8; 16] = [
     0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
     0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
 ];
 
-/// Формат аудиосэмплов потока WASAPI Loopback.
+/// Audio sample format of the WASAPI Loopback stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SampleFormat {
     Float32,
@@ -50,7 +50,7 @@ enum SampleFormat {
     Unsupported(u16, u16),
 }
 
-/// RAII-обёртка для автоматического освобождения памяти COM через `CoTaskMemFree`.
+/// RAII wrapper for automatic COM memory release via `CoTaskMemFree`.
 struct CoTaskMemGuard(*const core::ffi::c_void);
 
 impl Drop for CoTaskMemGuard {
@@ -63,7 +63,7 @@ impl Drop for CoTaskMemGuard {
     }
 }
 
-/// Определение формата сэмплов по полям `WAVEFORMATEX` и `SubFormat` (для `WAVE_FORMAT_EXTENSIBLE`).
+/// Detects sample format from `WAVEFORMATEX` fields and `SubFormat` (for `WAVE_FORMAT_EXTENSIBLE`).
 fn detect_sample_format(
     format_tag: u16,
     bits_per_sample: u16,
@@ -96,7 +96,7 @@ fn detect_sample_format(
     }
 }
 
-/// Построение логарифмических границ частотных полос (25 Гц..19 кГц) по частоте дискретизации.
+/// Builds logarithmic frequency band boundaries (25 Hz..19 kHz) from sample rate.
 fn build_band_indices(sample_rate: u32) -> [usize; BANDS_COUNT + 1] {
     let effective_rate = sample_rate.max(8_000) as f32;
     let nyquist = (effective_rate * 0.5 - 100.0).max(1_000.0);
@@ -113,7 +113,7 @@ fn build_band_indices(sample_rate: u32) -> [usize; BANDS_COUNT + 1] {
         *item = bin.clamp(1, max_bin);
     }
 
-    // Гарантируем строгую монотонность диапазонов полос в пределах [1 ..= FFT_SIZE / 2]
+    // Guarantee strict monotonicity of band ranges within [1 ..= FFT_SIZE / 2]
     for i in 1..=BANDS_COUNT {
         if band_indices[i] <= band_indices[i - 1] {
             band_indices[i] = (band_indices[i - 1] + 1).min(FFT_SIZE / 2);
@@ -123,7 +123,7 @@ fn build_band_indices(sample_rate: u32) -> [usize; BANDS_COUNT + 1] {
     band_indices
 }
 
-/// Защита от `NaN`/`Inf` и ограничение значения сэмпла в диапазон `[-1.0 .. 1.0]`.
+/// Guards against `NaN`/`Inf` and clamps sample value to `[-1.0 .. 1.0]`.
 #[inline]
 fn sanitize_sample(sample: f32) -> f32 {
     if sample.is_finite() {
@@ -133,7 +133,7 @@ fn sanitize_sample(sample: f32) -> f32 {
     }
 }
 
-/// Универсальное сведение многоканального кадра в нормализованный моно-отсчёт `[-1.0 .. 1.0]`.
+/// Universal downmix of a multi-channel frame into a normalized mono sample `[-1.0 .. 1.0]`.
 #[inline]
 fn downmix_mono_sample(channels: usize, get_ch: impl Fn(usize) -> f32) -> f32 {
     if channels == 0 {
@@ -144,14 +144,14 @@ fn downmix_mono_sample(channels: usize, get_ch: impl Fn(usize) -> f32) -> f32 {
     } else if channels == 2 {
         (sanitize_sample(get_ch(0)) + sanitize_sample(get_ch(1))) * 0.5
     } else if channels >= 6 {
-        // 5.1 / 7.1: акцентируем Center (голос = ch 2) и LFE (сабвуфер = ch 3)
+        // 5.1 / 7.1: emphasize Center (voice = ch 2) and LFE (subwoofer = ch 3)
         (sanitize_sample(get_ch(0)) * 0.5
             + sanitize_sample(get_ch(1)) * 0.5
             + sanitize_sample(get_ch(2)) * 0.8
             + sanitize_sample(get_ch(3)) * 1.5)
             / 1.7
     } else {
-        // 3..5 каналов (например, 3.1 или 4.0 квадро): равномерное усреднение
+        // 3..5 channels (e.g., 3.1 or 4.0 quad): uniform averaging
         let mut sum = 0.0f32;
         for ch in 0..channels {
             sum += sanitize_sample(get_ch(ch));
@@ -161,7 +161,7 @@ fn downmix_mono_sample(channels: usize, get_ch: impl Fn(usize) -> f32) -> f32 {
     mono.clamp(-1.0, 1.0)
 }
 
-/// Дедупликация повторяющихся диагностических ошибок WASAPI, чтобы не переполнять `logs/error.log`.
+/// Deduplicates repeated WASAPI diagnostic errors so `logs/error.log` doesn't overflow.
 fn report_wasapi_error_once(last_error: &mut Option<String>, message: String) {
     if last_error.as_deref() != Some(message.as_str()) {
         crate::logging::log_error("audio-visualizer", &message);
@@ -169,14 +169,14 @@ fn report_wasapi_error_once(last_error: &mut Option<String>, message: String) {
     }
 }
 
-/// Сведение одного многоканального кадра 32-bit PCM (`i32`) в нормализованный моно-отсчёт `[-1.0 .. 1.0]`.
+/// Downmixes a single 32-bit PCM (`i32`) multi-channel frame into a normalized mono sample `[-1.0 .. 1.0]`.
 fn decode_pcm32_frame_mono(frame: &[i32], channels: usize) -> f32 {
     const SCALE: f32 = 2_147_483_648.0;
     let effective_channels = channels.min(frame.len());
     downmix_mono_sample(effective_channels, |idx| frame[idx] as f32 / SCALE)
 }
 
-/// Инкапсулированный процессор БПФ 1024 и 32-полосного логарифмического анализатора.
+/// Encapsulated 1024-point FFT processor and 32-band logarithmic analyzer.
 struct SpectrumProcessor {
     samples_buffer: [f32; FFT_SIZE],
     buffer_pos: usize,
@@ -190,7 +190,7 @@ struct SpectrumProcessor {
 }
 
 impl SpectrumProcessor {
-    /// Создание процессора с предрасчётом таблиц bit-reversal, окна Ханна и твиддл-факторов БПФ.
+    /// Creates the processor with precomputed bit-reversal, Hann window, and FFT twiddle-factor tables.
     fn new() -> Self {
         let mut bit_rev = [0usize; FFT_SIZE];
         let mut hann_window = [0.0f32; FFT_SIZE];
@@ -207,7 +207,7 @@ impl SpectrumProcessor {
             hann_window[i] = 0.5 * (1.0 - (2.0 * std::f32::consts::PI * i as f32 / denom).cos());
         }
 
-        // Предрасчёт всех 1023 комплексных множителей Radix-2 для устранения sin_cos() на каждом кадре
+        // Precompute all 1023 Radix-2 complex twiddle factors to eliminate sin_cos() per frame
         let mut twiddles = Vec::with_capacity(FFT_SIZE - 1);
         let mut half = 1usize;
         while half < FFT_SIZE {
@@ -233,21 +233,21 @@ impl SpectrumProcessor {
         }
     }
 
-    /// Сброс кольцевого буфера и сглаженных полос при переходе визуализатора в сон.
+    /// Clears the ring buffer and smoothed bands when the visualizer enters sleep.
     fn reset(&mut self) {
         self.samples_buffer.fill(0.0);
         self.buffer_pos = 0;
         self.smoothed_bands.fill(0.0);
     }
 
-    /// Запись одного моно-отсчёта в кольцевой буфер.
+    /// Writes a single mono sample into the ring buffer.
     #[inline]
     fn push_sample(&mut self, sample: f32) {
         self.samples_buffer[self.buffer_pos] = sample;
         self.buffer_pos = (self.buffer_pos + 1) % FFT_SIZE;
     }
 
-    /// Заполнение `frames` отсчётов тишиной (при `AUDCLNT_BUFFERFLAGS_SILENT` или неподдерживаемом формате).
+    /// Fills `frames` samples with silence (on `AUDCLNT_BUFFERFLAGS_SILENT` or unsupported format).
     fn push_silent(&mut self, frames: u32) {
         let count = (frames as usize).min(FFT_SIZE);
         for _ in 0..count {
@@ -255,7 +255,7 @@ impl SpectrumProcessor {
         }
     }
 
-    /// Декодирование сырого аудиопакета WASAPI в кольцевой буфер.
+    /// Decodes a raw WASAPI audio packet into the ring buffer.
     unsafe fn decode_packet(
         &mut self,
         data_ptr: *mut u8,
@@ -306,7 +306,7 @@ impl SpectrumProcessor {
         }
     }
 
-    /// Вычисление 1024-точечного БПФ и обновление 32 сглаженных полос спектра.
+    /// Computes the 1024-point FFT and updates the 32 smoothed spectrum bands.
     fn compute_bands(&mut self, band_indices: &[usize; BANDS_COUNT + 1]) -> [f32; BANDS_COUNT] {
         for i in 0..FFT_SIZE {
             self.fft_input[i] = self.samples_buffer[(self.buffer_pos + i) % FFT_SIZE];
@@ -371,20 +371,20 @@ impl SpectrumProcessor {
     }
 }
 
-/// Потокобезопасный контроллер захвата звука и вычисления спектра.
+/// Thread-safe audio capture and spectrum computation controller.
 pub struct AudioCaptureManager {
-    /// Флаг работы фонового потока (false — завершение потока).
+    /// Background thread run flag (false — terminate thread).
     is_running: Arc<AtomicBool>,
-    /// Флаг активности захвата (true — захват работает, false — спит).
+    /// Capture active flag (true — capturing, false — sleeping).
     is_active: Arc<AtomicBool>,
-    /// Буфер последних вычисленных 32 полос спектра [0.0 .. 1.0].
+    /// Buffer of the last computed 32 spectrum bands [0.0 .. 1.0].
     spectrum: Arc<Mutex<[f32; BANDS_COUNT]>>,
-    /// Дескриптор фонового потока для мгновенного пробуждения и корректного join при выходе.
+    /// Background thread handle for instant wake-up and clean join on exit.
     thread_handle: Option<thread::JoinHandle<()>>,
 }
 
 impl AudioCaptureManager {
-    /// Создание и запуск менеджера захвата в фоновом потоке.
+    /// Creates and starts the capture manager on a background thread.
     pub fn new() -> Self {
         let is_running = Arc::new(AtomicBool::new(true));
         let is_active = Arc::new(AtomicBool::new(false));
@@ -409,7 +409,7 @@ impl AudioCaptureManager {
         }
     }
 
-    /// Установка активности захвата (включается при отображении UI визуализатора).
+    /// Sets capture active state (enabled while the visualizer UI is visible).
     pub fn set_active(&self, active: bool) {
         let was_active = self.is_active.swap(active, Ordering::SeqCst);
         if active && !was_active {
@@ -419,7 +419,7 @@ impl AudioCaptureManager {
         }
     }
 
-    /// Получение текущего среза спектра (32 нормализованных значения от 0.0 до 1.0).
+    /// Returns the current spectrum slice (32 normalized values from 0.0 to 1.0).
     pub fn get_spectrum(&self) -> [f32; BANDS_COUNT] {
         if let Ok(guard) = self.spectrum.lock() {
             *guard
@@ -440,7 +440,7 @@ impl Drop for AudioCaptureManager {
     }
 }
 
-/// Чтение всех доступных аудиопакетов WASAPI за один цикл кадра.
+/// Reads all available WASAPI audio packets within a single frame cycle.
 fn drain_wasapi_packets(
     capture_client: &IAudioCaptureClient,
     processor: &mut SpectrumProcessor,
@@ -501,14 +501,14 @@ fn drain_wasapi_packets(
     true
 }
 
-/// Главный рабочий цикл потока WASAPI Loopback.
+/// Main worker loop of the WASAPI Loopback thread.
 fn run_capture_loop(
     is_running: Arc<AtomicBool>,
     is_active: Arc<AtomicBool>,
     spectrum: Arc<Mutex<[f32; BANDS_COUNT]>>,
 ) {
     let co_res = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    // RPC_E_CHANGED_MODE (0x80010106) не мешает работе в потоке с уже заданной моделью COM
+    // RPC_E_CHANGED_MODE (0x80010106) does not prevent working on a thread with COM already initialized
     if let Err(err) = co_res {
         if err.code().0 != -2147417850 {
             crate::logging::log_error(
@@ -599,7 +599,7 @@ fn run_capture_loop(
     }
 }
 
-/// Инициализация интерфейса WASAPI Loopback Capture на устройстве по умолчанию.
+/// Initializes WASAPI Loopback Capture interface on the default output device.
 unsafe fn init_wasapi_loopback(
     logged_console_fallback: &mut bool,
 ) -> Result<(IAudioClient, IAudioCaptureClient, u32, u32, SampleFormat), String> {
@@ -650,8 +650,8 @@ unsafe fn init_wasapi_loopback(
     let bits_per_sample = wave_format.wBitsPerSample;
     let cb_size = wave_format.cbSize;
 
-    // В WAVEFORMATEXTENSIBLE за 18-байтным заголовком WAVEFORMATEX идут:
-    // Samples (2 байта) + dwChannelMask (4 байта) + SubFormat GUID (16 байт), смещение SubFormat = 24 байта.
+    // In WAVEFORMATEXTENSIBLE, after the 18-byte WAVEFORMATEX header come:
+    // Samples (2 bytes) + dwChannelMask (4 bytes) + SubFormat GUID (16 bytes), SubFormat offset = 24 bytes.
     let subformat_guid_bytes = if format_tag == 0xFFFE && cb_size >= 22 {
         let base_ptr = mix_format_ptr as *const u8;
         let guid_slice = std::slice::from_raw_parts(base_ptr.add(24), 16);
@@ -669,7 +669,7 @@ unsafe fn init_wasapi_loopback(
         subformat_guid_bytes,
     );
 
-    let hns_buffer_duration = 200_000i64; // 20ms буфер
+    let hns_buffer_duration = 200_000i64; // 20ms buffer
     let init_result = audio_client.Initialize(
         AUDCLNT_SHAREMODE_SHARED,
         AUDCLNT_STREAMFLAGS_LOOPBACK,
@@ -680,7 +680,7 @@ unsafe fn init_wasapi_loopback(
     );
 
     if let Err(err_20ms) = init_result {
-        // Некоторые аудиодрайверы отклоняют фиксированные 20ms: повторяем с длительностью по умолчанию (0)
+        // Some audio drivers reject fixed 20ms: retry with default duration (0)
         audio_client
             .Initialize(
                 AUDCLNT_SHAREMODE_SHARED,
@@ -751,7 +751,7 @@ mod tests {
             detect_sample_format(1, 8, 0, None),
             SampleFormat::Pcm8
         );
-        // Без валидного SubFormat 32-bit extensible не должен слепо считаться Float32
+        // Without a valid SubFormat, 32-bit extensible must not blindly be treated as Float32
         assert_eq!(
             detect_sample_format(0xFFFE, 32, 0, None),
             SampleFormat::Unsupported(0xFFFE, 32)
@@ -794,7 +794,7 @@ mod tests {
     fn тест_процессора_бпф_и_сброса_состояния() {
         let mut proc = SpectrumProcessor::new();
         let bands_idx = build_band_indices(48_000);
-        // Генерируем 1024 отсчёта синусоиды 1 кГц при 48 кГц
+        // Generate 1024 samples of a 1 kHz sine wave at 48 kHz
         for i in 0..FFT_SIZE {
             let t = i as f32 / 48_000.0;
             proc.push_sample((2.0 * std::f32::consts::PI * 1000.0 * t).sin());

@@ -1,59 +1,59 @@
-//! Модуль структур и контракта данных тепловой карты таймлайна (Activity Heatmap).
+//! Data structures and contract module for the timeline Activity Heatmap.
 //!
-//! Определяет строгие типы данных для сериализации и передачи между
-//! бэкендом на Rust и фронтендом на React:
-//! - Метрики акустической мощности (RMS dBFS и Peak dBFS);
-//! - Метрики плотности видеопотока (битрейт в кбит/с и счетчики кадров);
-//! - Нормализованный массив для быстрого рендеринга на Canvas (0..255).
+//! Defines strict data types for serialization and transfer between
+//! the Rust backend and React frontend:
+//! - Acoustic power metrics (RMS dBFS and Peak dBFS);
+//! - Video stream density metrics (bitrate in kbps and frame counts);
+//! - Normalized array for fast Canvas rendering (0..255).
 
 use serde::{Deserialize, Serialize};
 
-/// Физические метрики тепловой карты в зависимости от выбранного режима источника.
+/// Physical heatmap metrics depending on the selected source mode.
 #[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload")]
 pub enum HeatmapMetricsData {
-    /// Данные звуковой дорожки (акустический рельеф).
+    /// Audio track data (acoustic relief).
     #[serde(rename = "audio")]
     Audio {
-        /// Среднеквадратичный уровень сигнала в dBFS для каждого интервала.
+        /// Root-mean-square signal level in dBFS for each interval.
         rms_db: Vec<f32>,
-        /// Максимальный пиковый всплеск сигнала в dBFS для каждого интервала.
+        /// Maximum peak signal spike in dBFS for each interval.
         peak_db: Vec<f32>,
     },
-    /// Данные видеопотока (физический битрейт кадров).
+    /// Video stream data (physical frame bitrate).
     #[serde(rename = "video_bitrate")]
     VideoBitrate {
-        /// Усредненный физический битрейт интервала в кбит/с.
+        /// Average physical interval bitrate in kbps.
         bitrate_kbps: Vec<f32>,
-        /// Количество видеокадров/пакетов, попавших в интервал.
+        /// Number of video frames/packets falling into the interval.
         packet_counts: Vec<u32>,
     },
 }
 
-/// Контракт ответа бэкенда при запросе тепловой карты медиафайла.
+/// Backend response contract when requesting a media file's heatmap.
 #[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HeatmapDataResponse {
-    /// Абсолютный путь к исходному медиафайлу.
+    /// Absolute path to the source media file.
     pub media_path: String,
-    /// Режим анализа ("audio" или "video_bitrate").
+    /// Analysis mode ("audio" or "video_bitrate").
     pub stream_mode: String,
-    /// Индекс анализируемой аудиодорожки (для многодорожечных файлов).
+    /// Index of the analyzed audio track (for multi-track files).
     pub track_idx: Option<usize>,
-    /// Путь к внешнему файлу звуковой дорожки (если используется внешняя озвучка).
+    /// Path to external audio track file (if an external track is used).
     pub external_track_path: Option<String>,
-    /// Полная хронометрическая длительность потока в секундах.
+    /// Total stream duration in seconds.
     pub duration_sec: f64,
-    /// Физическая длительность одного временного интервала (бина) в секундах.
+    /// Physical duration of a single time interval (bin) in seconds.
     pub step_duration_sec: f64,
-    /// Смещение начала дорожки в контейнере в секундах (start_time).
+    /// Track start offset in the container in seconds (start_time).
     pub start_time_offset: f64,
-    /// Нормализованный массив отсчетов (0..255) для прямого рендеринга в Canvas 2D.
+    /// Normalized array of samples (0..255) for direct Canvas 2D rendering.
     pub visual_bins: Vec<u8>,
-    /// Детализированные физические измерения для отображения в HUD-подсказках.
+    /// Detailed physical measurements for HUD tooltip display.
     pub metrics: HeatmapMetricsData,
-    /// Идентификатор поколения сессионного запроса для защиты от гонок.
+    /// Session request generation ID to guard against races.
     pub generation_id: u64,
 }
 

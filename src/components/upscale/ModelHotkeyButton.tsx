@@ -4,22 +4,22 @@ import { getKeyDisplay } from "../../utils/hotkeyUtils";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 export interface ModelHotkeyButtonProps {
-  /** Коды назначенных клавиш (например, ["Shift+Digit2"]) */
+  /** Assigned key codes (e.g., ["Shift+Digit2"]) */
   bindCodes: string[];
-  /** Активен ли режим записи новой клавиши */
+  /** Whether new key recording mode is active */
   isRecording: boolean;
-  /** Обработчик переключения режима записи */
+  /** Handler to toggle recording mode */
   onStartRecordKey: () => void;
-  /** Обработчик нажатия клавиши на клавиатуре */
+  /** Keyboard key press handler */
   onKeyRecord: (e: React.KeyboardEvent) => void;
-  /** Обработчик нажатия кнопки мыши */
+  /** Mouse button press handler */
   onMouseRecord?: (e: React.MouseEvent) => void;
 }
 
 /**
- * Компактная кнопка назначения горячей клавиши модели в едином стиле вкладки хоткеев.
- * Выровнена по общей высоте 24px, обладает акцентным свечением при записи
- * и интуитивной индикацией статуса.
+ * Compact button for assigning a model hotkey in the unified hotkeys-tab style.
+ * Aligned to a shared 24px height, with accent glow while recording
+ * and intuitive status indication.
  */
 export const ModelHotkeyButton: React.FC<ModelHotkeyButtonProps> = React.memo(({
   bindCodes,

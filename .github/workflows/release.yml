@@ -66,7 +66,7 @@ jobs:
           Expand-Archive -Path mpv_libs.zip -DestinationPath src-tauri/binaries/ -Force
           Remove-Item mpv_libs.zip -Force
 
-          # Проверка наличия, целостности и обновление LastWriteTime всех трех нативных компонентов
+          # Verify presence, integrity, and update LastWriteTime of all three native components
           $binFiles = @("src-tauri/binaries/libmpv-2.dll", "src-tauri/binaries/ffmpeg.exe", "src-tauri/binaries/mediainfo.dll")
           foreach ($f in $binFiles) {
             if (-not (Test-Path $f)) { throw "КРИТИЧЕСКАЯ ОШИБКА: Нативные зависимости отсутствуют в каталоге src-tauri/binaries! Нет файла: $f" }
@@ -135,12 +135,12 @@ jobs:
           Copy-Item "src-tauri/binaries/ffmpeg.exe" -Destination "Portable-L-MPV/ffmpeg.exe" -Force
           Copy-Item "src-tauri/binaries/mediainfo.dll" -Destination "Portable-L-MPV/mediainfo.dll" -Force
 
-          # Определение выбранных чекбоксами компонентов для отдельного обновления
+          # Determine checkbox-selected components for standalone updates
           $includeFfmpeg = ("${{ github.event.inputs.include_ffmpeg }}" -eq "true")
           $includeMediainfo = ("${{ github.event.inputs.include_mediainfo }}" -eq "true")
           $includeLibmpv = ("${{ github.event.inputs.include_libmpv }}" -eq "true")
 
-          # Верификация того, что скомпилированный l-mpv.exe содержит точный BLAKE3-хэш упакованного libmpv-2.dll
+          # Verify that compiled l-mpv.exe embeds the exact BLAKE3 hash of packaged libmpv-2.dll
           Push-Location src-tauri
           $libmpvJson = & cargo run --release -q --example gen_checksums -- "../Portable-L-MPV/libmpv-2.dll" | Out-String | ConvertFrom-Json
           Pop-Location
@@ -151,7 +151,7 @@ jobs:
           }
           Write-Host "Проверка целостности пройдена: l-mpv.exe содержит актуальный хэш libmpv-2.dll ($expectedMpvHash)."
 
-          # Формирование списка файлов для манифеста checksums.json и загрузки в релиз
+          # Build file list for checksums.json manifest and release upload
           $publishAssets = @("Portable-L-MPV/l-mpv.exe")
           if ($includeFfmpeg) { $publishAssets += "Portable-L-MPV/ffmpeg.exe" }
           if ($includeMediainfo) { $publishAssets += "Portable-L-MPV/mediainfo.dll" }

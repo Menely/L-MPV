@@ -1,41 +1,41 @@
 // Copyright (c) 2026 L-MPV Developers
-// Модуль конфигурации и построения аудиотракта lavfi для mpv.
+// Module for configuring and building the lavfi audio filter chain for mpv.
 
 use std::fmt;
 use std::str::FromStr;
 
-/// Лимитер семпловых пиков с порогом 0 dBFS (`limit=1`).
+/// Sample-peak limiter with 0 dBFS threshold (`limit=1`).
 ///
-/// Межсемпловые пики не измеряются; фильтр не гарантирует защиту динамиков.
+/// Inter-sample peaks are not measured; filter does not guarantee speaker protection.
 pub const ALIMITER_FILTER: &str =
     "alimiter=level_in=1:level_out=1:limit=1:attack=5:release=50";
 
-/// RMS-компрессор 3:1 с порогом около −12 dBFS и единичным makeup gain.
+/// 3:1 RMS compressor with threshold around -12 dBFS and unity makeup gain.
 pub const NIGHT_MODE_FILTER: &str =
     "acompressor=threshold=0.25:ratio=3:attack=10:release=450:makeup=1:knee=2:link=maximum:detection=rms";
 
-/// Адаптивное выравнивание с 50% перекрытием блоков и усилением до ×2,5.
+/// Adaptive leveling with 50% block overlap and up to 2.5x gain.
 pub const DYNAUDNORM_FILTER: &str =
     "dynaudnorm=framelen=500:gausssize=15:maxgain=2.5:peak=0.90:compress=8:threshold=0.008:overlap=0.5";
 
-/// Режим нормализации громкости аудиотракта.
+/// Audio pipeline loudness normalization mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AudioNormalizeMode {
-    /// Нормализация отключена (оригинальный динамический диапазон дорожки).
+    /// Normalization disabled (original dynamic range of the track).
     #[default]
     Off,
-    /// Динамическая нормализация (выравнивание громкости по окну Гаусса).
+    /// Dynamic normalization (Gaussian-window loudness leveling).
     Dynamic,
-    /// Ночной режим (мягкое сжатие всплесков экшна с сохранением диалогов).
+    /// Night mode (soft compression of action peaks while preserving dialogue).
     Night,
     Ebu128,
 }
 
 impl AudioNormalizeMode {
-    /// Возвращает канонический строковый идентификатор режима для хранения в настройках.
+    /// Returns the canonical string identifier of the mode for settings storage.
     ///
-    /// Для обратной совместимости с существующими конфигами `settings.json`
-    /// для ночного режима сохраняется ключ `"loudnorm"`.
+    /// For backward compatibility with existing `settings.json` configs,
+    /// night mode preserves the `"loudnorm"` key.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Off => "no",
@@ -45,7 +45,7 @@ impl AudioNormalizeMode {
         }
     }
 
-    /// Безопасно парсит строку режима либо возвращает значение по умолчанию (`Off`).
+    /// Safely parses a mode string or falls back to default (`Off`).
     pub fn from_str_or_default(s: &str) -> Self {
         s.parse().unwrap_or_default()
     }
@@ -72,7 +72,7 @@ impl FromStr for AudioNormalizeMode {
     }
 }
 
-/// Собирает цепочку mpv, помещая лимитер после выбранного режима нормализации.
+/// Builds the mpv filter chain, placing the limiter after the selected normalization mode.
 pub fn audio_filter_chain(mode: AudioNormalizeMode, limiter: bool) -> String {
     let normalizer = match mode {
         AudioNormalizeMode::Off | AudioNormalizeMode::Ebu128 => None,
@@ -114,16 +114,16 @@ mod tests {
 
     #[test]
     fn test_filter_chain_matrix() {
-        // 1. Off + no limiter => пустая строка (bypass)
+        // 1. Off + no limiter => empty string (bypass)
         assert_eq!(audio_filter_chain(AudioNormalizeMode::Off, false), "");
 
-        // 2. Off + limiter => только alimiter
+        // 2. Off + limiter => alimiter only
         assert_eq!(
             audio_filter_chain(AudioNormalizeMode::Off, true),
             format!("lavfi=[{ALIMITER_FILTER}]")
         );
 
-        // 3. Dynamic + no limiter => только dynaudnorm
+        // 3. Dynamic + no limiter => dynaudnorm only
         assert_eq!(
             audio_filter_chain(AudioNormalizeMode::Dynamic, false),
             format!("lavfi=[{DYNAUDNORM_FILTER}]")
@@ -135,7 +135,7 @@ mod tests {
             format!("lavfi=[{DYNAUDNORM_FILTER},{ALIMITER_FILTER}]")
         );
 
-        // 5. Night + no limiter => только acompressor
+        // 5. Night + no limiter => acompressor only
         assert_eq!(
             audio_filter_chain(AudioNormalizeMode::Night, false),
             format!("lavfi=[{NIGHT_MODE_FILTER}]")
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn test_filter_syntax_validity() {
-        // Проверяем, что в константах нет пробелов вокруг разделителей опций двоеточием
+        // Verify there are no spaces around colon option separators in constants
         assert!(!DYNAUDNORM_FILTER.contains(" :"));
         assert!(!NIGHT_MODE_FILTER.contains(" :"));
         assert!(!ALIMITER_FILTER.contains(" :"));

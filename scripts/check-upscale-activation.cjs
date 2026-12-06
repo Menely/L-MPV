@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typ
 const helper={exports:{}};
 new Function('module','exports',esbuild.buildSync({entryPoints:['src/utils/upscaleCompatibility.ts'],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text)(helper,helper.exports);
 const source=fs.readFileSync('src/components/settings/sections/UpscalingSettingsSection.tsx','utf8');
-const block=source.slice(source.indexOf('  const persistSettings ='),source.indexOf('  // Открытие папки моделей'));
+const block=source.slice(source.indexOf('  const persistSettings ='),source.indexOf('  // Open models/onnx/ folder'));
 assert(block.includes('const updateSettings'));
 const initial={mode:'ai',backend:'TensorRT',active_slot:1,selected_model:'healthy.onnx'};
 const status={aji_present:true,tensorrt_present:true,directml_present:true};

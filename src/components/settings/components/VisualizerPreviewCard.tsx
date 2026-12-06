@@ -16,7 +16,7 @@ interface VisualizerPreviewCardProps {
 }
 
 /**
- * Интерактивная карточка предпросмотра аудио-визуализатора в стиле превью неонового свечения.
+ * Interactive audio visualizer preview card in the neon glow preview style.
  */
 export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
   config,
@@ -27,7 +27,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
   const animStateRef = useRef<VisualizerAnimState>(createInitialAnimState());
   const previewSpectrumRef = useRef<number[]>(new Array(32).fill(0));
 
-  // Сброс буферов при смене режима визуализации без повторного выделения массивов
+  // Reset buffers on visualization mode change without reallocating arrays
   useEffect(() => {
     const st = animStateRef.current;
     st.bars.fill(2);
@@ -91,7 +91,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
 
       try {
         if (config.enabled) {
-          // Реалистичный синтез живого динамичного ритма для предпросмотра без аллокации массива
+          // Realistic synthesis of a live dynamic rhythm for preview without array allocations
           const t = time / 1000;
           const spectrum = previewSpectrumRef.current;
           const beat = Math.pow(Math.sin(t * 3.4), 6) * 0.55 + 0.35;
@@ -138,7 +138,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
 
   return (
     <div className="settings-preview-card" style={{ marginBottom: "var(--space-0)" }}>
-      {/* Левая информационная часть */}
+      {/* Left info section */}
       <div className="settings-preview-card__info">
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap" }}>
           <span className="t-label">
@@ -172,7 +172,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
         </span>
       </div>
 
-      {/* Чистое превью визуализатора без лишних кнопок управления */}
+      {/* Clean visualizer preview without extra control buttons */}
       <div
         className="settings-preview-card__mini-player"
         style={{
@@ -202,7 +202,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
             transition: "width var(--t-fast) var(--ease-smooth)",
           }}
           >
-          {/* 1. Над таймлайном */}
+          {/* 1. Above timeline */}
           {config.enabled && config.placement === "above_timeline" && (
             <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: "var(--space-3)" }}>
               <div
@@ -242,7 +242,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
             </div>
           )}
 
-          {/* 2. В таймлайне (SoundCloud Style) */}
+          {/* 2. Inside timeline (SoundCloud Style) */}
           {config.enabled && config.placement === "inside_timeline" && (
             <div
               style={{
@@ -281,7 +281,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
             </div>
           )}
 
-          {/* 3. Режим в тулбаре */}
+          {/* 3. Toolbar mode */}
           {config.enabled && config.placement === "toolbar" && (
             <div
               style={{
@@ -300,7 +300,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
             </div>
           )}
 
-          {/* 4. Обычный таймлайн (когда выключен) */}
+          {/* 4. Standard timeline (when disabled) */}
           {!config.enabled && (
             <div
               style={{

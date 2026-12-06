@@ -28,19 +28,19 @@ use std::{
 };
 use tauri::State;
 
-/// Поколение геометрических преобразований основного плеера. Его увеличивают
-/// команды, которые меняют поворот, чтобы превью не опрашивало mpv на каждый кадр.
+/// Geometric transform generation of the main player. Incremented by
+/// commands that change rotation so preview doesn't poll mpv on every frame.
 static TRANSFORM_GENERATION: AtomicU64 = AtomicU64::new(0);
-/// Страховка для изменений, прошедших мимо `invalidate_transforms`.
+/// Safety fallback for changes that bypassed `invalidate_transforms`.
 const TRANSFORMS_MAX_AGE: Duration = Duration::from_secs(1);
-/// Как часто перепроверять, что файл на диске не заменили.
+/// How often to re-verify that the file on disk has not been replaced.
 const IDENTITY_MAX_AGE: Duration = Duration::from_secs(2);
 
 pub fn invalidate_transforms() {
     TRANSFORM_GENERATION.fetch_add(1, Ordering::AcqRel);
 }
 
-/// Допустимые размеры живой миниатюры (ширина карточки 240 CSS px × масштаб).
+/// Allowed live thumbnail dimensions (preview card width 240 CSS px * scale).
 fn thumbnail_size(width: Option<u32>) -> (u32, u32) {
     match width {
         Some(400) => (400, 225),
@@ -85,9 +85,9 @@ struct Inner {
     reaper_started: AtomicBool,
     storyboards: Mutex<Storyboards>,
     storyboard_wake: Condvar,
-    /// Отмена текущего кадра раскадровки, когда пришёл живой запрос.
+    /// Cancels the current storyboard frame when a live request arrives.
     tile_cancel: AtomicBool,
-    /// Живые запросы в работе и время окончания последнего.
+    /// In-flight live requests and completion timestamp of the last one.
     live_busy: AtomicUsize,
     live_ended: Mutex<Option<Instant>>,
 }
@@ -95,11 +95,11 @@ struct Inner {
 #[derive(Clone, Default)]
 pub struct ThumbnailService(Arc<Inner>);
 
-/// Пока жив, раскадровка не трогает декодер.
+/// While alive, the storyboard does not touch the decoder.
 struct LiveGuard<'a>(&'a Inner);
 impl<'a> LiveGuard<'a> {
     fn new(inner: &'a Inner) -> Self {
-        // Порядок важен: сначала счётчик, потом отмена (см. storyboard_step).
+        // Order matters: counter first, then cancel (see storyboard_step).
         inner.live_busy.fetch_add(1, Ordering::SeqCst);
         inner.tile_cancel.store(true, Ordering::SeqCst);
         Self(inner)
@@ -115,7 +115,7 @@ impl Drop for LiveGuard<'_> {
     }
 }
 
-/// Будит поток раскадровки строго после освобождения мьютекса декодера.
+/// Wakes the storyboard thread strictly after releasing the decoder mutex.
 struct StoryboardWakeGuard<'a> {
     inner: &'a Inner,
     enabled: bool,
@@ -183,7 +183,7 @@ impl ThumbnailService {
             }
         }
     }
-    /// Регистрирует или переиспользует токен отмены для сессии окна глав.
+    /// Registers or reuses a cancellation token for a chapters modal session.
     fn begin_chapter(&self, session_id: &str) -> Result<Arc<AtomicBool>, String> {
         if session_id.is_empty() || session_id.len() > 128 {
             return Err("THUMBNAIL_REQUEST".into());
@@ -201,7 +201,7 @@ impl ThumbnailService {
         Ok(token)
     }
 
-    /// Отменяет незавершённую загрузку минипревью для окна глав.
+    /// Cancels unfinished thumbnail loading for the chapters modal.
     pub fn cancel_chapter(&self, session_id: Option<&str>) {
         if let Ok(mut session) = self.0.chapter_session.lock() {
             let matches = match (session_id, session.as_ref()) {
@@ -264,11 +264,11 @@ impl ThumbnailService {
         }
     }
 
-    /// Разрешение параметров видеоисточника с кешированием метаданных дорожки и профиля.
+    /// Resolves video source parameters with caching of track metadata and profile.
     ///
-    /// `path` и `vid` уже проверены вызывающим по основному плееру. Повторно
-    /// основной mpv здесь не опрашивается: преобразования перечитываются, только
-    /// если изменилось их поколение или прошла `TRANSFORMS_MAX_AGE`.
+    /// `path` and `vid` are already verified by the caller against the main player.
+    /// Main mpv is not re-queried here: transforms are re-read only
+    /// if their generation changed or `TRANSFORMS_MAX_AGE` elapsed.
     fn resolve_source(
         &self,
         mpv: &MpvManager,
@@ -290,7 +290,7 @@ impl ThumbnailService {
             .filter(|cached| cached.raw_path == path && cached.vid == vid)
             .and_then(|cached| {
                 if cached.identity_checked.elapsed() >= IDENTITY_MAX_AGE {
-                    // Файл заменили на диске — разрешаем источник заново.
+                    // File was replaced on disk — resolve source from scratch.
                     let identity = cache::source_identity(&cached.canonical_path).ok()?;
                     if identity != cached.identity {
                         return None;
@@ -437,7 +437,7 @@ impl ThumbnailService {
         )
     }
 
-    /// Извлекает точный первый кадр на таймкоде главы с сохранением в дисковый кеш.
+    /// Extracts the exact first frame at a chapter timecode and saves it to disk cache.
     fn chapter_frame(
         &self,
         mpv: &Arc<MpvManager>,
@@ -497,7 +497,7 @@ impl ThumbnailService {
         drop(cache);
         let root_dir = cache_directory()?;
         let dir = FrameCache::video_directory(&root_dir, &source.path, &source.identity);
-        // Для сеточных кадров таймлайна и превью глав кеш на диске переиспользуется.
+        // Disk cache is reused across timeline grid frames and chapter previews.
         if persist_disk {
             let file = dir.join(format!("{key}.jpg"));
             if refresh {
@@ -571,9 +571,9 @@ impl ThumbnailService {
                 )?,
             }
         };
-        // Ключ описывает файл, дорожку, преобразования и размер, поэтому кадр
-        // в кеше верен для своего ключа. Если преобразования сменились за время
-        // декодирования, текущему запросу этот кадр уже не нужен.
+        // Key describes file, track, transforms, and size, so the cached frame
+        // is valid for its key. If transforms changed while decoding,
+        // the current request no longer needs this frame.
         if is_cancelled() || TRANSFORM_GENERATION.load(Ordering::Acquire) != generation {
             return Err("THUMBNAIL_CANCELLED".into());
         }
@@ -592,7 +592,7 @@ impl ThumbnailService {
         Ok(bytes)
     }
 
-    /// Начинает загрузку файла в ядре превью, не дожидаясь кадра.
+    /// Starts loading the file in the preview core without waiting for a frame.
     fn prewarm(&self, mpv: &Arc<MpvManager>, path: &str, vid: &str, size: (u32, u32)) {
         if self.0.stopped.load(Ordering::Acquire) || super::background_io::open_work_pending() {
             return;
@@ -611,7 +611,7 @@ impl ThumbnailService {
         let Some(root) = root.parent() else {
             return;
         };
-        // Занятый воркер означает, что ядро и так работает.
+        // A busy worker means the core is already running.
         let Ok(_worker) = self.0.worker.try_lock() else {
             return;
         };
@@ -629,7 +629,7 @@ fn cache_directory() -> Result<PathBuf, String> {
 #[derive(Clone)]
 struct SourceRequest {
     path: PathBuf,
-    /// `cache::source_identity` файла; считается при разрешении источника.
+    /// `cache::source_identity` of the file; computed when resolving source.
     identity: String,
     stream: String,
     vid: String,
@@ -637,7 +637,7 @@ struct SourceRequest {
     hdr: Option<decoder::HdrTransfer>,
     transforms: transforms::Transforms,
     profile: profile::DecodeProfile,
-    /// Размер живой миниатюры (зависит от масштаба экрана).
+    /// Live thumbnail size (depends on display scale).
     size: (u32, u32),
 }
 
@@ -649,7 +649,7 @@ impl SourceRequest {
         )
     }
 
-    /// Всё, что требует пересоздать ядро превью, кроме позиции.
+    /// Everything that requires recreating the preview core, except position.
     fn decoder_identity(&self) -> String {
         format!(
             "{}|{}|{}|{}",
@@ -661,8 +661,8 @@ impl SourceRequest {
     }
 }
 
-/// Проверяет, что фронтенд спрашивает о текущем файле и дорожке, и
-/// возвращает дорожку. Это все обращения к основному mpv на один запрос.
+/// Verifies the frontend is asking about the current file and track, and
+/// returns the track. This is the only main mpv call per request.
 fn current_vid(mpv: &MpvManager, path: &str, video_track: Option<i64>) -> Result<String, String> {
     if !super::background_io::same_path(&mpv.get_property_string("path").unwrap_or_default(), path)
     {
@@ -715,7 +715,7 @@ pub fn cancel_timeline_thumbnail(service: State<'_, ThumbnailService>, request_i
     service.cancel(&request_id);
 }
 
-/// Возвращает точный первый кадр на таймкоде главы для окна глав.
+/// Returns the exact first frame at a chapter timecode for the chapters modal.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn get_chapter_thumbnail(
@@ -740,7 +740,7 @@ pub async fn get_chapter_thumbnail(
     Ok(tauri::ipc::Response::new(bytes.to_vec()))
 }
 
-/// Отменяет активную сессию загрузки минипревью глав при закрытии окна.
+/// Cancels the active chapter thumbnail loading session on modal close.
 #[tauri::command]
 pub fn cancel_chapter_thumbnails(
     service: State<'_, ThumbnailService>,
@@ -749,7 +749,7 @@ pub fn cancel_chapter_thumbnails(
     service.cancel_chapter(session_id.as_deref());
 }
 
-/// Прогрев ядра превью при наведении на панель управления.
+/// Warms up the preview core on control bar hover.
 #[tauri::command]
 pub async fn prewarm_timeline_thumbnail(
     state: State<'_, PlayerState>,
@@ -768,7 +768,7 @@ pub async fn prewarm_timeline_thumbnail(
     .map_err(|e| e.to_string())
 }
 
-/// Запускает фоновую раскадровку текущего файла (сразу после открытия).
+/// Starts background storyboard generation for the current file (right after opening).
 #[tauri::command]
 pub async fn start_timeline_storyboard(
     state: State<'_, PlayerState>,
@@ -799,8 +799,8 @@ pub async fn stop_timeline_storyboard(
     Ok(())
 }
 
-/// Кадры раскадровки, появившиеся после `since` (двоичный ответ, см. `storyboard::wire`).
-/// Асинхронная: синхронные команды Tauri выполняются в главном потоке.
+/// Storyboard frames generated after `since` (binary response, see `storyboard::wire`).
+/// Async: synchronous Tauri commands execute on the main thread.
 #[tauri::command]
 pub async fn get_timeline_storyboard(
     state: State<'_, PlayerState>,
@@ -828,8 +828,8 @@ pub async fn get_timeline_storyboard(
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// Полный проход раскадровки на реальном файле: LMPV_THUMB_ROOT,
-    /// LMPV_THUMB_BENCH (видео) и LMPV_THUMB_BENCH_DURATION (секунды).
+    /// Full storyboard pass on a real file: LMPV_THUMB_ROOT,
+    /// LMPV_THUMB_BENCH (video) and LMPV_THUMB_BENCH_DURATION (seconds).
     #[test]
     #[ignore = "requires LMPV_THUMB_ROOT and LMPV_THUMB_BENCH"]
     fn storyboard_pass_on_real_file() {
@@ -894,7 +894,7 @@ mod tests {
             }
             let spent = step.elapsed();
             decoding += spent;
-            // Та же пауза, что у фонового потока при паузе воспроизведения.
+            // Same pause as the background thread uses when playback is paused.
             std::thread::sleep(spent.max(Duration::from_millis(20)));
             if tiles == 8 && first8.is_none() {
                 first8 = Some(began.elapsed());

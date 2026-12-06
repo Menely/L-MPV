@@ -65,7 +65,7 @@ interface UpscalingSettingsSectionProps {
 }
 
 /**
- * Вкладка управления апскейлингом видео в реальном времени (AI Upscaling).
+ * Real-time video upscaling management tab (AI Upscaling).
  */
 export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> = ({
   onClose: _onClose,
@@ -74,8 +74,8 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   const { dict } = useTranslation();
   const modelListId = useId();
 
-  // Синхронное чтение предзагруженного кэша: первый paint уже полный
-  // (список моделей + GPU), окно настроек не прыгает после прилёта данных.
+  // Synchronous read of preloaded cache: first paint is already complete
+  // (models list + GPU), settings window does not jump when data arrives.
   const [status, setStatus] = useState<UpscaleStatus | null>(() => getPreloadedUpscaleStatus());
   const [loading, setLoading] = useState<boolean>(() => getPreloadedUpscaleStatus() === null);
   const [isDownloadingEngine, setIsDownloadingEngine] = useState<boolean>(false);
@@ -87,11 +87,11 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   const [downloadProgressText, setDownloadProgressText] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgressPayload | null>(null);
 
-  // Хоткеи
+  // Hotkeys
   const [customHotkeys, setCustomHotkeys] = useState<Record<string, string[]>>(() => getCustomHotkeys());
   const [recordingActionId, setRecordingActionId] = useState<string | null>(null);
 
-  // Скрытие названий моделей (компактный вид только с именем файла и размером)
+  // Hide detailed model names (compact view showing only filename and size)
   const [hideModelNames, setHideModelNames] = useState<boolean>(() => {
     try {
       return localStorage.getItem("l-mpv-hide-model-names") === "true";
@@ -103,8 +103,8 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   const [hasModelsListOpened, setHasModelsListOpened] = useState(false);
   if (isModelsListOpen && !hasModelsListOpened) setHasModelsListOpened(true);
 
-  // Избранная модель по умолчанию (звездочка, issue #7): хранится по имени файла,
-  // поэтому переживает переупорядочивание списка.
+  // Default favorite model (star, issue #7): stored by filename
+  // so it survives list reordering.
   const [favoriteModel, setFavoriteModelState] = useState<string>(() => getFavoriteModel());
 
   const handleToggleFavorite = (filename: string) => {
@@ -204,15 +204,15 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   const downloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const applyingSettingsRef = useRef(false);
 
-  // Загрузка статуса подсистемы и списка доступных моделей
+  // Load subsystem status and list of available models
   const refreshStatus = useCallback(async () => {
     if (refreshInProgressRef.current) {
       return refreshInProgressRef.current;
     }
     const promise = (async () => {
       try {
-        // Флаг loading отображаем исключительно при самом первом открытии, когда данных еще нет
-        // (с предзагруженным кэшем скелетон не мелькает — сразу полный контент)
+        // Show loading flag only on the very first open when no data exists yet
+        // (with preloaded cache, skeleton does not flash — full content immediately)
         if (isMountedRef.current && !isInitialLoadedRef.current && !getPreloadedUpscaleStatus()) {
           setLoading(true);
         }
@@ -220,7 +220,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
         if (isMountedRef.current) {
           storeUpscaleStatus(currentStatus);
           setStatus(currentStatus);
-          // Очищаем ошибку загрузки статуса при успешном получении
+          // Clear status load error on success
           setErrorMessage((prev) =>
             prev === dict.settings.upscaling.errStatus ? null : prev
           );
@@ -394,7 +394,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     else { persistSettings({ ...settings, backend }); setErrorMessage(null); }
   };
 
-  // Открытие папки моделей models/onnx/ в Проводнике
+  // Open models/onnx/ folder in Explorer
   const handleOpenModelsFolder = async () => {
     try {
       await invoke("open_models_folder");
@@ -403,7 +403,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     }
   };
 
-  // Открытие папки библиотек инференса inference/ в Проводнике
+  // Open inference/ runtime folder in Explorer
   const handleOpenInferenceFolder = async () => {
     try {
       await invoke("open_inference_folder");
@@ -412,7 +412,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     }
   };
 
-  // Фоновое скачивание библиотек инференса с прогресс-баром
+  // Background download of inference libraries with progress bar
   const handleDownloadEngine = async () => {
     if (downloadTimerRef.current) {
       clearTimeout(downloadTimerRef.current);
@@ -449,7 +449,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     }
   };
 
-  // Удаление выбранного движка
+  // Remove selected engine
   const handleDeleteEngine = async () => {
     setIsDeletingEngine(true);
     setEngineSuccessMessage(null);
@@ -458,7 +458,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
       const res = await invoke<string>("delete_inference_engine", { backend: settings.backend });
       setEngineSuccessMessage(dict.settings.upscaling.successRemoveLibs(res));
 
-      // Если режим AI был включен с этим движком, отключаем его
+      // If AI mode was active with this engine, disable it
       if (settings.mode === "ai") {
         const offSettings: UpscaleSettings = { ...settings, mode: "off" };
         setSettings(offSettings);
@@ -475,7 +475,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     }
   };
 
-  // Фоновая предварительная компиляция TensorRT .engine для 1080p
+  // Background precompilation of TensorRT .engine for 1080p
   const handlePrecompileModel = async (model: ModelFileItem) => {
     if (!backendReady(status, "TensorRT")) {
       setErrorMessage(status?.player_update_required ? dict.settings.upscaling.playerUpdateRequired : dict.settings.upscaling.runtimeUpdateRequired);
@@ -504,7 +504,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   };
 
 
-  // Назначение горячей клавиши для модели (с клавиатуры)
+  // Assign hotkey for model (from keyboard)
   const handleKeyRecord = (e: React.KeyboardEvent, actionId: string) => {
     e.preventDefault();
     e.stopPropagation();
@@ -525,8 +525,8 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     parts.push(e.code || e.key);
     const newCode = parts.join("+");
 
-    // Shift+1 зарезервировано за выключением апскейлинга — моделям нельзя.
-    // Запись не закрываем: пусть пользователь нажмёт другую комбинацию.
+    // Shift+1 is reserved for disabling upscaling — forbidden for models.
+    // Keep recording open so the user can press another combination.
     if (isCodeReservedForUpscaleOff(newCode, actionId)) {
       setErrorMessage(dict.settings.upscaling.errShift1);
       return;
@@ -547,7 +547,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     setRecordingActionId(null);
   };
 
-  // Назначение кнопки мыши для модели
+  // Assign mouse button for model
   const handleMouseRecord = (e: React.MouseEvent, actionId: string) => {
     e.preventDefault();
     e.stopPropagation();
@@ -568,7 +568,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     setRecordingActionId(null);
   };
 
-  // Переключение режима записи горячей клавиши
+  // Toggle hotkey recording mode
   const handleStartRecordKey = (actionId: string) => {
     if (Date.now() < ignoreClickUntilRef.current) {
       return;
@@ -576,14 +576,14 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     setRecordingActionId((prev) => (prev === actionId ? null : actionId));
   };
 
-  // Синхронизация состояния записи с родительским окном для блокировки переключения табов/закрытия
+  // Sync recording state with parent window to block tab switching/closing
   useEffect(() => {
     if (onRecordingChange) {
       onRecordingChange(recordingActionId !== null);
     }
   }, [recordingActionId, onRecordingChange]);
 
-  // Глобальный перехват Escape и клика мимо кнопки при активном режиме записи хоткея модели
+  // Global intercept of Escape and outside clicks while model hotkey recording is active
   useEffect(() => {
     if (!recordingActionId) return;
 
@@ -617,12 +617,12 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
 
   return (
     <div className="settings-stack">
-      {/* 1. Выбор основного режима работы */}
+      {/* 1. Primary operating mode selection */}
       <div className="glass-section settings-group-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}><SectionHeader icon={<Zap size={16} />} title={dict.settings.upscaling.modeTitle} desc={dict.settings.upscaling.modeDesc} /></div>
 
-          {/* Интерактивная кнопка-тумблер Включен / Выключен */}
+          {/* Interactive On / Off toggle button */}
           <button
             type="button"
             className={`btn ${isAiActive ? "btn--primary" : "btn--secondary"}`}
@@ -645,7 +645,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
         </div>
       </div>
 
-      {/* 2. Настройка бэкенда инференса (DirectML / TensorRT) и скачивание движка с прогресс-баром */}
+      {/* 2. Inference backend configuration (DirectML / TensorRT) and engine download with progress bar */}
       <BackendSelector
         status={status}
         settings={settings}
@@ -662,7 +662,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
         onError={(msg) => setErrorMessage(msg)}
       />
 
-      {/* 3. Универсальная библиотека ONNX-моделей (`models/onnx/`) с биндом клавиш */}
+      {/* 3. Universal ONNX model library (`models/onnx/`) with keybindings */}
       <div className="glass-section glass-section--compact settings-group-card col col-gap-4">
         <div
           role="button"

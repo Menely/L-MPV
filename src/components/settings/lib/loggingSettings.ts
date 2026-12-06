@@ -3,36 +3,36 @@ import { invoke } from "@tauri-apps/api/core";
 export type LoggingMode = "portable" | "appdata" | "custom";
 
 /**
- * Публичный статус подсистемы логирования из Rust бэкенда.
+ * Public logging subsystem status returned from the Rust backend.
  */
 export interface LoggingStatus {
-  /** Фактический рабочий каталог, куда сейчас записываются error.log и mpv.log */
+  /** Actual working directory where error.log and mpv.log are currently written */
   active_directory: string;
-  /** Настроенный пользователем режим сохранения */
+  /** User-configured storage mode */
   configured_mode: LoggingMode;
-  /** Пользовательский путь (если mode === 'custom') */
+  /** Custom path (when mode === 'custom') */
   configured_custom_path: string | null;
-  /** Целевой путь, выбранный пользователем (до проверки прав) */
+  /** Target path chosen by user (before permission check) */
   target_directory: string;
-  /** Доступен ли целевой каталог для записи */
+  /** Whether the target directory is writable */
   is_target_writable: boolean;
-  /** Активирован ли аварийный fallback во временное хранилище */
+  /** Whether emergency fallback to temporary storage is active */
   is_fallback_active: boolean;
-  /** Понятная причина ошибки на русском языке (если запись невозможна) */
+  /** Human-readable error reason (if writing is impossible) */
   error_reason: string | null;
-  /** Конкретная рекомендация пользователю, что нужно сделать */
+  /** Specific recommendation for what the user should do */
   recommended_action: string | null;
 }
 
 /**
- * Запрос актуального статуса логирования.
+ * Queries the current logging subsystem status.
  */
 export async function getLoggingStatus(): Promise<LoggingStatus> {
   return await invoke<LoggingStatus>("get_logging_status");
 }
 
 /**
- * Изменение режима сохранения логов с сохранением в settings.json.
+ * Updates the log storage mode and persists it to settings.json.
  */
 export async function setLoggingConfig(
   mode: LoggingMode,
@@ -45,7 +45,7 @@ export async function setLoggingConfig(
 }
 
 /**
- * Открытие активной папки с логами в Проводнике Windows с подсветкой файла лога.
+ * Opens the active logs folder in Windows Explorer with the log file highlighted.
  */
 export async function openLogsFolder(): Promise<void> {
   await invoke("open_logs_folder");

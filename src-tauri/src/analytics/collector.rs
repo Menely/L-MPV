@@ -1,8 +1,8 @@
-//! Сбор, агрегация и атомарное сохранение локальной аналитики плеера L-MPV.
+//! Collection, aggregation, and atomic persistence of local L-MPV player analytics.
 //!
-//! Модуль работает без блокировок горячего пути воспроизведения:
-//! накопитель держится в памяти, а на диск (`config/analytics.json`)
-//! сбрасывается асинхронно раз в 30 секунд и синхронно при выходе из плеера.
+//! Operates without blocking the playback hot path:
+//! the accumulator stays in memory and flushes to disk (`config/analytics.json`)
+//! asynchronously every 30 seconds and synchronously on player exit.
 
 use super::types::{
     AnalyticsBreakdownRow, AnalyticsStore, AnalyticsSummary, DailyActivityPoint, DailyAnalytics,
@@ -74,7 +74,7 @@ struct ProbedMetadata {
     track_langs: Option<(String, String, String, String, Option<String>)>,
 }
 
-/// Защитный RAII-страж сброса флага фоновой записи даже при панике потока.
+/// RAII guard that clears the background write flag even if the thread panics.
 struct FlushFlightGuard;
 
 impl Drop for FlushFlightGuard {
@@ -105,7 +105,7 @@ fn analytics_file_path(config_dir: &Path) -> PathBuf {
     config_dir.join(ANALYTICS_FILE_NAME)
 }
 
-/// Объединяет дублирующиеся или устаревшие длинные имена видеокодеков в канонические ключи.
+/// Normalizes duplicate or legacy verbose video codec names into canonical keys.
 fn normalize_video_codec_map(map: &mut BTreeMap<String, f64>) -> bool {
     let mut normalized: BTreeMap<String, f64> = BTreeMap::new();
     let mut changed = false;
@@ -149,7 +149,7 @@ fn write_store_to_dir(config_dir: &Path, store: &AnalyticsStore) -> Result<(), S
     write_store_to_dir_locked(config_dir, store)
 }
 
-/// Записывает снимок аналитики на диск (вызывать строго под `FILE_IO_LOCK`).
+/// Writes an analytics snapshot to disk (must be called under `FILE_IO_LOCK`).
 fn write_store_to_dir_locked(config_dir: &Path, store: &AnalyticsStore) -> Result<(), String> {
     fs::create_dir_all(config_dir).map_err(|e| format!("Не удалось создать папку config: {e}"))?;
     let target = analytics_file_path(config_dir);
@@ -195,7 +195,7 @@ where
     f(&mut guard)
 }
 
-/// Неблокирующий доступ к менеджеру для горячего пути тиков воспроизведения.
+/// Non-blocking access to the manager for the playback tick hot path.
 fn try_with_initialized_manager<F, R>(f: F) -> Option<R>
 where
     F: FnOnce(&mut AnalyticsInner) -> R,
@@ -205,12 +205,12 @@ where
     Some(f(&mut guard))
 }
 
-/// Нормализует путь к единому ключу для группировки без дублей.
+/// Normalizes a path into a canonical key for duplicate-free grouping.
 fn normalize_media_key(path: &str) -> String {
     path.trim().replace('\\', "/").to_ascii_lowercase()
 }
 
-/// Извлекает имя файла без пути и расширение контейнера в верхнем регистре.
+/// Extracts filename without directory and uppercase container extension.
 fn extract_title_and_container(path: &str) -> (String, String) {
     let p = Path::new(path);
     let title = p
@@ -228,7 +228,7 @@ fn extract_title_and_container(path: &str) -> (String, String) {
     (title, container)
 }
 
-/// Классифицирует разрешение видеопотока в стандартную категорию для диаграмм.
+/// Classifies video stream resolution into a standard chart category.
 pub fn classify_resolution(width: i64, height: i64, has_video: bool) -> &'static str {
     if !has_video {
         return "Audio";
@@ -348,7 +348,7 @@ fn format_date_ymd(y: i64, m: u32, d: u32) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Строит непрерывный список дат длиной `days` заканчивая сегодняшним локальным днём.
+/// Builds a contiguous list of `days` dates ending on today's local date.
 fn build_recent_date_keys(days: usize) -> Vec<String> {
     let (y, m, d, _) = current_local_date_parts();
     let today_days = days_from_civil(y, m, d);
@@ -403,9 +403,9 @@ fn spawn_background_flush() {
     }
 }
 
-/// Синхронно сбрасывает накопленную аналитику в `config/analytics.json` при выходе.
+/// Synchronously flushes accumulated analytics to `config/analytics.json` on exit.
 pub fn flush_to_disk() {
-    // Ожидаем завершения возможной фоновой записи, чтобы выход не оборвал её на полпути.
+    // Wait for any in-flight background write so exit doesn't cut it short mid-way.
     let _io_guard = FILE_IO_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let Some(mutex) = MANAGER.get() else {
         return;
@@ -429,7 +429,7 @@ pub fn flush_to_disk() {
     }
 }
 
-/// Асинхронно инициализирует хранилище и фиксирует запуск без задержки старта плеера.
+/// Asynchronously initializes storage and records launch without delaying player startup.
 pub fn on_app_launch(liquid_glass: bool) {
     LIQUID_GLASS_ACTIVE.store(liquid_glass, Ordering::Relaxed);
     let spawn_res = std::thread::Builder::new()
@@ -469,12 +469,12 @@ fn record_app_launch_sync() {
     });
 }
 
-/// Обновляет флаг активности темы `Liquid Glass` для подсчёта времени режимов.
+/// Updates the active `Liquid Glass` theme flag for mode-time tracking.
 pub fn set_liquid_glass_active(active: bool) {
     LIQUID_GLASS_ACTIVE.store(active, Ordering::Relaxed);
 }
 
-/// Приводит код языка дорожки (ISO 639-1/2/BCP-47) к единому 3-буквенному ключу.
+/// Normalizes a track language code (ISO 639-1/2/BCP-47) into a unified 3-letter key.
 pub fn normalize_language_code(raw: &str) -> String {
     let trimmed = raw.trim().to_ascii_lowercase();
     if trimmed.is_empty() || trimmed == "und" || trimmed == "unknown" || trimmed == "none" {
@@ -503,7 +503,7 @@ pub fn normalize_language_code(raw: &str) -> String {
     }
 }
 
-/// Планирует опрос редких FFI-свойств mpv без удержания мьютекса аналитики.
+/// Schedules polling of infrequent mpv FFI properties without holding the analytics mutex.
 fn plan_metadata_probe(snapshot: &PlaybackState, session: &SessionTracker) -> MetadataProbePlan {
     let trimmed = snapshot.path.trim();
     if trimmed.is_empty() || session.current_path != trimmed {
@@ -537,7 +537,7 @@ fn plan_metadata_probe(snapshot: &PlaybackState, session: &SessionTracker) -> Me
     }
 }
 
-/// Считывает редкие свойства mpv (кодеки, языки и `hwdec-current`) вне блокировки `MANAGER`.
+/// Reads infrequent mpv properties (codecs, languages, and `hwdec-current`) outside `MANAGER` lock.
 fn probe_mpv_metadata(
     mpv: &MpvManager,
     snapshot: &PlaybackState,
@@ -636,7 +636,7 @@ fn apply_probed_metadata(
     }
 }
 
-/// Регистрирует открытие нового файла в сессии аналитики.
+/// Registers opening a new file in the analytics session.
 fn record_file_open(
     state: &mut AnalyticsState,
     trimmed_path: &str,
@@ -703,7 +703,7 @@ fn record_file_open(
     state.dirty = true;
 }
 
-/// Применяет один тик состояния воспроизведения к хранилищу аналитики (выделено для тестируемости).
+/// Applies a single playback state tick to the analytics store (extracted for testability).
 #[allow(clippy::too_many_arguments)]
 fn apply_tick_to_inner(
     state: &mut AnalyticsState,
@@ -841,7 +841,7 @@ fn apply_tick_to_inner(
     state.dirty = true;
 }
 
-/// Неблокирующе наблюдает тик воспроизведения без влияния на плавность видео и апскейла.
+/// Observes a playback tick without blocking video smoothness or upscaling.
 pub fn observe_playback_tick(mpv: &MpvManager, snapshot: &PlaybackState) {
     if !ANALYTICS_ENABLED.load(Ordering::Relaxed) {
         return;
@@ -945,7 +945,7 @@ fn build_container_breakdown(
     rows
 }
 
-/// Формирует сводку по ссылке на хранилище без полного клонирования истории.
+/// Builds a summary from a store reference without cloning the full history.
 fn build_summary_from_store(store: &AnalyticsStore, date_keys: Vec<String>) -> AnalyticsSummary {
     let total_playback_sec = store.total_watch_sec + store.total_listen_sec;
     let completion_rate_pct = if store.files_opened > 0 {
@@ -1029,14 +1029,14 @@ fn build_summary_from_store(store: &AnalyticsStore, date_keys: Vec<String>) -> A
     }
 }
 
-/// Формирует агрегированную сводку аналитики для вкладки «Система».
+/// Builds an aggregated analytics summary for the "System" tab.
 pub fn get_summary(days: usize) -> AnalyticsSummary {
     let clamped_days = days.clamp(7, 90);
     let date_keys = build_recent_date_keys(clamped_days);
     with_manager(|inner| build_summary_from_store(&inner.state.store, date_keys))
 }
 
-/// Включает или отключает сбор аналитики и немедленно сохраняет флаг.
+/// Enables or disables analytics collection and persists the flag immediately.
 pub fn set_enabled(enabled: bool) -> Result<(), String> {
     ANALYTICS_ENABLED.store(enabled, Ordering::Relaxed);
     let snapshot = with_manager(|inner| {
@@ -1051,7 +1051,7 @@ pub fn set_enabled(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Полностью сбрасывает накопленную статистику с сохранением флага `enabled`.
+/// Resets all accumulated statistics while preserving the `enabled` flag.
 pub fn reset_all() -> Result<(), String> {
     let snapshot = with_manager(|inner| {
         let enabled = inner.state.store.enabled;

@@ -32,22 +32,22 @@ import type {
 let cachedRenderingStats: RenderingAndSystemStats | null = null;
 
 /**
- * Пропсы для всплывающего окна информации о медиафайле.
+ * Props for the media info overlay popup.
  */
 export interface MediaInfoOverlayProps {
-  /** Обработчик закрытия окна. */
+  /** Handler to close the overlay. */
   onClose: () => void;
 }
 
 /**
- * Модульный компонент всплывающего окна подробной информации о медиафайле (вызывается клавишей I).
- * Поддерживает 3 вкладки:
- * 1. «Сводка» — файл, видео со Sparkline-битрейтом, аудио.
- * 2. «Рендеринг» — аппаратный монитор (CPU, RAM, GPU, VRAM), декодер, синхронизация и V-Sync.
- * 3. «Дорожки и главы» — раскладка всех аудиодорожек, субтитров и глав с интерактивным переключением.
+ * Modular detailed media info overlay component (toggled via the I key).
+ * Supports 3 tabs:
+ * 1. "Summary" — file, video with Sparkline bitrate, audio.
+ * 2. "Rendering" — hardware monitor (CPU, RAM, GPU, VRAM), decoder, sync, and V-Sync.
+ * 3. "Tracks & Chapters" — layout of all audio tracks, subtitles, and chapters with interactive switching.
  *
- * В стиле «Капсула» каждая логическая секция разделяется на самостоятельные парящие карточки-островки.
- * В остальных стилях («Модерн» и «Классический») отображается в виде единого монолитного окна.
+ * In "Capsule" style, each logical section splits into standalone floating island cards.
+ * In other styles ("Modern" and "Classic"), rendered as a single monolithic window.
  */
 export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) => {
   const { dict } = useTranslation();
@@ -64,10 +64,10 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
   const liveState = useLiveState();
   const { position, frame } = usePlayerProgress();
 
-  // Активная вкладка: 'summary' | 'rendering' | 'tracks'
+  // Active tab: 'summary' | 'rendering' | 'tracks'
   const [activeTab, setActiveTab] = useState<MediaInfoOverlayTab>("summary");
 
-  // Отслеживание текущего стиля плеера с учётом темы (L-MPV или Liquid Glass)
+  // Track current player style taking theme into account (L-MPV or Liquid Glass)
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() =>
     getSavedControlBarStyle(getPlayerTheme())
   );
@@ -95,14 +95,14 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
 
   const isCapsule = controlBarStyle === "capsule";
 
-  // Вычисление точного битрейта видеопотока и истории замеров по времени кадра (position)
+  // Compute exact video stream bitrate and measurement history by frame time (position)
   const { bitrate: currentVideoBitrate, history: bitrateHistory } = useVideoBitrate({
     liveState,
     mediaInfo,
     position,
   });
 
-  // Замер системных показателей и рендеринга
+  // Measure system and rendering metrics
   const [renderingStats, setRenderingStats] =
     useState<RenderingAndSystemStats | null>(() => cachedRenderingStats);
 
@@ -118,8 +118,8 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
   }, [activeTab, controlBarStyle, Boolean(renderingStats), tracks.length, chapters.length]);
 
   useEffect(() => {
-    // Асинхронный фоновый прогрев замеров при открытии MediaInfo:
-    // сразу сохраняем результат в состояние и кэш, чтобы вкладка «Рендеринг» открывалась мгновенно.
+    // Asynchronous background warmup of metrics when opening MediaInfo:
+    // immediately store result in state and cache so the "Rendering" tab opens instantaneously.
     let isMounted = true;
     invoke<RenderingAndSystemStats>("get_rendering_and_system_stats")
       .then((stats) => {
@@ -156,7 +156,7 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
 
     fetchStats();
 
-    // Опрос раз в 1.2 секунды без лишней нагрузки на CPU
+    // Poll every 1.2 seconds without unnecessary CPU load
     const interval = setInterval(fetchStats, 1200);
     return () => {
       isMounted = false;
@@ -164,7 +164,7 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
     };
   }, [activeTab]);
 
-  // Навигация по вкладкам через клавиши 1, 2, 3
+  // Tab navigation via keys 1, 2, 3
   useEffect(() => {
     if (!isPresent) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -195,7 +195,7 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isPresent]);
 
-  // Итоговые актуальные метрики
+  // Final up-to-date metrics
   const currentPos = position || mediaInfo?.position || 0;
   const currentFrame = frame || mediaInfo?.frame || 0;
   const audioBitrate = liveState?.audio_bitrate ?? mediaInfo?.audio_bitrate ?? 0;
@@ -212,7 +212,7 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
 
   const handleSelectAudio = useCallback(
     (id: number) => {
-      // При повторном клике по активной звуковой дорожке — выключаем аудио (id 0)
+      // Clicking the active audio track again disables audio (id 0)
       const currentActive = tracks.find((t) => t.type === "audio" && t.selected);
       const targetId = currentActive && currentActive.id === id ? 0 : id;
       selectAudioTrack(targetId).catch(console.error);
@@ -222,7 +222,7 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
 
   const handleSelectSubtitle = useCallback(
     (id: number) => {
-      // При повторном клике по активной дорожке субтитров — выключаем субтитры
+      // Clicking the active subtitle track again disables subtitles
       const currentActive = tracks.find((t) => t.type === "sub" && t.selected);
       if (currentActive && currentActive.id === id) {
         disableSubtitles().catch(console.error);
@@ -257,7 +257,7 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
       />
 
       <div className="media-info__body">
-        {/* Вкладка 1: Сводка */}
+        {/* Tab 1: Summary */}
         {activeTab === "summary" && (
           <>
             <MediaInfoGeneralSection
@@ -281,12 +281,12 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
           </>
         )}
 
-        {/* Вкладка 2: Рендеринг и система */}
+        {/* Tab 2: Rendering & System */}
         {activeTab === "rendering" && (
           <MediaInfoRenderingSection stats={renderingStats} />
         )}
 
-        {/* Вкладка 3: Дорожки и главы */}
+        {/* Tab 3: Tracks & Chapters */}
         {activeTab === "tracks" && (
           <MediaInfoTracksSection
             tracks={tracks}

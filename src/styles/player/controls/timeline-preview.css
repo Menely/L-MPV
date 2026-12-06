@@ -46,7 +46,7 @@
   box-shadow: 0 0 0 2px var(--bg-modal-solid);
 }
 
-/* Карточка со временем и главой на всю ширину кадра, прикреплённая снизу */
+/* Card with time and chapter spanning full frame width, attached at the bottom */
 .timeline-preview-card--with-frame .timeline-preview-card__info {
   width: 100%;
   display: flex;

@@ -5,24 +5,24 @@ import { useTranslation } from "../../../i18n/LanguageContext";
 import { getIntlLocale } from "../../../i18n";
 
 /**
- * Пропсы секции сведений о видеопотоке.
+ * Props for the video stream details section.
  */
 export interface MediaInfoVideoSectionProps {
-  /** Данные о текущем воспроизводимом медиафайле. */
+  /** Metadata for the currently playing media file. */
   mediaInfo: MediaInfo | null;
-  /** Текущий кадр воспроизведения. */
+  /** Current playback frame. */
   currentFrame: number;
-  /** Актуальный битрейт видеопотока в бит/с. */
+  /** Current video stream bitrate in bps. */
   currentVideoBitrate: number;
-  /** История замеров битрейта для графика Sparkline. */
+  /** Bitrate measurement history for the Sparkline chart. */
   bitrateHistory: number[];
-  /** Количество пропущенных декодером кадров. */
+  /** Number of frames dropped by the decoder. */
   droppedFrames: number;
 }
 
 /**
- * Модульная секция параметров видеопотока (кодек, кадры, FPS/HDR, битрейт, график Sparkline).
- * В стиле «Капсула» оформляется как самостоятельная парящая карточка.
+ * Modular video stream parameters section (codec, frames, FPS/HDR, bitrate, Sparkline chart).
+ * In "Capsule" style, rendered as a standalone floating card.
  */
 export const MediaInfoVideoSection: React.FC<MediaInfoVideoSectionProps> = ({
   mediaInfo,

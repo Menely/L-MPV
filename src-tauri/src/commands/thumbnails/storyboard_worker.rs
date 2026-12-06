@@ -125,8 +125,8 @@ impl ThumbnailService {
         }
         self.0.storyboard_wake.notify_all();
     }
-    /// Создаёт раскадровку текущего файла (или загружает готовую с диска)
-    /// и будит фоновый поток.
+    /// Creates a storyboard for the current file (or loads a finished one from disk)
+    /// and wakes the background thread.
     pub(super) fn start_storyboard(
         &self,
         mpv: &Arc<MpvManager>,
@@ -232,8 +232,8 @@ impl ThumbnailService {
         storyboard::wire(board, since)
     }
 
-    /// Один фоновый поток на сервис: берёт кадры раскадровки, когда декодер
-    /// свободен, и уступает его живым запросам.
+    /// One background thread per service: picks storyboard frames when the decoder
+    /// is idle and yields it to live requests.
     fn spawn_storyboard_worker(&self, mpv: Arc<MpvManager>) {
         let weak = Arc::downgrade(&self.0);
         std::thread::spawn(move || {
@@ -272,7 +272,7 @@ impl ThumbnailService {
 
     fn storyboard_step(&self, mpv: &Arc<MpvManager>, root: &Path) -> Step {
         let inner = &self.0;
-        // Выбор кадра и проверка, можно ли сейчас занять декодер.
+        // Pick a frame and check whether the decoder can be occupied right now.
         let (index, mut source, raw_path, vid, generation, key, transforms_generation) = {
             let Ok(mut boards) = inner.storyboards.lock() else {
                 return Step::Idle;
@@ -323,8 +323,8 @@ impl ThumbnailService {
                 return Step::Wait(left);
             }
         }
-        // Файл в плеере сменился, а новый ещё не попросил раскадровку:
-        // старую больше не строим.
+        // Player file changed and the new one hasn't requested a storyboard yet:
+        // stop building the old one.
         if !background_io::same_path(
             &mpv.get_property_string("path").unwrap_or_default(),
             &raw_path,
@@ -336,8 +336,8 @@ impl ThumbnailService {
             }
             return Step::Idle;
         }
-        // Поворот сменился: кадры старой раскадровки больше не подходят.
-        // Фронтенд перезапросит раскадровку с новыми преобразованиями.
+        // Rotation changed: old storyboard frames no longer match.
+        // Frontend will re-request storyboard with the new transforms.
         if let Ok(cached) = self.0.source_cache.lock() {
             if let Some(cached) = cached
                 .as_ref()
@@ -369,8 +369,8 @@ impl ThumbnailService {
         let Ok(_worker) = inner.worker.try_lock() else {
             return Step::Wait(Duration::from_millis(20));
         };
-        // Сначала сбрасываем отмену, потом проверяем живые запросы: запрос,
-        // начавшийся после этой проверки, снова выставит отмену и прервёт кадр.
+        // First clear cancellation, then check live requests: any request
+        // starting after this check will set cancellation again and abort the frame.
         {
             let Ok(boards) = inner.storyboards.lock() else {
                 return Step::Idle;

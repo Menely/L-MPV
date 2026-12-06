@@ -10,16 +10,16 @@ import {
 
 interface AppLogoIconProps {
   size?: number;
-  /** При явной передаче сплошного цвета (например "currentColor") отключает градиент. */
+  /** Passing a solid color explicitly (e.g. "currentColor") disables the gradient. */
   color?: string;
-  /** Конкретная расцветка для предпросмотра; если не указана — берётся активная расцветка плеера. */
+  /** Specific colorway for preview; if omitted, uses the active player colorway. */
   variant?: AppIconVariantId;
   className?: string;
 }
 
 /**
- * Фирменная иконка-логотип плеера L-MPV (векторный SVG из assets/app-icon-svg.svg).
- * Поддерживает динамическую градиентную расцветку, выбранную в настройках.
+ * Signature L-MPV player logo icon (vector SVG from assets/app-icon-svg.svg).
+ * Supports the dynamic gradient colorway selected in settings.
  */
 export const AppLogoIcon: React.FC<AppLogoIconProps> = React.memo(({
   size = 22,

@@ -17,7 +17,7 @@ interface VolumeRulerOverlayProps {
   closing: boolean;
 }
 
-/** Экранная шкала громкости поверх видеокадра с волной рисок и тонкой рельсой. */
+/** On-screen volume ruler over the video frame with a tick wave and thin rail. */
 export function VolumeRulerOverlay({ volume, label, closing }: VolumeRulerOverlayProps) {
   const uid = useId().replace(/:/g, "");
   const boostBaseGradId = `${uid}-boost-base`;
@@ -150,21 +150,21 @@ export function VolumeRulerOverlay({ volume, label, closing }: VolumeRulerOverla
             </filter>
           </defs>
 
-          {/* Слой 1: Направленная тень только снизу каждой риски */}
+          {/* Layer 1: Directional shadow strictly below each tick */}
           <g ref={shadowGroupRef}>
             {TICK_GEOMETRY.map((t) => (
               <rect key={`shadow-${t.level}`} x={t.x} width={t.width} rx={t.rx} fill="#000000" />
             ))}
           </g>
 
-          {/* Слой 2: Чёткие риски с 3-уровневым ритмом и волной */}
+          {/* Layer 2: Crisp ticks with 3-level rhythm and wave */}
           <g ref={fgGroupRef}>
             {TICK_GEOMETRY.map((t) => (
               <rect key={`fg-${t.level}`} x={t.x} width={t.width} rx={t.rx} />
             ))}
           </g>
 
-          {/* Слой 3: Тонкая 2px рельса с мягкой тенью снизу и микро-разрывом на 100% */}
+          {/* Layer 3: Thin 2px rail with soft bottom shadow and micro-gap at 100% */}
           <rect
             x={RULER_GEOMETRY.startX}
             y="26"
@@ -210,7 +210,7 @@ export function VolumeRulerOverlay({ volume, label, closing }: VolumeRulerOverla
             fill={`url(#${boostFillGradId})`}
           />
 
-          {/* Слой 4: Ювелирный вертикальный бегунок без тяжёлой чёрной обводки */}
+          {/* Layer 4: Precision vertical thumb without heavy black outline */}
           <g ref={needleGroupRef} filter={`url(#${needleShadowId})`}>
             <rect
               ref={needleHaloRef}

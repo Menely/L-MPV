@@ -1,11 +1,11 @@
 /**
- * Общие типы, интерфейсы и константы окна поиска по субтитрам.
+ * Shared types, interfaces, and constants for the subtitles search modal.
  *
- * Утилиты форматирования (конвертеры цветов, преобразователи разметки)
- * вынесены в subtitleFormatters.ts.
+ * Formatting utilities (color converters, markup converters)
+ * are located in subtitleFormatters.ts.
  */
 
-/** Строка субтитров с временными метками и техническими метаданными. */
+/** Subtitle cue row with timestamps and technical metadata. */
 export interface SubtitleLine {
   index: number;
   start: number;
@@ -23,14 +23,14 @@ export interface SubtitleLine {
 }
 
 export interface SubtitlesSearchModalProps {
-  /** Обработчик закрытия окна поиска. */
+  /** Handler to close the search modal. */
   onClose: () => void;
 }
 
 export type SubtitleViewMode = "normal" | "technical";
 export type SubtitleRawFormat = "html" | "aegisub";
 
-// ─── Константы геометрии ────────────────────────────────────────────────────
+// ─── Geometry Constants ──────────────────────────────────────────────────────
 
 export const DEFAULT_MODAL_WIDTH = 480;
 export const TECH_MODAL_DEFAULT_WIDTH = 620;
@@ -38,7 +38,7 @@ export const TECH_MODAL_MIN_WIDTH = 540;
 export const MIN_MODAL_WIDTH = 360;
 export const DEFAULT_OFFSET_X = 14;
 
-// ─── Ключи localStorage ──────────────────────────────────────────────────────
+// ─── localStorage Keys ───────────────────────────────────────────────────────
 
 export const MODAL_WIDTH_KEY = "l-mpv-subtitles-width";
 export const MODAL_OFFSET_X_KEY = "l-mpv-subtitles-offset-x";
@@ -46,17 +46,17 @@ export const SUBTITLE_VIEW_MODE_KEY = "l-mpv-subtitles-view-mode";
 export const SUBTITLE_RAW_FORMAT_KEY = "l-mpv-subtitles-raw-format";
 export const SUBTITLE_OPAQUE_KEY = "l-mpv-subtitles-opaque";
 
-// ─── Константы виртуализации ─────────────────────────────────────────────────
+// ─── Virtualization Constants ────────────────────────────────────────────────
 
-/** Размер активного окна рендеринга виртуализатора. */
+/** Active rendering window size for the virtualizer. */
 export const VIRTUAL_WINDOW_SIZE = 120;
-/** Примерная высота строки для фантомного спейсера скроллбара. */
+/** Estimated row height for the scrollbar phantom spacer. */
 export const ESTIMATED_ROW_HEIGHT_NORMAL = 64;
 export const ESTIMATED_ROW_HEIGHT_TECH = 118;
 
-// ─── Читатели localStorage ───────────────────────────────────────────────────
+// ─── localStorage Readers ────────────────────────────────────────────────────
 
-/** Получение сохранённого режима отображения (обычный / технический). */
+/** Reads saved display mode (normal / technical). */
 export const getInitialViewMode = (): SubtitleViewMode => {
   try {
     const saved = localStorage.getItem(SUBTITLE_VIEW_MODE_KEY);
@@ -67,7 +67,7 @@ export const getInitialViewMode = (): SubtitleViewMode => {
   return "normal";
 };
 
-/** Получение сохранённой ширины окна из localStorage. */
+/** Reads saved window width from localStorage. */
 export const getInitialWidth = (): number => {
   try {
     const saved = localStorage.getItem(MODAL_WIDTH_KEY);
@@ -81,7 +81,7 @@ export const getInitialWidth = (): number => {
   return DEFAULT_MODAL_WIDTH;
 };
 
-/** Получение сохранённого горизонтального смещения окна из localStorage. */
+/** Reads saved horizontal window offset from localStorage. */
 export const getInitialOffsetX = (): number => {
   try {
     const saved = localStorage.getItem(MODAL_OFFSET_X_KEY);
@@ -95,7 +95,7 @@ export const getInitialOffsetX = (): number => {
   return DEFAULT_OFFSET_X;
 };
 
-/** Получение сохранённого формата отображения разметки ("html" | "aegisub"). */
+/** Reads saved markup display format ("html" | "aegisub"). */
 export const getInitialRawFormat = (): SubtitleRawFormat => {
   try {
     const saved = localStorage.getItem(SUBTITLE_RAW_FORMAT_KEY);
@@ -106,7 +106,7 @@ export const getInitialRawFormat = (): SubtitleRawFormat => {
   return "html";
 };
 
-/** Получение сохранённого режима непрозрачности окна субтитров. */
+/** Reads saved subtitles modal opacity mode. */
 export const getInitialSubtitlesOpaque = (): boolean => {
   try {
     const saved = localStorage.getItem(SUBTITLE_OPAQUE_KEY);
@@ -117,8 +117,8 @@ export const getInitialSubtitlesOpaque = (): boolean => {
   return false;
 };
 
-// ─── Реэкспорт форматтеров для обратной совместимости ────────────────────────
-// Код, ссылающийся на старые импорты из subtitleTypes, продолжит работать.
+// ─── Re-export formatters for backward compatibility ────────────────────────
+// Code referencing legacy imports from subtitleTypes continues to work.
 export {
   hexToAssColor,
   assColorToHex,

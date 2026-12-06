@@ -10,11 +10,11 @@ import {
 } from "../../common/morphIconPrimitives";
 
 export interface SubtitlesMorphIconProps {
-  /** Включены ли субтитры в данный момент. */
+  /** Whether subtitles are currently enabled. */
   active: boolean;
-  /** Размер SVG-иконки в пикселях (по умолчанию 18). */
+  /** SVG icon size in pixels (default 18). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -29,7 +29,7 @@ const LINE_MORPH_TRANSITION: Transition = {
   ease: MORPH_EASE,
 };
 
-/** Таблица морфируемых строчек текста внутри рамки субтитров (`активна` / `выключена`). */
+/** Morphable text line coordinate table inside the subtitles frame (`active` / `disabled`). */
 const SUBTITLE_LINES: ReadonlyArray<{ activeD: string; idleD: string }> = [
   { activeD: "M6.5 11.2H10.5", idleD: "M7.5 11.2H10.2" },
   { activeD: "M13.5 11.2H17.5", idleD: "M13.8 11.2H16.5" },
@@ -38,9 +38,9 @@ const SUBTITLE_LINES: ReadonlyArray<{ activeD: string; idleD: string }> = [
 ];
 
 /**
- * Анимированная иконка субтитров:
- * - При активных субтитрах рамка наполняется полупрозрачным акцентом, а строки плавно раскрываются.
- * - При выключенных субтитрах заливка уходит, а строки сжимаются и приглушаются.
+ * Animated subtitles icon:
+ * - When subtitles are active, the frame fills with semi-transparent accent and lines smoothly expand.
+ * - When subtitles are off, the fill fades away and lines contract and dim.
  */
 export const SubtitlesMorphIcon: React.FC<SubtitlesMorphIconProps> = React.memo(({
   active,

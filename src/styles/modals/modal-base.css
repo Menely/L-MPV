@@ -1,4 +1,4 @@
-/* ─── Модальное окно ─────────────────────────────────── */
+/* ─── Modal Window ─────────────────────────────────────── */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -10,8 +10,8 @@
   animation: fadeIn var(--t-pop) var(--ease-decelerate);
 }
 
-/* Окно настроек во всех темах и стилях занимает безопасную область строго между
-   верхним заголовком и нижней панелью управления с равными минимальными отступами */
+/* Across all themes and styles, the settings modal occupies the safe area strictly between
+   the top titlebar and bottom control bar with equal minimum margins */
 .modal-overlay.settings-modal-overlay {
   --settings-safe-gap: 10px;
   padding:
@@ -124,7 +124,7 @@
   min-height: 0;
 }
 
-/* ─── Scroll-Driven Animation: Плавная тень шапки модального окна без JS (Chromium 115+) ─── */
+/* ─── Scroll-Driven Animation: Smooth modal header shadow without JS (Chromium 115+) ─── */
 @supports (animation-timeline: scroll()) {
   .modal {
     timeline-scope: --modal-body-scroll;
@@ -143,8 +143,8 @@
     animation-range: 0px 32px;
   }
 
-  /* В окне настроек (стили Модерн и Классический) тень элевации отключена,
-     чтобы под шапкой и вкладками не возникало затемнения при листании контента */
+  /* In the settings modal (Modern and Classic styles), elevation shadow is disabled
+     so no darkening appears beneath the header and tabs while scrolling content */
   .modal--settings .modal__header,
   .modal--settings .settings-tabs {
     animation: none !important;
@@ -184,7 +184,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── Кнопки действий в модальных окнах ───────────────── */
+/* ─── Modal Action Buttons ─────────────────────────────── */
 .settings-action-btn {
   display: inline-flex;
   align-items: center;

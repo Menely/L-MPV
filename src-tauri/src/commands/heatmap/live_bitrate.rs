@@ -1,15 +1,15 @@
-//! Модуль расчёта мгновенного битрейта видеопотока, синхронизированного с текущим временем кадра (`PTS`).
+//! Module for computing instantaneous video stream bitrate synchronized with current frame time (`PTS`).
 //!
-//! Решает фундаментальную проблему встроенного свойства `mpv` `video-bitrate`, которое вычисляется
-//! только на границах ключевых кадров (per-GOP) и поэтому отображает битрейт уже прошедшей сцены
-//! поверх следующей статичной сцены с задержкой в несколько секунд.
+//! Solves the fundamental issue of `mpv`'s built-in `video-bitrate`, which is computed
+//! only at keyframe boundaries (per-GOP) and therefore displays the bitrate of a past scene
+//! over a subsequent static scene with a multi-second delay.
 //!
-//! Архитектура:
-//! - Демультиплексирует заголовки видеопакетов (`-c copy -f framecrc`) без декодирования видео;
-//! - Группирует размеры пакетов строго по их временным меткам презентации (`PTS`) в полусекундные корзины (`0.5` с);
-//! - Учитывает переупорядочивание B-кадров (`REORDER_SAFETY_SEC`) перед публикацией закрытых корзин;
-//! - Потоково отдаёт готовый срез для текущей позиции `position` и истории `Sparkline` за десятки миллисекунд,
-//!   параллельно кэшируя окно вперёд в оперативной памяти для мгновенных (`O(1)`) последующих чтений.
+//! Architecture:
+//! - Demuxes video packet headers (`-c copy -f framecrc`) without decoding video frames;
+//! - Groups packet sizes strictly by their presentation timestamps (`PTS`) into half-second bins (`0.5` s);
+//! - Accounts for B-frame reordering (`REORDER_SAFETY_SEC`) before publishing closed bins;
+//! - Streams a ready slice for the current `position` and `Sparkline` history in tens of milliseconds,
+//!   while caching a lookahead window in memory for instant (`O(1)`) subsequent reads.
 
 use super::build_ffmpeg_command;
 use super::resolve_ffmpeg_path;
@@ -26,50 +26,50 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Child;
 use tokio::sync::Notify;
 
-/// Длительность одной корзины мгновенного битрейта в секундах (500 мс).
+/// Duration of a single instantaneous bitrate bin in seconds (500 ms).
 pub const LIVE_BITRATE_BIN_SEC: f64 = 0.5;
 
-/// Запас по времени `PTS` (в секундах) для гарантии получения всех переупорядоченных B-кадров корзины.
+/// `PTS` safety margin (in seconds) to guarantee receiving all reordered B-frames of a bin.
 const REORDER_SAFETY_SEC: f64 = 0.75;
 
-/// Запас отступа назад (в секундах) перед началом окна истории при индексном поиске `-ss`
-/// (покрывает стандартный 10-секундный GOP `keyint=240..250` с запасом на B-frame reordering).
+/// Lookback margin (in seconds) before the history window start during indexed `-ss` seek
+/// (covers a standard 10-second GOP `keyint=240..250` with margin for B-frame reordering).
 const SEEK_BACKWARD_MARGIN_SEC: f64 = 12.0;
 
-/// Порог начала окна (в секундах), ниже которого чтение выполняется от самого начала файла (`0.0` с).
+/// Window start threshold (in seconds) below which reading starts from the very beginning of the file (`0.0` s).
 const READ_FROM_ZERO_THRESHOLD_SEC: f64 = 15.0;
 
-/// Длительность окна упреждающего чтения вперёд от текущей позиции (в секундах).
+/// Duration of the lookahead reading window ahead of the current position (in seconds).
 const WINDOW_AHEAD_SEC: f64 = 75.0;
 
-/// Порог оставшихся покрытых корзин впереди (15 секунд = 30 корзин), при котором запускается фоновая докачка.
+/// Threshold of remaining covered bins ahead (15 seconds = 30 bins) that triggers background prefetch.
 const PREFETCH_THRESHOLD_BINS: usize = 30;
 
-/// Количество точек истории для графика `Sparkline` по умолчанию (12.5 секунд).
+/// Default number of history points for the `Sparkline` chart (12.5 seconds).
 const DEFAULT_HISTORY_BINS: usize = 25;
 
-/// Максимальное время ожидания первичного заполнения окна в рамках одного IPC-запроса.
+/// Maximum wait time for initial window population within a single IPC request.
 const INITIAL_WAIT_TIMEOUT: Duration = Duration::from_millis(1500);
 
-/// Максимальное число полусекундных корзин в памяти (до ~36 часов видео).
+/// Maximum number of half-second bins in memory (~36 hours of video).
 const MAX_CACHED_BINS: usize = 262_144;
 
-/// Сериализуемый ответ с точным мгновенным битрейтом и историей для текущей позиции видео.
+/// Serializable response with exact instantaneous bitrate and history for the current video position.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LiveVideoBitrateResponse {
-    /// Битрейт текущей полусекундной корзины в бит/с.
+    /// Bitrate of the current half-second bin in bps.
     pub bitrate_bps: f64,
-    /// Хронологическая история битрейта в бит/с вплоть до текущей корзины (для `Sparkline`).
+    /// Chronological bitrate history in bps up to the current bin (for `Sparkline`).
     pub history_bps: Vec<f64>,
-    /// Индекс текущей полусекундной корзины (`floor(position / 0.5)`).
+    /// Index of the current half-second bin (`floor(position / 0.5)`).
     pub bin_index: usize,
-    /// Длительность одной корзины в секундах (`0.5`).
+    /// Duration of a single bin in seconds (`0.5`).
     pub bin_duration_sec: f64,
-    /// Признак того, что данные для текущей позиции достоверно рассчитаны по пакетам.
+    /// Flag indicating whether data for the current position was reliably computed from packets.
     pub ready: bool,
 }
 
-/// Уникальный идентификатор открытого медиафайла и выбранной видеодорожки.
+/// Unique identifier of the open media file and selected video track.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SourceIdentity {
     path: String,
@@ -79,13 +79,13 @@ struct SourceIdentity {
 }
 
 impl SourceIdentity {
-    /// Преобразует 1-базовый номер видеодорожки `mpv` в 0-базовый индекс потока `FFmpeg`.
+    /// Converts 1-based `mpv` video track number into 0-based `FFmpeg` stream index.
     #[inline]
     fn normalize_track_idx(video_track: Option<i64>) -> usize {
         video_track.unwrap_or(1).max(1) as usize - 1
     }
 
-    /// Формирует дескриптор источника по пути к файлу и номеру видеодорожки `mpv`.
+    /// Builds a source descriptor from file path and `mpv` video track number.
     fn from_path(path: &Path, path_str: &str, video_track: Option<i64>) -> Option<Self> {
         let meta = fs::metadata(path).ok()?;
         if !meta.is_file() {
@@ -106,7 +106,7 @@ impl SourceIdentity {
     }
 }
 
-/// Кэшированная шкала полусекундных значений битрейта активного видеофайла.
+/// Cached timeline of half-second bitrate values for the active video file.
 #[derive(Debug, Clone)]
 struct CachedBitrateTrack {
     identity: SourceIdentity,
@@ -117,7 +117,7 @@ struct CachedBitrateTrack {
 }
 
 impl CachedBitrateTrack {
-    /// Создаёт новый пустой кэш для указанного источника.
+    /// Creates a new empty cache for the specified source.
     fn new(identity: SourceIdentity, duration_sec: f64) -> Self {
         let clean_dur = if duration_sec.is_finite()
             && duration_sec > 0.0
@@ -137,7 +137,7 @@ impl CachedBitrateTrack {
         }
     }
 
-    /// Проверяет, покрыта ли целевая корзина `target_bin` в кэше.
+    /// Checks whether `target_bin` is covered in the cache.
     fn is_bin_ready(&self, target_bin: usize) -> bool {
         if let Some(&true) = self.covered.get(target_bin) {
             return true;
@@ -148,7 +148,7 @@ impl CachedBitrateTrack {
         false
     }
 
-    /// Подсчитывает количество непрерывно покрытых корзин впереди `target_bin`.
+    /// Counts the number of contiguously covered bins ahead of `target_bin`.
     fn covered_bins_ahead(&self, target_bin: usize) -> usize {
         if target_bin >= self.covered.len() {
             return 0;
@@ -159,7 +159,7 @@ impl CachedBitrateTrack {
             .count()
     }
 
-    /// Извлекает готовый срез мгновенного битрейта и истории для корзины `target_bin`.
+    /// Extracts a ready slice of instantaneous bitrate and history for `target_bin`.
     fn build_response(
         &self,
         target_bin: usize,
@@ -201,7 +201,7 @@ impl CachedBitrateTrack {
         })
     }
 
-    /// Записывает рассчитанный блок полусекундных корзин в кэш.
+    /// Writes a computed block of half-second bins into the cache.
     fn merge_bins(&mut self, start_bin: usize, values_bps: &[f64], mark_eof: bool) {
         let end_bin = (start_bin + values_bps.len()).min(MAX_CACHED_BINS);
         if end_bin > self.bins_bps.len() {
@@ -224,7 +224,7 @@ impl CachedBitrateTrack {
     }
 }
 
-/// Описание текущей выполняющейся фоновой задачи чтения пакетов.
+/// Descriptor of the currently running background packet-reading task.
 #[derive(Debug, Clone)]
 struct ActiveProbeJob {
     identity: SourceIdentity,
@@ -233,14 +233,14 @@ struct ActiveProbeJob {
     cover_to_bin: usize,
 }
 
-/// Внутреннее состояние кэша и активной задачи.
+/// Internal state of the cache and active task.
 #[derive(Default)]
 struct LiveBitrateCache {
     track: Option<CachedBitrateTrack>,
     active_job: Option<ActiveProbeJob>,
 }
 
-/// Аккумулятор пакетов одного прохода чтения окна `framecrc`.
+/// Packet accumulator for a single `framecrc` window read pass.
 #[derive(Default)]
 pub struct WindowBitrateAccumulator {
     bytes_per_bin: Vec<f64>,
@@ -251,7 +251,7 @@ pub struct WindowBitrateAccumulator {
 }
 
 impl WindowBitrateAccumulator {
-    /// Добавляет видеопакет с временной меткой показа `pts_sec`, длительностью `dur_sec` и размером `bytes`.
+    /// Adds a video packet with presentation timestamp `pts_sec`, duration `dur_sec`, and size `bytes`.
     pub fn add_packet(&mut self, pts_sec: f64, dur_sec: f64, bytes: u64) -> Result<(), String> {
         if !pts_sec.is_finite() || pts_sec >= MAX_VIDEO_DURATION {
             return Err("InvalidVideoTimestamp".to_string());
@@ -300,7 +300,7 @@ impl WindowBitrateAccumulator {
         }
     }
 
-    /// Вычисляет достоверный диапазон закрытых корзин `(start_bin, values_bps)`, готовых к публикации.
+    /// Computes the reliable range of closed bins `(start_bin, values_bps)`, ready to publish.
     pub fn take_ready_bins(
         &mut self,
         seek_from_zero: bool,
@@ -374,7 +374,7 @@ impl WindowBitrateAccumulator {
     }
 }
 
-/// Сервис управления потоковым расчётом и кэшированием мгновенного битрейта видео.
+/// Service managing streaming computation and caching of instantaneous video bitrate.
 #[derive(Clone, Default)]
 pub struct LiveVideoBitrateService {
     inner: Arc<StdMutex<LiveBitrateCache>>,
@@ -383,12 +383,12 @@ pub struct LiveVideoBitrateService {
 }
 
 impl LiveVideoBitrateService {
-    /// Создаёт новый экземпляр сервиса мгновенного битрейта.
+    /// Creates a new instantaneous bitrate service instance.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Немедленно прерывает активный фоновый процесс анализа и очищает состояние при закрытии окна.
+    /// Immediately aborts the active background analysis process and clears state on window close.
     pub fn shutdown(&self) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         if let Ok(mut guard) = self.inner.lock() {
@@ -398,7 +398,7 @@ impl LiveVideoBitrateService {
         self.notify.notify_waiters();
     }
 
-    /// Мгновенное чтение кэшированного битрейта для текущей позиции и дорожки без запуска фоновых задач.
+    /// Instant read of cached bitrate for the current position and track without launching background tasks.
     pub fn peek_cached_bitrate(
         &self,
         path: &str,
@@ -422,7 +422,7 @@ impl LiveVideoBitrateService {
         track.bins_bps.get(idx).copied().filter(|&v| v > 1.0)
     }
 
-    /// Возвращает точный битрейт и историю для позиции `position`, при необходимости запуская чтение окна.
+    /// Returns exact bitrate and history for `position`, launching a window read if needed.
     pub async fn get_window(
         &self,
         path: String,
@@ -446,7 +446,7 @@ impl LiveVideoBitrateService {
         let target_bin = ((pos / LIVE_BITRATE_BIN_SEC).floor() as usize).min(MAX_CACHED_BINS - 1);
         let start_bin = target_bin.saturating_sub(count - 1);
 
-        // 1. Проверяем наличие готового ответа в памяти и необходимость фоновой докачки вперёд
+        // 1. Check in-memory ready answer and whether background lookahead fetch is needed
         if let Some((response, prefetch_range)) =
             self.check_cache_and_plan_prefetch(&identity, dur, target_bin, count)
         {
@@ -456,7 +456,7 @@ impl LiveVideoBitrateService {
             return Ok(response);
         }
 
-        // 2. Если целевая корзина ещё не покрыта, запускаем задачу чтения окна (если она ещё не идёт)
+        // 2. If target bin is not yet covered, start a window read task (if not already running)
         let ahead_bins = (WINDOW_AHEAD_SEC / LIVE_BITRATE_BIN_SEC).ceil() as usize;
         let desired_end_bin = (target_bin + ahead_bins).min(MAX_CACHED_BINS - 1);
         self.ensure_probe_job_running(
@@ -468,7 +468,7 @@ impl LiveVideoBitrateService {
             desired_end_bin,
         );
 
-        // 3. Ожидаем готовности целевой корзины `target_bin` с защитой от потери уведомлений (enable до проверки)
+        // 3. Wait for `target_bin` readiness while guarding against missed notifications (enable before check)
         let deadline = tokio::time::Instant::now() + INITIAL_WAIT_TIMEOUT;
         loop {
             let notified = self.notify.notified();
@@ -833,7 +833,7 @@ impl LiveVideoBitrateService {
         Ok(())
     }
 
-    /// Гарантированное завершение дочернего процесса `FFmpeg` с освобождением системного дескриптора.
+    /// Guaranteed termination of the `FFmpeg` child process releasing the OS handle.
     async fn terminate_child(child: &mut Child) {
         let _ = child.kill().await;
         let _ = child.wait().await;
@@ -857,7 +857,7 @@ impl LiveVideoBitrateService {
     }
 }
 
-/// IPC-команда получения точного мгновенного битрейта и истории `Sparkline` по времени кадра (`position`).
+/// IPC command returning exact instantaneous bitrate and `Sparkline` history at frame `position`.
 #[tauri::command]
 pub async fn get_live_video_bitrate(
     path: String,
@@ -885,12 +885,12 @@ mod tests {
     #[test]
     fn dynamic_to_static_transition_drops_immediately_without_gop_delay() {
         let mut acc = WindowBitrateAccumulator::default();
-        // 0.0 .. 4.0 с (бины 0..7): тяжёлая динамическая сцена (~96 КБ на кадр при 24 fps = ~18.4 Мбит/с)
+        // 0.0 .. 4.0 s (bins 0..7): heavy dynamic scene (~96 KB/frame at 24 fps = ~18.4 Mbps)
         for frame in 0..96 {
             let pts = frame as f64 / 24.0;
             acc.add_packet(pts, 1.0 / 24.0, 96_000).unwrap();
         }
-        // 4.0 .. 8.0 с (бины 8..15): резкий переход на статичную сцену (25 байт на кадр = ~4.8 кбит/с)
+        // 4.0 .. 8.0 s (bins 8..15): abrupt transition to static scene (25 B/frame = ~4.8 kbps)
         for frame in 96..192 {
             let pts = frame as f64 / 24.0;
             acc.add_packet(pts, 1.0 / 24.0, 25).unwrap();
@@ -900,7 +900,7 @@ mod tests {
         assert_eq!(start_bin, 0);
         assert_eq!(bins.len(), 16);
 
-        // В бинах 0..7 (0.0 .. 4.0 с) высокий битрейт тяжёлой сцены (> 18 Мбит/с)
+        // Bins 0..7 (0.0 .. 4.0 s) show high bitrate of the heavy scene (> 18 Mbps)
         for b in 0..8 {
             assert!(
                 bins[b] > 18_000_000.0,
@@ -909,7 +909,7 @@ mod tests {
             );
         }
 
-        // Ровно с бина 8 (4.0 .. 4.5 с — первая же полусекунда статичной сцены!) битрейт мгновенно падает
+        // Starting right at bin 8 (4.0 .. 4.5 s — first half-second of the static scene!) bitrate drops immediately
         for b in 8..16 {
             assert!(
                 bins[b] < 10_000.0,
@@ -922,22 +922,22 @@ mod tests {
     #[test]
     fn b_frame_reordering_waits_for_safety_horizon_before_publishing_bin() {
         let mut acc = WindowBitrateAccumulator::default();
-        // Подаём пакеты в порядке декодирования (DTS): сначала опорный P-кадр на 0.60 с,
-        // а B-кадры первой полусекунды [0.0..0.5) ещё не все пришли
+        // Feed packets in decoding order (DTS): first reference P-frame at 0.60 s,
+        // while B-frames of the first half-second [0.0..0.5) haven't arrived yet
         acc.add_packet(0.00, 0.04, 50_000).unwrap();
         acc.add_packet(0.60, 0.04, 40_000).unwrap();
 
-        // Так как max_pts = 0.64 < 0.5 + REORDER_SAFETY_SEC (1.25 с), бин 0 ещё не должен закрыться досрочно
+        // Since max_pts = 0.64 < 0.5 + REORDER_SAFETY_SEC (1.25 s), bin 0 must not close prematurely
         assert!(acc.take_ready_bins(true, 10.0, false, false).is_none());
 
-        // Досылаем запоздавший по порядку чтения B-кадр для бина 0 (PTS = 0.20 с)
+        // Deliver delayed B-frame for bin 0 in read order (PTS = 0.20 s)
         acc.add_packet(0.20, 0.04, 30_000).unwrap();
-        // Продвигаем горизонт чтения за пределы 0.5 + 0.75 = 1.25 с
+        // Advance read horizon past 0.5 + 0.75 = 1.25 s
         acc.add_packet(1.30, 0.04, 10_000).unwrap();
 
         let (start_bin, bins) = acc.take_ready_bins(true, 10.0, false, false).unwrap();
         assert_eq!(start_bin, 0);
-        // Оба пакета бина 0 (50_000 + 30_000 = 80_000 байт за 0.5 с = 1_280_000 бит/с) учтены без потерь
+        // Both packets of bin 0 (50_000 + 30_000 = 80_000 bytes over 0.5 s = 1_280_000 bps) accounted for without loss
         assert!((bins[0] - 1_280_000.0).abs() < 1.0);
     }
 
@@ -976,7 +976,7 @@ mod tests {
             let service = LiveVideoBitrateService::new();
             let path_str = temp_file.to_string_lossy().to_string();
 
-            // 1. Замер внутри тяжёлой динамичной сцены (t = 3.6 с, бин 7: [3.5 .. 4.0))
+            // 1. Sample inside heavy dynamic scene (t = 3.6 s, bin 7: [3.5 .. 4.0))
             let dynamic_resp = service
                 .get_window(path_str.clone(), Some(1), 3.6, Some(10.0), 25)
                 .await
@@ -989,8 +989,8 @@ mod tests {
                 dynamic_resp.bitrate_bps
             );
 
-            // 2. Замер сразу после перехода на статичную сцену (t = 4.2 с, бин 8: [4.0 .. 4.5))
-            // Несмотря на отсутствие ключевого кадра (-g 240 -sc_threshold 0), битрейт падает мгновенно!
+            // 2. Sample right after transitioning to static scene (t = 4.2 s, bin 8: [4.0 .. 4.5))
+            // Despite no keyframe (-g 240 -sc_threshold 0), bitrate drops immediately!
             let static_resp = service
                 .get_window(path_str.clone(), Some(1), 4.2, Some(10.0), 25)
                 .await
@@ -1003,16 +1003,16 @@ mod tests {
                 dynamic_resp.bitrate_bps,
                 static_resp.bitrate_bps
             );
-            // В истории Sparkline предыдущие бины (0..7) содержат пик тяжёлой сцены, а последний бин (8) — падение
+            // In Sparkline history, previous bins (0..7) hold the heavy-scene peak while the last bin (8) shows the drop
             assert_eq!(static_resp.history_bps.len(), 9);
             assert!(static_resp.history_bps[7] > 5_000_000.0);
             assert_eq!(*static_resp.history_bps.last().unwrap(), static_resp.bitrate_bps);
 
-            // 3. Проверка peek_cached_bitrate и фильтрации по номеру видеодорожки
+            // 3. Verify peek_cached_bitrate and video track filtering
             assert!(service.peek_cached_bitrate(&path_str, Some(1), 3.6).is_some());
             assert!(service.peek_cached_bitrate(&path_str, Some(2), 3.6).is_none());
 
-            // 4. Проверка корректного завершения и очистки состояния при shutdown()
+            // 4. Verify clean termination and state cleanup on shutdown()
             service.shutdown();
             assert!(service.peek_cached_bitrate(&path_str, Some(1), 3.6).is_none());
         });

@@ -47,13 +47,13 @@ interface CollectedGlassSurfaces {
 }
 
 interface Props {
-  /** Тема Liquid Glass включена и воспроизводится медиафайл. */
+  /** Liquid Glass theme is active and a media file is playing. */
   enabled: boolean;
-  /** Панель управления в данный момент должна отображаться (не idle). */
+  /** Control bar should currently be visible (not idle). */
   visible: boolean;
-  /** Готов ли видеовыход mpv (триггерит повторную синхронизацию сразу после открытия файла). */
+  /** Whether mpv video output is ready (triggers re-sync right after file open). */
   videoReady?: boolean;
-  /** Путь к текущему медиафайлу. */
+  /** Current media file path. */
   mediaPath?: string;
 }
 
@@ -67,16 +67,16 @@ let immediateFlushCallback: (() => void) | null = null;
 let animationFlushCallback: ((durationMs?: number) => void) | null = null;
 
 /**
- * Немедленно синхронизирует координаты стеклянных поверхностей с mpv
- * (используется при быстром перемещении карточки предпросмотра таймлайна).
+ * Immediately synchronizes glass surface coordinates with mpv
+ * (used during rapid movement of the timeline preview card).
  */
 export function notifyLiquidGlassSync() {
   immediateFlushCallback?.();
 }
 
 /**
- * Запускает покадровое отслеживание геометрии и прозрачности на время JS/WAAPI-анимации
- * (используется компонентом MotionSurface при открытии и закрытии поповеров дорожек).
+ * Starts per-frame geometry and opacity tracking for the duration of a JS/WAAPI animation
+ * (used by MotionSurface when opening and closing track popovers).
  */
 export function notifyLiquidGlassAnimation(durationMs = 280) {
   animationFlushCallback?.(durationMs);
@@ -219,8 +219,8 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
 
   let capsuleRow: Element | null = null;
 
-  // Приоритет верхних модальных окон (модальное окно обновления и модалка настроек) —
-  // гарантирует выделение слотов при открытии поверх других стеклянных панелей.
+  // Priority for top-level modals (update modal and settings modal) —
+  // guarantees slot allocation when opening over other glass panels.
   root.querySelectorAll(".update-modal-card").forEach((modal) => {
     push(modal, 1);
   });
@@ -265,7 +265,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
       push(wrapper.querySelector(".timeline-preview-card"), 0.85);
       push(wrapper.querySelector(".waveform-activity-strip__badge"), 0.65);
 
-      // Обрабатываем все одновременно открытые поповеры (входящий и выходящий при переключении аудио/субтитров)
+      // Process all simultaneously open popovers (entering and exiting when switching audio/subtitles)
       wrapper.querySelectorAll(".track-popover").forEach((trackPopover) => {
         if (!(trackPopover instanceof HTMLElement)) return;
         if (trackPopover.classList.contains("track-popover--capsule")) {
@@ -282,7 +282,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   }
 
-  // Всплывающее окно сведений о медиафайле (клавиша I)
+  // Media info overlay window (I key)
   root.querySelectorAll(".media-info-overlay").forEach((overlay) => {
     if (!(overlay instanceof HTMLElement)) return;
     if (overlay.classList.contains("media-info-overlay--capsule")) {
@@ -297,7 +297,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
-  // Окно списка глав (.chapters-modal-card)
+  // Chapters list modal (.chapters-modal-card)
   root.querySelectorAll(".chapters-modal-card").forEach((card) => {
     if (!(card instanceof HTMLElement)) return;
     if (card.classList.contains("chapters-modal-card--capsule")) {
@@ -309,7 +309,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
-  // Окно поиска по субтитрам (.subtitles-search-card)
+  // Subtitles search modal (.subtitles-search-card)
   root.querySelectorAll(".subtitles-search-card").forEach((card) => {
     if (!(card instanceof HTMLElement)) return;
     if (card.classList.contains("subtitles-search-card--opaque")) return;
@@ -325,7 +325,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
-  // Плейлист и Проводник (.playlist-drawer)
+  // Playlist and Explorer drawer (.playlist-drawer)
   root.querySelectorAll(".playlist-drawer").forEach((drawer) => {
     if (!(drawer instanceof HTMLElement)) return;
     if (drawer.classList.contains("playlist-drawer--capsule")) {
@@ -360,7 +360,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
-  // Контекстное меню ПКМ рендерится напрямую в .app-container и должно оставаться стеклянным даже при скрытой панели
+  // Right-click context menu is rendered directly in .app-container and must stay glassy even when controls are hidden
   root.querySelectorAll(".context-menu").forEach((menu) => {
     if (!(menu instanceof HTMLElement)) return;
     if (menu.classList.contains("context-menu--capsule")) {
@@ -374,7 +374,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
-  // Информационные OSD-баннеры (громкость, шаги кадров, уведомления HUD, тост автообновления)
+  // Informational OSD banners (volume, frame steps, HUD notifications, auto-update toast)
   root.querySelectorAll(".volume-feedback-osd, .glass-hud-pill, .frame-osd").forEach((pill) => {
     push(pill, 0.85);
   });
@@ -388,7 +388,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
-  // Боковая панель настроек (.settings-side-panel)
+  // Settings side panel (.settings-side-panel)
   root.querySelectorAll(".settings-side-panel").forEach((panel) => {
     if (!(panel instanceof HTMLElement)) return;
     if (panel.classList.contains("settings-side-panel--capsule")) {
@@ -398,8 +398,8 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
-  // Вложенные островки Капсулы (кроме визуализатора) рисуются вторым стеклянным слоем (f=2)
-  // после основных окон, чтобы модальные окна и поповеры всегда имели приоритет слотов.
+  // Nested Capsule islands (except visualizer) are rendered in the second glass layer (f=2)
+  // after main windows so modals and popovers always keep slot priority.
   if (capsuleRow) {
     capsuleRow
       .querySelectorAll(".controls-island:not(.controls-island--visualizer)")
@@ -435,8 +435,8 @@ function collectTopBlur(appContainer: HTMLElement | null): TopBlurRect | null {
 }
 
 /**
- * Синхронизирует геометрию статичных и поповерных React-элементов панели
- * с GLSL-шейдером размытия Liquid Glass в mpv.
+ * Synchronizes geometry of static and popover React elements in the control bar
+ * with the Liquid Glass GLSL blur shader in mpv.
  */
 export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPath = "" }: Props) {
   const animateUntilRef = useRef(0);
@@ -521,10 +521,10 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
     let latestVideoBounds: [number, number, number, number] | null = null;
     let forceBoundsNext = false;
 
-    // Гибридная CSS-подложка (Вариант 1):
-    // Если панель или её часть выходит за пределы активного видеокадра (в чёрные полосы
-    // или область Blur, где GLSL OUTPUT не вызывается), на выступающем участке включается
-    // соответствующая матовая стеклянная подложка и хрустальная окантовка.
+    // Hybrid CSS backdrop (Option 1):
+    // When the bar or part of it extends beyond the active video frame (into black bars
+    // or the Blur region where GLSL OUTPUT is not invoked), the protruding part enables
+    // the corresponding frosted glass backdrop and crystal border.
     const applyVideoBarHybrids = (
       targets: SurfaceTarget[],
       bounds: [number, number, number, number] | null,
@@ -740,8 +740,8 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
               );
             }
             if (!res.supported && unsupportedRetries < 36) {
-              // При старте видео mpv создаёт gpu-next и video-out-params асинхронно;
-              // используем мягкий шаг опроса без шторма блокировок мьютекса mpv.
+              // On video start, mpv initializes gpu-next and video-out-params asynchronously;
+              // use a gentle polling interval without hammering the mpv mutex lock.
               unsupportedRetries += 1;
               lastSignature = "";
               window.clearTimeout(retryTimer);
@@ -816,8 +816,8 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       syncNow();
       scheduleFrame(ANIMATION_TRACK_MS);
       clearResizeTimers();
-      // Во время DWMWA_CLOAK (переход в полный экран, 85 мс) requestAnimationFrame приостановлен,
-      // поэтому дублируем отправку новой геометрии через setTimeout внутри окна клоакинга и сразу после него.
+      // During DWMWA_CLOAK (fullscreen transition, 85 ms) requestAnimationFrame is paused,
+      // so duplicate the geometry push via setTimeout inside the cloak window and right after it.
       for (const delay of [20, 50, 90, 145]) {
         resizeTimers.push(
           window.setTimeout(() => {
@@ -863,8 +863,8 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       appContainer.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     }
 
-    // Игнорируем высокочастотные мутации прогресс-бара, бегунка таймлайна, счётчика времени и визуализатора,
-    // чтобы во время спокойного воспроизведения не крутить лишний 144Hz RAF-цикл.
+    // Ignore high-frequency mutations of progress bar, timeline thumb, time counter, and visualizer
+    // to avoid spinning an unnecessary 144Hz RAF loop during steady playback.
     const isHighFrequencyPlaybackMutation = (record: MutationRecord): boolean => {
       const target = record.target instanceof HTMLElement ? record.target : record.target.parentElement;
       if (!target) return true;

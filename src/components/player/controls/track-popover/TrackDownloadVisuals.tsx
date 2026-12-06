@@ -10,24 +10,24 @@ export {
 } from "../../../common/LiquidProgressFill";
 
 /**
- * Пропсы компактной кнопки скачивания / процентов / отмены / завершения.
+ * Props for the compact download / percentage / cancel / completion button.
  */
 export interface TrackDownloadActionButtonProps {
-  /** Подпись для запуска скачивания. */
+  /** Label to start download. */
   downloadLabel: string;
-  /** Подпись для отмены активного скачивания. */
+  /** Label to cancel active download. */
   cancelLabel: string;
-  /** Подпись успешного завершения. */
+  /** Label for successful completion. */
   completedLabel?: string;
-  /** Текущий статус операции. */
+  /** Current operation status. */
   status: "idle" | "running" | "completed";
-  /** Прогресс в процентах (0..100) для статуса `running`. */
+  /** Progress percentage (0..100) for `running` status. */
   progress?: number;
-  /** Размер иконки (16 для поповера, 13 для контекстного меню). */
+  /** Icon size (16 for popover, 13 for context menu). */
   iconSize?: number;
-  /** Обработчик старта скачивания. */
+  /** Download start handler. */
   onDownload: () => void;
-  /** Обработчик отмены скачивания. */
+  /** Download cancel handler. */
   onCancel?: () => void;
 }
 
@@ -44,16 +44,16 @@ const SPRING_TRANSITION: Transition = {
 };
 
 const DOWNLOAD_MORPH_PATHS = {
-  /** Ствол стрелки скачивания (idle) <-> сжатая точка в центре (running / completed). */
+  /** Download arrow shaft (idle) <-> compressed center dot (running / completed). */
   shaftIdle: "M 12.00 3.30 L 12.00 15.10",
   shaftCollapsed: "M 12.00 12.00 L 12.00 12.00",
 
-  /** Остриё стрелки (3 вершины, idle) <-> горизонтальный импульс (running) <-> галочка Check (3 вершины, completed). */
+  /** Arrow tip (3 vertices, idle) <-> horizontal pulse (running) <-> Check mark (3 vertices, completed). */
   headIdle: "M 7.00 10.50 L 12.00 15.50 L 17.00 10.50",
   headRunning: "M 8.20 12.00 L 12.00 12.00 L 15.80 12.00",
   headCompleted: "M 4.40 12.50 L 9.80 17.90 L 19.70 7.00",
 
-  /** Нижний лоток скачивания (idle) <-> стягивается к центру (running / completed). */
+  /** Bottom download tray (idle) <-> collapses to center (running / completed). */
   trayIdle:
     "M 4.20 17.00 C 4.20 19.00 5.20 20.00 7.20 20.00 L 16.80 20.00 C 18.80 20.00 19.80 19.00 19.80 17.00",
   trayCollapsed:
@@ -61,12 +61,12 @@ const DOWNLOAD_MORPH_PATHS = {
 } as const;
 
 /**
- * Кнопка действия справа от строки дорожки с непрерывным 4-фазным морфингом:
- * 1. `idle` -> `running`: стрелка и лоток скачивания складываются к центру и плавно
- *    трансформируются в бегущие цифры процентов (`0%..99%`).
- * 2. `running` -> `completed`: цифры процентов сжимаются и перетекают в сочную зелёную галочку Check.
- * 3. `completed` -> `idle`: 3 вершины галочки Check напрямую перетекают обратно в остриё стрелки
- *    скачивания с синхронным раскрытием ствола и нижнего лотка.
+ * Action button to the right of a track row featuring continuous 4-phase morphing:
+ * 1. `idle` -> `running`: download arrow and tray fold inward and smoothly
+ *    transform into running percentage digits (`0%..99%`).
+ * 2. `running` -> `completed`: percentage digits shrink and morph into a crisp green Check mark.
+ * 3. `completed` -> `idle`: the 3 Check mark vertices morph directly back into the download
+ *    arrow tip while the shaft and bottom tray unfold in sync.
  */
 export const TrackDownloadActionButton: React.FC<
   TrackDownloadActionButtonProps
@@ -82,8 +82,8 @@ export const TrackDownloadActionButton: React.FC<
 }) => {
   const motionAllowed = useMotionAllowed();
 
-  // Визуальная фаза гарантирует, что даже при мгновенном извлечении субтитров (<50 мс)
-  // пользователь увидит плавную трансформацию: Иконка -> Проценты -> Галочка -> Иконка.
+  // Visual phase ensures that even for instant subtitle extraction (<50 ms)
+  // the user sees a smooth transformation: Icon -> Percentage -> Checkmark -> Icon.
   const [visualPhase, setVisualPhase] = useState<
     "idle" | "running" | "completed"
   >(status);
@@ -139,7 +139,7 @@ export const TrackDownloadActionButton: React.FC<
       const minRunningDuration = 420;
 
       if (visualPhase === "running" && elapsed < minRunningDuration) {
-        // Плавно докручиваем проценты до 99% перед перетеканием в галочку
+        // Smoothly ramp percentage up to 99% before morphing into checkmark
         const remaining = minRunningDuration - elapsed;
         const startVal = displayProgressRef.current;
         const t0 = performance.now();
@@ -169,7 +169,7 @@ export const TrackDownloadActionButton: React.FC<
 
     // status === "idle"
     if (visualPhase === "completed" && motionAllowed) {
-      // Небольшая задержка, если фаза running была продлена, чтобы галочка успела покрасоваться
+      // Small hold if the running phase was extended so the checkmark stays visible briefly
       const elapsedSinceRun =
         runStartTimeRef.current > 0
           ? performance.now() - runStartTimeRef.current
@@ -235,7 +235,7 @@ export const TrackDownloadActionButton: React.FC<
         }
       }}
     >
-      {/* Постоянный векторный слой: Стрелка скачивания <-> Импульс <-> Зелёная галочка Check */}
+      {/* Persistent vector layer: Download arrow <-> Pulse <-> Green Check mark */}
       <m.svg
         xmlns="http://www.w3.org/2000/svg"
         width={effectiveSvgSize}
@@ -261,7 +261,7 @@ export const TrackDownloadActionButton: React.FC<
         }}
         transition={springTransition}
       >
-        {/* Ствол стрелки скачивания */}
+        {/* Download arrow shaft */}
         <m.path
           initial={false}
           animate={{
@@ -274,7 +274,7 @@ export const TrackDownloadActionButton: React.FC<
           transition={morphTransition}
         />
 
-        {/* Остриё стрелки (3 вершины) <-> Импульс <-> Галочка Check (3 вершины) */}
+        {/* Arrow tip (3 vertices) <-> Pulse <-> Check mark (3 vertices) */}
         <m.path
           initial={false}
           animate={{
@@ -288,7 +288,7 @@ export const TrackDownloadActionButton: React.FC<
           transition={morphTransition}
         />
 
-        {/* Нижний лоток скачивания */}
+        {/* Bottom download tray */}
         <m.path
           initial={false}
           animate={{
@@ -302,7 +302,7 @@ export const TrackDownloadActionButton: React.FC<
         />
       </m.svg>
 
-      {/* Слой процентов и кнопки отмены (плавно вырастает из центра стрелки в фазе running) */}
+      {/* Percentage and cancel button layer (grows smoothly from arrow center during running phase) */}
       <m.span
         className="track-download-btn__percent-wrap"
         aria-hidden={!isRunning}

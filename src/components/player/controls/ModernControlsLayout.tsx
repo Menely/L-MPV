@@ -4,10 +4,10 @@ import { TimeDisplay } from "../TimeDisplay";
 import { AudioVisualizer } from "../AudioVisualizer";
 
 /**
- * Модульное представление панели управления для стиля «Модерн»:
- * - Единая парящая капсула
- * - Встроенный верхний таймлайн
- * - Трехколоночная нижняя строка управления (дорожки/громкость, транспорт, утилиты)
+ * Modular control bar view for the "Modern" style:
+ * - Single floating pill
+ * - Integrated top timeline
+ * - Three-column bottom control row (tracks/volume, transport, utilities)
  */
 export const ModernControlsLayout: React.FC<ControlsLayoutProps> = ({
   controlsPillRef,

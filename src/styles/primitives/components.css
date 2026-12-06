@@ -1,9 +1,9 @@
 /* ─── L-MPV Design System v2: Components & Surfaces ────────────────── */
-/* Единая стандартизированная система карточек, обводок, кнопок и бейджей */
+/* Unified standardized system of cards, borders, buttons, and badges */
 
-/* ─── 1. Поверхности и Уровни глубины (Elevation Surfaces) ─────────── */
+/* ─── 1. Surfaces and Elevation Levels ──────────────────────────────── */
 
-/* Вложенные сегменты: расстояние до внешнего контура включает рамку. */
+/* Nested segments: distance to the outer contour includes the border. */
 .radius-segmented {
   --segment-radius: var(--radius-md);
   --segment-padding: var(--space-2);
@@ -11,7 +11,7 @@
   --segment-inner-radius: max(0px, calc(var(--segment-radius) - var(--segment-padding) - var(--segment-border)));
 }
 
-/* Level 1: Главные парящие панели, окна, выпадающие меню */
+/* Level 1: Main floating panels, windows, dropdown menus */
 .glass-panel {
   position: relative;
   background: var(--bg-glass);
@@ -24,7 +24,7 @@
               box-shadow var(--t-fast) var(--ease-smooth);
 }
 
-/* Level 2: Контейнеры секций и родительские карточки */
+/* Level 2: Section containers and parent cards */
 .glass-section {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
@@ -57,7 +57,7 @@
 
 /* Structural sections stay neutral while their child controls are used. */
 
-/* Level 3: Интерактивные плитки, подблоки, карточки моделей/опций */
+/* Level 3: Interactive tiles, sub-blocks, model/option cards */
 .glass-tile {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
@@ -86,8 +86,8 @@
   background: var(--surface-card-selected);
 }
 
-/* Активная выбранная плитка (Selected). Ширина рамки НЕ меняется (1px как
-   в базе) — иначе контент сжимается; акцент несёт цвет + inset-кольцо. */
+/* Active selected tile (Selected). Border width does NOT change (1px as
+   in base) — otherwise content shrinks; accent is conveyed via color + inset ring. */
 .glass-tile--active {
   background: var(--surface-card-selected) !important;
   border-color: var(--selection-frame) !important;
@@ -119,7 +119,7 @@
   opacity: 0.62;
 }
 
-/* ─── 2. Стандартизированная система кнопок (Buttons) ───────────────── */
+/* ─── 2. Standardized Button System ─────────────────────────────────── */
 
 .btn {
   display: inline-flex;
@@ -164,7 +164,7 @@
   box-shadow: none !important;
 }
 
-/* Размеры кнопок */
+/* Button sizes */
 .btn--sm {
   padding: var(--space-3) 10px;
   font-size: var(--fs-xs);
@@ -177,7 +177,7 @@
   min-height: 34px;
 }
 
-/* Primary (Главное действие / Акцент) */
+/* Primary (Main action / Accent) */
 .btn--primary {
   background: var(--accent);
   color: var(--on-accent, #101216);
@@ -191,7 +191,7 @@
   box-shadow: var(--btn-glow), 0 0 12px var(--accent-glow);
 }
 
-/* Secondary / Surface (Стандартная светлая кнопка интерфейса) */
+/* Secondary / Surface (Standard light UI button) */
 .btn--secondary {
   background: var(--surface-level-3);
   color: var(--text-primary);
@@ -217,7 +217,7 @@
   color: var(--text-primary);
 }
 
-/* Danger (Удаление / Опасное действие) */
+/* Danger (Delete / Destructive action) */
 .btn--danger {
   background: var(--danger-surface);
   color: var(--danger-text);
@@ -230,7 +230,7 @@
   box-shadow: inset 0 0 0 1px var(--danger-border);
 }
 
-/* Квадратная иконочная кнопка (Icon-only) */
+/* Square icon-only button */
 .btn--icon {
   width: 34px;
   height: 34px;
@@ -247,7 +247,7 @@
   border-radius: var(--radius-sm, 6px);
 }
 
-/* ─── 3. Унифицированные Бейджи статусов (Badges) ──────────────────── */
+/* ─── 3. Unified Status Badges ───────────────────────────────────────── */
 
 .badge {
   display: inline-flex;
@@ -297,7 +297,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* ─── 4. Хоткей-чипы (Keyboard Key Caps) ────────────────────────────── */
+/* ─── 4. Keyboard Key Caps ──────────────────────────────────────────── */
 
 .kbd-chip {
   display: inline-flex;
@@ -325,11 +325,11 @@
   box-shadow: 0 0 8px var(--surface-accent-glow), inset 0 0 0 1.5px transparent !important;
 }
 
-/* ─── 5. Унифицированные Чекбоксы (UI Checkboxes) ─────────────────── */
+/* ─── 5. Unified UI Checkboxes ──────────────────────────────────────── */
 
-/* Невыделенный чекбокс: нейтральная рамка делает квадрат различимым
-   на подложке карточки (без неё он выглядит как пустое пятно).
-   Рамка тонкая и спокойная — она не соревнуется с акцентом. */
+/* Unchecked checkbox: a neutral border makes the square distinguishable
+   against the card backdrop (without it, it looks like an empty gap).
+   The border is thin and calm so it does not compete with the accent. */
 .ui-checkbox {
   appearance: none;
   -webkit-appearance: none;
@@ -364,8 +364,8 @@
   box-shadow: none !important;
 }
 
-/* Выбранный чекбокс: сплошной акцент без отдельной рамки — галочка
-   и так читается по цвету, а лишняя обводка выглядит «двойной». */
+/* Checked checkbox: solid accent without a separate border — the checkmark
+   is already legible by color, and an extra outline looks "doubled". */
 .ui-checkbox:checked {
   background: var(--accent);
   border: 1px solid var(--accent);
@@ -387,7 +387,7 @@
   outline-offset: 2px !important;
 }
 
-/* ─── 6. Типографика и балансировка строк (Text Balancing) ────────── */
+/* ─── 6. Typography and Text Balancing ──────────────────────────────── */
 
 .text-balance,
 .settings-section-title,
@@ -401,7 +401,7 @@
 .model-compile-action { min-height: 30px; font-size: var(--fs-xs); white-space: nowrap; flex-shrink: 0; }
 .model-compile-action:disabled { cursor: not-allowed; opacity: .45; }
 
-/* ─── 7. Скелетон-карточки с мягким переливом (Shimmer Skeleton) ────── */
+/* ─── 7. Shimmer Skeleton Cards ──────────────────────────────────────── */
 
 @keyframes uiSkeletonShimmer {
   0% {

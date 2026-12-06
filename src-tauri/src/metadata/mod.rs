@@ -1,7 +1,7 @@
-//! Модуль чтения и управления метаданными медиафайлов.
+//! Media file metadata reading and management module.
 //!
-//! Инкапсулирует работу с библиотекой Lofty и предоставляет высокоуровневый
-//! интерфейс для извлечения тегов и встроенных обложек треков.
+//! Encapsulates the Lofty library and provides a high-level
+//! interface for extracting tags and embedded track cover art.
 
 pub mod extractor;
 pub mod types;

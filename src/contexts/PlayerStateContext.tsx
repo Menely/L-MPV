@@ -90,11 +90,11 @@ export interface TrackInfo {
 }
 
 export interface TrackDownloadState {
-  /** Ключ скачиваемой дорожки (`audio-<id>` или `sub-<id>`). */
+  /** Key of the track being extracted (`audio-<id>` or `sub-<id>`). */
   trackKey: string;
-  /** Прогресс извлечения от 0 до 100. */
+  /** Extraction progress from 0 to 100. */
   progress: number;
-  /** Текущий статус операции. */
+  /** Current operation status. */
   status: "running" | "completed";
 }
 
@@ -137,7 +137,7 @@ interface PlayerStateContextType {
   seekTo: (seconds: number) => Promise<void>;
   seekBy: (deltaSeconds: number) => Promise<void>;
   togglePause: () => Promise<void>;
-  /** Прямая установка паузы (true — пауза, false — воспроизведение). */
+  /** Directly sets pause state (true — paused, false — playing). */
   setPause: (paused: boolean) => Promise<void>;
   setVolume: (vol: number) => void;
   tracks: TrackInfo[];
@@ -147,31 +147,31 @@ interface PlayerStateContextType {
   disableSubtitles: () => Promise<void>;
   cycleAudioTrack: () => Promise<void>;
   cycleSubTrack: () => Promise<void>;
-  /** Находится ли окно в полноэкранном режиме. */
+  /** Whether the window is in fullscreen mode. */
   isFullscreen: boolean;
-  /** Безопасное переключение полноэкранного режима с учётом развёрнутого окна. */
+  /** Safe fullscreen toggle accounting for maximized window state. */
   toggleFullscreen: () => Promise<void>;
-  /** Ключ дорожки, которая сейчас извлекается (напр. 'audio-1' или 'sub-2'). */
+  /** Key of the track currently being extracted (e.g., 'audio-1' or 'sub-2'). */
   downloadingTrackKey: string | null;
-  /** Детальное состояние выкачивания дорожки (ключ, проценты, статус завершения). */
+  /** Detailed track extraction state (key, percent, completion status). */
   trackDownloadState: TrackDownloadState | null;
-  /** Скачивается ли в данный момент аудиодорожка. */
+  /** Whether an audio track is currently downloading. */
   isAudioDownloading: boolean;
-  /** Скачиваются ли в данный момент субтитры. */
+  /** Whether subtitles are currently downloading. */
   isSubDownloading: boolean;
-  /** Функция скачивания (извлечения) выбранной дорожки в файл. */
+  /** Downloads (extracts) the selected track to a file. */
   handleDownloadTrack: (track: TrackInfo) => Promise<void>;
-  /** Отмена активного скачивания (извлечения) дорожки. */
+  /** Cancels active track download (extraction). */
   handleCancelDownloadTrack: (trackKey: string) => Promise<void>;
-  /** Список элементов плейлиста. */
+  /** Playlist items list. */
   playlist: PlaylistItem[];
-  /** Обновление элементов плейлиста из бэкенда. */
+  /** Refreshes playlist items from the backend. */
   refreshPlaylist: () => Promise<void>;
-  /** Локальное/оптимистичное обновление плейлиста. */
+  /** Local/optimistic playlist update. */
   setPlaylist: React.Dispatch<React.SetStateAction<PlaylistItem[]>>;
   /**
-   * Продлевает таймер скрытия интерфейса, если он уже виден прямо сейчас.
-   * Если интерфейс скрыт (isIdle), не будит его.
+   * Extends the UI auto-hide timer if controls are currently visible.
+   * Does not wake controls if hidden (isIdle).
    */
   prolongControlsIfActive: () => void;
 }
@@ -332,9 +332,9 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Синхронизация плейлиста по событию бэкенда playlist-updated.
-  // Заодно обновляем дорожки: фоновая задача open_file добавляет внешние
-  // субтитры/аудио уже после первого get_tracks, без этого список отставал.
+  // Sync playlist on backend playlist-updated event.
+  // Also refresh tracks: background open_file task attaches external
+  // subtitles/audio after the initial get_tracks, which would otherwise lag behind.
   useEffect(() => {
     let isMounted = true;
     let unlistenFn: (() => void) | null = null;
@@ -343,8 +343,8 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       if (isMounted) {
         refreshPlaylist();
         loadTracks();
-        // Пробуждаем цикл поллинга от 1-секундного сна на паузе: события
-        // (новые дорожки, конец загрузки плейлиста) должны сразу попасть в UI.
+        // Wake polling loop from 1s pause sleep: events
+        // (new tracks, playlist load completion) should reach UI immediately.
         window.dispatchEvent(new Event("l-mpv-force-poll"));
       }
     })
@@ -367,8 +367,8 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshPlaylist, loadTracks]);
 
-  // Очистка состояния дорожек и плейлиста при переходе в пустое состояние (!hasMedia).
-  // При появлении медиа (hasMedia === true) первичный опрос дорожек и плейлиста уже выполняется внутри fetchState.
+  // Clear tracks and playlist state when transitioning to empty state (!hasMedia).
+  // When media appears (hasMedia === true), initial track/playlist fetch runs inside fetchState.
   useEffect(() => {
     if (!hasMedia) {
       tracksLoadSeqRef.current += 1;
@@ -383,7 +383,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, [hasMedia]);
 
-  // Обработка idle (бездействия мыши)
+  // Idle handling (mouse inactivity)
   const lastActivityTimeRef = useRef<number>(0);
   const isIdleRef = useRef<boolean>(false);
 
@@ -392,9 +392,9 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
   }, [isIdle]);
 
   /**
-   * Продлевает показ интерфейса только в том случае, если он уже виден прямо сейчас.
-   * Если интерфейс скрыт (isIdle === true), ничего не делает (не будит контролы).
-   * Применяется при интерактивной перемотке стрелками клавиатуры.
+   * Extends UI visibility only if it is already visible right now.
+   * Does nothing if UI is hidden (isIdle === true), avoiding waking controls.
+   * Used during interactive keyboard arrow seeking.
    */
   const prolongControlsIfActive = useCallback(() => {
     if (isIdleRef.current) {
@@ -446,18 +446,18 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       isIdleRef.current = false;
       setIsIdle(false);
 
-      // Проверяем, открыты ли какие-либо модальные окна или всплывающие меню
+      // Check whether any modals or popups are open
       const isAnyUIOpen = !!document.querySelector(
         "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay"
       );
 
-      // Продолжаем проверять после закрытия оверлея, даже без движения мыши.
+      // Keep checking after overlay closes, even without mouse movement.
       if (isAnyUIOpen) {
         startIdleTimer(3000);
         return;
       }
 
-      // При клике по кнопке снимаем фокус асинхронно, чтобы не ломать событие click и убрать залипание
+      // Blur clicked buttons asynchronously so click events are preserved without sticky focus
       if (e?.type === "mousedown") {
         const el = e.target as HTMLElement | null;
         if (el?.tagName === "BUTTON" || el?.closest("button")) {
@@ -506,11 +506,11 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
   const lastSaveTimeRef = useRef<number>(0);
   const currentPositionRef = useRef<number>(0);
   const eofReachedRef = useRef<boolean>(false);
-  // Пока громкость дебаунсится (invoke ещё не ушёл), опрос не должен
-  // затирать оптимистичное значение старым значением из бэкенда.
+  // While volume is debounced (invoke not sent yet), polling must not
+  // overwrite the optimistic value with stale backend state.
   const pendingVolumeRef = useRef<number | null>(null);
 
-  // Оптимизированный последовательный цикл поллинга с защитой от параллельных вызовов и коалесценцией force-poll
+  // Optimized sequential polling loop with overlap guard and force-poll coalescing
   useEffect(() => {
     let timerId: number | null = null;
     let resumeTimerId: number | null = null;
@@ -534,7 +534,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     const fetchState = async () => {
       if (isCancelled) return;
       if (isFetching) {
-        // Если опрос уже выполняется, запоминаем запрос на немедленный повтор после завершения текущего цикла
+        // If a poll is already in flight, queue an immediate rerun after the current cycle finishes
         pendingForcePoll = true;
         return;
       }
@@ -593,9 +593,9 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             } else {
               invoke("reset_window_aspect_ratio").catch(() => {});
             }
-            // Внешние дорожки загружает фоновый поток lmpv-open-bg (playback.rs).
-            // Повторный вызов здесь создавал дублирование дорожек и лишний I/O.
-            // Список дорожек будет обновлён через событие playlist-updated.
+            // External tracks are loaded by background thread lmpv-open-bg (playback.rs).
+            // Calling it again here caused duplicate tracks and redundant I/O.
+            // Track list will be updated via the playlist-updated event.
             loadTracks();
             setProgress({
               position: fullInfo.position,
@@ -609,12 +609,12 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             setChapters(chaps);
             refreshPlaylist();
 
-            // Resume выполняет бэкенд (mpv `start` в open_file/playlist_next/prev/play_index):
-            // второй seek здесь приводил к повторной буферизации. Локально лишь
-            // фиксируем позицию и блокируем автосейв на время инициализации.
+            // Resume is handled by backend (mpv `start` in open_file/playlist_next/prev/play_index):
+            // a second seek here caused re-buffering. Locally we only
+            // record position and block autosave during initialization.
             isResumingRef.current = true;
             lastSavedPositionRef.current = fullInfo.position;
-            // Предотвращаем ложное срабатывание автосохранения во время инициализации
+            // Prevent false autosave triggers during initialization
             if (resumeTimerId !== null) {
               window.clearTimeout(resumeTimerId);
             }
@@ -646,8 +646,8 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             invoke("reset_window_aspect_ratio").catch(() => {});
           }
         } else {
-          // Отслеживаем изменения дорожек через поллинг (смена audio/sub/video,
-          // появление дорожек демуксером или добавление внешних дорожек).
+          // Track changes via polling (audio/sub/video switches,
+          // demuxer discovering tracks, or external tracks added).
           const aidChanged =
             dynState.current_aid !== currentAidRef.current;
           const sidChanged =
@@ -676,7 +676,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             }
           }
 
-          // Проверяем, доехал ли mpv до цели seek или истек таймаут
+          // Check whether mpv reached the seek target or timeout expired
           if (seekingRef.current && seekTargetRef.current !== null) {
             const isTargetReached = Math.abs(dynState.position - seekTargetRef.current) < 2.0;
             const isTimedOut = Date.now() - seekTimestampRef.current> 1000;
@@ -701,12 +701,12 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
           currentPositionRef.current = curPos;
           eofReachedRef.current = !!dynState.eof_reached;
 
-          // Актуальная длительность из динамического состояния или сохраненной информации
+          // Current duration from live state or saved info
           const curDur = dynState.duration> 0
             ? dynState.duration
             : (mediaInfoRef.current?.duration || 0);
 
-          // Если в mediaInfo длительность была 0, но в mpv контейнер дочитался (> 0):
+          // If mediaInfo had duration 0 but mpv finished probing container (> 0):
           if (dynState.duration> 0 && (!mediaInfoRef.current || mediaInfoRef.current.duration <= 0)) {
             // A stream can initialize before container headers. Refresh static
             // metadata once when duration becomes available, not on every poll.
@@ -726,7 +726,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
               mediaInfoRef.current = updatedMedia;
               setMediaInfo(updatedMedia);
             }
-            // Подгружаем главы, так как при первой инициализации контейнер мог быть не готов
+            // Load chapters since the container might not have been ready on initial load
             invoke<Chapter[]>("get_chapters").then(chaps => {
               if (!isCancelled && chaps && chaps.length> 0) setChapters(chaps);
             }).catch(() => {});
@@ -740,17 +740,17 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             seekTarget: seekTargetRef.current,
           });
 
-          // Обновляем mediaInfo только при изменении значимых свойств
+          // Update mediaInfo only when significant properties change
           const currentMedia = mediaInfoRef.current;
           if (currentMedia && dynState.path === currentPathRef.current) {
             const isPausedChanged = currentMedia.paused !== dynState.paused;
             const isSpeedChanged = currentMedia.speed !== dynState.speed;
-            // Пока очередь громкости не отправлена — backend ещё хранит старое
-            // значение, оптимистичное UI не затираем.
+            // While volume queue hasn't flushed, backend holds the old value;
+            // do not overwrite optimistic UI.
             const isVolumeChanged = pendingVolumeRef.current === null
               && currentMedia.volume !== dynState.volume;
 
-            // Новые валидные размеры (защита от сброса в 0)
+            // Valid new dimensions (guard against reset to 0)
             const targetWidth =
               dynState.video_width> 0
                 ? dynState.video_width
@@ -849,7 +849,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     };
   }, [loadTracks, refreshPlaylist, refreshMediaInfo]);
 
-  // ─── Единая точка входа для seek ───
+  // ─── Unified entry point for seek ───
   const seekTo = useCallback(async (seconds: number) => {
     if (seekTimeoutIdRef.current !== null) {
       window.clearTimeout(seekTimeoutIdRef.current);
@@ -864,7 +864,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     setSeekTarget(seconds);
     setProgress(prev => ({ ...prev, position: seconds, seeking: true, seekTarget: seconds }));
 
-    // Страховочный таймер: гарантированно сбрасываем seeking через 1200 мс
+    // Safety timer: guaranteed seeking reset after 1200 ms
     seekTimeoutIdRef.current = window.setTimeout(() => {
       if (seekingRef.current) {
         seekingRef.current = false;
@@ -879,7 +879,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       await invoke("seek_absolute", { seconds });
       window.dispatchEvent(new Event("l-mpv-force-poll"));
     } catch (e) {
-      // При ошибке немедленно сбрасываем seeking
+      // Immediately reset seeking on error
       if (seekTimeoutIdRef.current !== null) {
         window.clearTimeout(seekTimeoutIdRef.current);
         seekTimeoutIdRef.current = null;
@@ -892,7 +892,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // ─── Относительная быстрая перемотка с мгновенным UI ───
+  // ─── Relative fast seek with instant UI ───
   const seekBy = useCallback(async (deltaSeconds: number) => {
     if (seekTimeoutIdRef.current !== null) {
       window.clearTimeout(seekTimeoutIdRef.current);
@@ -918,10 +918,10 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       seekTarget: target,
     }));
 
-    // Пробуждаем поллинг, чтобы на паузе не ждать секунду
+    // Wake polling so paused mode doesn't wait a full second
     window.dispatchEvent(new Event("l-mpv-force-poll"));
 
-    // Страховочный таймер сброса флага seeking
+    // Safety timer to reset seeking flag
     seekTimeoutIdRef.current = window.setTimeout(() => {
       if (seekingRef.current) {
         seekingRef.current = false;
@@ -953,7 +953,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // ─── Переключение паузы ───
+  // ─── Toggle pause ───
   const togglePause = useCallback(async () => {
     const dur = mediaInfoRef.current?.duration || 0;
     const isAtEnd = dur> 0 && (
@@ -961,7 +961,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       currentPositionRef.current>= dur - 0.3
     );
 
-    // Мгновенно обновляем UI локально (оптимистично)
+    // Update UI locally right away (optimistic)
     setMediaInfo(prev => {
       if (!prev) return null;
       const nextPaused = isAtEnd ? false : !prev.paused;
@@ -978,14 +978,14 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
 
     try {
       await invoke("toggle_pause");
-      // Пробуждаем цикл поллинга от 1-секундной "спячки"
+      // Wake polling loop from 1-second sleep
       window.dispatchEvent(new Event("l-mpv-force-poll"));
     } catch (e) {
       console.error(e);
     }
   }, []);
 
-  // ─── Прямая установка паузы ───
+  // ─── Direct pause setter ───
   const setPause = useCallback(async (paused: boolean) => {
     setMediaInfo(prev => {
       if (!prev) return null;
@@ -1004,10 +1004,10 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // ─── Оптимистичное изменение громкости с объединением IPC ───
-  // UI + localStorage — мгновенно; последняя громкость отправляется раз в окно 50 мс.
-  // Колесо/драг слайдера даёт десятки событий в секунду — без объединения
-  // каждое дёргает mpv + WASAPI через IPC.
+  // ─── Optimistic volume change with IPC coalescing ───
+  // UI + localStorage update instantly; final volume is sent once per 50 ms window.
+  // Mouse wheel / slider drag emits dozens of events per second — without coalescing
+  // each one hits mpv + WASAPI over IPC.
   const volumeFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushVolumeRef = useRef(() => {});
   flushVolumeRef.current = () => {
@@ -1024,7 +1024,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
   }, []);
   const setVolume = useCallback((vol: number) => {
     const clamped = Math.max(0, Math.min(150, vol));
-    // Мгновенное обновление UI
+    // Instant UI update
     setMediaInfo(prev => {
       if (!prev) return null;
       const next = { ...prev, volume: clamped };
@@ -1046,7 +1046,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // ─── Интеграция с Taskbar Windows с фильтрацией шага ───
+  // ─── Windows Taskbar progress integration with step filtering ───
   const lastTaskbarRef = useRef<{ discrete: number; paused: boolean }>({ discrete: -1, paused: false });
   const [taskbarRevealTick, setTaskbarRevealTick] = useState(0);
   useEffect(() => {
@@ -1063,7 +1063,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     const isPaused = mediaInfo?.paused ?? true;
     if (curDur> 0) {
       const prog = curPos / curDur;
-      const discrete = Math.round(prog * 500); // Дискретность 0.2%
+      const discrete = Math.round(prog * 500); // 0.2% granularity
       if (discrete !== lastTaskbarRef.current.discrete || isPaused !== lastTaskbarRef.current.paused) {
         lastTaskbarRef.current = { discrete, paused: isPaused };
         invoke("update_taskbar_progress", { progress: prog, paused: isPaused }).catch(() => {});
@@ -1074,7 +1074,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, [progress.position, progress.duration, mediaInfo?.paused, taskbarRevealTick]);
 
-  // ─── Автосохранение истории просмотров с передачей duration ───
+  // ─── Watch history autosave with duration ───
   useEffect(() => {
     const curPos = progress.position;
     const curDur = progress.duration;
@@ -1094,10 +1094,10 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     const justPaused = isPaused && !lastSavedPausedRef.current;
     lastSavedPausedRef.current = isPaused;
 
-    // Автосохранение срабатывает:
-    // 1. При переходе на паузу (justPaused)
-    // 2. При перемотке на паузе со смещением не менее 0.5 секунды
-    // 3. Во время воспроизведения каждые 3 секунды или при смещении не менее 3 секунд
+    // Autosave triggers on:
+    // 1. Transition to pause (justPaused)
+    // 2. Seeking while paused by >= 0.5 seconds
+    // 3. During playback every 3 seconds or on >= 3s position jump
     const shouldSave =
       justPaused ||
       (isPaused && posDiff>= 0.5) ||
@@ -1110,7 +1110,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, [progress.position, progress.duration, mediaInfo?.path, mediaInfo?.paused]);
 
-  // ─── Синхронизация метаданных трека и обложки с Windows SMTC ───
+  // ─── Sync track metadata and cover art with Windows SMTC ───
   useEffect(() => {
     const curPath = mediaInfo?.path;
     if (curPath) {
@@ -1120,17 +1120,17 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, [mediaInfo?.path]);
 
-  // ─── Синхронизация статуса воспроизведения (Play/Pause/Seek) с Windows SMTC ───
+  // ─── Sync playback status (Play/Pause/Seek) with Windows SMTC ───
   useEffect(() => {
     if (!mediaInfo?.path) return;
     const isPlaying = !mediaInfo.paused;
     void syncPlaybackStateToSmtc(isPlaying, progress.position);
   }, [mediaInfo?.path, mediaInfo?.paused]);
 
-  // ─── Слушатель системных мультимедиа-действий от аппаратных клавиш SMTC ───
+  // ─── System media action listener for SMTC hardware keys ───
   useEffect(() => {
     const unlistenPromise = listen<string>("smtc-action", () => {
-      // При получении аппаратного события моментально форсируем обновление динамического состояния
+      // On hardware event, immediately force a live state refresh
       window.dispatchEvent(new Event("l-mpv-force-poll"));
     });
     return () => {
@@ -1138,13 +1138,13 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Гарантированное сохранение позиции перед выгрузкой страницы или закрытием окна
+  // Guaranteed position save before page unload or window close
   useEffect(() => {
     const handleBeforeUnload = () => {
       const curMedia = mediaInfoRef.current;
       const curPos = currentPositionRef.current;
       if (curMedia && curMedia.path && curMedia.duration> 0 && !isResumingRef.current) {
-        // Сохраняем только актуальную ненулевую позицию (не затираем историю нулём при выгрузке страницы)
+        // Save only valid non-zero position (do not overwrite history with 0 on page unload)
         if (curPos> 0) {
           invoke("save_position", {
             path: curMedia.path,
@@ -1241,7 +1241,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     const subTracks = tracks.filter((t) => t.type === "sub");
     if (subTracks.length === 0) return;
     const currentIdx = subTracks.findIndex((t) => t.selected);
-    const nextIdx = currentIdx === -1 ? 0 : (currentIdx + 1) % (subTracks.length + 1); // +1 для состояния "отключено"
+    const nextIdx = currentIdx === -1 ? 0 : (currentIdx + 1) % (subTracks.length + 1); // +1 for "disabled" state
     
     if (nextIdx === subTracks.length) {
       await disableSubtitles();
@@ -1252,7 +1252,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Синхронизация состояния полноэкранного режима при системных изменениях размера окна
+  // Sync fullscreen state on system window resize events
   useEffect(() => {
     const appWindow = getCurrentWindow();
     let isMounted = true;
@@ -1295,17 +1295,17 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // ─── Безопасное нативное переключение полноэкранного режима ──
+  // ─── Safe native fullscreen toggle ──
   const toggleFullscreen = useCallback(async () => {
     try {
-      // Вызываем нативную бэкенд-команду, которая атомарно управляет
-      // стилями WS_MAXIMIZE, предотвращая сжатие и смещение плеера в угол (0, 0)
+      // Call native backend command that atomically manages WS_MAXIMIZE styles,
+      // preventing shrinking and shifting the player to corner (0, 0)
       const newFs = await invoke<boolean>("toggle_fullscreen");
       setIsFullscreen(newFs);
       window.dispatchEvent(new Event("resize"));
     } catch (e) {
       console.error("Ошибка при переключении полноэкранного режима через бэкенд:", e);
-      // Запасное переключение через стандартный API окна Tauri
+      // Fallback toggle via standard Tauri window API
       try {
         const appWindow = getCurrentWindow();
         const fs = await appWindow.isFullscreen();
@@ -1317,7 +1317,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // ─── Скачивание и извлечение аудиодорожек и субтитров ────────
+  // ─── Downloading and extracting audio and subtitle tracks ──────
   const [trackDownloadState, setTrackDownloadState] =
     useState<TrackDownloadState | null>(null);
   const downloadClearTimerRef = useRef<number | null>(null);
@@ -1337,7 +1337,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     [downloadingTrackKey]
   );
 
-  // Подписка на поток событий прогресса извлечения дорожек из FFmpeg
+  // Subscribe to FFmpeg track extraction progress events
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
@@ -1463,7 +1463,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     try {
       const ext = getExtensionForTrack(resolvedTrack);
 
-      // Формируем имя файла из названия дорожки с очисткой от недопустимых символов Windows
+      // Build filename from track title sanitized of invalid Windows characters
       let cleanTrackName = (resolvedTrack.title || "")
         .trim()
         .replace(/[\x00-\x1f\\/:*?"<>|]/g, "_")
@@ -1477,10 +1477,10 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
           : `${typeLabel}_${resolvedTrack.id}`;
       }
 
-      // Итоговое имя файла совпадает с названием дорожки
+      // Final filename matches track title
       const defaultFileName = `${cleanTrackName}.${ext}`;
 
-      // Базовый путь директории с видео (только для локальных файлов)
+      // Base directory path of the video (local files only)
       const videoFullPath = mediaInfo.path;
       const isRemote =
         videoFullPath.startsWith("http://") || videoFullPath.startsWith("https://");
@@ -1491,7 +1491,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
           ? normalizedPath.substring(0, lastSlashIdx)
           : "";
 
-      // Читаем настройку: сохранять в папку с видео или вызывать диалог
+      // Read setting: save next to video folder or prompt via dialog
       const saveToVideoDir =
         localStorage.getItem("l-mpv-save-tracks-to-video-dir") !== "false";
 
@@ -1520,7 +1520,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       }
 
       if (!finalTargetPath) {
-        // Пользователь отменил диалог проводника
+        // User canceled explorer dialog
         setTrackDownloadState(null);
         return;
       }

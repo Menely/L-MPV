@@ -1,12 +1,12 @@
-//! IPC-команды управления настройками приложения и пользовательского интерфейса.
+//! IPC commands for managing application and user interface settings.
 //!
-//! Все команды работают с `config/settings.json` через портативный `AppSettings`.
+//! All commands operate on `config/settings.json` via portable `AppSettings`.
 
 use super::types::{AppSettings, PlayerState, UiSettings};
 use crate::audio_filter::AudioNormalizeMode;
 use tauri::State;
 
-/// Получение текущей директории для скриншотов.
+/// Returns the current screenshots directory.
 #[tauri::command]
 pub fn get_screenshot_dir(
     state: State<'_, PlayerState>,
@@ -14,7 +14,7 @@ pub fn get_screenshot_dir(
     state.mpv.get_property_string("screenshot-directory")
 }
 
-/// Установка директории для скриншотов с сохранением в config/settings.json.
+/// Sets the screenshots directory and persists it to config/settings.json.
 #[tauri::command]
 pub fn set_screenshot_dir(
     state: State<'_, PlayerState>,
@@ -67,13 +67,13 @@ pub fn set_screenshot_dir(
     Ok(())
 }
 
-/// Получить настройку multi-instance.
+/// Returns the multi-instance setting.
 #[tauri::command]
 pub fn get_multi_instance() -> Result<bool, String> {
     Ok(AppSettings::load_portable_result()?.allow_multi_instance)
 }
 
-/// Установить настройку multi-instance.
+/// Sets the multi-instance setting.
 #[tauri::command]
 pub fn set_multi_instance(
     allow: bool,
@@ -84,14 +84,14 @@ pub fn set_multi_instance(
     .map(|_| ())
 }
 
-/// Получить текущий статус настройки автоматического подхвата внешних дорожек.
+/// Returns the current status of automatic external track loading.
 #[tauri::command]
 pub fn get_auto_load_tracks() -> Result<bool, String> {
     Ok(AppSettings::load_portable_result()?.auto_load_tracks)
 }
 
-/// Установить статус настройки автоматического подхвата внешних дорожек с сохранением в settings.json.
-/// При включении на лету — немедленно сканирует папку и подхватывает внешние дорожки для текущего видео.
+/// Sets automatic external track loading and persists it to settings.json.
+/// When enabled on the fly — immediately scans the folder and loads external tracks for the current video.
 #[tauri::command]
 pub fn set_auto_load_tracks(
     state: State<'_, PlayerState>,
@@ -120,7 +120,7 @@ pub fn set_auto_load_tracks(
     Ok(())
 }
 
-/// Получить текущий статус настройки автоматического переключения звука на внешнюю аудиодорожку.
+/// Returns the current status of auto-switching audio to an external track.
 #[tauri::command]
 pub fn get_auto_select_external_audio(
 ) -> Result<bool, String> {
@@ -128,7 +128,7 @@ pub fn get_auto_select_external_audio(
         .auto_select_external_audio)
 }
 
-/// Установить статус настройки автоматического переключения звука на внешнюю аудиодорожку.
+/// Sets auto-switching audio to an external track.
 #[tauri::command]
 pub fn set_auto_select_external_audio(
     enabled: bool,
@@ -139,13 +139,13 @@ pub fn set_auto_select_external_audio(
     .map(|_| ())
 }
 
-/// Получить текущий статус настройки автоматического переключения на следующее видео по окончании.
+/// Returns the current status of auto-advancing to the next video on playback end.
 #[tauri::command]
 pub fn get_play_next_on_end() -> Result<bool, String> {
     Ok(AppSettings::load_portable_result()?.play_next_on_end)
 }
 
-/// Установить статус настройки автоматического переключения на следующее видео по окончании.
+/// Sets auto-advancing to the next video on playback end.
 #[tauri::command]
 pub fn set_play_next_on_end(
     state: State<'_, PlayerState>,
@@ -171,13 +171,13 @@ pub fn set_play_next_on_end(
     Ok(())
 }
 
-/// Получить текущий статус настройки динамического смещения субтитров выше интерфейса.
+/// Returns the current status of dynamic subtitle offset above UI controls.
 #[tauri::command]
 pub fn get_subtitles_avoid_ui() -> Result<bool, String> {
     Ok(AppSettings::load_portable_result()?.subtitles_avoid_ui)
 }
 
-/// Установить статус настройки динамического смещения субтитров с сохранением в settings.json.
+/// Sets dynamic subtitle offset and persists it to settings.json.
 #[tauri::command]
 pub fn set_subtitles_avoid_ui_setting(
     state: State<'_, PlayerState>,
@@ -192,7 +192,7 @@ pub fn set_subtitles_avoid_ui_setting(
     Ok(())
 }
 
-/// Динамическое адаптивное обновление позиции субтитров при изменении видимости элементов управления.
+/// Dynamically updates subtitle vertical position when UI control visibility changes.
 #[tauri::command]
 pub fn update_subtitles_avoid_ui(
     state: State<'_, PlayerState>,
@@ -208,13 +208,13 @@ pub fn update_subtitles_avoid_ui(
     )
 }
 
-/// Получить сохранённые настройки пользовательского интерфейса из config/settings.json.
+/// Returns saved user interface settings from config/settings.json.
 #[tauri::command]
 pub fn get_ui_settings() -> Result<UiSettings, String> {
     Ok(AppSettings::load_portable_result()?.ui)
 }
 
-/// Сохранить настройки пользовательского интерфейса в config/settings.json.
+/// Saves user interface settings to config/settings.json.
 #[tauri::command]
 pub fn save_ui_settings(
     ui: UiSettings,
@@ -238,15 +238,15 @@ pub fn save_ui_settings(
     .map(|_| ())
 }
 
-/// Получить текущую версию приложения (из Cargo.toml).
+/// Returns the current application version (from Cargo.toml).
 #[tauri::command]
 pub fn get_app_version() -> Result<String, String> {
     Ok(env!("CARGO_PKG_VERSION").to_string())
 }
 
-// ─── IPC-команды оптимизации видео- и аудиотракта ─────────
+// ─── Video & Audio Pipeline Optimization IPC Commands ────────
 
-/// Получить текущие настройки оптимизации видео/аудио из config/settings.json.
+/// Returns current video/audio optimization settings from config/settings.json.
 #[tauri::command]
 pub fn get_video_audio_settings() -> Result<serde_json::Value, String> {
     let s = AppSettings::load_portable_result()?;
@@ -268,9 +268,9 @@ pub fn get_video_audio_settings() -> Result<serde_json::Value, String> {
     }))
 }
 
-/// Включить / выключить пиковый лимитер аудио (lavfi alimiter).
-/// Цепочка `af` пересобирается целиком, при этом ранее выбранный режим
-/// нормализации громкости сохраняется активным и не сбрасывается.
+/// Enables / disables the audio peak limiter (lavfi alimiter).
+/// Rebuilds the entire `af` chain while keeping any previously selected
+/// loudness normalization mode active rather than resetting it.
 #[tauri::command]
 pub fn set_audio_limiter_setting(
     state: State<'_, PlayerState>,
@@ -281,9 +281,9 @@ pub fn set_audio_limiter_setting(
     })
 }
 
-/// Установить алгоритм тонемаппинга HDR.
+/// Sets the HDR tone-mapping algorithm.
 ///
-/// Допустимые значения: `"auto"`, `"bt.2446a"`, `"spline"`, `"bt.2390"`.
+/// Allowed values: `"auto"`, `"bt.2446a"`, `"spline"`, `"bt.2390"`.
 #[tauri::command]
 pub fn set_hdr_tone_mapping_setting(
     state: State<'_, PlayerState>,
@@ -296,9 +296,9 @@ pub fn set_hdr_tone_mapping_setting(
     .map(|_| ())
 }
 
-/// Установить силу восстановления контраста HDR.
+/// Sets HDR contrast recovery strength.
 ///
-/// Диапазон `0.0..2.0`: `0.0` — выключено, `0.3` — умеренно, `0.5` — заметно.
+/// Range `0.0..2.0`: `0.0` — off, `0.3` — moderate, `0.5` — noticeable.
 #[tauri::command]
 pub fn set_hdr_contrast_recovery_setting(
     state: State<'_, PlayerState>,
@@ -312,9 +312,9 @@ pub fn set_hdr_contrast_recovery_setting(
     .map(|_| ())
 }
 
-/// Установить глубину дизеринга.
+/// Sets dithering bit depth.
 ///
-/// Допустимые значения: `"auto"`, `"8"`, `"10"`, `"0"` (выключить).
+/// Allowed values: `"auto"`, `"8"`, `"10"`, `"0"` (disable).
 #[tauri::command]
 pub fn set_dither_depth_setting(
     state: State<'_, PlayerState>,
@@ -327,10 +327,10 @@ pub fn set_dither_depth_setting(
     .map(|_| ())
 }
 
-/// Включить / выключить GPU-шейдер дебандинга.
+/// Enables / disables the GPU debanding shader.
 ///
-/// Дебандинг в `vo=gpu-next` применяется после масштабирования —
-/// рекомендуется только для 8-битных SDR-панелей с выраженным бандингом.
+/// In `vo=gpu-next`, debanding applies after scaling —
+/// recommended only for 8-bit SDR panels with visible banding.
 #[tauri::command]
 pub fn set_deband_setting(
     state: State<'_, PlayerState>,
@@ -349,9 +349,9 @@ pub fn set_deband_setting(
     .map(|_| ())
 }
 
-/// Установить пресет параметров дебандинга.
+/// Sets the debanding parameter preset.
 ///
-/// Допустимые значения: `"light"`, `"balanced"`, `"strong"`.
+/// Allowed values: `"light"`, `"balanced"`, `"strong"`.
 #[tauri::command]
 pub fn set_deband_preset_setting(
     state: State<'_, PlayerState>,
@@ -364,9 +364,9 @@ pub fn set_deband_preset_setting(
     .map(|_| ())
 }
 
-/// Включить / выключить устранение задержки аудиоустройства.
+/// Enables / disables audio device latency compensation.
 ///
-/// Связка параметров mpv: `audio-stream-silence` и `audio-wait-open`.
+/// Combined mpv options: `audio-stream-silence` and `audio-wait-open`.
 #[tauri::command]
 pub fn set_audio_latency_fix_setting(
     state: State<'_, PlayerState>,
@@ -379,9 +379,9 @@ pub fn set_audio_latency_fix_setting(
     .map(|_| ())
 }
 
-/// Установить режим деинтерлейсинга.
+/// Sets the deinterlacing mode.
 ///
-/// Допустимые значения: `"no"`, `"auto"`, `"yadif"`, `"yadif2x"`.
+/// Allowed values: `"no"`, `"auto"`, `"yadif"`, `"yadif2x"`.
 #[tauri::command]
 pub fn set_deinterlace_mode_setting(
     state: State<'_, PlayerState>,
@@ -394,9 +394,9 @@ pub fn set_deinterlace_mode_setting(
     .map(|_| ())
 }
 
-/// Установить режим аппаратного декодирования.
+/// Sets the hardware decoding mode.
 ///
-/// Допустимые значения: `"auto-safe"`, `"auto-copy"`, `"no"`.
+/// Allowed values: `"auto-safe"`, `"auto-copy"`, `"no"`.
 #[tauri::command]
 pub fn set_hwdec_mode_setting(
     state: State<'_, PlayerState>,
@@ -409,9 +409,9 @@ pub fn set_hwdec_mode_setting(
     .map(|_| ())
 }
 
-/// Установить режим нормализации громкости.
+/// Sets the loudness normalization mode.
 ///
-/// Допустимые значения: `"no"`, `"dynaudnorm"`, `"loudnorm"`, `"ebu128"`.
+/// Allowed values: `"no"`, `"dynaudnorm"`, `"loudnorm"`, `"ebu128"`.
 #[tauri::command]
 pub fn set_audio_normalize_setting(
     state: State<'_, PlayerState>,
@@ -425,10 +425,10 @@ pub fn set_audio_normalize_setting(
     Ok(())
 }
 
-/// Установить размер буфера демаксера в мегабайтах.
+/// Sets the demuxer buffer size in megabytes.
 ///
-/// Диапазон 16–4096 МБ. Большие значения переживают кратковременные
-/// обрывы сетевого потока ценой задержки ввода.
+/// Range 16-4096 MB. Larger values survive brief network stream
+/// dropouts at the cost of seek/input latency.
 #[tauri::command]
 pub fn set_demuxer_cache_setting(
     state: State<'_, PlayerState>,

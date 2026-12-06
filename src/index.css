@@ -1,17 +1,17 @@
 /* ─── L-MPV Design System v2 ─────────────────────────── */
-/* Модульная слоёная архитектура стилей                     */
+/* Modular layered stylesheet architecture                   */
 
-/* 0. Шрифты и Design Tokens (переменные, глубина, прозрачность) */
+/* 0. Fonts and Design Tokens (variables, depth, opacity) */
 @import "./styles/tokens/fonts.css";
 @import "./styles/tokens/variables.css";
 
-/* 1. Базовый сброс и основа */
+/* 1. Base reset and foundation */
 @import "./styles/base/base.css";
 
-/* 2. Примитивы дизайн-системы (поверхности, кнопки, бейджи) */
+/* 2. Design system primitives (surfaces, buttons, badges) */
 @import "./styles/primitives/components.css";
 
-/* 3. Поверхности плеера */
+/* 3. Player surfaces */
 @import "./styles/player/titlebar.css";
 @import "./styles/player/video-area.css";
 
@@ -27,14 +27,14 @@
 
 @import "./styles/player/context-menu.css";
 
-/* 4. Модальные окна (настройки, обновления, главы, медиа, субтитры) */
+/* 4. Modals (settings, updates, chapters, media info, subtitles) */
 @import "./styles/modals/modal-base.css";
 @import "./styles/modals/settings/settings-modal.css";
 @import "./styles/modals/update-modal.css";
 @import "./styles/modals/mediainfo-modal/mediainfo-modal.css";
 @import "./styles/modals/color-picker-modal.css";
 
-/* 5. Боковые и всплывающие оверлеи плеера */
+/* 5. Side and popup player overlays */
 @import "./styles/player/side-panel.css";
 
 @import "./styles/player/track-popover/track-popover-base.css";
@@ -52,12 +52,12 @@
 @import "./styles/player/drop-overlay.css";
 @import "./styles/modals/chapters-modal.css";
 
-/* 6. Адаптивность, визуализатор, пресеты */
+/* 6. Responsiveness, visualizer, presets */
 @import "./styles/base/responsive.css";
 @import "./styles/player/visualizer.css";
 @import "./styles/modals/settings/presets.css";
 
-/* 7. Утилиты, глубина, выравнивание и анимации */
+/* 7. Utilities, depth, alignment, and animations */
 @import "./styles/base/utilities.css";
 @import "./styles/tokens/surface-opacity.css";
 @import "./styles/tokens/surface-depth.css";
@@ -66,5 +66,5 @@
 @import "./styles/player/glass-hud.css";
 @import "./styles/base/motion.css";
 
-/* 8. Темы оформления — ПОСЛЕДНИМ слоем */
+/* 8. Visual themes — LAST layer */
 @import "./styles/themes/liquid-glass/index.css";

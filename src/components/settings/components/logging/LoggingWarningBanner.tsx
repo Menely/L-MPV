@@ -2,23 +2,23 @@ import React from "react";
 import { AlertTriangle } from "lucide-react";
 
 export interface LoggingWarningBannerProps {
-  /** Заголовок предупреждения. */
+  /** Warning title. */
   title: string;
-  /** Метка для причины сбоя. */
+  /** Label for the failure reason. */
   reasonLabel: string;
-  /** Описание причины недоступности целевого каталога. */
+  /** Description of why the target directory is unavailable. */
   errorReason: string | null;
-  /** Метка для рекомендации. */
+  /** Label for recommendation. */
   actionLabel: string;
-  /** Пошаговая рекомендация для пользователя. */
+  /** Step-by-step recommendation for the user. */
   recommendedAction: string | null;
-  /** Текст уведомления об автоматическом перенаправлении. */
+  /** Notice text about automatic fallback redirection. */
   fallbackNotice: string;
 }
 
 /**
- * Предупреждающий баннер о невозможности записи логов в выбранный каталог
- * с отображением причины и конкретной инструкции по исправлению.
+ * Warning banner for inability to write logs to the selected directory,
+ * displaying the reason and specific remediation instructions.
  */
 export const LoggingWarningBanner: React.FC<LoggingWarningBannerProps> = React.memo(
   ({ title, reasonLabel, errorReason, actionLabel, recommendedAction, fallbackNotice }) => (

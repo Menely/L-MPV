@@ -4,28 +4,28 @@ import { MediaInfoTabs } from "./MediaInfoTabs";
 import type { MediaInfoOverlayTab } from "./mediaInfoOverlayUtils";
 
 /**
- * Пропсы для компонента шапки окна информации о медиафайле.
+ * Props for the MediaInfo overlay header component.
  */
 export interface MediaInfoHeaderProps {
-  /** Текст заголовка окна. */
+  /** Window title text. */
   title: string;
-  /** Всплывающая подсказка и aria-label для кнопки закрытия. */
+  /** Tooltip and aria-label for the close button. */
   closeLabel: string;
-  /** Активная вкладка оверлея. */
+  /** Active overlay tab. */
   activeTab: MediaInfoOverlayTab;
-  /** Обработчик смены активной вкладки. */
+  /** Handler for switching the active tab. */
   onTabChange: (tab: MediaInfoOverlayTab) => void;
-  /** Обработчик клика по кнопке закрытия. */
+  /** Handler for clicking the close button. */
   onClose: () => void;
 }
 
 /**
- * Компонент шапки окна информации о медиафайле.
- * В стиле «Капсула» объединяет в одну компактную строку три парящих островка:
- * 1. Название окна ("Медиаинфо")
- * 2. Панель переключения вкладок (Сводка, Рендеринг, Дорожки)
- * 3. Кнопку закрытия (крестик)
- * В остальных стилях отображается в виде единой строки шапки с разделителем.
+ * Header component for the media info overlay.
+ * In "Capsule" style, groups three floating islands into a compact row:
+ * 1. Window title ("MediaInfo")
+ * 2. Tab switcher bar (Summary, Rendering, Tracks)
+ * 3. Close button (cross)
+ * In other styles, rendered as a unified header bar with a divider.
  */
 export const MediaInfoHeader: React.FC<MediaInfoHeaderProps> = ({
   title,

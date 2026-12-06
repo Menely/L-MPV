@@ -10,11 +10,11 @@ import {
 } from "../../common/morphIconPrimitives";
 
 export interface PinMorphIconProps {
-  /** Активно ли закрепление (true = кнопка вертикально прикалывает окно, false = наклонена под 45°). */
+  /** Whether pin is active (true = pushpin vertically pins window, false = tilted at 45°). */
   pinned: boolean;
-  /** Размер SVG-иконки в пикселях (по умолчанию 18). */
+  /** SVG icon size in pixels (default 18). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -30,10 +30,10 @@ const PIN_MORPH_TRANSITION: Transition = {
 };
 
 /**
- * Анимированная иконка закрепления («Поверх всех окон» / закрепление панели):
- * - В неактивном состоянии канцелярская кнопка наклонена под углом 45°.
- * - При включении разворачивается строго вертикально вниз (0°), наполняется плотностью
- *   и с упругим пружинным импульсом «прикалывает» окно.
+ * Animated pin icon ("Always on Top" / pin bar):
+ * - When inactive, the pushpin is tilted at a 45° angle.
+ * - When enabled, rotates strictly vertical downward (0°), gains solid fill,
+ *   and "pins" the window with an elastic spring impulse.
  */
 export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
   pinned,
@@ -56,10 +56,10 @@ export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
         style={SVG_CENTER_ORIGIN}
         transition={springTransition}
       >
-        {/* Шляпка канцелярской кнопки */}
+        {/* Pushpin cap */}
         <path d="M 8.8 3.2 H 15.2" />
 
-        {/* Корпус и юбка кнопки */}
+        {/* Pushpin body and collar */}
         <m.path
           d="M 9.8 3.2 V 8.5 L 6.3 12.2 V 14.0 H 17.7 V 12.2 L 14.2 8.5 V 3.2 Z"
           fill="currentColor"
@@ -70,7 +70,7 @@ export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
           transition={morphTransition}
         />
 
-        {/* Игла кнопки: при закреплении глубже входит в поверхность */}
+        {/* Pushpin needle: sinks deeper into the surface when pinned */}
         <m.path
           initial={false}
           animate={{
@@ -80,7 +80,7 @@ export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
         />
       </m.g>
 
-      {/* Опорная риска точки прикалывания внизу (проявляется при вертикальной фиксации) */}
+      {/* Anchor tick mark at the pin point below (appears when vertically locked) */}
       <m.path
         initial={false}
         animate={{

@@ -20,21 +20,21 @@ function getPanelHeight(panel: HTMLDivElement, body: HTMLDivElement | null): num
 }
 
 /**
- * Плавное переключение вкладок: анимация высоты панели (старая -> новая).
- * Контент внутри меняется мгновенно, без слайда: translateX/opacity выносили
- * весь контент в композитный слой, а его разбор в конце давал «дорисовку».
- * Движение несёт только твин высоты (чистый layout, без слоёв).
+ * Smooth tab switching: panel height animation (old -> new).
+ * Inner content switches immediately with no slide: translateX/opacity moved
+ * all content into a composite layer, whose teardown caused a visual pop-in.
+ * Motion is driven solely by height tweening (pure layout, no layers).
  *
- * Важно: clip-path с запасом -20px живёт ПОСТОЯННО в CSS
- * (.settings-tab-panel), хук его не трогает — иначе снятие в конце
- * совпадало бы с концом твина (snap). Запас держит box-shadow аккордеонов
- * (14-18px) видимыми и во время езды.
- * Анимируемая высота ограничена доступной областью прокрутки: полная высота
- * содержимого длинных вкладок остаётся scrollHeight тела, а не целью tween.
- * Замер через offsetHeight (целые layout-px): getBoundingClientRect() под
- * `zoom: var(--ui-scale)` возвращает визуальные px (см. ContextMenu:
- * там rect делят на zoom) — запись rect в style завышала бы высоту.
- * Портативно: только чтение размеров, никаких внешних записей.
+ * Important: clip-path with -20px margin lives PERMANENTLY in CSS
+ * (.settings-tab-panel); the hook never touches it — otherwise removing it at the end
+ * would coincide with tween completion (snap). Margin keeps accordion box-shadows
+ * (14-18px) visible during the transition.
+ * Animated height is capped at the available scroll area: full content height
+ * of tall tabs remains the body's scrollHeight, not the tween target.
+ * Measured via offsetHeight (integer layout px): getBoundingClientRect() under
+ * `zoom: var(--ui-scale)` returns visual px (see ContextMenu where rect is divided
+ * by zoom) — writing rect into style would overestimate height.
+ * Portable: layout reads only, no external writes.
  */
 export function useSettingsTabTransition(activeTab: string, tabOrder: readonly string[]) {
   void tabOrder;
@@ -45,7 +45,7 @@ export function useSettingsTabTransition(activeTab: string, tabOrder: readonly s
   const prevTabRef = useRef(activeTab);
   const startHeightRef = useRef(0);
 
-  // Вызывать ВМЕСТО setActiveTab. Возвращает false если вкладка та же.
+  // Call INSTEAD of setActiveTab. Returns false if the tab is unchanged.
   const beginSwitch = useCallback((next: string): boolean => {
     if (next === prevTabRef.current) return false;
     const panel = panelRef.current;
@@ -85,11 +85,11 @@ export function useSettingsTabTransition(activeTab: string, tabOrder: readonly s
       restoreBody();
       return;
     }
-    // Пока окно едет — скроллбар тела прячем, иначе при сужении
-    // он мелькает на время анимации, хотя по факту не нужен.
-    // overflowY не глушим, чтобы не блокировать скролл
+    // Hide body scrollbar while panel is transitioning, otherwise when narrowing
+    // it flashes during animation even though it is not needed.
+    // Do not suppress overflowY so scrolling is not blocked
     panel.style.height = `${h0}px`;
-    void panel.offsetHeight; // reflow: transition стартует со старой высоты
+    void panel.offsetHeight; // reflow: transition starts from the old height
     panel.style.transition = `height ${TRANSITION_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`;
     panel.style.height = `${h1}px`;
     let done = false;

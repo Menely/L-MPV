@@ -1,6 +1,6 @@
 /**
- * Описание типов данных для метаданных медиафайлов (Lofty)
- * и синхронизации с System Media Transport Controls (Windows SMTC).
+ * Type definitions for media file metadata (Lofty)
+ * and synchronization with Windows System Media Transport Controls (SMTC).
  */
 
 export interface MediaMetadataInfo {

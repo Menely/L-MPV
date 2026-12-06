@@ -1,11 +1,10 @@
-/* ─── Утилиты оформления ────────────────────────────────────────────────
-   Вынесены из повторяющихся инлайн-объектов style={{...}}.
-   Файл подключается ПОСЛЕДНИМ в index.css, чтобы при равной
-   специфичности класс побеждал существующие правила — как раньше
-   побеждал инлайн-стиль.
-   Правило: класс описывает повторяющийся паттерн, а не единичку. */
+/* ─── Styling Utilities ──────────────────────────────────────────────────
+   Extracted from repeated inline style={{...}} objects.
+   Imported LAST in index.css so that at equal specificity a utility class
+   overrides existing rules — just as inline styles used to do.
+   Rule: a class describes a recurring pattern, not a one-off tweak. */
 
-/* ── Текст ───────────────────────────────────────────────────────────── */
+/* ── Text ────────────────────────────────────────────────────────────── */
 .t-accent      { color: var(--accent-text); }
 .t-primary     { color: var(--text-primary); }
 .t-muted       { color: var(--text-muted); }
@@ -16,7 +15,7 @@
 .t-sub        { font-size: var(--fs-xs); font-weight: 600; }
 .t-hint        { font-size: var(--fs-xs); color: var(--text-muted); }
 
-/* ── Раскладка ───────────────────────────────────────────────────────── */
+/* ── Layout ──────────────────────────────────────────────────────────── */
 .row-center    { display: flex; align-items: center; }
 .col           { display: flex; flex-direction: column; }
 .row-gap-2     { gap: var(--space-2); }
@@ -34,7 +33,7 @@
   margin-bottom: var(--space-4);
 }
 
-/* ── Кнопка сброса («По умолчанию»): голая иконка без фона и рамки ── */
+/* ── Reset button ("Default"): bare icon with no background or border ── */
 .ui-reset-btn {
   display: inline-flex;
   align-items: center;
@@ -113,7 +112,7 @@
   gap: var(--space-1);
 }
 
-/* ── Поведение ───────────────────────────────────────────────────────── */
+/* ── Behavior ────────────────────────────────────────────────────────── */
 .no-shrink     { flex-shrink: 0; }
 .flex-1        { flex: 1; }
 .grow          { flex: 1; min-width: 0; }
@@ -121,22 +120,22 @@
 .no-pointer    { pointer-events: none; }
 .block         { display: block; }
 
-/* ── Вертикальные отступы ────────────────────────────────────────────── */
+/* ── Vertical Spacing ────────────────────────────────────────────────── */
 .mt-1 { margin-top: var(--space-1); }
 .mt-2 { margin-top: var(--space-2); }
 .mt-4 { margin-top: var(--space-4); }
 
-/* ─── Выделение и наведение: правила по КЛАССАМ ─────────────────────────
-   Выделение (selected) описывается двумя токенами-переключателями
-   (--selection-frame, --selection-shadow) в variables.css. Правила ниже
-   лишь подключают элементы к этим токенам; жёсткого var(--accent)
-   в рамках выделения нет нигде — иначе «эксперимент без рамок» снова
-   разъезжается по стилям.
+/* ─── Selection and Hover: CLASS-based rules ────────────────────────────
+   Selection (selected) is controlled by two toggle tokens
+   (--selection-frame, --selection-shadow) in variables.css. The rules below
+   only wire elements to those tokens; hardcoded var(--accent)
+   does not appear in selection borders anywhere — otherwise the borderless
+   experiment drifts across styles again.
 
-   Исключения (рамка/ореол остаются): focus-visible outline 2px (a11y),
-   danger-конфликт 1.5px, кольца свотчей/точек ≤24px (единственный маркер),
-   transient-сигналы записи хоткеев, инпуты/поиск :focus-within,
-   primary-кнопки с solid-заливкой, drag-оверлей, тосты. */
+   Exceptions (border/halo retained): focus-visible outline 2px (a11y),
+   danger conflict 1.5px, swatch/dot rings <=24px (sole indicator),
+   transient hotkey-recording signals, inputs/search :focus-within,
+   solid-fill primary buttons, drag overlay, toasts. */
 .ui-option-btn {
   transition: background-color var(--t-fast) var(--ease-smooth),
               border-color var(--t-fast) var(--ease-smooth),
@@ -171,10 +170,10 @@
   border-color: var(--hover-frame) !important;
 }
 
-/* Hover-вуаль для кнопок без собственных классов состояний
-   (инлайн-стили всегда побеждают обычный CSS, поэтому !important;
-   :not() охраняет выбранное и записывающее состояния).
-   Контракт наведения одинаковый везде: ФОН + РАМКА. */
+/* Hover veil for buttons without dedicated state classes
+   (inline styles always beat regular CSS, hence !important;
+   :not() guards selected and recording states).
+   Hover contract is identical everywhere: BACKGROUND + BORDER. */
 .ui-font-choice:hover:not(.ui-font-choice--active),
 .ambient-choice:hover:not(.ambient-choice--active),
 .glow-choice:hover:not(.glow-choice--active),
@@ -184,7 +183,7 @@
   border-color: var(--border-pill-hover) !important;
 }
 
-/* ── Анимация непрерывного вращения иконки обновления ── */
+/* ── Continuous rotation animation for the update icon ── */
 @keyframes refresh-morph-spin {
   from {
     transform: rotate(0deg);

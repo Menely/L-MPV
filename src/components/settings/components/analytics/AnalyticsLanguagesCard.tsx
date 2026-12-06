@@ -82,7 +82,7 @@ function LanguageColumn({
 }
 
 /**
- * Компактная двухколоночная панель распределения языков озвучки и субтитров.
+ * Compact two-column distribution panel for audio and subtitle languages.
  */
 export const AnalyticsLanguagesCard = memo(function AnalyticsLanguagesCard({
   audioLanguages,

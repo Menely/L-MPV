@@ -1,17 +1,17 @@
 /**
- * Умный токенайзер субтитров на базе нативного Web API Intl.Segmenter.
- * 
- * Предоставляет локале-зависимое разбиение реплик на слова, знаки препинания
- * и лексемы. В отличие от наивного text.split(/\s+/), корректно работает с:
- * 1. Иероглифическими языками без пробелов (CJK: японский, китайский, корейский).
- * 2. Составными словами, дефисами, апострофами («какой-то», «don't», «c'est-à-dire»).
- * 3. Расчетом скорости чтения (WPM / CPS) по профессиональным стандартам субтитрирования.
- * 4. Высокоскоростным LRU-кэшированием для мгновенного доступа O(1) при скролле.
+ * Smart subtitle tokenizer built on the native Intl.Segmenter Web API.
+ *
+ * Provides locale-aware segmentation of cues into words, punctuation,
+ * and tokens. Unlike naive text.split(/\s+/), it properly handles:
+ * 1. Space-less logographic scripts (CJK: Japanese, Chinese, Korean).
+ * 2. Compound words, hyphens, and apostrophes ("what's-up", "don't", "c'est-a-dire").
+ * 3. Reading speed calculation (WPM / CPS) per professional subtitling standards.
+ * 4. High-speed LRU caching for instant O(1) access while scrolling.
  */
 
 import type { SubtitleLine } from "./subtitleTypes";
 
-// ─── Типизация современного Web API Intl.Segmenter (Chromium 87+) ──────────
+// ─── Type definitions for modern Web API Intl.Segmenter (Chromium 87+) ─────
 declare namespace Intl {
   interface SegmentData {
     segment: string;
@@ -43,59 +43,59 @@ declare namespace Intl {
   const Segmenter: SegmenterConstructor | undefined;
 }
 
-/** Одиночный токен субтитров с метаинформацией */
+/** Single subtitle token with metadata */
 export interface SubtitleWordToken {
-  /** Текст токена */
+  /** Token text */
   segment: string;
-  /** Является ли токен реальным словом (не знаком препинания и не пробелом) */
+  /** Whether token is a real word (not punctuation or whitespace) */
   isWord: boolean;
-  /** Индекс начального символа в исходной строке */
+  /** Start character index in the source string */
   index: number;
-  /** Длина сегмента */
+  /** Segment length */
   length: number;
 }
 
-/** Метрики скорости речи и чтения для реплики субтитров */
+/** Speech and reading speed metrics for a subtitle cue */
 export interface SubtitleSpeechMetrics {
-  /** Количество слов в реплике */
+  /** Number of words in the cue */
   wordCount: number;
-  /** Количество символов (без пробелов) */
+  /** Number of characters (excluding spaces) */
   charCount: number;
-  /** Скорость чтения в словах в минуту (Words Per Minute) */
+  /** Reading speed in Words Per Minute */
   wpm: number;
-  /** Скорость чтения в символах в секунду (Characters Per Second) */
+  /** Reading speed in Characters Per Second */
   cps: number;
-  /** Превышен ли порог комфортного восприятия субтитров (> 210 WPM или > 21 CPS) */
+  /** Whether comfortable reading threshold is exceeded (> 210 WPM or > 21 CPS) */
   isTooFast: boolean;
 }
 
-/** Сводная статистика корпуса субтитров */
+/** Summary statistics for the subtitle corpus */
 export interface SubtitleCorpusStats {
-  /** Общее число реплик */
+  /** Total number of cues */
   totalLines: number;
-  /** Общее число слов */
+  /** Total word count */
   totalWords: number;
-  /** Число уникальных лексем в дорожке */
+  /** Number of unique lexemes in the track */
   uniqueWordsCount: number;
-  /** Средняя скорость речи в дорожке (WPM) */
+  /** Average speech rate in the track (WPM) */
   averageWpm: number;
 }
 
-// ─── Высокопроизводительные кэши ───────────────────────────────────────────
+// ─── High-performance Caches ───────────────────────────────────────────────
 
-/** Кэш экземпляров Intl.Segmenter по локалям для максимальной производительности */
+/** Cache of Intl.Segmenter instances per locale for maximum throughput */
 const segmenterCache = new Map<string, Intl.Segmenter>();
 
-/** Кэш подсчитанных слов для предотвращения повторной сегментации при скролле */
+/** Cache of word counts to avoid re-segmenting during scroll */
 const wordCountCache = new Map<string, number>();
 const MAX_WORD_COUNT_CACHE = 2000;
 
-/** Кэш метрик скорости речи для O(1) рендеринга виртуализированных строк */
+/** Cache of speech rate metrics for O(1) virtualized row rendering */
 const speechMetricsCache = new Map<string, SubtitleSpeechMetrics>();
 const MAX_SPEECH_METRICS_CACHE = 1500;
 
 /**
- * Очистка внутренних кэшей токенайзера (вызывается при смене медиафайла или дорожки).
+ * Clears internal tokenizer caches (called when media file or track changes).
  */
 export function clearTokenizerCache(): void {
   wordCountCache.clear();
@@ -103,11 +103,11 @@ export function clearTokenizerCache(): void {
 }
 
 /**
- * Нормализует код языка дорожки субтитров (ISO 639-1 / 639-2) в стандартный BCP-47 locale.
+ * Normalizes a subtitle track language code (ISO 639-1 / 639-2) into a standard BCP-47 locale.
  *
- * @param langCode Код языка из метаданных дорожки (например, "rus", "eng", "jpn")
- * @param fallbackLocale Локаль по умолчанию при отсутствии кода
- * @returns BCP-47 локаль (например, "ru-RU", "ja-JP")
+ * @param langCode Language code from track metadata (e.g., "rus", "eng", "jpn")
+ * @param fallbackLocale Default locale when code is missing
+ * @returns BCP-47 locale (e.g., "ru-RU", "ja-JP")
  */
 export function normalizeSubtitleLocale(
   langCode?: string,
@@ -130,8 +130,8 @@ export function normalizeSubtitleLocale(
 }
 
 /**
- * Получает или инициализирует кэшированный экземпляр Intl.Segmenter.
- * При отсутствии поддержки API возвращает null для безопасного фоллбэка.
+ * Retrieves or initializes a cached Intl.Segmenter instance.
+ * Returns null if the API is unsupported for safe fallback.
  */
 function getWordSegmenter(locale: string = "ru-RU"): Intl.Segmenter | null {
   if (typeof Intl === "undefined" || !Intl.Segmenter) {
@@ -157,12 +157,11 @@ function getWordSegmenter(locale: string = "ru-RU"): Intl.Segmenter | null {
 }
 
 /**
- * Сегментирует текст реплики на токены слов и межсловных символов
- * с использованием Intl.Segmenter.
+ * Segments cue text into word and inter-word tokens using Intl.Segmenter.
  *
- * @param text Исходный текст реплики субтитров
- * @param locale Локаль текста (по умолчанию "ru-RU")
- * @returns Массив токенов SubtitleWordToken
+ * @param text Source subtitle cue text
+ * @param locale Text locale (defaults to "ru-RU")
+ * @returns Array of SubtitleWordToken items
  */
 export function segmentSubtitleWords(
   text: string,
@@ -185,7 +184,7 @@ export function segmentSubtitleWords(
     return tokens;
   }
 
-  // Фоллбэк через регулярные выражения для сред без Intl.Segmenter
+  // Regex fallback for environments without Intl.Segmenter
   const tokens: SubtitleWordToken[] = [];
   const regex = /([\p{L}\p{N}]+|[^\p{L}\p{N}\s]+|\s+)/gu;
   let match: RegExpExecArray | null;
@@ -205,12 +204,12 @@ export function segmentSubtitleWords(
 }
 
 /**
- * Вычисляет точное количество слов в реплике субтитров с учетом локали
- * (включая CJK без пробелов) с кэшированием результатов.
+ * Computes exact locale-aware word count in a subtitle cue
+ * (including space-less CJK) with result caching.
  *
- * @param text Текст субтитров
- * @param locale Локаль текста
- * @returns Число слов
+ * @param text Subtitle text
+ * @param locale Text locale
+ * @returns Word count
  */
 export function countSubtitleWords(text: string, locale: string = "ru-RU"): number {
   if (!text || !text.trim()) return 0;
@@ -234,7 +233,7 @@ export function countSubtitleWords(text: string, locale: string = "ru-RU"): numb
     count = matches ? matches.length : 0;
   }
 
-  // Вытеснение старых элементов кэша пачкой для защиты от утечки памяти
+  // Batch-evict older cache entries to guard against memory leaks
   if (wordCountCache.size >= MAX_WORD_COUNT_CACHE) {
     let evicted = 0;
     for (const key of wordCountCache.keys()) {
@@ -249,14 +248,14 @@ export function countSubtitleWords(text: string, locale: string = "ru-RU"): numb
 }
 
 /**
- * Рассчитывает профессиональные метрики скорости речи реплики (WPM / CPS)
- * на основе длительности показа строки и числа слов, распознанных Intl.Segmenter.
- * Результат кэшируется для O(1) производительности при скролле виртуального списка.
+ * Computes professional cue speech-rate metrics (WPM / CPS)
+ * from line display duration and word count recognized by Intl.Segmenter.
+ * Result is cached for O(1) virtual list scrolling performance.
  *
- * @param text Текст реплики
- * @param durationSeconds Длительность показа реплики в секундах
- * @param locale Локаль текста
- * @returns Объект метрик SubtitleSpeechMetrics
+ * @param text Cue text
+ * @param durationSeconds Cue display duration in seconds
+ * @param locale Text locale
+ * @returns SubtitleSpeechMetrics object
  */
 export function computeSpeechMetrics(
   text: string,
@@ -273,7 +272,7 @@ export function computeSpeechMetrics(
     };
   }
 
-  // Ограничиваем минимальную длительность 0.4с во избежание деления на ноль при флешах
+  // Clamp minimum duration to 0.4s to avoid division by zero on flashes
   const safeDuration = Math.max(durationSeconds, 0.4);
   const cacheKey = `${text}__${safeDuration.toFixed(2)}__${locale}`;
 
@@ -288,8 +287,8 @@ export function computeSpeechMetrics(
   const wpm = Math.round((wordCount / safeDuration) * 60);
   const cps = Number((cleanChars / safeDuration).toFixed(1));
 
-  // Нормативы стандартов субтитрирования (Netflix / BBC / EBU-TT):
-  // Комфортный порог: до 210 WPM и до 21 CPS.
+  // Subtitling standard thresholds (Netflix / BBC / EBU-TT):
+  // Comfortable threshold: up to 210 WPM and up to 21 CPS.
   const isTooFast = wpm > 210 || cps > 21.0;
 
   const metrics: SubtitleSpeechMetrics = {
@@ -314,12 +313,12 @@ export function computeSpeechMetrics(
 }
 
 /**
- * Рассчитывает общую статистику по всей дорожке субтитров:
- * общее число слов, словарь уникальных слов и среднюю скорость чтения.
+ * Computes overall statistics across the entire subtitle track:
+ * total word count, unique word vocabulary, and average reading speed.
  *
- * @param lines Список строк субтитров
- * @param locale Локаль текста
- * @returns Сводка SubtitleCorpusStats
+ * @param lines List of subtitle lines
+ * @param locale Text locale
+ * @returns SubtitleCorpusStats summary
  */
 export function computeSubtitlesCorpusStats(
   lines: SubtitleLine[],
@@ -365,13 +364,13 @@ export function computeSubtitlesCorpusStats(
 }
 
 /**
- * Проверяет, совпадает ли запрос с границами целых слов (Whole Word Match)
- * с помощью нативного Intl.Segmenter.
+ * Checks whether the query matches whole-word boundaries (Whole Word Match)
+ * using native Intl.Segmenter.
  *
- * @param text Исходный текст
- * @param query Поисковое слово
- * @param locale Локаль текста
- * @returns true если слово присутствует в тексте как отдельная лексема
+ * @param text Source text
+ * @param query Search word
+ * @param locale Text locale
+ * @returns true if the word appears in text as a standalone lexeme
  */
 export function isWholeWordMatch(
   text: string,

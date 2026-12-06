@@ -1,13 +1,13 @@
 /**
- * Модуль цветовых палитр, геометрии буфера Canvas и LRU-кэша в памяти
- * для тепловой карты таймлайна (Activity Heatmap).
+ * Color palettes, Canvas buffer geometry, and in-memory LRU cache module
+ * for the timeline Activity Heatmap.
  *
- * Отвечает за:
- * - Вычисление цветов термодинамических палитр (Theme, Thermal, Cyberpunk, Monochrome);
- * - Безопасное управление альфа-каналом CSS-цветов (`setAlpha`);
- * - Чтение CSS-переменных текущей темы оформления (`getWaveformThemeColors`);
- * - Синхронизацию физических размеров буфера Canvas с DevicePixelRatio (`updateCanvasMetrics`);
- * - Сессионную структуру данных `WaveformMemoryCache`.
+ * Responsibilities:
+ * - Computing thermodynamic palette colors (Theme, Thermal, Cyberpunk, Monochrome);
+ * - Safely managing the alpha channel of CSS colors (`setAlpha`);
+ * - Reading CSS variables of the active theme (`getWaveformThemeColors`);
+ * - Syncing physical Canvas buffer dimensions with DevicePixelRatio (`updateCanvasMetrics`);
+ * - Session data structure `WaveformMemoryCache`.
  */
 
 import type { HeatmapPalette } from "./heatmapTypes";
@@ -24,7 +24,7 @@ export interface WaveformMetrics {
 }
 
 /**
- * LRU-кэш для хранения сэмплов в памяти с ограничением размера для предотвращения утечек.
+ * Size-bounded LRU cache for storing samples in memory to prevent leaks.
  */
 export class WaveformMemoryCache<T = number[]> {
   private cache = new Map<string, { value: T; weight: number }>();
@@ -74,7 +74,7 @@ export class WaveformMemoryCache<T = number[]> {
 }
 
 /**
- * Извлечение актуальных CSS-переменных темы для тепловой карты.
+ * Extracts current theme CSS variables for the heatmap.
  */
 export function getWaveformThemeColors(target: HTMLElement): WaveformThemeColors {
   const computed = getComputedStyle(target);
@@ -84,7 +84,7 @@ export function getWaveformThemeColors(target: HTMLElement): WaveformThemeColors
 }
 
 /**
- * Подготовка и синхронизация размеров буфера Canvas с физическими пикселями дисплея.
+ * Prepares and syncs Canvas buffer dimensions with physical display pixels.
  */
 export function updateCanvasMetrics(canvas: HTMLCanvasElement): WaveformMetrics | null {
   const rect = canvas.getBoundingClientRect();
@@ -109,7 +109,7 @@ export function updateCanvasMetrics(canvas: HTMLCanvasElement): WaveformMetrics 
 }
 
 /**
- * Корректная и безопасная установка прозрачности (альфа-канала) для любого CSS-цвета.
+ * Correctly and safely sets opacity (alpha channel) on any CSS color.
  */
 export function setAlpha(color: string, alpha: number): string {
   const cleanAlpha = Math.max(0, Math.min(1, alpha));
@@ -134,9 +134,9 @@ export function setAlpha(color: string, alpha: number): string {
 }
 
 /**
- * Разрешение цвета элемента тепловой карты в зависимости от нормализованного значения (0..1),
- * выбранной палитры и статуса воспроизведения (до или после playhead).
- * Впереди курсора цветовая информация спектра сохраняется с мягкой полупрозрачностью.
+ * Resolves heatmap element color from normalized value (0..1),
+ * selected palette, and playback status (before or after playhead).
+ * Ahead of the playhead, spectral color info is preserved with soft translucency.
  */
 export function resolveHeatmapColor(
   normalized: number,

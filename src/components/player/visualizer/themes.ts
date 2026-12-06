@@ -100,7 +100,7 @@ let accentCacheTs = 0;
 let accentCacheVal: VisualizerPalette = DEFAULT_ACCENT_PALETTE;
 
 /**
- * Определение цветов палитры темы для визуализатора (включая чтение CSS-переменных для темы accent).
+ * Resolves theme palette colors for the visualizer (including reading CSS variables for the accent theme).
  */
 export function getVisualizerThemeColors(theme: VisualizerTheme): VisualizerPalette {
   if (theme !== "accent") {
@@ -119,7 +119,7 @@ export function getVisualizerThemeColors(theme: VisualizerTheme): VisualizerPale
 }
 
 /**
- * Кэшированная палитра: для темы `accent` опрашивает `getComputedStyle()` не чаще раза в 500 мс.
+ * Cached palette: for the `accent` theme, polls `getComputedStyle()` at most once every 500 ms.
  */
 export function getCachedVisualizerThemeColors(theme: VisualizerTheme): VisualizerPalette {
   if (theme !== "accent") return getVisualizerThemeColors(theme);

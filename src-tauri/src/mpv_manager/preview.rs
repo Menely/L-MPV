@@ -290,7 +290,7 @@ impl PreviewCore {
         self.jpeg_sized(self.size)
     }
 
-    /// Кодирует текущий кадр в заданный размер (кадры раскадровки меньше живых).
+    /// Encodes the current frame at the requested size (storyboard frames are smaller than live ones).
     pub fn jpeg_sized(&self, size: (u32, u32)) -> Result<Vec<u8>, String> {
         let aspect = if matches!(self.backend, PreviewBackend::Snapshot) {
             self.manager()

@@ -1,13 +1,13 @@
-//! Управление пресетами настроек, раскладкой контекстного меню
-//! и вспомогательными операциями чтения/записи файлов.
+//! Management of settings presets, context menu layout,
+//! and auxiliary file read/write operations.
 //!
-//! Пресеты хранятся как отдельные JSON-файлы в `config/presets/`.
+//! Presets are stored as individual JSON files in `config/presets/`.
 
 use super::types::get_config_dir;
 
-// ─── Утилиты пресетов ───────────────────────────────────
+// ─── Preset Utilities ────────────────────────────────────
 
-/// Очистка имени пресета для безопасного использования в качестве имени файла на Windows.
+/// Sanitizes a preset name for safe use as a Windows filename.
 fn sanitize_filename(name: &str) -> String {
     let invalid_chars =
         ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -30,7 +30,7 @@ fn sanitize_filename(name: &str) -> String {
     clean
 }
 
-/// Получение абсолютного пути к портативной директории config/presets/.
+/// Returns the absolute path to the portable config/presets/ directory.
 fn get_presets_dir(
 ) -> Result<std::path::PathBuf, String> {
     let dir = get_config_dir()?.join("presets");
@@ -45,7 +45,7 @@ fn get_presets_dir(
     Ok(dir)
 }
 
-/// Автоматическая миграция устаревшего файла config/presets.json в отдельные файлы config/presets/<name>.json.
+/// Automatically migrates legacy config/presets.json into individual config/presets/<name>.json files.
 fn migrate_legacy_presets_if_needed(
     presets_dir: &std::path::Path,
 ) {
@@ -91,18 +91,18 @@ fn migrate_legacy_presets_if_needed(
                     }
                 }
             }
-            // Удаляем старый монолитный файл после успешного переноса
+            // Delete the legacy monolithic file after successful migration
             let _ =
                 std::fs::remove_file(&legacy_file);
         }
     }
 }
 
-// ─── IPC-команды пресетов ───────────────────────────────
+// ─── Preset IPC Commands ─────────────────────────────────
 
-/// Чтение всех сохранённых пресетов настроек из папки config/presets/.
+/// Reads all saved settings presets from config/presets/.
 ///
-/// Сканирует все *.json файлы, считывает их и возвращает в виде объединённого JSON-массива.
+/// Scans all *.json files, reads them, and returns them as a combined JSON array.
 #[tauri::command]
 pub fn get_settings_presets() -> Result<String, String> {
     let presets_dir = get_presets_dir()?;
@@ -158,7 +158,7 @@ pub fn get_settings_presets() -> Result<String, String> {
     })
 }
 
-/// Сохранение списка пресетов: каждый пресет сохраняется в отдельный файл config/presets/<имя>.json.
+/// Saves a preset list: each preset is written to its own config/presets/<name>.json file.
 #[tauri::command]
 pub fn save_settings_presets(
     presets_json: String,
@@ -231,7 +231,7 @@ pub fn save_settings_presets(
     Ok(())
 }
 
-/// Сохранение отдельного пресета в индивидуальный файл config/presets/<имя>.json.
+/// Saves an individual preset to its own config/presets/<name>.json file.
 #[tauri::command]
 pub fn save_single_preset(
     file_name: String,
@@ -254,7 +254,7 @@ pub fn save_single_preset(
     Ok(safe_name)
 }
 
-/// Удаление файла пресета из config/presets/<имя>.json.
+/// Deletes a preset file from config/presets/<name>.json.
 #[tauri::command]
 pub fn delete_preset_file(
     file_name: String,
@@ -278,7 +278,7 @@ pub fn delete_preset_file(
     Ok(())
 }
 
-/// Переименование файла пресета в config/presets/.
+/// Renames a preset file in config/presets/.
 #[tauri::command]
 pub fn rename_preset_file(
     old_name: String,
@@ -305,7 +305,7 @@ pub fn rename_preset_file(
     Ok(safe_new)
 }
 
-/// Открытие папки config/presets/ в Проводнике Windows.
+/// Opens config/presets/ folder in Windows Explorer.
 #[tauri::command]
 pub fn open_presets_folder() -> Result<(), String> {
     let dir = get_presets_dir()?;
@@ -324,9 +324,9 @@ pub fn open_presets_folder() -> Result<(), String> {
     Ok(())
 }
 
-// ─── Вспомогательный IO ─────────────────────────────────
+// ─── Auxiliary IO ────────────────────────────────────────
 
-/// Запись произвольных байтов по указанному пути для диалогового экспорта.
+/// Writes arbitrary bytes to the specified path for dialog export.
 fn write_bytes_to_path(path: &str, bytes: &[u8]) -> Result<(), String> {
     let p = std::path::Path::new(path);
     super::types::write_atomic(p, bytes, false).map_err(|e| {
@@ -334,7 +334,7 @@ fn write_bytes_to_path(path: &str, bytes: &[u8]) -> Result<(), String> {
     })
 }
 
-/// Запись текстового/JSON файла по указанному пути (для нативного экспорта).
+/// Writes a text/JSON file to the specified path (for native export).
 #[tauri::command]
 pub fn write_text_file(
     path: String,
@@ -343,7 +343,7 @@ pub fn write_text_file(
     write_bytes_to_path(&path, content.as_bytes())
 }
 
-/// Запись бинарного файла (например PNG) по указанному пути (для нативного экспорта).
+/// Writes a binary file (e.g., PNG) to the specified path (for native export).
 #[tauri::command]
 pub fn write_binary_file(
     path: String,
@@ -352,7 +352,7 @@ pub fn write_binary_file(
     write_bytes_to_path(&path, &bytes)
 }
 
-/// Чтение содержимого текстового файла по указанному пути (для нативного импорта пресетов).
+/// Reads text file contents from the specified path (for native preset import).
 #[tauri::command]
 pub fn read_text_file(
     path: String,
@@ -364,9 +364,9 @@ pub fn read_text_file(
     })
 }
 
-// ─── Раскладка контекстного меню ────────────────────────
+// ─── Context Menu Layout ─────────────────────────────────
 
-/// Чтение раскладки контекстного меню из портативного файла config/context_menu.json.
+/// Reads context menu layout from portable config/context_menu.json.
 #[tauri::command]
 pub fn get_context_menu_layout() -> Result<String, String>
 {
@@ -387,7 +387,7 @@ pub fn get_context_menu_layout() -> Result<String, String>
     }
 }
 
-/// Сохранение раскладки контекстного меню в портативный файл config/context_menu.json.
+/// Saves context menu layout to portable config/context_menu.json.
 #[tauri::command]
 pub fn save_context_menu_layout(
     layout_json: String,

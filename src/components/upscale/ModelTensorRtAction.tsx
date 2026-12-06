@@ -5,25 +5,25 @@ import { useTranslation } from "../../i18n/LanguageContext";
 import { LiquidProgressFill } from "../common/LiquidProgressFill";
 
 export interface ModelTensorRtActionProps {
-  /** Файл модели нейросети */
+  /** Neural model file */
   model: ModelFileItem;
-  /** Поддерживается ли бэкенд TensorRT на текущем GPU */
+  /** Whether TensorRT backend is supported on the current GPU */
   supportsTensorrt: boolean;
-  /** Имя модели, которая в текущий момент находится в процессе компиляции */
+  /** Name of the model currently being compiled */
   compilingModel: string | null;
-  /** Текущий объект прогресса сборки для данной модели */
+  /** Current build progress object for this model */
   compileProgressItem?: UpscaleCompileProgress;
-  /** Обработчик вызова предкомпиляции модели под 1080p */
+  /** Handler to trigger 1080p model precompilation */
   onPrecompile: () => void;
 }
 
 /**
- * Блок управления компиляцией TensorRT-движка (.engine) под 1080p:
- * - При компиляции: плавная анимация перекатывающейся жидкости (LiquidProgressFill)
- *   в акцентном цвете пользователя, без бордеров, процент смещён направо.
- * - При готовности 1080p: широкий бейдж без переносов слов с каноничной галочкой Check,
- *   минимальные отступы вокруг увеличенной иконки пересборки без фона.
- * - Все состояния имеют стабильную фиксированную геометрию.
+ * Control block for 1080p TensorRT engine (.engine) compilation:
+ * - While compiling: smooth rolling liquid animation (LiquidProgressFill)
+ *   in the user's accent color, borderless, percentage aligned to the right.
+ * - When 1080p ready: wide non-wrapping badge with canonical Check mark,
+ *   minimal padding around enlarged borderless rebuild icon.
+ * - All states preserve stable fixed geometry.
  */
 export const ModelTensorRtAction: React.FC<ModelTensorRtActionProps> = React.memo(({
   model,
@@ -58,7 +58,7 @@ export const ModelTensorRtAction: React.FC<ModelTensorRtActionProps> = React.mem
       )
     : 0;
 
-  // Плавная интерполяция текстового счётчика процентов с защитой от холостых ререндеров
+  // Smooth interpolation of the percentage text counter with guard against idle re-renders
   const [animatedPercent, setAnimatedPercent] = useState<number>(targetPercent);
   const animatedPercentRef = useRef<number>(targetPercent);
   const rafRef = useRef<number | null>(null);
@@ -110,7 +110,7 @@ export const ModelTensorRtAction: React.FC<ModelTensorRtActionProps> = React.mem
     };
   }, [targetPercent, isCompiling]);
 
-  // 1. Активный процесс компиляции: жидкая акцентная заливка, без бордеров, процент строго справа
+  // 1. Active compilation: liquid accent fill, borderless, percentage strictly on the right
   if (isCompiling) {
     return (
       <div
@@ -211,7 +211,7 @@ export const ModelTensorRtAction: React.FC<ModelTensorRtActionProps> = React.mem
     );
   }
 
-  // 2. Модель скомпилирована под 1080p: широкий бейдж без переносов текста + крупная иконка пересборки
+  // 2. Model compiled for 1080p: wide non-wrapping badge + large rebuild icon
   if (model.has_engine_1080p) {
     return (
       <div
@@ -283,7 +283,7 @@ export const ModelTensorRtAction: React.FC<ModelTensorRtActionProps> = React.mem
     );
   }
 
-  // 3. Модель еще не компилировалась (или устарела): кнопка запуска сборки
+  // 3. Model not yet compiled (or outdated): build trigger button
   return (
     <button
       type="button"

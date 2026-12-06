@@ -1,37 +1,37 @@
-//! Пресеты градиентных расцветок и генерация растровых масок/PNG логотипа L-MPV.
+//! Gradient colorway presets and raster mask/PNG generation for the L-MPV logo.
 //!
-//! Источник форм — встроенный многослойный файл `src-tauri/icons/icon.ico`
-//! (содержащий эталонные PNG 32×32, 16×16, 24×24, 48×48, 64×64 и 256×256),
-//! а геометрия вектора градиента точно соответствует `assets/app-icon-svg.svg`.
+//! Shape source is the embedded multi-layer file `src-tauri/icons/icon.ico`
+//! (containing reference PNGs 32x32, 16x16, 24x24, 48x48, 64x64, and 256x256),
+//! while gradient vector geometry matches `assets/app-icon-svg.svg` exactly.
 
 use image::{ColorType, ImageEncoder, ImageFormat};
 use std::io::Cursor;
 use std::sync::OnceLock;
 
-/// Идентификатор расцветки по умолчанию (оригинальный градиент `app-icon-svg.svg`).
+/// Default colorway identifier (original `app-icon-svg.svg` gradient).
 pub const DEFAULT_APP_ICON_VARIANT: &str = "aqua";
 
-/// Код языка ресурса иконки в PE-заголовке Windows (`en-US`, `0x0409`).
+/// Icon resource language code in Windows PE header (`en-US`, `0x0409`).
 pub const WIN32_ICON_LANG_ID: u16 = 1033;
 
-/// Идентификатор главной группы иконок в PE-ресурсах Windows (`IDI_APPLICATION`).
+/// Main icon group identifier in Windows PE resources (`IDI_APPLICATION`).
 pub const WIN32_MAIN_GROUP_ICON_ID: u16 = 32512;
 
-/// Описание пресета расцветки иконки приложения (градиентной или однотонной).
+/// Application icon colorway preset descriptor (gradient or solid).
 #[derive(Debug, Clone, Copy)]
 pub struct AppIconGradientPreset {
-    /// Уникальный идентификатор расцветки.
+    /// Unique colorway identifier.
     pub id: &'static str,
-    /// Начальный цвет градиента (`offset = 0.2`) или сплошной цвет, RGB.
+    /// Gradient start color (`offset = 0.2`) or solid color, RGB.
     pub start: [u8; 3],
-    /// Опциональный промежуточный цвет (`offset = 0.55`), RGB.
+    /// Optional intermediate color (`offset = 0.55`), RGB.
     pub middle: Option<[u8; 3]>,
-    /// Конечный цвет градиента (`offset = 0.9`), RGB.
+    /// Gradient end color (`offset = 0.9`), RGB.
     pub end: [u8; 3],
 }
 
 impl AppIconGradientPreset {
-    /// Создаёт однотонный (сплошной) пресет без градиентной интерполяции.
+    /// Creates a solid (single-color) preset without gradient interpolation.
     pub const fn solid(id: &'static str, color: [u8; 3]) -> Self {
         Self {
             id,
@@ -41,7 +41,7 @@ impl AppIconGradientPreset {
         }
     }
 
-    /// Проверяет, является ли пресет однотонным.
+    /// Checks whether the preset is solid (single-color).
     #[inline]
     pub const fn is_solid(&self) -> bool {
         self.middle.is_none()
@@ -51,7 +51,7 @@ impl AppIconGradientPreset {
     }
 }
 
-/// Двадцать официальных расцветок логотипа L-MPV (10 градиентных и 10 однотонных).
+/// Twenty official L-MPV logo colorways (10 gradient and 10 solid).
 pub const APP_ICON_PRESETS: &[AppIconGradientPreset] = &[
     AppIconGradientPreset {
         id: "aqua",
@@ -83,7 +83,7 @@ pub const APP_ICON_PRESETS: &[AppIconGradientPreset] = &[
         middle: None,
         end: [0x6e, 0xe7, 0xb7],
     },
-    // 6. Лайм
+    // 6. Lime
     AppIconGradientPreset {
         id: "lime",
         start: [0x65, 0xa3, 0x0d],
@@ -126,42 +126,42 @@ pub const APP_ICON_PRESETS: &[AppIconGradientPreset] = &[
     AppIconGradientPreset::solid("solid_purple", [0x8b, 0x5c, 0xf6]),
 ];
 
-/// Вшитый оригинальный мульти-иконочный файл `icon.ico` (6 разрешений от 16×16 до 256×256).
+/// Embedded original multi-icon file `icon.ico` (6 resolutions from 16x16 to 256x256).
 static BASE_ICO_BYTES: &[u8] = include_bytes!("../../icons/icon.ico");
 
-/// Декодированная альфа-маска одного размера из `icon.ico`.
+/// Decoded alpha mask of a single resolution from `icon.ico`.
 #[derive(Debug, Clone)]
 pub struct AlphaIconMask {
-    /// Порядковый ID ресурса (`1..=6` в `RT_ICON`).
+    /// Ordinal resource ID (`1..=6` in `RT_ICON`).
     pub resource_id: u16,
-    /// Ширина изображения в пикселях.
+    /// Image width in pixels.
     pub width: u32,
-    /// Высота изображения в пикселях.
+    /// Image height in pixels.
     pub height: u32,
-    /// Верхний отступ непрозрачной области для точного наложения SVG-градиента.
+    /// Top padding of opaque region for exact SVG gradient alignment.
     pub content_top: u32,
-    /// Высота непрозрачной области логотипа.
+    /// Height of the opaque logo region.
     pub content_height: u32,
-    /// Массив значений альфа-канала (длина `width * height`).
+    /// Alpha channel values array (length `width * height`).
     pub alphas: Vec<u8>,
 }
 
-/// Закодированный PNG-кадр иконки для записи в PE-ресурсы или ICO.
+/// Encoded PNG icon frame ready for writing into PE resources or ICO.
 #[derive(Debug, Clone)]
 pub struct EncodedIconFrame {
-    /// Идентификатор ресурса `RT_ICON` (`1..=6`).
+    /// `RT_ICON` resource ID (`1..=6`).
     pub resource_id: u16,
-    /// Ширина в пикселях.
+    /// Width in pixels.
     pub width: u32,
-    /// Высота в пикселях.
+    /// Height in pixels.
     pub height: u32,
-    /// Закодированные PNG-байты.
+    /// Encoded PNG bytes.
     pub png_bytes: Vec<u8>,
 }
 
 static CACHED_ICON_MASKS: OnceLock<Vec<AlphaIconMask>> = OnceLock::new();
 
-/// Нормализует идентификатор расцветки, возвращая допустимое имя пресета.
+/// Normalizes a colorway identifier, returning a valid preset name.
 pub fn normalize_variant_id(raw: &str) -> &'static str {
     let trimmed = raw.trim();
     APP_ICON_PRESETS
@@ -171,7 +171,7 @@ pub fn normalize_variant_id(raw: &str) -> &'static str {
         .unwrap_or(DEFAULT_APP_ICON_VARIANT)
 }
 
-/// Возвращает конфигурацию градиентного пресета по его идентификатору.
+/// Returns the gradient preset configuration by its identifier.
 pub fn find_preset(variant_id: &str) -> &'static AppIconGradientPreset {
     let normalized = normalize_variant_id(variant_id);
     APP_ICON_PRESETS
@@ -180,21 +180,21 @@ pub fn find_preset(variant_id: &str) -> &'static AppIconGradientPreset {
         .unwrap_or(&APP_ICON_PRESETS[0])
 }
 
-/// Читает `u16` в формате little-endian из среза с проверкой границ.
+/// Reads a little-endian `u16` from a slice with bounds checking.
 #[inline]
 fn read_u16_le(bytes: &[u8], offset: usize) -> Option<u16> {
     let slice = bytes.get(offset..offset + 2)?;
     Some(u16::from_le_bytes([slice[0], slice[1]]))
 }
 
-/// Читает `u32` в формате little-endian из среза с проверкой границ.
+/// Reads a little-endian `u32` from a slice with bounds checking.
 #[inline]
 fn read_u32_le(bytes: &[u8], offset: usize) -> Option<u32> {
     let slice = bytes.get(offset..offset + 4)?;
     Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
-/// Однократно декодирует все 6 разрешений альфа-масок из встроенного `icon.ico`.
+/// Decodes all 6 alpha mask resolutions from the embedded `icon.ico` once.
 pub fn get_icon_masks() -> Result<&'static [AlphaIconMask], String> {
     if let Some(cached) = CACHED_ICON_MASKS.get() {
         return Ok(cached.as_slice());
@@ -267,7 +267,7 @@ pub fn get_icon_masks() -> Result<&'static [AlphaIconMask], String> {
         .ok_or_else(|| "Не удалось сохранить кэш альфа-масок иконок".to_string())
 }
 
-/// Линейно интерполирует цветовой канал и RGB-тройку.
+/// Linearly interpolates a color channel and RGB triplet.
 #[inline]
 fn lerp_rgb(a: [u8; 3], b: [u8; 3], t: f64) -> [u8; 3] {
     let c = t.clamp(0.0, 1.0);
@@ -275,7 +275,7 @@ fn lerp_rgb(a: [u8; 3], b: [u8; 3], t: f64) -> [u8; 3] {
     [mix(a[0], b[0]), mix(a[1], b[1]), mix(a[2], b[2])]
 }
 
-/// Вычисляет цвет пикселя вдоль вектора линейного градиента `assets/app-icon-svg.svg`.
+/// Computes pixel color along the `assets/app-icon-svg.svg` linear gradient vector.
 #[inline]
 fn sample_gradient(
     preset: &AppIconGradientPreset,
@@ -314,7 +314,7 @@ fn sample_gradient(
     }
 }
 
-/// Окрашивает переданную альфа-маску в цвета заданного пресета, возвращая RGBA-буфер.
+/// Tints the given alpha mask with colors of the specified preset, returning an RGBA buffer.
 pub fn render_mask_rgba(mask: &AlphaIconMask, preset: &AppIconGradientPreset) -> Vec<u8> {
     let mut rgba = Vec::with_capacity((mask.width * mask.height * 4) as usize);
     if preset.is_solid() {
@@ -344,7 +344,7 @@ pub fn render_mask_rgba(mask: &AlphaIconMask, preset: &AppIconGradientPreset) ->
     rgba
 }
 
-/// Генерирует RGBA-буфер для ближайшего эталонного разрешения (`16, 24, 32, 48, 64, 256`).
+/// Generates an RGBA buffer for the nearest reference resolution (`16, 24, 32, 48, 64, 256`).
 pub fn render_rgba_for_size(
     variant_id: &str,
     desired_size: u32,
@@ -360,7 +360,7 @@ pub fn render_rgba_for_size(
     Ok((mask.width, mask.height, render_mask_rgba(mask, preset)))
 }
 
-/// Генерирует все 6 PNG-кадров иконки (32, 16, 24, 48, 64, 256) для записи в ресурсы `.exe`.
+/// Generates all 6 PNG icon frames (32, 16, 24, 48, 64, 256) for writing into `.exe` resources.
 pub fn render_icon_frames_png(variant_id: &str) -> Result<Vec<EncodedIconFrame>, String> {
     let preset = find_preset(variant_id);
     let masks = get_icon_masks()?;
@@ -385,8 +385,8 @@ pub fn render_icon_frames_png(variant_id: &str) -> Result<Vec<EncodedIconFrame>,
     Ok(frames)
 }
 
-/// Вспомогательная запись первых 10 общих байтов (`width`, `height`, `planes`, `bit_count`, `size`)
-/// для структур `GRPICONDIRENTRY` и `ICONDIRENTRY`.
+/// Helper to write the first 10 common bytes (`width`, `height`, `planes`, `bit_count`, `size`)
+/// for `GRPICONDIRENTRY` and `ICONDIRENTRY` structures.
 #[inline]
 fn push_icon_entry_prefix(out: &mut Vec<u8>, frame: &EncodedIconFrame) {
     let w_byte = if frame.width >= 256 { 0 } else { frame.width as u8 };
@@ -400,7 +400,7 @@ fn push_icon_entry_prefix(out: &mut Vec<u8>, frame: &EncodedIconFrame) {
     out.extend_from_slice(&(frame.png_bytes.len() as u32).to_le_bytes());
 }
 
-/// Собирает бинарный заголовок `GRPICONDIR` (`RT_GROUP_ICON`) для PE-ресурсов Windows.
+/// Builds the binary `GRPICONDIR` (`RT_GROUP_ICON`) header for Windows PE resources.
 pub fn build_grp_icon_dir(frames: &[EncodedIconFrame]) -> Vec<u8> {
     let mut out = Vec::with_capacity(6 + frames.len() * 14);
     out.extend_from_slice(&0u16.to_le_bytes()); // idReserved
@@ -415,7 +415,7 @@ pub fn build_grp_icon_dir(frames: &[EncodedIconFrame]) -> Vec<u8> {
     out
 }
 
-/// Собирает полноценный многослойный `.ico`-файл (6 PNG-слоёв) для ассоциаций Windows Explorer.
+/// Builds a complete multi-layer `.ico` file (6 PNG layers) for Windows Explorer associations.
 pub fn build_ico_bytes(variant_id: &str) -> Result<Vec<u8>, String> {
     let frames = render_icon_frames_png(variant_id)?;
     let header_len = 6 + frames.len() * 16;
@@ -452,7 +452,7 @@ mod tests {
             assert_eq!(frames.len(), 6);
             let grp = build_grp_icon_dir(&frames);
             assert_eq!(grp.len(), 6 + 6 * 14);
-            // Проверяем заголовок PNG для каждого слоя
+            // Verify PNG header for each layer
             for frame in &frames {
                 assert_eq!(&frame.png_bytes[..4], b"\x89PNG");
             }

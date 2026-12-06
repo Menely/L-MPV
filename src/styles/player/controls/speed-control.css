@@ -1,8 +1,8 @@
-/* ─── Кнопка и меню скорости воспроизведения ───────────────────────
-   Отображается в правой секции панели управления:
-   - по умолчанию при скорости, отличной от 1.0x (или если включена в настройках)
-   - в стилях «Модерн» и «Классический» — кнопка левее утилит
-   - в стиле «Капсула» — отдельная карточка-островок
+/* ─── Playback Speed Button & Menu ───────────────────────────────────
+   Displayed in the right section of the control bar:
+   - by default when speed differs from 1.0x (or when enabled in settings)
+   - in "Modern" and "Classic" styles — button to the left of utilities
+   - in "Capsule" style — standalone island card
    ─────────────────────────────────────────────────────────────────── */
 
 .speed-control-container {
@@ -12,7 +12,7 @@
   justify-content: center;
 }
 
-/* Кнопка скорости */
+/* Speed button */
 .control-btn--speed {
   gap: var(--space-1, 4px);
   padding: 0 8px;
@@ -31,7 +31,7 @@
   color: var(--accent-text);
 }
 
-/* При нестандартной скорости иконка мягко подчеркивает активное состояние */
+/* When speed is non-standard, the icon softly highlights active state */
 .control-btn--speed.control-btn--speed-modified svg {
   color: var(--accent-text);
 }
@@ -40,7 +40,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Островок скорости в стиле «Капсула» */
+/* Speed island in "Capsule" style */
 .controls-island--speed {
   position: relative;
   display: inline-flex;
@@ -66,11 +66,11 @@
   border-radius: var(--radius-control) !important;
 }
 
-/* ─── Всплывающее меню скорости: интеграция с дизайн-системой плеера ───
-   Использует базовые стили .track-popover и модификатор .track-popover--speed.
-   - В «Капсуле»: парящие островки (шапка и список)
-   - В «Модерне» и «Классическом»: единое монолитное стекло
-   - Расположено строго над иконкой скорости и выше таймлайна
+/* ─── Speed Popup Menu: integration with player design system ──────────
+   Uses base .track-popover styles and .track-popover--speed modifier.
+   - In "Capsule": floating islands (header and list)
+   - In "Modern" and "Classic": unified monolithic glass
+   - Positioned strictly above the speed icon and above the timeline
    ─────────────────────────────────────────────────────────────────── */
 
 .track-popover--speed {
@@ -82,7 +82,7 @@
   box-sizing: border-box;
 }
 
-/* Общая шапка всплывающего окна скорости */
+/* Shared speed popup header */
 .track-popover--speed .track-popover__header {
   display: flex !important;
   align-items: center !important;
@@ -121,7 +121,7 @@
   flex-shrink: 0 !important;
 }
 
-/* Кнопка-крестик закрытия */
+/* Close cross button */
 .track-popover--speed .speed-popover__close-btn {
   width: 24px !important;
   height: 24px !important;
@@ -145,7 +145,7 @@
   color: var(--text-primary) !important;
 }
 
-/* ─── Адаптация для стиля «Капсула» (островной дизайн) ─────────────── */
+/* ─── Adaptation for "Capsule" style (island design) ────────────────── */
 .track-popover--capsule.track-popover--speed .track-popover__header {
   margin: 0 0 6px 0 !important;
   padding: 0 !important;
@@ -182,7 +182,7 @@
   border-radius: max(0px, calc(var(--radius-controls, 16px) - 4px)) !important;
 }
 
-/* ─── Адаптация для стилей «Модерн» и «Классический» (монолитный) ──── */
+/* ─── Adaptation for "Modern" and "Classic" styles (monolithic) ─────── */
 .track-popover:not(.track-popover--capsule).track-popover--speed {
   padding: 6px !important;
   gap: 2px !important;
@@ -211,7 +211,7 @@
   min-height: auto !important;
 }
 
-/* ─── Список скоростей (компактный и собранный) ─────────────────────── */
+/* ─── Speed List (compact and tidy) ─────────────────────────────────── */
 .track-popover--speed .track-popover__list {
   padding: 4px !important;
   gap: 1px !important;

@@ -7,47 +7,47 @@ import {
 import { TrackRadioDot } from "../../../common/TrackRadioDot";
 
 /**
- * Пропсы одной строки выбора дорожки во всплывающем окне.
+ * Props for a single track selection row in the popover.
  */
 export interface TrackRowProps {
-  /** Отображаемое название дорожки (с возможной обрезкой по середине). */
+  /** Displayed track title (possibly middle-ellipsized). */
   label: string;
-  /** Полное название дорожки без сокращений для нативной всплывающей подсказки. */
+  /** Full untruncated track title for the native tooltip. */
   fullTitle?: string;
-  /** Признак того, что дорожка выбрана в данный момент. */
+  /** Whether this track is currently selected. */
   isActive: boolean;
-  /** Признак того, что дорожка подключена из внешнего файла. */
+  /** Whether this track is loaded from an external file. */
   isExternal?: boolean;
-  /** Подсказка для внешнего файла при наведении курсора. */
+  /** Tooltip for external file on cursor hover. */
   externalTooltip?: string;
-  /** Обработчик выбора дорожки. */
+  /** Track selection handler. */
   onSelect: () => void;
-  /** Реф для автопрокрутки к активной строке (необязателен). */
+  /** Optional ref for auto-scrolling to the active row. */
   itemRef?: React.Ref<HTMLButtonElement>;
-  /** Подпись кнопки скачивания; если не задана — кнопка не выводится. */
+  /** Download button label; if omitted, the button is not rendered. */
   downloadLabel?: string;
-  /** Подпись кнопки отмены скачивания. */
+  /** Cancel download button label. */
   cancelLabel?: string;
-  /** Подпись успешного завершения скачивания. */
+  /** Download completion label. */
   completedLabel?: string;
-  /** Признак того, что дорожка скачивается прямо сейчас. */
+  /** Whether this track is currently downloading. */
   isDownloading?: boolean;
-  /** Признак успешного завершения скачивания дорожки (кратковременная индикация галочки). */
+  /** Whether track download recently succeeded (brief checkmark indicator). */
   isCompleted?: boolean;
-  /** Текущий прогресс скачивания (0..100). */
+  /** Current download progress (0..100). */
   downloadProgress?: number;
-  /** Обработчик скачивания дорожки. */
+  /** Track download handler. */
   onDownload?: () => void;
-  /** Обработчик отмены скачивания дорожки. */
+  /** Cancel track download handler. */
   onCancelDownload?: () => void;
 }
 
 /**
- * Строка списка дорожек:
- * - Слева: название дорожки с обрезкой по середине и микро-иконка внешнего файла.
- * - Поверх фона во время скачивания: анимированная жидкая волна загрузки.
- * - Справа внутри пункта: аккуратная неоновая радио-точка активного выбора.
- * - Справа от пункта: кнопка скачивания (проценты в процессе и отмена при наведении).
+ * Track list row:
+ * - Left: middle-truncated track name and micro-icon for external files.
+ * - Background during download: animated liquid loading wave.
+ * - Right inside item: neat neon active-selection radio dot.
+ * - Right of item: download button (percentage while running, cancel on hover).
  */
 export const TrackRow: React.FC<TrackRowProps> = ({
   label,

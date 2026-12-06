@@ -1,4 +1,4 @@
-/* ─── Область видео ──────────────────────────────────── */
+/* ─── Video Area ──────────────────────────────────────── */
 .video-area {
   position: absolute;
   inset: 0;
@@ -14,9 +14,9 @@
   background: var(--bg-primary);
 }
 
-/* ─── Экран-заглушка без медиа ─────────────────────────
- * Крупное название L-MPV (Permanent Marker, дефис в акценте)
- * поверх сетки из мини-логотипов плеера.
+/* ─── Idle Splash Screen (No Media) ────────────────────
+ * Large L-MPV wordmark (Permanent Marker, hyphen in accent)
+ * over a grid of player mini-logos.
  */
 .empty-screen {
   position: absolute;
@@ -30,7 +30,7 @@
   pointer-events: none;
 }
 
-/* Сетка мини-логотипов с симметричным затуханием к краям */
+/* Mini-logo grid with symmetric fade toward edges */
 .empty-screen__field {
   position: absolute;
   inset: 0;
@@ -79,7 +79,7 @@
   fill: var(--accent-text);
 }
 
-/* ─── Маскирующие оверлеи подсветки полос (Ambient Light) ─── */
+/* ─── Bar Glow Mask Overlays (Ambient Light) ─── */
 .ambient-overlay {
   position: absolute;
   inset: 0;

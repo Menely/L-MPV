@@ -1,24 +1,24 @@
 import React from "react";
 
 export interface LoggingOptionCardProps {
-  /** Активна ли текущая опция. */
+  /** Whether the current option is active. */
   checked: boolean;
-  /** Заблокирована ли кнопка на время операции. */
+  /** Whether the button is disabled during an operation. */
   disabled: boolean;
-  /** Иконка режима. */
+  /** Mode icon. */
   icon: React.ReactNode;
-  /** Заголовок режима. */
+  /** Mode title. */
   title: string;
-  /** Поясняющее описание режима. */
+  /** Explanatory mode description. */
   description: string;
-  /** Обработчик выбора опции. */
+  /** Option selection handler. */
   onSelect: () => void;
-  /** Дополнительный контент (например, выбор пользовательского пути). */
+  /** Extra content (e.g., custom directory picker). */
   children?: React.ReactNode;
 }
 
 /**
- * Доступная карточка радио-выбора режима сохранения логов с поддержкой клавиатуры.
+ * Accessible radio-selection card for log storage mode with keyboard support.
  */
 export const LoggingOptionCard: React.FC<LoggingOptionCardProps> = React.memo(
   ({ checked, disabled, icon, title, description, onSelect, children }) => {

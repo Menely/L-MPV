@@ -4,41 +4,40 @@ import { SettingsIcon } from "./SettingsIcon";
 import { optionCardStyle } from "./optionCardStyles";
 
 /**
- * Компактные тайлы настроек в едином стиле «Настроек интерфейса».
+ * Compact settings tiles in the unified "Interface Settings" style.
  *
- * Правила оформления, зафиксированные после первой версии:
- *  - иконка живёт только на карточке тайла, в блоках внутри неё
- *    иконок нет: повтор одной иконки четыре раза в пределах карточки
- *    создавал визуальный шум;
- *  - у тайла и у блока один кегль заголовка, третий размер текста
- *    в одной карточке не используется;
- *  - длинные пояснения живут в подсказке по наведению, а не абзацем
- *    под блоком: иначе карточка втрое выше соседних;
- *  - компоненты не знают про IPC и не хранят состояние — применение
- *    настройки передаёт вызывающий код.
+ * Layout rules established after v1:
+ *  - icons live only on the tile card; blocks inside it have no icons,
+ *    since repeating the same icon four times within a card created visual noise;
+ *  - tile and block share the same title font size — no third text size
+ *    is used within a single card;
+ *  - long explanations live in hover tooltips rather than a paragraph
+ *    under the block, otherwise a card grows three times taller than its neighbors;
+ *  - components know nothing about IPC and hold no state — the caller passes
+ *    the setting application handler.
  */
 
-/** Один сегмент внутри `OptionBlock`. */
+/** Single segment inside `OptionBlock`. */
 export interface OptionSegment {
-  /** Значение, которое уходит в обработчик. */
+  /** Value passed to the change handler. */
   value: string | number;
-  /** Подпись на кнопке. */
+  /** Button label. */
   label: string;
-  /** Подсказка с подробным объяснением режима. */
+  /** Tooltip with detailed mode explanation. */
   title?: string;
 }
 
 interface OptionCardProps {
-  /** Иконка тайла (цвет акцента проставляется внутри). */
+  /** Tile icon (accent color is applied inside). */
   icon?: React.ReactNode;
-  /** Заголовок тайла. */
+  /** Tile title. */
   title?: string;
-  /** Подсказка на наведении на заголовок. */
+  /** Hover tooltip on the title. */
   titleHint?: string;
   children: React.ReactNode;
 }
 
-/** Карточка-контейнер одного тайла настроек. */
+/** Container card for a single settings tile. */
 export function OptionCard({ icon, title, titleHint, children }: OptionCardProps) {
   return (
     <div className="option-card" style={optionCardStyle}>
@@ -54,29 +53,29 @@ export function OptionCard({ icon, title, titleHint, children }: OptionCardProps
 }
 
 interface OptionBlockProps {
-  /** Заголовок блока. Без него блок идёт без шапки (кнопки встают вровень). */
+  /** Block title. Without it, the block renders headerless (buttons align evenly). */
   title?: string;
-  /** Сегмент, к которому сбрасываем. `undefined` — сброс не показывается. */
+  /** Segment value to reset to. `undefined` hides the reset button. */
   resetValue?: string | number;
-  /** Подсказка кнопки сброса. */
+  /** Reset button tooltip. */
   resetTitle?: string;
-  /** Текущее значение для сравнения с `resetValue`. */
+  /** Current value compared against `resetValue`. */
   value: string | number;
-  /** Обработчик выбора сегмента. */
+  /** Segment selection handler. */
   onSelect: (value: string | number) => void;
-  /** Обработчик сброса; вместе с `resetValue` включает кнопку сброса. */
+  /** Reset handler; together with `resetValue`, enables the reset button. */
   onReset?: () => void;
-  /** Сегменты выбора. */
+  /** Selection segments. */
   options: OptionSegment[];
-  /** Шаблон колонок CSS Grid. */
+  /** CSS Grid columns template. */
   columns?: string;
-  /** Блокировать все кнопки (например, при зависимой настройке). */
+  /** Disable all buttons (e.g., for a dependent setting). */
   disabled?: boolean;
-  /** Объяснение под сеткой: короткое, не более одной строки. */
+  /** Explanation under the grid: short, at most one line. */
   hint?: React.ReactNode;
 }
 
-/** Блок с одной группой компактных сегментных кнопок. */
+/** Block containing a single group of compact segmented buttons. */
 export function OptionBlock({
   title,
   resetValue,
@@ -137,25 +136,25 @@ export function OptionBlock({
 }
 
 interface OptionToggleRowProps {
-  /** Тумблер. */
+  /** Toggle switch state. */
   checked: boolean;
-  /** Обработчик переключения. */
+  /** Toggle change handler. */
   onChange: (value: boolean) => void;
-  /** Название опции. */
+  /** Option title. */
   label: string;
-  /** Подсказка на наведении на всю строку. */
+  /** Hover tooltip across the entire row. */
   title?: string;
-  /** Заблокировать переключение. */
+  /** Disable toggling. */
   disabled?: boolean;
-  /** Значение, к которому возвращает кнопка сброса. */
+  /** Value restored by the reset button. */
   resetValue?: boolean;
-  /** Подсказка кнопки сброса. */
+  /** Reset button tooltip. */
   resetTitle?: string;
-  /** Обработчик сброса. */
+  /** Reset handler. */
   onReset?: () => void;
 }
 
-/** Компактная строка «тумблер + название» того же кегля, что у блоков. */
+/** Compact "toggle + title" row with the same font size as blocks. */
 export function OptionToggleRow({
   checked,
   onChange,
@@ -197,9 +196,9 @@ export function OptionToggleRow({
   );
 }
 
-/* Стили повторяют готовые фабрики optionCardStyles, но нужны как объекты:
-   держать их здесь, чтобы разметка тайлов не размазывалась инлайном.
-   Один кегль (var(--fs-sm)) на заголовки карточки и блока — намеренно. */
+/* Styles mirror the optionCardStyles factories, but are needed as objects:
+   kept here so tile markup isn't littered with inline styles.
+   Using the same font size (var(--fs-sm)) for card and block titles is intentional. */
 const cardHeaderStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "flex-start",

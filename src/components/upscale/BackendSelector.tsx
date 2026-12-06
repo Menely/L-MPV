@@ -52,8 +52,8 @@ const BANNER_BADGE_STYLE: React.CSSProperties = {
 };
 
 /**
- * Карточка выбора и настройки движков инференса нейросетей (DirectML / TensorRT).
- * Декомпозирована на модульные подкомпоненты `GpuHardwareCard`, `EngineDownloadProgress` и `BackendOptionCard`.
+ * Card for selecting and configuring neural inference engines (DirectML / TensorRT).
+ * Decomposed into modular subcomponents `GpuHardwareCard`, `EngineDownloadProgress`, and `BackendOptionCard`.
  */
 export const BackendSelector: React.FC<BackendSelectorProps> = React.memo(({
   status,

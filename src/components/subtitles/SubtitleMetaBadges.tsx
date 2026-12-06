@@ -1,7 +1,7 @@
 /**
- * Техническая мета-панель строки субтитров.
- * Отображает бейджи стиля, актёра, слоя, шрифта/кегля,
- * цвета, позиции и спецэффекта — только в технического режиме.
+ * Technical metadata bar for a subtitle cue row.
+ * Displays badges for style, actor, layer, font/size,
+ * color, position, and effect — only in technical mode.
  */
 
 import { memo } from "react";

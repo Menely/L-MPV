@@ -40,7 +40,7 @@ interface Props {
 }
 
 /**
- * Сводка системных компонентов с группировкой по 3 смысловым блокам и панелью действий.
+ * System components summary grouped into 3 semantic blocks with an actions bar.
  */
 export function SystemDiagnosticsSummary({
   info,

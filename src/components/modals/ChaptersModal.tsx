@@ -20,12 +20,12 @@ import {
 const CHAPTER_THUMBNAIL_WIDTH = 320;
 
 interface ChaptersModalProps {
-  /** Обработчик закрытия панели. */
+  /** Panel close handler. */
   onClose: () => void;
 }
 
 /**
- * Окно со списком глав.
+ * Chapters list modal window.
  */
 export function ChaptersModal({ onClose }: ChaptersModalProps) {
   const { mediaInfo, tracks, chapters, seekTo } = usePlayerState();
@@ -80,10 +80,10 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
     width: CHAPTER_THUMBNAIL_WIDTH,
   });
 
-  // Локальный выбор главы пользователем для мгновенного тактильного отклика
+  // Local chapter selection by the user for instant tactile feedback
   const [selectedChapterIndex, setSelectedChapterIndex] = useState<number | null>(null);
 
-  // Определение активной главы с запасом 150мс на погрешность тайминга ключевых кадров
+  // Active chapter detection with a 150ms margin for keyframe timing tolerance
   let calculatedActiveIndex = -1;
   const posWithEpsilon = position + 0.15;
   for (let i = chapters.length - 1; i>= 0; i--) {
@@ -93,7 +93,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
     }
   }
 
-  // Приоритет отдан явно выбранной главе до завершения позиционирования
+  // Priority is given to the explicitly selected chapter until seek completes
   const activeIndex = selectedChapterIndex !== null ? selectedChapterIndex : calculatedActiveIndex;
   const activeOrderIndex = chapters.findIndex((c) => c.index === activeIndex);
   const countBadge =
@@ -103,7 +103,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
         : `${chapters.length}`
       : "";
 
-  // Автоматический сброс временного выбора, когда воспроизведение подтвердило позицию или по таймауту безопасности
+  // Automatic reset of temporary selection once playback confirms position or after safety timeout
   useEffect(() => {
     if (selectedChapterIndex === null) return;
     if (calculatedActiveIndex === selectedChapterIndex) {
@@ -116,12 +116,12 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
     return () => clearTimeout(safetyTimer);
   }, [calculatedActiveIndex, selectedChapterIndex]);
 
-  // При переключении медиафайла разрешаем повторный стартовый скролл к активной главе
+  // Allow initial scroll to active chapter again when switching media files
   useEffect(() => {
     initialScrollDoneRef.current = false;
   }, [mediaPath]);
 
-  // При открытии окна глав прокручиваем список к текущей активной главе
+  // Scroll list to the currently active chapter when opening the chapters modal
   useEffect(() => {
     if (initialScrollDoneRef.current || activeIndex < 0 || !listRef.current) return;
     const activeButton = listRef.current.querySelector<HTMLElement>(

@@ -1,4 +1,4 @@
-/** Параметры координатной сетки SVG-шкалы громкости (масштаб 1:1 на 500px, шаг рисок 16px). */
+/** Coordinate grid parameters for the SVG volume ruler (1:1 scale at 500px, 16px tick step). */
 export const RULER_GEOMETRY = {
   viewBoxWidth: 500,
   viewBoxHeight: 30,
@@ -15,13 +15,13 @@ export const RULER_NOMINAL_X =
   RULER_GEOMETRY.startX +
   RULER_GEOMETRY.trackWidth * (RULER_GEOMETRY.nominalVolume / RULER_GEOMETRY.maxVolume);
 
-/** Границы нормальной и boost-дорожки с чистым микро-разрывом 2px в центре 100%. */
+/** Boundaries of the normal and boost tracks with a clean 2px micro-gap centered at 100%. */
 export const RULER_NORMAL_WIDTH = RULER_NOMINAL_X - RULER_GEOMETRY.startX - 1;
 export const RULER_BOOST_START_X = RULER_NOMINAL_X + 1;
 export const RULER_BOOST_WIDTH =
   RULER_GEOMETRY.startX + RULER_GEOMETRY.trackWidth - RULER_BOOST_START_X;
 
-/** Позиции числовых меток в процентах ширины шкалы (вычисляются из сетки). */
+/** Numeric label positions as percentage of ruler width (computed from the grid). */
 export const RULER_MARK_POSITIONS = {
   mid: `${
     ((RULER_GEOMETRY.startX +
@@ -99,7 +99,7 @@ function getTickAppearance(
   };
 }
 
-/** Цвет зоны усиления (100–150%): линейный переход от #f59e0b к #fb7185, как на линии. */
+/** Boost zone color (100-150%): linear transition from #f59e0b to #fb7185, matching the line. */
 export function getBoostColor(volume: number): string {
   const t = Math.max(0, Math.min(1, (volume - RULER_GEOMETRY.nominalVolume) / 50));
   const r = Math.round(245 + (251 - 245) * t);
@@ -108,7 +108,7 @@ export function getBoostColor(volume: number): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** Синхронно обновляет геометрию и цвет всех элементов шкалы для текущего кадра. */
+/** Synchronously updates geometry and color of all ruler elements for the current frame. */
 export function paintVolumeRuler(targets: RulerRenderTargets, v: number): void {
   const { startX, trackWidth, maxVolume, nominalVolume, baseY } = RULER_GEOMETRY;
   const isMuted = v < 0.5;

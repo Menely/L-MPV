@@ -1,12 +1,12 @@
-//! Доменный модуль потокового извлечения, управления процессами и кэширования
-//! профиля тепловой карты таймлайна (Activity Heatmap).
+//! Domain module for streaming extraction, process management, and caching
+//! of the timeline Activity Heatmap profile.
 //!
-//! Архитектура подпапки `commands/heatmap/`:
-//! - `types.rs` — сериализуемые контракты данных `HeatmapDataResponse` и `HeatmapMetricsData`;
-//! - `manager.rs` — диспетчер задач `HeatmapTaskManager` с защитой поколений и контролем процессов FFmpeg;
-//! - `cache.rs` — BLAKE3-ключи, атомарная запись `.tmp` и LRU-ротация дискового кэша;
-//! - `audio.rs` — потоковый акустический накопитель `AudioStreamAccumulator` (RMS/Peak dBFS);
-//! - `video_bitrate.rs` — потоковый анализатор видеопакетов `VideoBitrateAccumulator` (кбит/с).
+//! Architecture of `commands/heatmap/`:
+//! - `types.rs` — serializable data contracts `HeatmapDataResponse` and `HeatmapMetricsData`;
+//! - `manager.rs` — `HeatmapTaskManager` task dispatcher with generation guards and FFmpeg process control;
+//! - `cache.rs` — BLAKE3 keys, atomic `.tmp` writes, and LRU disk cache pruning;
+//! - `audio.rs` — streaming `AudioStreamAccumulator` (RMS/Peak dBFS);
+//! - `video_bitrate.rs` — streaming `VideoBitrateAccumulator` (kbps).
 
 pub mod audio;
 pub mod cache;
@@ -28,11 +28,11 @@ use crate::commands::types::get_app_dir;
 use std::path::{Path, PathBuf};
 use tauri::State;
 
-/// Флаг Windows для запуска процесса в скрытом фоновом режиме (CREATE_NO_WINDOW).
+/// Windows flag for launching a process in hidden background mode (CREATE_NO_WINDOW).
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-/// Создание преднастроенного фонового процесса FFmpeg без консольного окна.
+/// Creates a preconfigured background FFmpeg process without a console window.
 pub(crate) fn build_ffmpeg_command(ffmpeg_bin: &Path) -> tokio::process::Command {
     let mut cmd = tokio::process::Command::new(ffmpeg_bin);
     #[cfg(windows)]
@@ -44,7 +44,7 @@ pub(crate) fn build_ffmpeg_command(ffmpeg_bin: &Path) -> tokio::process::Command
     cmd
 }
 
-/// Определение пути к исполняемому файлу FFmpeg в портативной сборке или окружении разработки.
+/// Resolves the FFmpeg executable path in portable builds or development environments.
 pub fn resolve_ffmpeg_path() -> PathBuf {
     let Ok(exe_dir) = get_app_dir() else {
         return PathBuf::from("ffmpeg");
@@ -87,9 +87,9 @@ pub fn resolve_ffmpeg_path() -> PathBuf {
     PathBuf::from("ffmpeg")
 }
 
-// ─── Публичные IPC-команды Tauri ────────────────────────────────────────
+// ─── Public Tauri IPC Commands ────────────────────────────────────────────
 
-/// Получение нормализованных данных тепловой карты с полной физической аналитикой.
+/// Fetches normalized heatmap data with full physical analytics.
 #[tauri::command]
 pub async fn get_media_heatmap_data(
     path: String,
@@ -110,7 +110,7 @@ pub async fn get_media_heatmap_data(
         _ => "audio",
     };
 
-    // Для видеобитрейта исключаем аудиодорожку из ключа кэша, чтобы смена озвучки не вызывала пересчёт видео
+    // For video bitrate, exclude audio track from cache key so switching audio does not recompute video
     let effective_track_idx = if normalized_mode == "audio" {
         track_idx
     } else {
@@ -134,7 +134,7 @@ pub async fn get_media_heatmap_data(
     let current_gen = task_manager.start_request().await;
     task_manager.set_playback_source(&state.mpv);
 
-    // Чтение кэша с проверкой поколения, идентичности и структуры профиля.
+    // Read cache with generation, identity, and profile structure verification.
     if cache_file.exists() {
         if let Ok(content) = tokio::fs::read_to_string(&cache_file).await {
             if !task_manager.is_generation_current(current_gen) {
@@ -154,7 +154,7 @@ pub async fn get_media_heatmap_data(
                     return Ok(cached_resp);
                 }
                 _ => {
-                    // Повреждённый файл кэша автоматически удаляется
+                    // Corrupted cache file is automatically deleted
                     let _ = tokio::fs::remove_file(&cache_file).await;
                 }
             }
@@ -194,7 +194,7 @@ pub async fn get_media_heatmap_data(
         return Err("TaskCancelled".to_string());
     }
 
-    // Атомарное сохранение в кэш с проверкой актуальности поколения и ротацией старых файлов
+    // Atomically save to cache with generation check and old file pruning
     if let Ok(json_content) = serde_json::to_string(&response) {
         let _ = save_cache_atomically(&cache_file, &json_content, &task_manager, current_gen).await;
     }
@@ -338,7 +338,7 @@ mod profile_cache_tests {
     }
 }
 
-/// Принудительная отмена активного фонового анализа тепловой карты.
+/// Forcefully cancels active background heatmap analysis.
 #[tauri::command]
 pub async fn cancel_media_heatmap_analysis(
     task_manager: State<'_, HeatmapTaskManager>,
@@ -347,12 +347,12 @@ pub async fn cancel_media_heatmap_analysis(
     Ok(())
 }
 
-/// Очистка дискового кэша сгенерированных профилей тепловых карт.
+/// Clears the disk cache of generated heatmap profiles.
 #[tauri::command]
 pub async fn clear_waveform_cache(
     task_manager: State<'_, HeatmapTaskManager>,
 ) -> Result<usize, String> {
-    // Сначала прерываем активный анализ и инвалидируем поколение, чтобы фоновая задача не записала файл после очистки
+    // First abort active analysis and invalidate generation so background task doesn't write after clearing
     task_manager.abort_current().await;
 
     cache::clear_profile_cache(&crate::app_cache::root()?.join("waveforms")).await

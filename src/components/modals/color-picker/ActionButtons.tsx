@@ -9,7 +9,7 @@ interface ActionButtonsProps {
 }
 
 /**
- * Симметричная 50/50 сетка кнопок подтверждения и отмены.
+ * Symmetric 50/50 grid of confirm and cancel buttons.
  */
 export const ActionButtons: React.FC<ActionButtonsProps> = ({
   cancelLabel,

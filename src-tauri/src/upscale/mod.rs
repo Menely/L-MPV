@@ -1,5 +1,5 @@
-//! Модуль управления подсистемой нейросетевого апскейлинга (AI Upscaling)
-//! и универсальной библиотекой ONNX-моделей.
+//! Management module for the neural upscaling subsystem (AI Upscaling)
+//! and universal ONNX model library.
 
 pub mod config;
 pub mod compatibility;
@@ -12,7 +12,7 @@ mod verification_cache;
 mod archive_integrity;
 mod operation;
 
-// Реэкспорт моделей данных для использования внешними модулями
+// Re-export data models for use by external modules
 pub use config::{
     check_upscale_status_internal, ensure_inference_environment, get_app_root_dir,
     get_inference_dir, get_models_dir, get_upscale_conf_path, scan_onnx_models_internal,
@@ -25,9 +25,9 @@ pub use types::{GpuHardwareInfo, ModelFileItem, UpscaleSettings, UpscaleStatus};
 use crate::commands::PlayerState;
 use tauri::State;
 
-// ─── IPC Команды Tauri для взаимодействия с фронтендом ─────────────────────
+// ─── Tauri IPC Commands for Frontend Communication ──────────────────────────
 
-/// Получение статуса подсистемы апскейлинга и списка моделей
+/// Retrieves upscaling subsystem status and model list
 #[tauri::command]
 pub async fn get_upscale_status() -> Result<UpscaleStatus, String> {
     tauri::async_runtime::spawn_blocking(config::check_upscale_status_internal)
@@ -35,7 +35,7 @@ pub async fn get_upscale_status() -> Result<UpscaleStatus, String> {
         .map_err(|e| format!("Upscale status verification failed: {e}"))
 }
 
-/// Получение детальных сведений об аппаратном видеоадаптере (GPU)
+/// Retrieves detailed hardware GPU adapter information
 #[tauri::command]
 pub async fn get_system_gpu_info() -> Result<GpuHardwareInfo, String> {
     tauri::async_runtime::spawn_blocking(hardware::detect_system_gpu)
@@ -43,7 +43,7 @@ pub async fn get_system_gpu_info() -> Result<GpuHardwareInfo, String> {
         .map_err(|e| format!("GPU detection failed: {e}"))
 }
 
-/// Сканирование универсальной папки моделей `models/onnx/`
+/// Scans the universal `models/onnx/` folder
 #[tauri::command]
 pub async fn scan_onnx_models() -> Result<Vec<ModelFileItem>, String> {
     tauri::async_runtime::spawn_blocking(config::scan_onnx_models_internal)
@@ -51,19 +51,19 @@ pub async fn scan_onnx_models() -> Result<Vec<ModelFileItem>, String> {
         .map_err(|e| format!("Model verification failed: {e}"))
 }
 
-/// Открытие папки моделей в системном Проводнике Windows
+/// Opens the models folder in Windows Explorer
 #[tauri::command]
 pub fn open_models_folder() -> Result<(), String> {
     controller::open_models_folder_impl()
 }
 
-/// Открытие каталога библиотек инференса в Проводнике Windows
+/// Opens the inference libraries directory in Windows Explorer
 #[tauri::command]
 pub fn open_inference_folder() -> Result<(), String> {
     controller::open_inference_folder_impl()
 }
 
-/// Применение настроек апскейлинга (режим, бэкенд, активный слот)
+/// Applies upscaling settings (mode, backend, active slot)
 #[tauri::command]
 pub async fn apply_upscale_settings(
     state: State<'_, PlayerState>,
@@ -77,7 +77,7 @@ pub async fn apply_upscale_settings(
     .map_err(|e| format!("Upscale activation failed: {e}"))?
 }
 
-/// Фоновая загрузка библиотек движка инференса (DirectML / TensorRT)
+/// Background download of inference engine libraries (DirectML / TensorRT)
 #[tauri::command]
 pub async fn download_inference_engine(
     app: tauri::AppHandle,
@@ -86,7 +86,7 @@ pub async fn download_inference_engine(
     downloader::download_inference_engine_impl(app, engine).await
 }
 
-/// Удаление библиотек выбранного движка инференса из каталога inference/
+/// Deletes libraries of the selected inference engine from inference/
 #[tauri::command]
 pub async fn delete_inference_engine(backend: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || downloader::delete_inference_engine_impl(backend))
@@ -94,7 +94,7 @@ pub async fn delete_inference_engine(backend: String) -> Result<String, String> 
         .map_err(|e| format!("Runtime deletion failed: {e}"))?
 }
 
-/// Переключение видов нейросетей по горячим клавишам Shift+1..4 на лету
+/// Switches neural network presets on the fly via Shift+1..4 hotkeys
 #[tauri::command]
 pub async fn switch_upscale_network_hotkey(
     state: State<'_, PlayerState>,
@@ -109,7 +109,7 @@ pub async fn switch_upscale_network_hotkey(
     .map_err(|e| format!("Upscale switching failed: {e}"))?
 }
 
-/// Предварительная фоновая компиляция TensorRT .engine для конкретной модели под 1080p
+/// Background precompilation of TensorRT .engine for a specific model at 1080p
 #[tauri::command]
 pub async fn precompile_model_engine_1080p(
     app: tauri::AppHandle,
@@ -119,7 +119,7 @@ pub async fn precompile_model_engine_1080p(
     engine_builder::precompile_model_engine_1080p_impl(app, slot, filename).await
 }
 
-/// Сохранение пользовательского порядка моделей в config/models_order.json
+/// Saves the user's model order to config/models_order.json
 #[tauri::command]
 pub fn save_models_order(order: Vec<String>) -> Result<(), String> {
     config::save_models_order_internal(&order)
@@ -134,7 +134,7 @@ mod tests {
         use config::crc32_ieee;
         let test_stem = "2x_AnimeJaNai_V2_Compact_36k";
         let crc = crc32_ieee(test_stem.as_bytes());
-        // Должен точно совпадать с хешем в aji_trt.dll (0xcff3dc28)
+        // Must match the hash in aji_trt.dll (0xcff3dc28) exactly
         assert_eq!(crc, 0xcff3dc28);
     }
 

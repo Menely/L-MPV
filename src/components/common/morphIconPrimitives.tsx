@@ -1,20 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Transition } from "motion/react";
 
-/** Мгновенный переход при отключённых анимациях (`html.no-animations`). */
+/** Instant transition when animations are disabled (`html.no-animations`). */
 export const INSTANT_TRANSITION: Transition = { duration: 0 };
 
-/** Стандартная кривая плавного морфинга векторных иконок. */
+/** Standard curve for smooth vector icon morphing. */
 export const MORPH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-/** Точный центр вращения и масштабирования внутри SVG 24×24 независимо от bbox элемента. */
+/** Exact rotation and scaling center inside a 24x24 SVG regardless of element bbox. */
 export const SVG_CENTER_ORIGIN: React.CSSProperties = {
   transformOrigin: "12px 12px",
   transformBox: "view-box",
 };
 
 /**
- * Возвращает заданный переход, если анимации разрешены, либо мгновенный переход.
+ * Returns the requested transition if animations are enabled, or an instant transition.
  */
 export function resolveMorphTransition(
   motionAllowed: boolean,
@@ -26,8 +26,8 @@ export function resolveMorphTransition(
 const DEFAULT_SHOULD_COUNT = <T,>(prev: T, next: T) => prev !== next;
 
 /**
- * Подсчитывает количество значимых изменений значения без срабатывания на первом рендере.
- * Используется поворотными иконками, которым нужен непрерывный угол (`turns * stepDeg`).
+ * Counts meaningful value changes without firing on initial render.
+ * Used by rotating icons that require a continuous angle (`turns * stepDeg`).
  */
 export function useStepCounter<T>(
   value: T,
@@ -49,26 +49,26 @@ export function useStepCounter<T>(
 }
 
 /**
- * Пропсы универсального SVG-контейнера для контурных морфинг-иконок.
+ * Props for the universal SVG container for stroked morphing icons.
  */
 export interface MorphStrokeSvgProps {
-  /** Размер SVG-элемента в пикселях. */
+  /** SVG element size in pixels. */
   size: number;
-  /** Толщина обводки контура. */
+  /** Contour stroke width. */
   strokeWidth?: number;
-  /** Область координат SVG (по умолчанию `0 0 24 24`). */
+  /** SVG coordinate viewport (default `0 0 24 24`). */
   viewBox?: string;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
-  /** Инлайн-стили SVG-элемента. */
+  /** Inline styles for the SVG element. */
   style?: React.CSSProperties;
-  /** Дочерние векторные узлы. */
+  /** Child vector nodes. */
   children: React.ReactNode;
 }
 
 /**
- * Общая геометрическая оболочка контурных morph-иконок со скруглёнными штрихами
- * и единым `shapeRendering="geometricPrecision"`.
+ * Shared geometric wrapper for stroked morph icons with rounded linecaps
+ * and unified `shapeRendering="geometricPrecision"`.
  */
 export const MorphStrokeSvg: React.FC<MorphStrokeSvgProps> = ({
   size,

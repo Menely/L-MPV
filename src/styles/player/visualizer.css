@@ -1,4 +1,4 @@
-/* ─── Аудио-визуалайзер L-MPV (Visualizer Engine) ────────── */
+/* ─── L-MPV Audio Visualizer (Visualizer Engine) ─────────── */
 
 .audio-visualizer {
   display: flex;
@@ -15,23 +15,23 @@
   display: block;
 }
 
-/* ─── Вариант 1: Полоса над таймлайном ─────────────────────── */
+/* ─── Variant 1: Bar above timeline ─────────────────────────── */
 .audio-visualizer--above_timeline {
   width: 100%;
   margin-bottom: var(--space-1);
-  pointer-events: none; /* Прозрачен для кликов мыши, чтобы не блокировать таймлайн */
+  pointer-events: none; /* Transparent to mouse clicks so it doesn't block the timeline */
   border-radius: var(--radius-sm, 6px);
   opacity: 0.92;
   transition: opacity var(--t-base) var(--ease-smooth),
               transform var(--t-base) var(--ease-smooth);
 }
 
-/* Приглушение при активном наведении на таймлайн для максимальной читаемости превью */
+/* Dimming during active timeline hover for maximum preview legibility */
 .player-controls:has(.timeline:hover) .audio-visualizer--above_timeline {
   opacity: 0.65;
 }
 
-/* ─── Вариант 2: Компактный виджет в тулбаре ──────────────── */
+/* ─── Variant 2: Compact widget in toolbar ─────────────────── */
 .audio-visualizer--toolbar {
   width: 80px;
   min-width: 64px;
@@ -60,7 +60,7 @@
   filter: brightness(0.92);
 }
 
-/* Безрамочный КРУПНЫЙ вид для радиальных и плазменных визуализаторов в тулбаре */
+/* Borderless LARGE view for radial and plasma visualizers in the toolbar */
 .audio-visualizer--toolbar.audio-visualizer--mode-circular,
 .audio-visualizer--toolbar.audio-visualizer--mode-blob {
   background: transparent;
@@ -84,7 +84,7 @@
 }
 
 
-/* ─── Вариант 3: Внутри полосы прогресса (SoundCloud Style) ─ */
+/* ─── Variant 3: Inside progress bar (SoundCloud Style) ──── */
 .audio-visualizer--inside_timeline {
   position: absolute;
   top: 50%;

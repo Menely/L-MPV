@@ -1,27 +1,27 @@
 /**
- * Синхронный канал передачи позиции перетаскивания таймлайна (scrubbing)
- * без лишних ререндеров React-дерева панели управления.
+ * Synchronous channel for transferring timeline scrubbing position
+ * without unnecessary re-renders of the control bar React tree.
  *
- * Позволяет тепловой карте и другим Canvas-индикаторам обновляться
- * синхронно с ползунком таймлайна в том же кадре анимации (`requestAnimationFrame`),
- * не дожидаясь редких ответов опроса `mpv` на паузе и прыжков по ключевым кадрам.
+ * Allows the heatmap and other Canvas indicators to update
+ * synchronously with the timeline thumb in the same animation frame (`requestAnimationFrame`),
+ * without waiting for infrequent `mpv` polling ticks while paused or keyframe jumps.
  */
 
-/** Время (мс), в течение которого зафиксированная после отпускания позиция удерживается до подтверждения React. */
+/** Duration (ms) to hold the post-release target position until React confirms. */
 const COMMIT_HOLD_TTL_MS = 200;
 
 export interface TimelineScrubState {
-  /** Выполняется ли прямо сейчас перетаскивание ползунка таймлайна. */
+  /** Whether timeline thumb scrubbing is currently active. */
   active: boolean;
-  /** Целевая позиция в секундах при перетаскивании или фиксации. */
+  /** Target position in seconds during scrubbing or hold. */
   position: number | null;
-  /** Нормализованная координата по оси X [0..1] для точного совпадения с ползунком. */
+  /** Normalized X-axis coordinate [0..1] for exact alignment with the thumb. */
   ratio: number | null;
-  /** Длительность шкалы таймлайна в секундах на момент обновления. */
+  /** Timeline duration in seconds at the time of update. */
   duration: number;
-  /** Признак только что зафиксированной цели после отпускания кнопки мыши. */
+  /** Flag indicating a target recently locked after mouse button release. */
   committed: boolean;
-  /** Момент времени (`Date.now()`) фиксации цели после отпускания мыши. */
+  /** Timestamp (`Date.now()`) when the target was locked after mouse release. */
   committedAtMs: number;
 }
 
@@ -37,14 +37,14 @@ const INITIAL_SCRUB_STATE: TimelineScrubState = {
 };
 
 /**
- * Ограничение числового значения в замкнутом интервале `[minValue, maxValue]`.
+ * Clamps a numeric value to the closed interval `[minValue, maxValue]`.
  */
 function clampNumber(value: number, minValue: number, maxValue: number): number {
   return Math.max(minValue, Math.min(maxValue, value));
 }
 
 /**
- * Проверка и нормализация входных координат перетаскивания таймлайна.
+ * Validates and normalizes incoming timeline scrubbing coordinates.
  */
 function normalizeScrubCoords(
   position: number,
@@ -70,8 +70,8 @@ function normalizeScrubCoords(
 }
 
 /**
- * Вычисление итоговой позиции и длительности для отрисовки тепловой карты
- * с учётом активного перетаскивания таймлайна.
+ * Computes the final position and duration for rendering the heatmap
+ * while accounting for active timeline scrubbing.
  */
 export function resolveWaveformRenderPosition(
   playerPosition: number,
@@ -115,18 +115,18 @@ export function resolveWaveformRenderPosition(
 }
 
 /**
- * Шина синхронизации состояния перетаскивания таймлайна (паттерн Observer).
+ * Synchronization bus for timeline scrubbing state (Observer pattern).
  */
 export class TimelineScrubBus {
   private state: TimelineScrubState = { ...INITIAL_SCRUB_STATE };
   private readonly listeners = new Set<TimelineScrubListener>();
 
-  /** Получить актуальный снимок состояния перетаскивания. */
+  /** Get the current snapshot of scrubbing state. */
   public getSnapshot(): TimelineScrubState {
     return this.state;
   }
 
-  /** Подписаться на обновления позиции перетаскивания. Возвращает функцию отписки. */
+  /** Subscribe to scrubbing position updates. Returns an unsubscribe function. */
   public subscribe(listener: TimelineScrubListener): () => void {
     this.listeners.add(listener);
     return () => {
@@ -134,7 +134,7 @@ export class TimelineScrubBus {
     };
   }
 
-  /** Обновить позицию во время активного перетаскивания ползунка. */
+  /** Update position during active thumb scrubbing. */
   public update(position: number, ratio: number, duration: number): void {
     const normalized = normalizeScrubCoords(position, ratio, duration);
     if (!normalized) {
@@ -153,7 +153,7 @@ export class TimelineScrubBus {
     this.emit();
   }
 
-  /** Зафиксировать целевую позицию при отпускании кнопки мыши до завершения seekTo. */
+  /** Lock the target position on mouse release until seekTo completes. */
   public commit(position: number, ratio: number, duration: number, nowMs: number = Date.now()): void {
     const normalized = normalizeScrubCoords(position, ratio, duration);
     if (!normalized) {
@@ -172,14 +172,14 @@ export class TimelineScrubBus {
     this.emit();
   }
 
-  /** Снять удержание зафиксированной цели после коммита состояния в React без лишнего emit. */
+  /** Release the target hold after React state commit without an extra emit. */
   public acknowledgeCommit(): void {
     if (!this.state.active && this.state.committed) {
       this.state = { ...INITIAL_SCRUB_STATE };
     }
   }
 
-  /** Немедленно сбросить состояние перетаскивания (отмена или размонтирование). */
+  /** Immediately reset scrubbing state (on cancel or unmount). */
   public cancel(): void {
     const wasEmpty =
       !this.state.active &&
@@ -200,5 +200,5 @@ export class TimelineScrubBus {
   }
 }
 
-/** Единый экземпляр шины перетаскивания для координации таймлайна и тепловой карты. */
+/** Singleton scrubbing bus coordinating the timeline and heatmap. */
 export const timelineScrubSync = new TimelineScrubBus();

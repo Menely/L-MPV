@@ -32,7 +32,7 @@ for (const value of ['319', 'NaN', '', '-10']) {storage.set('l-mpv-playlist-widt
 // Execute the real layout effect against a newly mounted playlist scroll container.
 const drawerSource = fs.readFileSync('src/components/player/PlaylistDrawer.tsx', 'utf8');
 const layoutStart = drawerSource.indexOf('useLayoutEffect(', drawerSource.indexOf('// Restore the virtual window'));
-const layoutEnd = drawerSource.indexOf('// Мгновенный автоскролл', layoutStart);
+const layoutEnd = drawerSource.indexOf('// Instant auto-scroll', layoutStart);
 const layoutCode = esbuild.transformSync(drawerSource.slice(layoutStart, layoutEnd), {loader: 'tsx'}).code;
 for (const rememberedTop of [0, 4400]) {
   const element = {scrollTop: 0, clientHeight: 400};

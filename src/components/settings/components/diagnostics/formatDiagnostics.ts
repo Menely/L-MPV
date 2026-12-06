@@ -4,7 +4,7 @@ const INVALID_PATHS = new Set(["missing", "Отсутствует", "Missing"]);
 const UNKNOWN_VERSIONS = new Set(["unknown", "Не определён"]);
 
 /**
- * Форматирует строку версии FFmpeg, удаляя лишний шум сборки.
+ * Formats FFmpeg version string, stripping extra build noise.
  */
 export function formatFfmpegVersion(
   info: SystemDiagnosticsInfo | null,
@@ -27,7 +27,7 @@ export function formatFfmpegVersion(
 }
 
 /**
- * Форматирует отображаемую версию движка libmpv.
+ * Formats displayable libmpv engine version.
  */
 export function formatLibmpvVersion(
   info: SystemDiagnosticsInfo | null,
@@ -44,14 +44,14 @@ export function formatLibmpvVersion(
 }
 
 /**
- * Форматирует версию MediaInfo без избыточного префикса библиотеки.
+ * Formats MediaInfo version without redundant library prefix.
  */
 export function formatMediainfoVersion(info: SystemDiagnosticsInfo): string {
   return info.mediainfo_version.replace(/^MediaInfoLib\s*-\s*/i, "").trim();
 }
 
 /**
- * Возвращает перечень доступных рантаймов нейросетевого апскейлинга.
+ * Returns the list of available neural upscaling runtimes.
  */
 export function collectAiRuntimes(info: SystemDiagnosticsInfo): string[] {
   const runtimes: string[] = [];
@@ -62,14 +62,14 @@ export function collectAiRuntimes(info: SystemDiagnosticsInfo): string[] {
 }
 
 /**
- * Проверяет, доступен ли путь для копирования и открытия в Проводнике.
+ * Checks whether a path is available for copying and opening in Explorer.
  */
 export function hasActionablePath(path?: string): path is string {
   return Boolean(path && !INVALID_PATHS.has(path));
 }
 
 /**
- * Проверяет, определена ли строка версии среды выполнения WebView2.
+ * Checks whether a WebView2 runtime version string is defined.
  */
 export function hasKnownWebViewVersion(version?: string): version is string {
   return Boolean(version && !UNKNOWN_VERSIONS.has(version));

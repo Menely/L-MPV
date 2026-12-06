@@ -22,21 +22,21 @@ import {
 import type { HudIconType } from "../../hooks/useOsd";
 
 /**
- * Пропсы для компонента футуристичного Glass HUD в левом верхнем углу.
+ * Props for the futuristic Glass HUD component in the top-left corner.
  */
 export interface GlassHudProps {
-  /** Текст активного уведомления или null */
+  /** Active notification text or null */
   osdText: string | null;
-  /** Явный тип иконки (не зависит от локали текста) */
+  /** Explicit icon type (independent of text locale) */
   osdIcon?: HudIconType | null;
-  /** Флаг анимации затухания сообщения */
+  /** Message fade-out animation flag */
   isOsdClosing: boolean;
-  /** Флаг состояния ошибки */
+  /** Error state flag */
   isOsdError: boolean;
 }
 
 /**
- * Возвращает векторную иконку Lucide по явному типу уведомления (независимо от языка).
+ * Returns a Lucide vector icon by explicit notification type (locale-independent).
  */
 function renderHudIconByType(icon: HudIconType): React.ReactNode {
   switch (icon) {
@@ -73,8 +73,8 @@ function renderHudIconByType(icon: HudIconType): React.ReactNode {
 }
 
 /**
- * Определение наиболее подходящей иконки для OSD-сообщения:
- * приоритетно по явному типу `icon`, с fallback-определением по содержимому.
+ * Determines the best-matching icon for an OSD message:
+ * prioritizes explicit `icon` type, with content-based fallback detection.
  */
 function getHudIcon(
   text: string,
@@ -187,8 +187,8 @@ function getHudIcon(
 }
 
 /**
- * Футуристичный Glass HUD:
- * Парящий стеклянный бейдж (Glass Capsule) в левом верхнем углу для всех системных уведомлений.
+ * Futuristic Glass HUD:
+ * Floating glass badge (Glass Capsule) in the top-left corner for all system notifications.
  */
 export const GlassHud: React.FC<GlassHudProps> = ({
   osdText,

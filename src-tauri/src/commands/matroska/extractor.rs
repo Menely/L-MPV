@@ -1,11 +1,11 @@
-//! Координатор извлечения встроенных субтитров из контейнеров Matroska (MKV / WebM).
+//! Coordinator for extracting embedded subtitles from Matroska containers (MKV / WebM).
 //!
-//! Реализует две стратегии сбора реплик:
-//! 1. Высокоскоростное точечное чтение по таблице `Cues` (~15–30 мс).
-//! 2. Линейный обход кластеров со скачками через видеокадры (~150–250 мс).
+//! Implements two cue collection strategies:
+//! 1. High-speed targeted reading via the `Cues` index table (~15-30 ms).
+//! 2. Linear cluster traversal skipping video frames (~150-250 ms).
 //!
-//! Включает защитную эвристику поиска хвостовых `SeekHead` (для стримов/записей),
-//! кэширование смещений кластеров и поддержку цепочечных заголовков.
+//! Includes a safety heuristic searching for trailing `SeekHead` (for streams/recordings),
+//! cluster offset caching, and chained header support.
 
 use std::collections::HashSet;
 use std::io;
@@ -21,11 +21,11 @@ use super::types::{
 };
 use crate::commands::types::SubtitleLineInfo;
 
-/// Размер буфера для линейного потокового обхода (64 КБ).
+/// Buffer size for linear streaming traversal (64 KB).
 pub const LINEAR_BUFFER_SIZE: usize = 64 * 1024;
-/// Размер буфера для точечного индексного чтения блоков (8 КБ).
+/// Buffer size for targeted index-based block reads (8 KB).
 pub const CUES_BUFFER_SIZE: usize = 8 * 1024;
-/// Максимальный допустимый размер одного блока субтитров (4 МБ).
+/// Maximum allowed size of a single subtitle block (4 MB).
 pub const MAX_SUBTITLE_BLOCK_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_TRACK_METADATA_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_CONTAINER_TRACKS: usize = 256;
@@ -42,19 +42,19 @@ impl TrackMetadataBudget {
     }
 }
 
-/// Извлекатель встроенных субтитров из файла Matroska.
+/// Extractor of embedded subtitles from a Matroska file.
 pub struct MatroskaSubtitleExtractor<'a> {
     path: &'a Path,
 }
 
 impl<'a> MatroskaSubtitleExtractor<'a> {
-    /// Создаёт новый экземпляр извлекателя для указанного пути к файлу.
+    /// Creates a new extractor instance for the specified file path.
     pub fn new(path: &'a Path) -> Self {
         Self { path }
     }
 
-    /// Выполняет полный цикл извлечения субтитров:
-    /// чтение структуры -> выбор дорожки -> сбор реплик -> сборка документа ASS/SRT.
+    /// Runs the full subtitle extraction pipeline:
+    /// read structure -> select track -> collect cues -> build ASS/SRT document.
     pub fn extract(
         &self,
         query: &MatroskaTrackQuery<'_>,
@@ -63,8 +63,8 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         let mut reader = EbmlReader::open(self.path, LINEAR_BUFFER_SIZE)?;
         let mut layout = Self::read_layout(&mut reader)?;
 
-        // Защитная эвристика: если заголовок Tracks не найден в начале файла,
-        // проверяем хвостовой SeekHead в последних 64 КБ (для живых записей).
+        // Defensive heuristic: if Tracks header wasn't found at file start,
+        // check trailing SeekHead in the last 64 KB (for live recordings).
         if layout.sub_tracks.is_empty() {
             Self::try_recover_tail_seek_head(&mut reader, &mut layout);
         }
@@ -109,7 +109,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(lines)
     }
 
-    /// Сбор реплик с приоритетом индекса Cues и автоматическим откатом на линейный обход.
+    /// Collects cues prioritizing the Cues index with automatic fallback to linear traversal.
     fn collect_cues(
         &self,
         reader: &mut EbmlReader,
@@ -135,7 +135,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok((cues, "линейный обход"))
     }
 
-    /// Чтение топологии разделов Segment (EBML Header, SeekHead, Info, Tracks).
+    /// Reads Segment section topology (EBML Header, SeekHead, Info, Tracks).
     pub fn read_layout(reader: &mut EbmlReader) -> Result<SegmentLayout, String> {
         let io_err = |e: io::Error| e.to_string();
         let ebml = reader.read_header().map_err(io_err)?;
@@ -196,7 +196,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
             reader.seek_to(end).map_err(io_err)?;
         }
 
-        // Дочитываем второй цепочечный SeekHead, если первый содержал ссылку
+        // Follow the second chained SeekHead if the first one contained a link
         if let Some(pos) = layout.chained_seek_head_pos {
             let needs_rescan = layout.cues_pos.is_none()
                 || (!tracks_parsed && layout.tracks_pos.is_none())
@@ -210,7 +210,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
             }
         }
 
-        // Если заголовки Info/Tracks расположены после первого кластера
+        // If Info/Tracks headers are located after the first cluster
         if !info_parsed {
             if let Some(pos) = layout.info_pos {
                 if reader.seek_to(pos).is_ok() {
@@ -238,7 +238,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(layout)
     }
 
-    /// Попытка восстановления хвостового SeekHead для файлов с поздней индексацией.
+    /// Attempts to recover a trailing SeekHead for files indexed late.
     fn try_recover_tail_seek_head(reader: &mut EbmlReader, layout: &mut SegmentLayout) {
         let file_len = reader.file_len();
         if file_len < 64 * 1024 {
@@ -278,7 +278,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         }
     }
 
-    /// Считывание таблицы SeekHead.
+    /// Reads the SeekHead table.
     fn read_seek_head(
         reader: &mut EbmlReader,
         header: &ElementHeader,
@@ -316,7 +316,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(())
     }
 
-    /// Считывание секции Info для извлечения `TimestampScale`.
+    /// Reads the Info section to extract `TimestampScale`.
     fn read_info(reader: &mut EbmlReader, header: &ElementHeader) -> io::Result<u64> {
         let end = header.data_end().unwrap_or(header.data_start);
         let mut scale = 1_000_000u64;
@@ -335,7 +335,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(scale)
     }
 
-    /// Считывание секции Tracks с фильтрацией субтитровых дорожек (TrackType 17).
+    /// Reads the Tracks section filtering for subtitle tracks (TrackType 17).
     fn read_tracks(
         reader: &mut EbmlReader,
         header: &ElementHeader,
@@ -361,7 +361,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(result)
     }
 
-    /// Разбор одного элемента TrackEntry.
+    /// Parses a single TrackEntry element.
     fn read_track_entry(
         reader: &mut EbmlReader,
         entry_end: u64,
@@ -400,7 +400,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok((track, track_type))
     }
 
-    /// Разбор цепочки сжатия/кодирования ContentEncodings.
+    /// Parses the ContentEncodings compression/encoding chain.
     fn read_content_encodings(
         reader: &mut EbmlReader,
         end: u64,
@@ -464,7 +464,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(encodings)
     }
 
-    /// Сопоставление целевой дорожки по индексу, названию и языку.
+    /// Matches the target track by index, title, and language.
     pub fn select_track(
         tracks: &[SubtitleTrack],
         query: &MatroskaTrackQuery<'_>,
@@ -501,7 +501,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
             .ok_or_else(|| "Целевая дорожка субтитров не найдена в контейнере Matroska".to_string())
     }
 
-    /// Считывание точек индекса Cues для указанной дорожки.
+    /// Reads Cues index points for the specified track.
     fn read_cue_locations(
         reader: &mut EbmlReader,
         layout: &SegmentLayout,
@@ -537,7 +537,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(result)
     }
 
-    /// Разбор одного элемента CuePoint.
+    /// Parses a single CuePoint element.
     fn read_cue_point(
         reader: &mut EbmlReader,
         point_end: u64,
@@ -579,7 +579,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(())
     }
 
-    /// Точечное считывание блоков субтитров по координатам из индекса Cues.
+    /// Targeted reading of subtitle blocks using coordinates from the Cues index.
     fn read_cues_by_index(
         &self,
         locations: &[CueLocation],
@@ -619,7 +619,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
                         result.push(cue)?;
                     }
 
-                    // Чтение смежных субтитровых блоков с одинаковым таймкодом
+                    // Read adjacent subtitle blocks sharing the same timecode
                     if let Some(mut next_pos) = header.data_end() {
                         let cluster_end = cluster.data_end().unwrap_or(reader.file_len()).min(reader.file_len());
                         while next_pos < cluster_end {
@@ -653,7 +653,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(result.into_vec())
     }
 
-    /// Считывание метки времени Timestamp кластера.
+    /// Reads the cluster Timestamp.
     fn read_cluster_timestamp(
         reader: &mut EbmlReader,
         cluster: &ElementHeader,
@@ -674,7 +674,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(0)
     }
 
-    /// Линейный обход всех кластеров медиафайла.
+    /// Linear traversal of all clusters in the media file.
     pub fn scan_linear(
         reader: &mut EbmlReader,
         start: u64,
@@ -698,7 +698,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(result.into_vec())
     }
 
-    /// Обход содержимого отдельного кластера.
+    /// Traverses the contents of a single cluster.
     fn scan_cluster(
         reader: &mut EbmlReader,
         cluster: &ElementHeader,
@@ -742,7 +742,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         Ok(())
     }
 
-    /// Считывание блока данных SimpleBlock или BlockGroup.
+    /// Reads a SimpleBlock or BlockGroup data block.
     fn read_block_element(
         reader: &mut EbmlReader,
         header: &ElementHeader,
@@ -791,7 +791,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         }
     }
 
-    /// Считывание заголовка блока (номер дорожки, относительный таймкод, флаги).
+    /// Reads the block header (track number, relative timecode, flags).
     fn read_block_frame(
         reader: &mut EbmlReader,
         end: u64,
@@ -804,7 +804,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
         let mut ts = [0u8; 2];
         reader.read_exact(&mut ts)?;
         let flags = reader.read_u8()?;
-        // Лейсинг у текстовых субтитров не используется
+        // Lacing is not used for text subtitles
         if flags & 0x06 != 0 {
             return Ok(None);
         }

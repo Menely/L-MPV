@@ -1,7 +1,7 @@
-//! Точка входа бэкенда L-MPV.
+//! L-MPV backend entry point.
 //!
-//! Инициализирует Tauri-приложение, менеджер libmpv
-//! и регистрирует все IPC-команды для фронтенда.
+//! Initializes the Tauri application, libmpv manager,
+//! and registers all IPC commands for the frontend.
 
 mod ambient;
 pub mod analytics;
@@ -31,16 +31,16 @@ pub mod window_aspect_ratio;
 use commands::PlayerState;
 use tauri::Manager;
 
-/// Результат разбора аргументов командной строки при запуске или повторном вызове.
+/// Result of parsing command-line arguments on launch or secondary invocation.
 #[derive(Debug, Clone, Default)]
 pub struct ParsedCliArgs {
-    /// Путь к медиафайлу, если передан в аргументах.
+    /// Path to the media file, if provided in the arguments.
     pub file_path: Option<String>,
-    /// Флаг открытия окна MediaInfo (`--mediainfo`, `-mediainfo`, `/mediainfo`).
+    /// Flag to open the MediaInfo window (`--mediainfo`, `-mediainfo`, `/mediainfo`).
     pub open_mediainfo: bool,
 }
 
-/// Универсальный разбор аргументов командной строки.
+/// Universal command-line argument parser.
 pub fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> ParsedCliArgs {
     let mut file_path = None;
     let mut open_mediainfo = false;
@@ -87,7 +87,7 @@ pub fn run() {
     }
 
     println!("[L-MPV] Запуск функции run()...");
-    // Определяем портативную директорию приложения
+    // Determine the portable application directory
     let exe_dir = std::env::current_exe()
         .expect("Не удалось определить путь к исполняемому файлу")
         .parent()
@@ -98,13 +98,13 @@ pub fn run() {
 
     // The profile path must be set before WebView2 creation. Heavy native setup
     // runs in a plugin after single-instance has forwarded any secondary launch.
-    // Гарантированный выбор доступного на запись каталога профиля WebView2 (портативный или AppData fallback)
+    // Guaranteed selection of a writable WebView2 profile directory (portable or AppData fallback)
     let webview_dir = logging::resolve_webview_data_dir(&exe_dir);
 
-    // Полная изоляция WebView2: localStorage, кэш и профиль хранятся в выбранном каталоге
+    // Full WebView2 isolation: localStorage, cache, and profile are stored in the selected directory
     std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &webview_dir);
 
-    // Оптимизация рендеринга шрифтов и хинтинга в Chromium WebView2 для экранов Full HD (96 DPI)
+    // Optimize font rendering and hinting in Chromium WebView2 for Full HD (96 DPI) displays
     if std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_err() {
         std::env::set_var(
             "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
@@ -119,9 +119,9 @@ pub fn run() {
 
     let mut builder = tauri::Builder::default();
 
-    // Если запущено автономное окно MediaInfo (--mediainfo), плагин single_instance не регистрируется,
-    // чтобы каждое открытие из контекстного меню Проводника создавало независимое окно без привязки
-    // к настройке "Режим нескольких окон" основного плеера.
+    // When launched as a standalone MediaInfo window (--mediainfo), do not register the single_instance plugin,
+    // so each launch from the Explorer context menu creates an independent window without being tied
+    // to the "Multi-window mode" setting of the main player.
     if !settings.allow_multi_instance && !cli_initial.open_mediainfo {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             use tauri::Emitter;
@@ -144,7 +144,7 @@ pub fn run() {
                     }
                 }
             } else {
-                // Повторный запуск без файла: отображаем и фокусируем главное окно
+                // Secondary launch without a file: show and focus the main window
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.show();
                     let _ = window.unminimize();
@@ -168,7 +168,7 @@ pub fn run() {
         .manage(crate::smtc::SmtcHandle::default())
         .invoke_handler(tauri::generate_handler![
             liquid_glass::configure_liquid_glass,
-            // Управление воспроизведением
+            // Playback control
             commands::get_timeline_thumbnail,
             commands::cancel_timeline_thumbnail,
             commands::prewarm_timeline_thumbnail,
@@ -196,10 +196,10 @@ pub fn run() {
             commands::frame_back_step,
             commands::playlist_prev,
             commands::playlist_next,
-            // Громкость и скорость
+            // Volume and speed
             commands::set_volume,
             commands::set_speed,
-            // Дорожки
+            // Tracks
             commands::set_audio_track,
             commands::set_subtitle_track,
             commands::disable_subtitles,
@@ -209,22 +209,22 @@ pub fn run() {
             commands::load_audio_file,
             commands::set_video_track,
             commands::get_tracks,
-            // Вид
+            // View
             commands::set_frame_mode,
             commands::get_frame_mode,
             commands::set_rotation,
             commands::set_video_zoom_and_pan,
             commands::get_video_zoom,
-            // Скриншоты & Настройки
+            // Screenshots & Settings
             commands::take_screenshot,
             commands::get_screenshot_dir,
             commands::set_screenshot_dir,
             commands::get_multi_instance,
             commands::set_multi_instance,
-            // Главы
+            // Chapters
             commands::seek_chapter,
             commands::get_chapters,
-            // Метаданные
+            // Metadata
             commands::get_position,
             commands::get_duration,
             commands::get_frame_number,
@@ -253,7 +253,7 @@ pub fn run() {
             commands::get_playlist,
             commands::play_playlist_item,
             commands::reload_folder_playlist,
-            // Новые команды
+            // New commands
             commands::set_loop_file,
             commands::set_loop_playlist,
             commands::set_repeat_mode,
@@ -270,14 +270,14 @@ pub fn run() {
             commands::cancel_track_extract,
             commands::get_active_subtitle_lines,
             commands::analyze_subtitle_track,
-            // Подсветка полос (Ambient Light)
+            // Ambient Light (letterbox/pillarbox backlight)
             commands::get_ambient_layout,
             commands::get_ambient_settings,
             commands::apply_ambient_preview,
             commands::sync_ambient_bars,
             commands::set_ambient_settings,
             commands::toggle_ambient_mode,
-            // Автоподхват дорожек и метаданные
+            // Track auto-loading and metadata
             commands::get_auto_load_tracks,
             commands::set_auto_load_tracks,
             commands::get_auto_select_external_audio,
@@ -291,7 +291,7 @@ pub fn run() {
             commands::save_ui_settings,
             commands::load_external_tracks_for_file,
             commands::get_app_version,
-            // Оптимизация видео- и аудиотракта
+            // Video and audio pipeline optimization
             commands::get_video_audio_settings,
             commands::set_audio_limiter_setting,
             commands::set_hdr_tone_mapping_setting,
@@ -304,7 +304,7 @@ pub fn run() {
             commands::set_hwdec_mode_setting,
             commands::set_audio_normalize_setting,
             commands::set_demuxer_cache_setting,
-            // Автообновление
+            // Auto-update
             updater::check_launch_and_update,
             updater::check_for_updates,
             updater::get_available_releases,
@@ -313,7 +313,7 @@ pub fn run() {
             updater::restart_and_apply_update,
             updater::get_staged_update_version,
             updater::postpone_update,
-            // Аудио-визуализатор и звуковая карта
+            // Audio visualizer and sound card
             commands::get_audio_spectrum,
             commands::set_visualizer_active,
             commands::report_frontend_log,
@@ -324,7 +324,7 @@ pub fn run() {
             commands::get_live_video_bitrate,
             commands::cancel_media_heatmap_analysis,
             commands::clear_waveform_cache,
-            // Пресеты настроек
+            // Settings presets
             commands::get_settings_presets,
             commands::save_settings_presets,
             commands::save_single_preset,
@@ -334,7 +334,7 @@ pub fn run() {
             commands::write_text_file,
             commands::write_binary_file,
             commands::read_text_file,
-            // Раскладка контекстного меню (config/context_menu.json)
+            // Context menu layout (config/context_menu.json)
             commands::get_context_menu_layout,
             commands::save_context_menu_layout,
             // AI Upscaling & Models
@@ -349,23 +349,23 @@ pub fn run() {
             upscale::switch_upscale_network_hotkey,
             upscale::precompile_model_engine_1080p,
             upscale::save_models_order,
-            // Шрифтовая экосистема
+            // Font ecosystem
             fonts_bundle::open_fonts_folder,
             fonts_bundle::get_custom_fonts,
             fonts_bundle::load_font_data,
-            // Пропорциональное масштабирование окна (Aspect Ratio Lock)
+            // Proportional window scaling (Aspect Ratio Lock)
             window_aspect_ratio::set_window_aspect_ratio,
             window_aspect_ratio::reset_window_aspect_ratio,
             window_aspect_ratio::get_window_aspect_ratio,
-            // Метаданные (Lofty) и Windows SMTC
+            // Metadata (Lofty) and Windows SMTC
             commands::get_media_metadata,
             commands::update_smtc_track,
             commands::update_smtc_playback,
             commands::clear_smtc,
-            // Иконка приложения
+            // Application icon
             app_icon::set_app_icon_variant,
             app_icon::sync_window_app_icon,
-            // Локальная аналитика
+            // Local analytics
             analytics::get_analytics_summary,
             analytics::set_analytics_enabled,
             analytics::reset_analytics,
@@ -374,12 +374,12 @@ pub fn run() {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 if window.label() == "mediainfo" {
                     use tauri::{Emitter, Manager};
-                    // Предотвращаем уничтожение окна — скрываем его для мгновенного повторного открытия
+                    // Prevent window destruction — hide it for instant reopening
                     api.prevent_close();
                     let _ = window.hide();
-                    // Оповещаем главное окно о закрытии окна MediaInfo для сброса подсветки кнопки
+                    // Notify the main window that MediaInfo closed to reset button highlight
                     let _ = window.app_handle().emit("mediainfo-window-closed", ());
-                    // Если главное окно плеера скрыто (приложение запущено только для MediaInfo), завершаем процесс
+                    // If the main player window is hidden (app launched only for MediaInfo), terminate the process
                     if let Some(main_win) = window.app_handle().get_webview_window("main") {
                         if !main_win.is_visible().unwrap_or(false) {
                             upscale::shutdown_active_processes();
@@ -415,7 +415,7 @@ pub fn run() {
                     if !staged_applied {
                         app_icon::apply_pending_exe_icon_on_exit();
                     }
-                    // Закрытие главного окна плеера обязано полностью завершать процесс приложения
+                    // Closing the main player window must completely terminate the application process
                     window.app_handle().exit(0);
                 }
             }
@@ -432,8 +432,8 @@ pub fn run() {
                 height: 720.0,
             }));
 
-            // Явно устанавливаем иконку главного окна до привязки mpv и до показа окна,
-            // чтобы Windows Shell гарантированно получил HICON без гонки с D3D11/WebView2.
+            // Explicitly set the main window icon before attaching mpv and before showing the window,
+            // so Windows Shell is guaranteed to receive the HICON without racing with D3D11/WebView2.
             let initial_icon_variant = app_icon::get_saved_app_icon_variant();
             app_icon::apply_app_icon_to_window(&window, initial_icon_variant);
             app_icon::sync_icon_assets_on_startup(initial_icon_variant);
@@ -444,10 +444,10 @@ pub fn run() {
                 let hwnd = window.hwnd().unwrap();
                 println!("[L-MPV] HWND получен: {:?}", hwnd);
                 
-                // Получаем доступ к mpv из Tauri State
+                // Obtain access to mpv from Tauri State
                 let state = app.state::<PlayerState>();
                 
-                // Привязка HWND к mpv (Window ID)
+                // Bind HWND to mpv (Window ID)
                 let hwnd_value = hwnd.0 as isize; 
                 if let Err(e) = state.mpv.set_property_string("wid", &hwnd_value.to_string()) {
                     let msg = format!("Ошибка привязки HWND к mpv: {}", e);
@@ -459,12 +459,12 @@ pub fn run() {
                     unsafe {
                         use windows::Win32::UI::Shell::DragAcceptFiles;
                         use windows::Win32::Foundation::HWND;
-                        // Отключаем нативный WM_DROPFILES, так как libmpv его перехватывает и игнорирует input-drag-and-drop=no
-                        // Tauri WebView2 имеет свой собственный OLE IDropTarget, поэтому Drag & Drop в React продолжит работать.
+                        // Disable native WM_DROPFILES because libmpv intercepts it and ignores input-drag-and-drop=no
+                        // Tauri WebView2 has its own OLE IDropTarget, so Drag & Drop in React will keep working.
                         DragAcceptFiles(HWND(hwnd.0 as _), false);
                     }
 
-                    // Устанавливаем Win32 Subclassing для пропорционального изменения размера (Aspect Ratio Lock)
+                    // Install Win32 Subclassing for proportional resizing (Aspect Ratio Lock)
                     if window_aspect_ratio::install_aspect_ratio_subclass(hwnd_value) {
                         println!("[L-MPV] Win32 сабкласс пропорционального масштабирования успешно установлен");
                     } else {
@@ -474,7 +474,7 @@ pub fn run() {
                     }
                 }
 
-                // Применяем сохранённые настройки подсветки полос (Blur)
+                // Apply saved Ambient Light (Blur) settings
                 let saved_ambient = state.ambient_controller.get_settings();
                 if let Err(e) = state.ambient_controller.apply(&saved_ambient) {
                     let msg = format!("Ошибка инициализации Blur: {}", e);
@@ -484,7 +484,7 @@ pub fn run() {
                     println!("[L-MPV] Режим Blur инициализирован: {:?}", saved_ambient.mode);
                 }
 
-                // Инициализация Windows System Media Transport Controls (SMTC)
+                // Initialize Windows System Media Transport Controls (SMTC)
                 let smtc_handle = app.state::<crate::smtc::SmtcHandle>();
                 match crate::smtc::SmtcService::new(hwnd_value, app.handle().clone()) {
                     Ok(smtc) => {
@@ -515,7 +515,7 @@ pub fn run() {
                     eprintln!("[L-MPV] {msg}");
                     logging::log_error("mediainfo-startup", &msg);
                 }
-                // Окно плеера main остается скрытым для автономного режима MediaInfo
+                // Main player window stays hidden in standalone MediaInfo mode
             } else if let Some(ref path) = cli.file_path {
                 let state = app.state::<PlayerState>();
                 let app_h = app.handle().clone();
@@ -554,9 +554,9 @@ pub fn run() {
                     window.show().ok();
                 }
             } else {
-                // Запуск без файла: окно НЕ показываем здесь — прозрачное окно
-                // до отрисовки WebView даёт вспышку. Фронт сам покажет окно
-                // после первого кадра (см. startup_pending в App.tsx).
+                // Launch without a file: do NOT show the window here — a transparent window
+                // before WebView renders causes a flash. The frontend will show the window
+                // after the first frame (see startup_pending in App.tsx).
             }
             startup_runtime::schedule_maintenance(app.handle());
             

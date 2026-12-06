@@ -1,10 +1,10 @@
-//! IPC-команды Tauri для управления плеером из фронтенда.
+//! Tauri IPC commands for controlling the player from the frontend.
 //!
-//! Каждая команда помечена атрибутом `#[tauri::command]`
-//! и доступна из JavaScript/TypeScript через `invoke()`.
+//! Each command is annotated with `#[tauri::command]`
+//! and exposed to JavaScript/TypeScript via `invoke()`.
 //!
-//! Модуль организован по принципу единственной ответственности (SRP):
-//! каждый подмодуль фокусируется на конкретном домене функциональности.
+//! Organized by Single Responsibility Principle (SRP):
+//! each submodule focuses on a specific functional domain.
 
 mod config;
 pub(crate) mod background_io;
@@ -29,14 +29,14 @@ mod tracks;
 pub mod thumbnails;
 pub mod types;
 
-// ─── Реэкспорт типов ───────────────────────────────────
+// ─── Type Re-exports ─────────────────────────────────────
 #[allow(unused_imports)]
 pub use heatmap::*;
 #[allow(unused_imports)]
 pub use matroska::*;
 pub use types::*;
 
-// ─── Реэкспорт IPC-команд ──────────────────────────────
+// ─── IPC Command Re-exports ──────────────────────────────
 pub use config::*;
 pub use explorer::*;
 pub use history::*;

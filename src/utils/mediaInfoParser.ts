@@ -1,7 +1,7 @@
-// ─── Утилиты форматирования и перевода отчётов MediaInfo ────
+// ─── Formatting and translation utilities for MediaInfo reports ─
 
 export const KEY_TRANSLATIONS: Record<string, string> = {
-  // Общее
+  // General
   "Unique ID": "Уникальный идентификатор",
   "Complete name": "Полное имя",
   "Movie name": "Название фильма",
@@ -32,7 +32,7 @@ export const KEY_TRANSLATIONS: Record<string, string> = {
   "File modification date/time": "Дата изменения файла",
   "File creation date/time": "Дата создания файла",
 
-  // Видео
+  // Video
   "ID": "Идентификатор",
   "Format/Info": "Формат/Информация",
   "Bit rate mode": "Вид битрейта",
@@ -59,7 +59,7 @@ export const KEY_TRANSLATIONS: Record<string, string> = {
   "Transfer characteristics": "Характеристики трансфера",
   "Matrix coefficients": "Коэффициенты матрицы",
 
-  // Аудио
+  // Audio
   "Commercial name": "Коммерческое название",
   "Channel(s)": "Каналы",
   "Channel layout": "Расположение каналов",
@@ -81,7 +81,7 @@ export const KEY_TRANSLATIONS: Record<string, string> = {
   "Delay relative to video": "Задержка относительно видео",
   "Video delay": "Задержка видео",
 
-  // Текст / Субтитры
+  // Text / Subtitles
   "Track name": "Имя дорожки",
   "Title/String": "Заголовок",
   "Element count": "Количество элементов",
@@ -147,7 +147,7 @@ export const WORD_MAP: Record<string, string> = {
 
 const WORD_REGEX = /\b(Yes|No|Constant|Variable|Progressive|Interlaced|Lossy|Lossless|Japanese|Russian|English|German|French|Spanish|Chinese|Korean|Italian|Ukrainian|Belarusian|Polish|Portuguese|Turkish|Arabic|FPS|kb\/s|Mb\/s|Gb\/s|b\/s|GiB|MiB|KiB|kHz|Hz|bits|bit|bytes|byte|min|h|s|ms)\b/g;
 
-/** Форматирование числительных с учётом правил русского языка */
+/** Pluralization helper following Russian grammar rules */
 export function formatPlural(num: number, one: string, few: string, many: string): string {
   const mod10 = num % 10;
   const mod100 = num % 100;
@@ -156,7 +156,7 @@ export function formatPlural(num: number, one: string, few: string, many: string
   return `${num} ${many}`;
 }
 
-/** Высокоскоростной перевод значений в один регулярный проход */
+/** High-speed single-pass regex value translation */
 export function translateValue(val: string): string {
   return val
     .replace(/(\d+)\s+channels\b/g, (_m, n) => formatPlural(parseInt(n, 10), "канал", "канала", "каналов"))
@@ -200,7 +200,7 @@ export interface ParsedMediaInfoReport {
 }
 
 /**
- * Извлечение названия дорожки / заголовка для секции MediaInfo (аудио, субтитры, видео, контейнер).
+ * Extracts track/header name for MediaInfo sections (audio, subtitles, video, container).
  */
 export function extractSectionStreamTitle(
   sec: ParsedMediaInfoSection,
@@ -243,12 +243,12 @@ export function extractSectionStreamTitle(
     }
   }
 
-  // 1. Прямое название фильма (в категории General / Общее)
+  // 1. Explicit movie/media title (in General category)
   if (movieVal) {
     return movieVal;
   }
 
-  // 2. Прямой заголовок дорожки (например, "Дубляж", "Original", "Directors Commentary")
+  // 2. Explicit track title (e.g., "Dubbing", "Original", "Directors Commentary")
   if (titleVal) {
     if (langVal && !titleVal.toLowerCase().includes(langVal.toLowerCase())) {
       return `${titleVal} (${langVal})`;
@@ -256,7 +256,7 @@ export function extractSectionStreamTitle(
     return titleVal;
   }
 
-  // 3. Если заголовок не указан в тегах, формируем понятное имя из языка и формата
+  // 3. If title is absent in tags, build a readable name from language and format
   const t = sec.title.toLowerCase();
   const isAudioOrSub =
     t.startsWith("ауд") ||
@@ -281,7 +281,7 @@ export function extractSectionStreamTitle(
   return undefined;
 }
 
-/** Парсинг и структурирование строк отчёта MediaInfo */
+/** Parses and structures MediaInfo report lines */
 export function parseMediaInfoLines(rawText: string, useRussian: boolean): ParsedMediaInfoReport {
   if (!rawText) return { rawText: "", cleanText: "", lines: [], sections: [] };
 
@@ -361,7 +361,7 @@ export function parseMediaInfoLines(rawText: string, useRussian: boolean): Parse
     }
   }
 
-  // Формирование структурированного чистого текста и извлечение заголовков секций
+  // Build structured plain text and extract section titles
   for (const sec of sections) {
     sec.streamTitle = extractSectionStreamTitle(sec, useRussian);
     const secLines = [sec.streamTitle ? `${sec.title} — ${sec.streamTitle}` : sec.title];

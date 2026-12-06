@@ -1,4 +1,4 @@
-/* ─── Стили окна и секции пресетов настроек (Presets) ────────────────── */
+/* ─── Settings Presets Window and Section Styles ────────────────────────── */
 
 .presets-container {
   display: flex;
@@ -6,7 +6,7 @@
   gap: var(--settings-section-gap);
 }
 
-/* ─── Блок создания нового пресета ───────────────────────── */
+/* ─── New Preset Creation Block ──────────────────────────── */
 .presets-creator {
   background: var(--surface-level-2);
   border: 1px solid var(--border-pill);
@@ -94,7 +94,7 @@
   filter: none;
 }
 
-/* ─── Списки пресетов ────────────────────────────────────── */
+/* ─── Preset Lists ───────────────────────────────────────── */
 .presets-section-heading {
   display: flex;
   align-items: center;
@@ -179,7 +179,7 @@
   padding: 4px 2px 14px 2px;
 }
 
-/* ─── Карточка отдельного пресета ────────────────────────── */
+/* ─── Individual Preset Card ─────────────────────────────── */
 .preset-card {
   background: var(--surface-card);
   border: 1px solid var(--border);
@@ -289,7 +289,7 @@
   line-height: 1.35;
 }
 
-/* Бейджи параметров в карточке */
+/* Parameter badges inside card */
 .preset-card__tags {
   display: flex;
   align-items: center;
@@ -352,7 +352,7 @@
   box-shadow: none;
 }
 
-/* Кнопки действий карточки */
+/* Card action buttons */
 .preset-card__actions {
   display: flex;
   align-items: center;
@@ -425,7 +425,7 @@
   border-color: rgba(239, 68, 68, 0.4);
 }
 
-/* Всплывающее уведомление о применении пресета */
+/* Preset applied notification toast */
 .preset-toast {
   position: fixed;
   bottom: 24px;
@@ -455,7 +455,7 @@
   }
 }
 
-/* Кнопки действий карточки (аккуратный блок справа: «Применить» сверху, тулбар снизу) */
+/* Card action buttons (neat right block: "Apply" on top, toolbar below) */
 .preset-card__actions-col {
   display: flex;
   flex-direction: column;
@@ -537,7 +537,7 @@
   opacity: 1;
 }
 
-/* Диалог подтверждения удаления пресета */
+/* Preset deletion confirmation dialog */
 .confirm-overlay {
   position: fixed;
   inset: 0;

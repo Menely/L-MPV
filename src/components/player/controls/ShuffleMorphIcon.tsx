@@ -10,11 +10,11 @@ import {
 } from "../../common/morphIconPrimitives";
 
 export interface ShuffleMorphIconProps {
-  /** Счётчик запусков перемешивания для срабатывания перекрёстного переплетения стрелок. */
+  /** Shuffle trigger counter to animate crossing arrow swap. */
   triggerKey?: number;
-  /** Размер SVG-иконки в пикселях (по умолчанию 18). */
+  /** SVG icon size in pixels (default 18). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -37,9 +37,9 @@ const shouldCountShuffle = (prev: number, next: number) =>
   next > 0 && next !== prev;
 
 /**
- * Анимированная иконка перемешивания (`Shuffle`):
- * при каждом клике переплетённые стрелки зеркально меняются местами
- * сквозь центральную ось симметрии с упругим пружинным импульсом.
+ * Animated shuffle icon (`Shuffle`):
+ * on each click, intertwined arrows mirror-swap across
+ * the central symmetry axis with an elastic spring impulse.
  */
 export const ShuffleMorphIcon: React.FC<ShuffleMorphIconProps> = React.memo(({
   triggerKey = 0,

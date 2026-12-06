@@ -31,8 +31,8 @@ export interface AppUpdaterController {
 }
 
 /**
- * Централизованный контроллер фонового обновления приложения.
- * Позволяет скачивать и проверять обновление без прерывания просмотра видео.
+ * Centralized background application update controller.
+ * Downloads and verifies updates without interrupting video playback.
  */
 export function useAppUpdater(): AppUpdaterController {
   const [phase, setPhase] = useState<AppUpdatePhase>("idle");

@@ -147,7 +147,7 @@ export function PlayerControls({
   const speedPopoverRef = useRef<HTMLDivElement | null>(null);
   const speedButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Закрытие активного поповера по Escape
+  // Close active popover on Escape
   useEffect(() => {
     if (!activePopover) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -213,7 +213,7 @@ export function PlayerControls({
     showOsd(dict.osd.timeFormat(option?.label || nextFormat));
   }, [timeFormat, dict]);
 
-  // Синхронизация локальных настроек плеера (не зависит от активных поповеров)
+  // Sync local player settings (independent of active popovers)
   useEffect(() => {
     const updateSetting = () => {
       const saved = localStorage.getItem('l-mpv-show-track-names');
@@ -243,14 +243,14 @@ export function PlayerControls({
 
   const controlsPillRef = useRef<HTMLDivElement | null>(null);
 
-  // Адаптивная синхронизация высоты панели управления с нижними всплывающими окнами (плейлист, главы, инфо о медиа)
+  // Adaptive synchronization of control bar height with bottom popups (playlist, chapters, media info)
   useEffect(() => {
     const el = controlsPillRef.current;
     if (!el) return;
 
     const updateControlsOffset = () => {
-      // Базовый отступ обертки панели от нижней границы окна:
-      // В docked-режиме панель прижата ко дну (0px), в обычном режиме — 12px (8px на узких экранах)
+      // Base wrapper offset of the bar from the bottom window edge:
+      // In docked mode, bar is flush to the bottom (0px); in floating modes — 12px (8px on narrow screens)
       const wrapper = el.parentElement;
       let bottomBase = controlBarStyle === "docked" ? 0 : 12;
       if (wrapper) {
@@ -260,9 +260,9 @@ export function PlayerControls({
         }
       }
 
-      // Полная высота блока управления с учетом визуализатора над таймлайном
+      // Total control block height including visualizer above timeline
       const controlsHeight = el.offsetHeight;
-      // Зазор между панелью управления и всплывающими окнами (совпадает с 14px поповера дорожек)
+      // Gap between control bar and popups (matches track popover's 14px)
       const GAP = 14;
        const controlsTop = Math.round(bottomBase + controlsHeight);
        const totalBottom = Math.max(76, controlsTop + GAP);
@@ -298,7 +298,7 @@ export function PlayerControls({
     };
   }, [controlBarStyle]);
 
-  // Универсальное переключение всплывающего окна дорожек
+  // Universal track popover toggle
   const toggleTrackPopover = useCallback(
     (type: "audio" | "sub") => {
       if (activePopover === type) {
@@ -313,7 +313,7 @@ export function PlayerControls({
     [activePopover, closePopover, showMediaInfo, onToggleMediaInfo, onCloseChapters, loadTracks, openPopover]
   );
 
-  // Обработка внешних событий переключения поповеров дорожек
+  // Handle external track popover toggle events
   useEffect(() => {
     const handleTogglePopover = (e: Event) => {
       const type = (e as CustomEvent).detail?.type;
@@ -364,14 +364,14 @@ export function PlayerControls({
   const activeTrackItemRef = useRef<HTMLButtonElement | null>(null);
   const hasScrolledPopoverRef = useRef<string | null>(null);
 
-  // ─── Автоскролл к активной дорожке при открытии поповера ──
+  // ─── Auto-scroll to active track when opening popover ────
   useEffect(() => {
     if (!activePopover) {
       hasScrolledPopoverRef.current = null;
       return;
     }
-    // Скроллим к активной дорожке строго один раз при открытии конкретного меню,
-    // чтобы ручное листание пользователем не сбрасывалось наверх
+    // Scroll to the active track strictly once per menu open,
+    // so manual user scrolling is not reset back to the top
     if (hasScrolledPopoverRef.current === activePopover) {
       return;
     }
@@ -384,12 +384,12 @@ export function PlayerControls({
     return () => cancelAnimationFrame(rafId);
   }, [activePopover, tracks]);
 
-  // ─── Закрытие всплывающих меню при клике вне ──────
+  // ─── Close popovers on outside click ─────────────────────
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       if (target.closest('#btn-audio-tracks, #btn-sub-tracks, #btn-playback-speed, #btn-controls-more')) {
-        return; // Кнопки сами управляют закрытием (toggle)
+        return; // Buttons manage toggling themselves
       }
       const isInsideTrackPopover = popoverRef.current?.contains(target);
       const isInsideSpeedPopover = speedPopoverRef.current?.contains(target);
@@ -417,7 +417,7 @@ export function PlayerControls({
     };
   }, [activePopover, closePopover]);
 
-  // ─── Закрытие поповеров при открытии внешних окон ──
+  // ─── Close popovers when opening external windows ───────
   useEffect(() => {
     if (showMediaInfo || showChapters) {
       closePopover(true);
@@ -425,7 +425,7 @@ export function PlayerControls({
   }, [showMediaInfo, showChapters, closePopover]);
 
 
-  // Обработка кликов по иконкам аудио и субтитров: ЛКМ — смена дорожки, ПКМ — меню
+  // Handle clicks on audio and subtitle icons: LMB — switch track, RMB — popover menu
   const handleTrackButtonClick = useCallback(
     (type: "audio" | "sub", mouseBtn: "MouseLeft" | "MouseRight") => {
       const isAudio = type === "audio";
@@ -492,18 +492,18 @@ export function PlayerControls({
     const nextMode = (repeatMode + 1) % 3 as 0 | 1 | 2;
     setRepeatMode(nextMode);
     try {
-      // Единая команда: оба свойства выставляются вместе, иначе после
-      // «повтор плейлиста» переход в «повтор файла» оставил бы оба режима.
+      // Single command: both properties are set together, otherwise after
+      // "repeat playlist", switching to "repeat file" would leave both active.
       await invoke("set_repeat_mode", { mode: nextMode });
     } catch (e) {
       console.error(e);
-      // Откат локального состояния: иначе иконка расходится с mpv.
+      // Roll back local state so the icon doesn't diverge from mpv.
       setRepeatMode(repeatMode);
     }
   }, [repeatMode]);
 
-  // Синхронизация режима повтора с mpv при старте (значение могло прийти
-  // из ПКМ-меню или дефолта mpv до монтирования панели).
+  // Sync repeat mode with mpv on startup (value may have arrived
+  // from RMB menu or mpv default before the bar mounted).
   useEffect(() => {
     let cancelled = false;
     invoke<number>("get_repeat_mode")
@@ -1236,9 +1236,9 @@ export function PlayerControls({
   };
 
   const renderUtilityIslands = (toolbarRightTimeNode?: React.ReactNode) => {
-    // Если кнопка скорости не закреплена в настройках, но временно отображается (скорость != 1.0x
-    // или открыто меню скорости), в стиле «Капсула» она выносится в самостоятельную карточку,
-    // а не подмешивается внутрь общей карточки утилит.
+    // If speed button is not pinned in settings, but temporarily visible (speed != 1.0x
+    // or speed popover open), in "Capsule" style it renders as a standalone island card
+    // rather than mixing into the shared utilities card.
     const isAutoStandaloneSpeed = visibleButtons.speed !== true && isSpeedButtonShown();
     const speedCardNode = isAutoStandaloneSpeed ? (
       <div key="utility-island-auto-speed" className="controls-island controls-island--speed">

@@ -1,54 +1,54 @@
 /**
- * Точка входа системы интернационализации (i18n) плеера L-MPV.
+ * Entry point for the L-MPV internationalization (i18n) system.
  *
- * Экспортирует словари локалей, функцию форматирования t() и утилиты
- * для управления текущей локалью. Не имеет React-зависимостей —
- * чистая логика, используемая как в компонентах, так и в утилитах.
+ * Exports locale dictionaries, formatting helpers, and utilities
+ * for managing the active locale. Has no React dependencies —
+ * pure logic used by both components and utilities.
  */
 
 import type { Locale, TranslationDict } from "./types";
 import { ru } from "./locales/ru";
 import { en } from "./locales/en";
 
-/** Реестр всех доступных словарей. */
+/** Registry of all available dictionaries. */
 const locales: Record<Locale, TranslationDict> = { ru, en };
 
-/** Ключ хранения выбранного языка в localStorage. */
+/** Storage key for the selected language in localStorage. */
 const LOCALE_STORAGE_KEY = "l-mpv-language";
 
 /**
- * Возвращает сохранённую пользователем локаль из localStorage.
- * При отсутствии значения возвращает undefined.
+ * Returns the user-saved locale from localStorage,
+ * or undefined if not set.
  */
 export function getSavedLocale(): Locale | undefined {
   try {
     const raw = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (raw === "ru" || raw === "en") return raw;
   } catch {
-    // localStorage недоступен
+    // localStorage unavailable
   }
   return undefined;
 }
 
 /**
- * Сохраняет выбранную пользователем локаль в localStorage и
- * рассылает событие обновления настроек по всему приложению.
+ * Saves the user-selected locale to localStorage and
+ * dispatches the settings update event across the app.
  */
 export function saveLocale(locale: Locale): void {
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     window.dispatchEvent(new Event("l-mpv-settings-changed"));
   } catch {
-    // localStorage недоступен
+    // localStorage unavailable
   }
 }
 
 let cachedSystemLocale: Locale | null = null;
 
 /**
- * Автоопределяет предпочтительную локаль системы пользователя.
- * Если среди языков системы или браузера присутствует русский язык, возвращает "ru",
- * для остальных международных локалей возвращает английский ("en").
+ * Auto-detects the preferred system locale.
+ * Returns "ru" if Russian is among system/browser languages,
+ * and falls back to English ("en") for all other locales.
  */
 export function detectSystemLocale(): Locale {
   if (cachedSystemLocale) return cachedSystemLocale;
@@ -65,24 +65,24 @@ export function detectSystemLocale(): Locale {
       }
     }
   } catch {
-    // navigator недоступен
+    // navigator unavailable
   }
   cachedSystemLocale = "en";
   return "en";
 }
 
 /**
- * Возвращает эффективную локаль: явно сохранённую пользователем,
- * либо автоматически определённую по языку системы пользователя.
+ * Returns the effective locale: explicitly saved by the user,
+ * or auto-detected from the user's system language.
  */
 export function getEffectiveLocale(): Locale {
   return getSavedLocale() ?? detectSystemLocale();
 }
 
 /**
- * Возвращает BCP-47 тег локали для форматирования чисел и дат (Intl / toLocale*).
- * Если активен не-русский язык интерфейса и системная локаль браузера не русская,
- * сохраняет региональный формат пользователя, иначе использует "en-US" или "ru-RU".
+ * Returns the BCP-47 locale tag for formatting numbers and dates (Intl / toLocale*).
+ * When a non-Russian UI language is active and the system browser locale is not Russian,
+ * preserves the user's regional format; otherwise uses "en-US" or "ru-RU".
  */
 export function getIntlLocale(locale?: Locale): string {
   const active = locale ?? getEffectiveLocale();
@@ -95,14 +95,14 @@ export function getIntlLocale(locale?: Locale): string {
       return sys;
     }
   } catch {
-    // navigator недоступен
+    // navigator unavailable
   }
   return "en-US";
 }
 
 /**
- * Возвращает словарь переводов для указанной локали.
- * Типобезопасный доступ к любому полю словаря через TypeScript.
+ * Returns the translation dictionary for the specified locale.
+ * Type-safe access to any dictionary field via TypeScript.
  */
 export function getDict(locale: Locale): TranslationDict {
   return locales[locale];

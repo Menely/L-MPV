@@ -1,6 +1,6 @@
 // ─── L-MPV · Player shell ─────────────────────────────────────────────
-// Корневые элементы плеера: шапка окна, панель управления, таймлайн,
-// контекстное меню, плейлист и аудио-визуалайзер.
+// Root player elements: window titlebar, control bar, timeline,
+// context menu, playlist, and audio visualizer.
 export { Titlebar } from "./Titlebar";
 export { PlayerControls } from "./PlayerControls";
 export { Timeline } from "./Timeline";

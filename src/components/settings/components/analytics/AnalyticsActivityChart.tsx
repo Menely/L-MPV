@@ -52,7 +52,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
   const activeDay = hoverDayIdx !== null ? daily[hoverDayIdx] : daily[daily.length - 1];
   const labelStride = daily.length > 16 ? 5 : daily.length > 10 ? 3 : 1;
 
-  // Строим координаты плавной кривой 24-часовой активности
+  // Build coordinates for the smooth 24-hour activity curve
   const hourlySvg = useMemo(() => {
     const w = 320;
     const h = 112;
@@ -87,7 +87,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
 
   return (
     <div className="system-analytics-charts-grid">
-      {/* 1. График активности по дням */}
+      {/* 1. Daily activity chart */}
       <div className="system-analytics-panel">
         <div className="system-analytics-panel__head">
           <h4>{labels.dailyTitle}</h4>
@@ -172,7 +172,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
         </div>
       </div>
 
-      {/* 2. График суточного ритма (00-23) */}
+      {/* 2. Hourly rhythm chart (00-23) */}
       <div className="system-analytics-panel">
         <div className="system-analytics-panel__head">
           <h4>{labels.hourlyTitle}</h4>

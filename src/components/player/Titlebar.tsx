@@ -22,18 +22,17 @@ import {
 } from "../../utils/timeFormatUtils";
 
 interface TitlebarProps {
-  /** Заголовок окна плеера. */
+  /** Player window title. */
   title: string;
-  /** Название файла (строго по центру). */
+  /** File name (strictly centered). */
   mediaTitle?: string;
 }
 
 /**
- * Кастомная титульная панель окна.
+ * Custom window titlebar.
  *
- * Заменяет стандартную системную рамку Windows.
- * Поддерживает перетаскивание окна (drag) и кнопки
- * свернуть / развернуть / закрыть.
+ * Replaces the standard Windows system frame.
+ * Supports window dragging and minimize / maximize / close buttons.
  */
 export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarProps) {
   const appWindow = useMemo(() => getCurrentWindow(), []);
@@ -122,7 +121,7 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
   }, [appWindow, isFullscreen, toggleFullscreen]);
 
   const handleClose = useCallback(async () => {
-    // Сохраняем актуальную позицию воспроизведения из MPV на диск перед закрытием
+    // Save current playback position from MPV to disk before closing
     await invoke("save_current_position").catch(() => {});
     appWindow.close();
   }, [appWindow]);
@@ -131,14 +130,14 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
 
   return (
     <div className="titlebar" data-tauri-drag-region={dragAttr}>
-      {/* Левая часть: логотип L-MPV */}
+      {/* Left section: L-MPV logo */}
       <div className="titlebar__left" data-tauri-drag-region={dragAttr}>
         <span className="titlebar__title" data-tauri-drag-region={dragAttr}>
           {title}
         </span>
       </div>
 
-      {/* Центральная часть: Название видеофайла */}
+      {/* Center section: Video filename */}
       {mediaTitle && (
         <div className="titlebar__center" data-tauri-drag-region={dragAttr}>
           <span
@@ -150,7 +149,7 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
         </div>
       )}
 
-      {/* Правая часть: Время и кнопки окна */}
+      {/* Right section: Time and window buttons */}
       <div className="titlebar__right">
         {timePosition === "titlebar" && hasMedia && (
           <TimeDisplay

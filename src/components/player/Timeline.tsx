@@ -21,8 +21,8 @@ export interface TimelineSegmentData {
 }
 
 /**
- * Нормализация и разбивка шкалы на непрерывные сегменты глав [0, duration].
- * Гарантирует покрытие 100% даже при несортированных или смещённых метках.
+ * Normalizes and splits the track into contiguous chapter segments [0, duration].
+ * Guarantees 100% coverage even with unsorted or offset chapter timestamps.
  */
 export function buildTimelineSegments(
   chapters: Array<{ time: number; title: string }>,
@@ -57,17 +57,17 @@ export function buildTimelineSegments(
   return segs.length > 0 ? segs : [{ start: 0, end: safeDuration, title: fallbackTitle }];
 }
 
-/** Процент заполнения отрезка [segStart, segEnd] относительно позиции time. */
+/** Fill percentage of segment [segStart, segEnd] relative to position time. */
 function calcSegPercent(time: number, segStart: number, segEnd: number): number {
   if (time>= segEnd) return 100;
   if (time <= segStart) return 0;
   return ((time - segStart) / (segEnd - segStart)) * 100;
 }
 
-// ─── Вспомогательные функции Pointer Capture ─────────────────────────────────
+// ─── Pointer Capture Helpers ──────────────────────────────────────────────────
 
 function tryCapture(el: Element, pointerId: number): void {
-  try { el.setPointerCapture(pointerId); } catch { /* noop: не все env поддерживают */ }
+  try { el.setPointerCapture(pointerId); } catch { /* noop: not all envs support this */ }
 }
 
 function tryRelease(el: Element, pointerId: number): void {
@@ -76,13 +76,13 @@ function tryRelease(el: Element, pointerId: number): void {
   } catch { /* noop */ }
 }
 
-/** Конвертация clientX в ratio [0, 1]. */
+/** Converts clientX into ratio [0, 1]. */
 function clientXToRatio(clientX: number, rect: DOMRect): number {
   const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
   return rect.width> 0 ? x / rect.width : 0;
 }
 
-// ─── Мемоизированные sub-компоненты ──────────────────────────────────────────
+// ─── Memoized Sub-components ──────────────────────────────────────────────────
 
 interface TimelineSegmentProps {
   flexBasis: number;
@@ -117,12 +117,12 @@ const TimelineSegment = React.memo<TimelineSegmentProps>(
   );
 TimelineSegment.displayName = "TimelineSegment";
 
-// ─── Главный компонент ────────────────────────────────────────────────────────
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 /**
- * Проверяет, находится ли точка (clientX, clientY) под открытыми всплывающими окнами
- * нижнего уровня (окно выбора дорожек/сабов/скорости, окно информации о файле Медиаинфо (I), окно глав).
- * Подавляет нежелательное всплывание карточки TimelinePreview при ведении мыши снизу вверх к меню или взаимодействии с окнами.
+ * Checks whether point (clientX, clientY) lies under open bottom-level popups
+ * (track/subtitles/speed popover, MediaInfo (I) overlay, chapters modal).
+ * Suppresses unwanted TimelinePreview popup when moving the mouse upward toward a menu or interacting with popups.
  */
 function isUnderBottomOverlay(clientX: number, clientY: number): boolean {
   const overlays = document.querySelectorAll(
@@ -142,15 +142,15 @@ function isUnderBottomOverlay(clientX: number, clientY: number): boolean {
 }
 
 /**
- * Высокопроизводительный таймлайн плеера L-MPV.
+ * High-performance L-MPV player timeline.
  *
- * Архитектура:
- * - useLiveScrubbing: throttled invoke("seek_preview") во время drag, с
- *   автоматическим перепланированием rAF если throttle ещё не истёк;
- * - useNeonPulse: CSS-анимация волны от точки клика;
- * - Pointer Capture API: без глобальных window-слушателей и залипаний;
- * - Единый rAF-батчер hover/drag обновлений (0 layout thrashing);
- * - WAI-ARIA slider + полная клавиатурная навигация.
+ * Architecture:
+ * - useLiveScrubbing: throttled invoke("seek_preview") during drag, with
+ *   automatic rAF rescheduling if throttle hasn't elapsed yet;
+ * - useNeonPulse: CSS wave animation from click point;
+ * - Pointer Capture API: no global window listeners or stuck states;
+ * - Single rAF batcher for hover/drag updates (0 layout thrashing);
+ * - WAI-ARIA slider + full keyboard navigation.
  */
 export const Timeline = React.memo(() => {
   const { dict } = useTranslation();
@@ -209,7 +209,7 @@ export const Timeline = React.memo(() => {
   const cachedRectRef = useRef<DOMRect | null>(null);
   const dragStartXRef = useRef<number | null>(null);
 
-  // ─── Производные значения ────────────────────────────────────
+  // ─── Derived values ───────────────────────────────────────────
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const rawPos = mousePosition ?? (seeking && seekTarget !== null ? seekTarget : position);
   const displayPos = Number.isFinite(rawPos) ? Math.max(0, Math.min(safeDuration, rawPos)) : 0;
@@ -228,12 +228,12 @@ export const Timeline = React.memo(() => {
 
   const hasChapters = segments.length> 1;
 
-  // ─── Hover rAF-батчер ────────────────────────────────────────
+  // ─── Hover rAF batcher ────────────────────────────────────────
   const [hoverInfo, setHoverInfo] = useState<{ ratio: number; time: number } | null>(null);
   const rafId = useRef<number | null>(null);
   const pendingClientX = useRef<{ x: number; y: number; rect: DOMRect; drag: boolean } | null>(null);
 
-  // Гасим превью таймлайна при открытии/переключении поповера дорожек
+  // Hide timeline preview when opening/switching a track popover
   useEffect(() => {
     const handlePopoverChange = () => {
       if (rafId.current !== null) {
@@ -257,7 +257,7 @@ export const Timeline = React.memo(() => {
     return -1;
   }, [hoverInfo, hasChapters, segments]);
 
-  // applyHover вызывается только из rAF — всегда имеет актуальный safeDuration
+  // applyHover is called only from rAF — always has up-to-date safeDuration
   const applyHoverRef = useRef(() => {});
   applyHoverRef.current = () => {
     rafId.current = null;
@@ -272,8 +272,8 @@ export const Timeline = React.memo(() => {
     if (p.drag) {
       setMousePosition(time);
       timelineScrubSync.update(time, ratio, safeDuration);
-      // Во время перетаскивания используем быстрые ключевые кадры (exact=false),
-      // чтобы не перегружать декодер на паузе, и игнорируем микро-сдвиги (< 3px) при обычном клике.
+      // During drag, use fast keyframes (exact=false) to avoid overloading
+      // the decoder while paused, and ignore micro-jitters (< 3px) on regular clicks.
       const movedDistance = dragStartXRef.current !== null ? Math.abs(p.x - dragStartXRef.current) : 999;
       if (movedDistance > 3) {
         scheduleScrub(time, false);
@@ -289,8 +289,8 @@ export const Timeline = React.memo(() => {
     }
   }, []);
 
-  // Сброс rAF/флагов при размонтировании + инвалидация кэша геометрии
-  // при ресайзе (иначе stale-rect даёт сик мимо цели).
+  // Reset rAF/flags on unmount + invalidate geometry cache on resize
+  // (otherwise stale-rect causes seeking off target).
   useEffect(() => {
     const invalidateRect = () => {
       cachedRectRef.current = null;
@@ -316,8 +316,8 @@ export const Timeline = React.memo(() => {
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || safeDuration <= 0) return;
     tryCapture(e.currentTarget, e.pointerId);
-    // Снимаем фокус мышью: иначе он залипает после клика и Chromium рисует
-    // вокруг шкалы зелёную рамку глобального focus-visible (дефект UI).
+    // Blur mouse focus: otherwise it sticks after click and Chromium draws
+    // a global focus-visible border around the track (UI defect).
     if (document.activeElement === e.currentTarget) {
       e.currentTarget.blur();
     }
@@ -338,8 +338,8 @@ export const Timeline = React.memo(() => {
     const time = ratio * safeDuration;
     timelineScrubSync.update(time, ratio, safeDuration);
 
-    // При выключенных анимациях волну не запускаем: без animationEnd
-    // страховка всё равно уберёт её через 600мс, но лучше не создавать DOM.
+    // Do not start pulse wave when animations are disabled: without animationEnd
+    // the fallback would still remove it after 600ms, but better not create DOM.
     if (isMotionAllowed()) {
       firePulse(ratio * 100);
     }
@@ -383,7 +383,7 @@ export const Timeline = React.memo(() => {
     cancelScrub();
     tryRelease(e.currentTarget, e.pointerId);
 
-    // Свежая геометрия на отпускании: кэш мог устареть при ресайзе окна.
+    // Fresh geometry on release: cache may have gone stale on window resize.
     const rect = e.currentTarget.getBoundingClientRect();
     cachedRectRef.current = null;
 
@@ -400,16 +400,16 @@ export const Timeline = React.memo(() => {
       const finalPos = finalRatio * safeDuration;
       timelineScrubSync.commit(finalPos, finalRatio, safeDuration);
       setMousePosition(null);
-      // Единственный точный сик за жест; превью драга — лёгкие keyframes.
+      // Single exact seek per gesture; drag preview uses light keyframes.
       seekTo(finalPos);
 
-      // Скрыть подсказку если отпускание произошло вне шкалы
+      // Hide tooltip if pointer was released outside the track
       const outside =
         e.clientX < rect.left || e.clientX > rect.right ||
         e.clientY < rect.top || e.clientY > rect.bottom;
       if (outside) setHoverInfo(null);
     } else {
-      // cancel: откатываем без seek
+      // cancel: roll back without seek
       timelineScrubSync.cancel();
       setMousePosition(null);
     }
@@ -418,7 +418,7 @@ export const Timeline = React.memo(() => {
       setPause(false);
     }
 
-    // Снимаем фокус с таймлайна, чтобы он не перехватывал последующие клавиатурные команды
+    // Blur timeline focus so it doesn't intercept subsequent keyboard commands
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -490,7 +490,7 @@ export const Timeline = React.memo(() => {
     }
   }, [safeDuration, seekBy, seekTo, togglePause, prolongControlsIfActive]);
 
-  // ─── Рендер ──────────────────────────────────────────────────
+  // ─── Render ───────────────────────────────────────────────────
 
   return (
     <div

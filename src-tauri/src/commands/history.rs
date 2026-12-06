@@ -1,7 +1,7 @@
-//! Хранилище истории просмотра и автоматическое сохранение таймкода.
+//! Watch history store and automatic timecode persistence.
 //!
-//! Позиции воспроизведения записываются в `config/history.json`
-//! с дебаунсингом (не чаще 5 сек) для минимизации дискового I/O.
+//! Playback positions are written to `config/history.json`
+//! with debouncing (at most every 5 s) to minimize disk I/O.
 
 use super::types::{get_config_dir, PlayerState};
 use crate::mpv_manager::MpvManager;
@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::State;
 
-/// Максимальное количество хранимых записей истории просмотра.
+/// Maximum number of retained watch history entries.
 const MAX_HISTORY_ENTRIES: usize = 1000;
 
 static HISTORY_FILE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -32,9 +32,9 @@ fn lock_history_file(config_dir: &Path) -> Result<HistoryFileGuard, String> {
     })
 }
 
-// ─── Структуры данных ───────────────────────────────────
+// ─── Data Structures ────────────────────────────────────
 
-/// Запись истории просмотра для одного медиафайла.
+/// Watch history entry for a single media file.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct WatchHistoryItem {
     pub position: f64,
@@ -42,17 +42,17 @@ pub struct WatchHistoryItem {
     /// Subsecond revision; old history files deserialize with zero precision.
     #[serde(default)]
     pub timestamp_subsec_nanos: u32,
-    /// Общая длительность файла в секундах.
-    /// Поле опциональное (default = 0.0) для обратной совместимости
-    /// с записями, сохранёнными до добавления этого поля.
+    /// Total file duration in seconds.
+    /// Optional field (default = 0.0) for backward compatibility
+    /// with entries saved before this field was added.
     #[serde(default)]
     pub duration: f64,
-    /// Флаг полного завершения просмотра (видео досмотрено до конца).
+    /// Flag indicating full playback completion (watched to the end).
     #[serde(default)]
     pub completed: bool,
 }
 
-// ─── Глобальное состояние ───────────────────────────────
+// ─── Global State ───────────────────────────────────────
 
 static WATCH_HISTORY: OnceLock<
     Mutex<HashMap<String, WatchHistoryItem>>,
@@ -61,9 +61,9 @@ static RESUME_START_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic
 static LAST_DISK_SAVE: OnceLock<Mutex<u64>> =
     OnceLock::new();
 
-// ─── Утилиты нормализации путей ─────────────────────────
+// ─── Path Normalization Utilities ─────────────────────────
 
-/// Нормализация пути медиафайла для использования в качестве ключа истории.
+/// Normalizes a media file path for use as a history key.
 pub fn normalize_history_path(path: &str) -> String {
     let mut clean = path.trim().replace('\\', "/");
     if clean.starts_with("file:///") {
@@ -80,9 +80,9 @@ pub fn normalize_history_path(path: &str) -> String {
     clean.to_lowercase()
 }
 
-// ─── Ленивая инициализация и межпроцессная синхронизация хранилища ────
+// ─── Lazy Initialization & Cross-Process Store Sync ───────
 
-/// Чтение карты истории просмотра с диска с нормализацией ключей.
+/// Reads the watch history map from disk with key normalization.
 fn load_history_from_dir(config_dir: &Path) -> HashMap<String, WatchHistoryItem> {
     let mut map = HashMap::new();
     let history_path = config_dir.join("history.json");
@@ -99,7 +99,7 @@ fn load_history_from_dir(config_dir: &Path) -> HashMap<String, WatchHistoryItem>
     map
 }
 
-/// Детерминированное слияние локальной карты истории с картой на диске по метке времени `timestamp`.
+/// Deterministically merges the local history map with the on-disk map by `timestamp`.
 pub fn merge_history_maps(
     local: &mut HashMap<String, WatchHistoryItem>,
     disk: HashMap<String, WatchHistoryItem>,
@@ -146,7 +146,7 @@ pub fn merge_history_maps(
     }
 }
 
-/// Атомарное сохранение карты истории в указанный каталог с межпроцессной блокировкой и слиянием.
+/// Atomically saves the history map to the target directory with cross-process lock and merge.
 pub fn save_history_map_to_dir(
     map: &mut HashMap<String, WatchHistoryItem>,
     config_dir: &Path,
@@ -159,7 +159,7 @@ pub fn save_history_map_to_dir(
     super::types::write_atomic(&history_path, json.as_bytes(), true)
 }
 
-/// Подтягивает свежие записи из `history.json`, если другой процесс обновил файл.
+/// Pulls fresher entries from `history.json` if another process updated the file.
 fn sync_history_from_disk() {
     let Ok(config_dir) = get_config_dir() else {
         return;
@@ -173,7 +173,7 @@ fn sync_history_from_disk() {
     }
 }
 
-/// Получение ссылки на глобальное хранилище истории (ленивая загрузка из файла).
+/// Returns a reference to the global history store (lazily loaded from file).
 pub fn get_history_map(
 ) -> &'static Mutex<HashMap<String, WatchHistoryItem>> {
     WATCH_HISTORY.get_or_init(|| {
@@ -184,9 +184,9 @@ pub fn get_history_map(
     })
 }
 
-// ─── Операции записи ────────────────────────────────────
+// ─── Write Operations ────────────────────────────────────
 
-/// Синхронная запись всей карты истории на диск с межпроцессным слиянием.
+/// Synchronously writes the entire history map to disk with cross-process merge.
 pub fn save_history_to_disk() {
     let Ok(config_dir) = get_config_dir() else {
         return;
@@ -208,7 +208,7 @@ fn next_history_revision(observed: (u64, u32), previous: Option<&WatchHistoryIte
     }
 }
 
-/// Обновление позиции просмотра для конкретного файла с автоматическим дебаунсингом записи.
+/// Updates watch position for a specific file with automatic write debouncing.
 pub fn update_history_position(
     path: &str,
     position: f64,
@@ -217,7 +217,7 @@ pub fn update_history_position(
     if path.trim().is_empty() {
         return;
     }
-    // Защита от неинициализированных фиктивных вызовов (0.0 с неизвестной длительностью)
+    // Guard against uninitialized dummy calls (0.0 with unknown duration)
     if position == 0.0 && duration <= 0.0 {
         return;
     }
@@ -226,8 +226,8 @@ pub fn update_history_position(
     let now = observed_time.as_secs();
     let key = normalize_history_path(path);
 
-    // Если видео просмотрено почти до конца (за 10 сек до конца при длительности > 15 сек),
-    // помечаем как completed, а позицию сбрасываем в 0.0, чтобы при открытии файл начинался сначала.
+    // If video was watched nearly to the end (within 10s of end for duration > 15s),
+    // mark as completed and reset position to 0.0 so reopening starts from the beginning.
     let is_near_end = duration > 15.0 && position >= (duration - 10.0);
     let target_pos = if is_near_end {
         0.0
@@ -236,10 +236,10 @@ pub fn update_history_position(
     };
 
     if let Ok(mut map) = get_history_map().lock() {
-        // Защита от случайного стирания старой позиции при коротком открытии:
-        // Если новая позиция < 3.0 сек (файл только открылся или закрыт в первые 1-2 секунды),
-        // а в истории УЖЕ сохранена валидная позиция (например, 10 минут или 8 минут),
-        // мы НЕ затираем её нулём, если только это не реальный конец видео (is_near_end).
+        // Guard against accidentally wiping old position on brief open:
+        // if new position < 3.0s (file just opened or closed within 1-2 seconds)
+        // and history ALREADY holds a valid position (e.g., 10 min or 8 min),
+        // do NOT overwrite it with zero unless this is the actual end of the video (is_near_end).
         if !is_near_end && position < 3.0 {
             if let Some(existing) = map.get(&key) {
                 if existing.position >= 5.0 || existing.completed {
@@ -255,7 +255,7 @@ pub fn update_history_position(
             existing_duration
         };
 
-        // Флаг завершённости выставляется строго при реальном досмотре видео до конца
+        // Completed flag is set strictly when the video is actually watched to the end
         let completed = is_near_end;
 
         // Preserve write order even when two updates share a clock tick, or
@@ -287,7 +287,7 @@ pub fn update_history_position(
         }
     }
 
-    // Сохраняем на диск не чаще раз в 5 секунд при фоновом обновлении
+    // Flush to disk at most once every 5 seconds during background updates
     let last_save_mutex =
         LAST_DISK_SAVE.get_or_init(|| Mutex::new(0));
     if let Ok(mut last_save) = last_save_mutex.lock() {
@@ -298,14 +298,14 @@ pub fn update_history_position(
     }
 }
 
-/// Сохраняет текущую позицию воспроизведения активного медиафайла в память.
+/// Saves the current playback position of the active media file into memory.
 ///
-/// Безопасно проверяет доступность `time-pos` в mpv. Если mpv уже выгружает
-/// файл или свойство недоступно, ни в коем случае не затирает позицию нулём.
-/// Запись на диск идёт через внутренний дебаунс `update_history_position`
-/// (не чаще раза в 5 секунд): вызывать из горячего пути безопасно.
-/// Принудительный сброс на диск — только через `save_history_to_disk()`
-/// (закрытие окна/выход, явная команда `save_current_position`).
+/// Safely checks `time-pos` availability in mpv. If mpv is already unloading
+/// the file or the property is unavailable, never overwrites the position with zero.
+/// Disk writes go through `update_history_position` internal debounce
+/// (at most once every 5 seconds): safe to call on the hot path.
+/// Forced disk flush happens only via `save_history_to_disk()`
+/// (window close/exit, explicit `save_current_position` command).
 pub fn save_current_playback_position(
     state: &PlayerState,
 ) {
@@ -319,7 +319,7 @@ pub fn save_current_playback_position(
                 .get_property_double("duration")
                 .unwrap_or(0.0);
 
-            // Если mpv не вернул длительность (файл уже выгружается), берем ранее сохраненную
+            // If mpv didn't return duration (file is already unloading), reuse previously saved duration
             if duration <= 0.0 {
                 let key = normalize_history_path(&current_path);
                 if let Ok(map) = get_history_map().lock() {
@@ -341,9 +341,9 @@ pub fn save_current_playback_position(
             }
 
             if let Ok(position) = mpv.get_property_double("time-pos") {
-                // Игнорируем позицию <= 0.1 сек при сохранении со стороны бэкенда,
-                // чтобы избежать перезаписи валидной позиции нулём при выгрузке файла
-                // (если пользователь сделал seek на 0.0, фронтенд уже сохранил это заранее).
+                // Ignore position <= 0.1s when saving from backend to avoid overwriting
+                // a valid position with zero during file unload
+                // (if the user sought to 0.0, frontend already saved it beforehand).
                 if position > 0.1 {
                     update_history_position(
                         &current_path,
@@ -356,13 +356,13 @@ pub fn save_current_playback_position(
     }
 }
 
-/// Фоновое ожидание готовности воспроизведения нового файла и безопасный сброс свойства `start` в `none`.
+/// Background wait for new file playback readiness and safe reset of `start` property to `none`.
 ///
-/// Гарантирует, что:
-/// 1. Мы не сбросим `start` раньше времени, пока ещё играет предыдущий файл.
-/// 2. Мы дождёмся, пока именно целевой файл (`target_path`) начнёт декодироваться (`time-pos` доступен).
-/// 3. После применения сохранённой позиции `start` возвращается в `none`, чтобы последующие файлы
-///    плейлиста стартовали с начала (0:00).
+/// Guarantees that:
+/// 1. We do not reset `start` too early while the previous file is still playing.
+/// 2. We wait until the target file (`target_path`) begins decoding (`time-pos` available).
+/// 3. After applying the saved position, `start` returns to `none` so subsequent
+///    playlist files start from the beginning (0:00).
 pub fn schedule_clear_start(
     mpv: Arc<MpvManager>,
     target_path: String,
@@ -407,9 +407,9 @@ pub fn schedule_clear_start(
         .ok();
 }
 
-/// Выставляет mpv-свойство `start` по истории для бесшовного resume.
+/// Sets mpv's `start` property from history for seamless resume.
 ///
-/// Возвращает `true`, если был применён сохранённый или переданный таймкод.
+/// Returns `true` if a saved or explicit timecode was applied.
 pub fn apply_resume_start(
     state: &PlayerState,
     path: &str,
@@ -417,14 +417,14 @@ pub fn apply_resume_start(
     apply_resume_start_exact(state, path, None)
 }
 
-/// Устанавливает стартовую позицию воспроизведения из истории или по явному таймкоду (например, после автообновления).
+/// Sets starting playback position from history or an explicit timecode (e.g., after auto-update).
 pub fn apply_resume_start_exact(
     state: &PlayerState,
     path: &str,
     explicit_position: Option<f64>,
 ) -> bool {
     let resume_generation = RESUME_START_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    // При наличии явного таймкода (даже 0.0) не обращаемся к history.json, чтобы старая запись не перебила старт.
+    // When an explicit timecode is provided (even 0.0), skip history.json so an old entry doesn't override start.
     let (position, is_resume) = match explicit_position {
         Some(pos) => (pos, pos >= 0.2),
         None => {
@@ -435,7 +435,7 @@ pub fn apply_resume_start_exact(
                 .ok()
                 .and_then(|map| map.get(&key).map(|item| item.position))
                 .unwrap_or(0.0);
-            // Согласованный порог для обычного возобновления: >= 3.0 сек.
+            // Agreed threshold for normal resume: >= 3.0 s.
             (pos, pos >= 3.0)
         }
     };
@@ -459,7 +459,7 @@ pub fn apply_resume_start_exact(
     is_resume
 }
 
-// ─── IPC-команды ────────────────────────────────────────
+// ─── IPC Commands ────────────────────────────────────────
 
 #[tauri::command]
 pub fn get_last_position(
@@ -492,15 +492,15 @@ pub fn save_position(
         position,
         duration.unwrap_or(0.0),
     );
-    // Автосейв из UI идёт через 5-секундный дебаунс внутри;
-    // принудительный сброс — только по явному `flush` (beforeunload).
+    // Autosave from UI goes through a 5-second internal debounce;
+    // forced flush occurs only on explicit `flush` (beforeunload).
     if flush.unwrap_or(false) {
         save_history_to_disk();
     }
     Ok(())
 }
 
-/// Принудительное синхронное сохранение текущей позиции активного медиафайла напрямую из состояния MPV на диск.
+/// Forces synchronous saving of the active media file's current position from MPV directly to disk.
 #[tauri::command]
 pub fn save_current_position(
     state: State<'_, PlayerState>,
@@ -510,11 +510,11 @@ pub fn save_current_position(
     Ok(())
 }
 
-/// Пакетный запрос истории просмотра для набора файлов плейлиста.
+/// Batch watch history query for a set of playlist files.
 ///
-/// Возвращает `HashMap<normalized_path, WatchProgressInfo>` за один IPC-вызов,
-/// что значительно эффективнее N отдельных вызовов `get_last_position`.
-/// Используется компонентом `PlaylistDrawer` при открытии панели плейлиста.
+/// Returns `HashMap<normalized_path, WatchProgressInfo>` in a single IPC call,
+/// which is much faster than N separate `get_last_position` calls.
+/// Used by `PlaylistDrawer` when opening the playlist panel.
 #[tauri::command]
 pub fn get_watch_history_batch(
     state: State<'_, PlayerState>,
@@ -540,7 +540,7 @@ pub fn get_watch_history_batch(
             let norm = normalize_history_path(&raw_path);
             let is_cur = current_norm.as_ref().map(|c| c == &norm).unwrap_or(false);
 
-            // Если файл прямо сейчас играет в MPV, берем свежайшие данные из плеера
+            // If the file is currently playing in MPV, read the freshest data directly from the player
             let (pos, mut dur, completed) = if is_cur && current_dur > 0.0 {
                 let is_near_end = current_dur > 15.0 && current_pos >= (current_dur - 10.0);
                 (current_pos, current_dur, is_near_end)
@@ -550,7 +550,7 @@ pub fn get_watch_history_batch(
                 (item.position, item.duration, is_comp)
             };
 
-            // Если в истории duration не был сохранен, но плеер его знает прямо сейчас
+            // If duration wasn't saved in history, but the player knows it right now
             if dur <= 0.0 && is_cur && current_dur > 0.0 {
                 dur = current_dur;
             }
@@ -577,13 +577,13 @@ pub fn get_watch_history_batch(
     Ok(result)
 }
 
-/// Данные прогресса просмотра для одного файла плейлиста.
+/// Watch progress data for a single playlist file.
 #[derive(Serialize, Clone)]
 pub struct WatchProgressInfo {
     pub position: f64,
     pub duration: f64,
-    /// Процент просмотренного от 0.0 до 100.0.
-    /// 0.0 означает: файл новый или данные отсутствуют.
+    /// Watched percentage from 0.0 to 100.0.
+    /// 0.0 means: new file or no data available.
     pub progress_percent: f64,
 }
 
@@ -655,8 +655,8 @@ mod tests {
         );
         save_history_map_to_dir(&mut instance_a, &temp_dir).unwrap();
 
-        // Второй экземпляр стартовал раньше и не знал про Episode1, но сохранил Episode2
-        // и более свежую позицию для общего файла Episode0
+        // Second instance started earlier and didn't know about Episode1, but saved Episode2
+        // and a fresher position for the shared file Episode0
         instance_a.insert(
             normalize_history_path("D:\\Videos\\Episode0.mkv"),
             WatchHistoryItem {

@@ -1,4 +1,4 @@
-//! Модуль централизованного логирования, ротации и обработки аварийных сбоев плеера L-MPV.
+//! Centralized logging, rotation, and crash-handling module for L-MPV.
 
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
@@ -7,42 +7,42 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-/// Синхронизация потоков при записи и ротации `logs/error.log`.
+/// Thread synchronization for writing and rotating `logs/error.log`.
 static LOG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
-/// Последовательный счётчик для исключения коллизий тестовых файлов при многопоточной проверке прав записи.
+/// Sequential counter to prevent test file collisions during concurrent writability checks.
 static TEST_FILE_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// Максимальная длина одной диагностической записи в символах.
+/// Maximum length of a single diagnostic entry in characters.
 const MAX_LOG_DETAILS_CHARS: usize = 2000;
 
-/// Максимальный размер файла лога ошибок перед ротацией (2 МБ).
+/// Maximum error log file size before rotation (2 MB).
 pub const MAX_ERROR_LOG_SIZE: u64 = 2 * 1024 * 1024;
 
-/// Максимальный размер лог-файла MPV перед ротацией (2 МБ).
+/// Maximum MPV log file size before rotation (2 MB).
 pub const MAX_MPV_LOG_SIZE: u64 = 2 * 1024 * 1024;
 
-/// Максимальное количество сохраняемых логов компиляции TensorRT.
+/// Maximum number of retained TensorRT compilation logs.
 pub const MAX_TRT_BUILD_LOGS: usize = 3;
 
-/// Публичный снимок текущего состояния подсистемы логирования для интерфейса настроек.
+/// Public snapshot of the current logging subsystem state for the settings UI.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct LoggingStatus {
-    /// Фактический рабочий каталог, куда сейчас пишутся logs/error.log и mpv.log.
+    /// Actual working directory where logs/error.log and mpv.log are currently written.
     pub active_directory: String,
-    /// Настроенный пользователем режим ("portable" | "appdata" | "custom").
+    /// User-configured mode ("portable" | "appdata" | "custom").
     pub configured_mode: String,
-    /// Настроенный пользовательский путь (если mode == "custom").
+    /// User-configured custom path (when mode == "custom").
     pub configured_custom_path: Option<String>,
-    /// Целевой путь, выбранный пользователем (до проверки прав).
+    /// Target path chosen by user (before permission check).
     pub target_directory: String,
-    /// Доступен ли целевой каталог для записи без ошибок.
+    /// Whether the target directory is writable without errors.
     pub is_target_writable: bool,
-    /// Активирован ли аварийный fallback (если в целевой каталог записать не удалось).
+    /// Whether emergency fallback is active (if writing to target directory failed).
     pub is_fallback_active: bool,
-    /// Понятная причина ошибки на русском языке (если запись в целевую папку не удалась).
+    /// Human-readable error reason (if writing to target folder failed).
     pub error_reason: Option<String>,
-    /// Конкретная инструкция/рекомендация для пользователя, что нужно сделать.
+    /// Specific action/recommendation for the user.
     pub recommended_action: Option<String>,
 }
 
@@ -76,7 +76,7 @@ impl LoggingStateInternal {
 
 static RUNTIME_LOGGING_STATE: Mutex<Option<LoggingStateInternal>> = Mutex::new(None);
 
-/// Преобразует число дней от Unix epoch в календарную дату `(year, month, day)`.
+/// Converts days since Unix epoch to calendar date `(year, month, day)`.
 pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719468;
     let era = if z >= 0 { z } else { z - 146096 } / 146097;
@@ -91,7 +91,7 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
-/// Преобразует календарную дату `(year, month, day)` в число дней от Unix epoch.
+/// Converts calendar date `(year, month, day)` to days since Unix epoch.
 pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -102,7 +102,7 @@ pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146097 + doe as i64 - 719468
 }
 
-/// Возвращает текущие локальные `(year, month, day, hour)` системы.
+/// Returns current local `(year, month, day, hour)` of the system.
 pub fn current_local_date_parts() -> (i64, u32, u32, usize) {
     #[cfg(windows)]
     {
@@ -145,7 +145,7 @@ pub fn current_local_date_parts() -> (i64, u32, u32, usize) {
     }
 }
 
-/// Получение текущего локального времени системы в читаемом формате: "YYYY-MM-DD HH:MM:SS.mmm".
+/// Returns the current local system time in a readable format: "YYYY-MM-DD HH:MM:SS.mmm".
 pub fn format_local_timestamp() -> String {
     #[cfg(windows)]
     {
@@ -199,9 +199,9 @@ pub fn format_local_timestamp() -> String {
     }
 }
 
-/// Выполняет ротацию лог-файла, если его текущий размер превышает `max_bytes`.
+/// Rotates a log file if its current size exceeds `max_bytes`.
 ///
-/// Исходный файл перемещается в `<имя_файла>.old` (предыдущий `.old` удаляется).
+/// The original file is moved to `<filename>.old` (the previous `.old` is removed).
 pub fn rotate_log_file(log_path: &Path, max_bytes: u64) {
     if let Ok(meta) = fs::metadata(log_path) {
         if meta.len() >= max_bytes {
@@ -220,7 +220,7 @@ pub fn rotate_log_file(log_path: &Path, max_bytes: u64) {
     }
 }
 
-/// Каталог логов в портативном режиме (подкаталог logs рядом с исполняемым файлом).
+/// Logs directory in portable mode (logs subdirectory next to the executable).
 pub fn get_default_portable_logs_dir(exe_dir: Option<&Path>) -> PathBuf {
     exe_dir
         .map(|p| p.to_path_buf())
@@ -233,7 +233,7 @@ pub fn get_default_portable_logs_dir(exe_dir: Option<&Path>) -> PathBuf {
         .join("logs")
 }
 
-/// Базовый пользовательский каталог данных приложения (%LOCALAPPDATA%\L-MPV).
+/// Base user application data directory (%LOCALAPPDATA%\L-MPV).
 fn get_appdata_root_dir() -> PathBuf {
     #[cfg(windows)]
     {
@@ -256,13 +256,13 @@ fn get_appdata_root_dir() -> PathBuf {
     std::env::temp_dir().join("L-MPV")
 }
 
-/// Системный каталог логов пользователя (%LOCALAPPDATA%\L-MPV\logs).
+/// User system logs directory (%LOCALAPPDATA%\L-MPV\logs).
 pub fn get_appdata_logs_dir() -> PathBuf {
     get_appdata_root_dir().join("logs")
 }
 
-/// Разрешает гарантированно доступный каталог для профиля WebView2
-/// (портативный `data/webview` с автоматическим фоллбэком в AppData / TEMP).
+/// Resolves a guaranteed writable directory for the WebView2 profile
+/// (portable `data/webview` with automatic fallback to AppData / TEMP).
 pub fn resolve_webview_data_dir(exe_dir: &Path) -> PathBuf {
     let portable = exe_dir.join("data").join("webview");
     if check_directory_writable(&portable).is_ok() {
@@ -277,12 +277,12 @@ pub fn resolve_webview_data_dir(exe_dir: &Path) -> PathBuf {
     temp
 }
 
-/// Аварийный каталог логов во временной директории ОС (%TEMP%\L-MPV\logs).
+/// Emergency logs directory in OS temp folder (%TEMP%\L-MPV\logs).
 pub fn get_temp_fallback_logs_dir() -> PathBuf {
     std::env::temp_dir().join("L-MPV").join("logs")
 }
 
-/// Человекочитаемое объяснение ошибки доступа к каталогу с практическими рекомендациями.
+/// Human-readable explanation of directory access error with practical recommendations.
 fn explain_io_error(error: &std::io::Error, dir: &Path) -> (String, String) {
     let path_str = dir.to_string_lossy();
     match error.kind() {
@@ -305,8 +305,8 @@ fn explain_io_error(error: &std::io::Error, dir: &Path) -> (String, String) {
     }
 }
 
-/// Проверяет каталог на возможность создания директории и тестовой записи/удаления файла.
-/// Последовательный атомарный суффикс исключает гонки при одновременных вызовах из разных потоков.
+/// Checks whether a directory can be created and a test file written and deleted.
+/// A sequential atomic suffix prevents races during concurrent calls from multiple threads.
 pub fn check_directory_writable(dir: &Path) -> Result<(), (String, String)> {
     if let Err(e) = fs::create_dir_all(dir) {
         return Err(explain_io_error(&e, dir));
@@ -332,7 +332,7 @@ pub fn check_directory_writable(dir: &Path) -> Result<(), (String, String)> {
     }
 }
 
-/// Подбирает первый гарантированно доступный на запись резервный каталог логов.
+/// Picks the first guaranteed-writable fallback logs directory.
 fn select_fallback_directory(failed_target: &Path) -> PathBuf {
     let fallback_appdata = get_appdata_logs_dir();
     if failed_target != fallback_appdata && check_directory_writable(&fallback_appdata).is_ok() {
@@ -345,7 +345,7 @@ fn select_fallback_directory(failed_target: &Path) -> PathBuf {
     std::env::temp_dir()
 }
 
-/// Разрешает целевой и активный каталоги сохранения логов на основе настроек и фактических прав записи.
+/// Resolves target and active log directories based on settings and actual write permissions.
 fn resolve_logging_state(
     exe_dir: &Path,
     mode: &str,
@@ -397,8 +397,8 @@ fn resolve_logging_state(
     }
 }
 
-/// Инициализация конфигурации логирования при старте плеера.
-/// Возвращает активный рабочий каталог для логов.
+/// Initializes logging configuration on player startup.
+/// Returns the active working directory for logs.
 pub fn init_logging_config(
     exe_dir: &Path,
     settings: &crate::commands::AppSettings,
@@ -426,7 +426,7 @@ pub fn init_logging_config(
     active_dir
 }
 
-/// Получение актуального публичного статуса логирования для UI настроек.
+/// Returns current public logging status for the settings UI.
 pub fn get_logging_status() -> LoggingStatus {
     let mut guard = RUNTIME_LOGGING_STATE.lock().unwrap_or_else(|p| p.into_inner());
     if guard.is_none() {
@@ -468,7 +468,7 @@ pub fn get_logging_status() -> LoggingStatus {
     state.to_status()
 }
 
-/// Переключение режима сохранения логов пользователем с проверкой прав и сохранением в settings.json.
+/// Switches user log storage mode with permission check and persists to settings.json.
 pub fn set_logging_config(
     mode: &str,
     custom_path: Option<&str>,
@@ -496,7 +496,7 @@ pub fn set_logging_config(
     let custom_str = new_state.configured_custom_path.clone();
     let status = new_state.to_status();
 
-    // Обновляем активное состояние в памяти сразу, даже если config/settings.json доступен только для чтения
+    // Update active state in memory immediately, even if config/settings.json is read-only
     {
         let mut guard = RUNTIME_LOGGING_STATE.lock().unwrap_or_else(|p| p.into_inner());
         *guard = Some(new_state);
@@ -525,7 +525,7 @@ pub fn set_logging_config(
     Ok(status)
 }
 
-/// Получение актуального абсолютного пути к рабочему каталогу logs/.
+/// Returns the current absolute path to the working logs/ directory.
 pub fn get_logs_dir() -> PathBuf {
     let guard = RUNTIME_LOGGING_STATE.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(ref state) = *guard {
@@ -534,7 +534,7 @@ pub fn get_logs_dir() -> PathBuf {
     get_default_portable_logs_dir(None)
 }
 
-/// Нормализация текста сообщения в одну строку с ограничением длины.
+/// Normalizes message text onto a single line with length limit.
 fn sanitize_log_fragment(text: &str, max_chars: usize) -> String {
     let normalized = text.replace(['\r', '\n'], " ");
     let trimmed = normalized.trim();
@@ -545,7 +545,7 @@ fn sanitize_log_fragment(text: &str, max_chars: usize) -> String {
     format!("{truncated}...")
 }
 
-/// Запись сообщения произвольного уровня (`ERROR`, `WARN`, `INFO`) в `error.log`.
+/// Writes a message of arbitrary level (`ERROR`, `WARN`, `INFO`) into `error.log`.
 pub fn log_message(level: &str, context: &str, details: &str) {
     let normalized_level = match level.trim().to_ascii_uppercase().as_str() {
         "ERROR" => "ERROR",
@@ -579,7 +579,7 @@ pub fn log_message(level: &str, context: &str, details: &str) {
         });
 
     if let Err(write_err) = write_res {
-        // Аварийный fallback во временный файл ОС, если даже в выбранный лог-каталог запись сорвалась
+        // Emergency fallback to OS temp file if writing to the chosen log dir also failed
         let emergency_dir = get_temp_fallback_logs_dir();
         let _ = fs::create_dir_all(&emergency_dir);
         let emergency_path = emergency_dir.join("emergency_error.log");
@@ -599,22 +599,22 @@ pub fn log_message(level: &str, context: &str, details: &str) {
     }
 }
 
-/// Запись системной ошибки бэкенда в файл `logs/error.log` с проверкой ротации.
+/// Writes a backend system error to `logs/error.log` with rotation check.
 pub fn log_error(context: &str, error_details: &str) {
     log_message("ERROR", context, error_details);
 }
 
-/// Запись предупреждения о деградации функции по умолчанию в `logs/error.log`.
+/// Writes a default-degradation warning to `logs/error.log`.
 pub fn log_warn(context: &str, details: &str) {
     log_message("WARN", context, details);
 }
 
-/// Запись диагностического события уровня INFO (например, восстановление подсистемы).
+/// Writes an INFO diagnostic event (e.g., subsystem recovery).
 pub fn log_info(context: &str, details: &str) {
     log_message("INFO", context, details);
 }
 
-/// Безопасная запись отчёта о панике с каскадным резервированием путей без паник и без записи в CWD.
+/// Safely writes a panic report with cascading path fallbacks without panicking or writing to CWD.
 pub fn write_panic_report(logs_dir: &Path, location: &str, payload: &str) {
     let timestamp = format_local_timestamp();
     let report_line = format!(
@@ -646,7 +646,7 @@ pub fn write_panic_report(logs_dir: &Path, location: &str, payload: &str) {
     let _ = writeln!(std::io::stderr(), "{}", report_line);
 }
 
-/// Установка глобального перехватчика паник Rust для фиксации критических сбоев в `logs/error.log`.
+/// Installs the global Rust panic hook to record critical failures into `logs/error.log`.
 pub fn setup_panic_hook(logs_dir: &Path) {
     let logs_dir_owned = logs_dir.to_path_buf();
     std::panic::set_hook(Box::new(move |panic_info| {
@@ -671,11 +671,11 @@ pub fn setup_panic_hook(logs_dir: &Path) {
     }));
 }
 
-/// Очистка и ротация устаревших логов при старте плеера.
+/// Cleans up and rotates old logs on player startup.
 ///
-/// 1. Ротирует `logs/mpv.log`, если он превышает 2 МБ.
-/// 2. Ротирует `logs/error.log`, если он превышает 2 МБ.
-/// 3. Ограничивает количество логов компиляции TensorRT (`compile_*.log`) до `MAX_TRT_BUILD_LOGS`.
+/// 1. Rotates `logs/mpv.log` if it exceeds 2 MB.
+/// 2. Rotates `logs/error.log` if it exceeds 2 MB.
+/// 3. Caps TensorRT compilation logs (`compile_*.log`) at `MAX_TRT_BUILD_LOGS`.
 pub fn cleanup_logs_on_startup(logs_dir: &Path) {
     prepare_session_logs(logs_dir);
     prune_build_logs(logs_dir);
@@ -684,17 +684,17 @@ pub fn cleanup_logs_on_startup(logs_dir: &Path) {
 pub fn prepare_session_logs(logs_dir: &Path) {
     let _ = fs::create_dir_all(logs_dir);
 
-    // Ротация mpv.log
+    // Rotate mpv.log
     let mpv_log = logs_dir.join("mpv.log");
     rotate_log_file(&mpv_log, MAX_MPV_LOG_SIZE);
 
-    // Ротация error.log
+    // Rotate error.log
     let error_log = logs_dir.join("error.log");
     rotate_log_file(&error_log, MAX_ERROR_LOG_SIZE);
 }
 
 pub fn prune_build_logs(logs_dir: &Path) {
-    // Очистка старых логов сборки TensorRT (compile_*.log)
+    // Clean up old TensorRT build logs (compile_*.log)
     if let Ok(entries) = fs::read_dir(logs_dir) {
         let mut compile_logs: Vec<PathBuf> = entries
             .flatten()
@@ -732,7 +732,7 @@ mod tests {
     fn тест_форматирования_времени() {
         let ts = format_local_timestamp();
         assert!(!ts.is_empty());
-        // Должен содержать дефисы даты и двоеточия времени
+        // Must contain date hyphens and time colons
         assert!(ts.contains('-'));
         assert!(ts.contains(':'));
         assert!(ts.len() >= 19);
@@ -745,9 +745,9 @@ mod tests {
         let log_file = temp_dir.join("test.log");
         let old_file = temp_dir.join("test.log.old");
 
-        // Записываем 100 байт
+        // Write 100 bytes
         fs::write(&log_file, vec![b'a'; 100]).unwrap();
-        // Ротация при пороге 50 байт
+        // Rotate at 50-byte threshold
         rotate_log_file(&log_file, 50);
 
         assert!(!log_file.exists());
@@ -766,7 +766,7 @@ mod tests {
         let _ = fs::remove_dir_all(&temp_dir);
         fs::create_dir_all(&temp_dir).unwrap();
 
-        // Создаём файл на месте каталога logs, чтобы открытие logs/error.log гарантированно не удалось
+        // Create a file in place of the logs directory so opening logs/error.log is guaranteed to fail
         let blocked_logs_dir = temp_dir.join("logs");
         fs::write(&blocked_logs_dir, b"blocked").unwrap();
 
@@ -802,10 +802,10 @@ mod tests {
         ));
         let _ = fs::remove_dir_all(&temp_dir);
 
-        // Каталог ещё не существует — check_directory_writable должен создать и успешно проверить
+        // Directory doesn't exist yet — check_directory_writable must create and pass check
         assert!(check_directory_writable(&temp_dir).is_ok());
 
-        // Создаём файл на месте подпапки — проверка должна вернуть понятную ошибку
+        // Create a file in place of subfolder — check must return a clear error
         let blocked = temp_dir.join("blocked_dir");
         fs::write(&blocked, b"file").unwrap();
         let check_res = check_directory_writable(&blocked);
@@ -825,14 +825,14 @@ mod tests {
         ));
         let _ = fs::create_dir_all(&temp_dir);
 
-        // Режим portable
+        // Portable mode
         let state_portable = resolve_logging_state(&temp_dir, "portable", None);
         assert_eq!(state_portable.configured_mode, "portable");
         assert_eq!(state_portable.target_directory, temp_dir.join("logs"));
         assert!(state_portable.is_target_writable);
         assert!(!state_portable.is_fallback_active);
 
-        // Режим custom с заблокированным каталогом (файл на пути)
+        // Custom mode with blocked directory (file in path)
         let blocked_file = temp_dir.join("file_block");
         fs::write(&blocked_file, b"block").unwrap();
         let blocked_custom = blocked_file.join("sub_logs");
@@ -847,7 +847,7 @@ mod tests {
         assert!(state_blocked.is_fallback_active);
         assert!(state_blocked.error_reason.is_some());
         assert!(state_blocked.recommended_action.is_some());
-        // Должен переключиться на доступный fallback (appdata или temp)
+        // Must switch to an available fallback (appdata or temp)
         assert_ne!(state_blocked.active_directory, blocked_custom);
 
         let _ = fs::remove_dir_all(&temp_dir);

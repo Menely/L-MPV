@@ -1,4 +1,4 @@
-/* ─── Тема Liquid Glass: модульный входной файл ────────────────────────── */
+/* ─── Liquid Glass theme: modular entry point ───────────────────────────── */
 @import "./tokens.css";
 @import "./controls.css";
 @import "./glsl-surfaces.css";

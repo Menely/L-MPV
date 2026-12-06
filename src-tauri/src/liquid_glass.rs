@@ -29,15 +29,15 @@ const ASSETS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Флаг повторной проверки кэша Liquid Glass после ручной очистки кэша пользователем.
+/// Flag to re-verify Liquid Glass cache after manual cache clearing by the user.
 static NEEDS_ASSETS_VERIFY: AtomicBool = AtomicBool::new(false);
 
-/// Сигнализирует модулю Liquid Glass о том, что файлы в `data/cache/liquid_glass` могли быть удалены.
+/// Signals the Liquid Glass module that files in `data/cache/liquid_glass` may have been deleted.
 pub fn mark_assets_stale() {
     NEEDS_ASSETS_VERIFY.store(true, Ordering::Release);
 }
 
-/// Состояние встроенного Lua-модуля и GLSL-шейдера Liquid Glass.
+/// State of the embedded Liquid Glass Lua module and GLSL shader.
 pub struct LiquidGlassState {
     ready: bool,
     supported: bool,
@@ -47,7 +47,7 @@ pub struct LiquidGlassState {
     display_sync_active: Option<bool>,
 }
 
-/// Разбирает строку границ активного видеокадра `left,top,right,bottom` из Lua-модуля mpv.
+/// Parses active video frame bounds string `left,top,right,bottom` from the mpv Lua module.
 fn parse_video_bounds(raw: &str) -> Option<[f64; 4]> {
     let trimmed = raw.trim().trim_matches('"');
     if trimmed.is_empty() {
@@ -72,11 +72,11 @@ fn parse_video_bounds(raw: &str) -> Option<[f64; 4]> {
     ])
 }
 
-/// Хранилище состояния Liquid Glass в managed state Tauri.
+/// Storage for Liquid Glass state in Tauri managed state.
 #[derive(Default)]
 pub struct LiquidGlass(Mutex<Option<LiquidGlassState>>);
 
-/// Вычисляет суммарный BLAKE3-хэш всех встроенных файлов Liquid Glass для валидации кэша.
+/// Computes combined BLAKE3 hash of all embedded Liquid Glass files for cache validation.
 fn compute_assets_hash() -> String {
     let mut hasher = blake3::Hasher::new();
     for (name, contents) in ASSETS {
@@ -88,14 +88,13 @@ fn compute_assets_hash() -> String {
     hasher.finalize().to_hex().to_string()
 }
 
-/// Возвращает путь к постоянному портативному кэшу ассетов Liquid Glass внутри `data/cache/liquid_glass`.
+/// Returns the path to the persistent portable Liquid Glass asset cache inside `data/cache/liquid_glass`.
 fn portable_cache_dir() -> Result<PathBuf, String> {
     Ok(get_app_dir()?.join("data").join("cache").join("liquid_glass"))
 }
 
-/// Проверяет актуальность кэша Liquid Glass в заданном каталоге и записывает только отсутствующие
-/// или изменившиеся файлы. Стабильный путь позволяет `libplacebo` повторно использовать
-/// скомпилированный кэш шейдеров из `data/cache/shaders`.
+/// Verifies freshness of the Liquid Glass cache in the target directory and writes only missing
+/// or modified files. A stable path allows `libplacebo` to reuse compiled shaders from `data/cache/shaders`.
 fn ensure_assets_cached_in(directory: &Path) -> Result<(), String> {
     fs::create_dir_all(directory).map_err(|error| error.to_string())?;
 
@@ -114,7 +113,7 @@ fn ensure_assets_cached_in(directory: &Path) -> Result<(), String> {
         return Ok(());
     }
 
-    // Удаляем маркер хэша до перезаписи, чтобы неполный кэш не считался валидным после сбоя.
+    // Remove hash marker before overwriting so an incomplete cache isn't treated as valid after a crash.
     let _ = fs::remove_file(&hash_path);
     for (name, contents) in ASSETS {
         let target = directory.join(name);
@@ -149,8 +148,8 @@ fn install(player: &PlayerState) -> Result<PathBuf, String> {
     Ok(directory)
 }
 
-/// Предзагружает Lua-контроллер и регистрирует шейдер Liquid Glass при старте плеера,
-/// чтобы при открытии видео не тратить время на копирование и холодную инициализацию.
+/// Preloads the Lua controller and registers the Liquid Glass shader on player startup
+/// so opening a video avoids copying and cold-init overhead.
 pub fn prewarm_liquid_glass(
     player: &PlayerState,
     glass: &LiquidGlass,
@@ -182,7 +181,7 @@ pub fn prewarm_liquid_glass(
     }
 }
 
-/// Передаёт геометрию стеклянных поверхностей и параметры размытия в Lua-скрипт mpv.
+/// Sends glass surface geometry and blur parameters to the mpv Lua script.
 #[tauri::command]
 pub async fn configure_liquid_glass(
     player: State<'_, PlayerState>,
@@ -219,9 +218,9 @@ pub async fn configure_liquid_glass(
         guard.as_ref().map(|s| s.ready).unwrap_or(false)
     };
 
-    // Команда load-script возвращается до регистрации обработчиков Lua,
-    // поэтому при первой инициализации ожидаем готовности Lua-скрипта в рамках этого же вызова,
-    // чтобы не терять первый пакет геометрии при открытии видео.
+    // The load-script command returns before Lua handlers are registered,
+    // so on initial init wait for Lua script readiness within this same call
+    // to avoid losing the first geometry packet when opening a video.
     if !is_ready {
         let mut ready_now = player.mpv.get_property_string(READY).is_ok();
         if !ready_now {
@@ -281,10 +280,10 @@ pub async fn configure_liquid_glass(
     let viewport_h = payload.get("viewportH").and_then(|v| v.as_u64()).unwrap_or(0);
     let force_bounds = payload.get("forceBounds").and_then(|v| v.as_bool()) == Some(true);
 
-    // Минимизируем синхронные чтения свойств mpv при быстром движении карточки превью:
-    // пока шейдер ещё не подтвердил поддержку (при старте видео), проверяем каждый раз;
-    // при изменении размера окна или принудительном запросе обновляем сразу;
-    // в остальное время перепроверяем не чаще раза в SUPPORTED_REFRESH_MS (80 мс).
+    // Minimize synchronous mpv property reads during rapid preview card movement:
+    // while shader hasn't confirmed support yet (at video start), check every time;
+    // on window resize or explicit request, update immediately;
+    // otherwise re-check at most once per SUPPORTED_REFRESH_MS (80 ms).
     let should_refresh_supported = {
         let guard = glass.0.lock().map_err(|error| error.to_string())?;
         guard
@@ -362,10 +361,10 @@ mod tests {
             assert_eq!(saved, *contents);
         }
 
-        // Повторный вызов при неизменённом хэше и наличии файлов должен сразу проходить без перезаписи.
+        // Subsequent call with unchanged hash and intact files must succeed without rewriting.
         ensure_assets_cached_in(&dir).expect("Повторная валидация кэша Liquid Glass");
 
-        // При повреждении одного из файлов кэш обязан восстановиться.
+        // When one of the files is corrupted, the cache must self-heal.
         fs::remove_file(dir.join("glass.lua")).unwrap();
         ensure_assets_cached_in(&dir).expect("Восстановление удалённого файла кэша Liquid Glass");
         assert!(dir.join("glass.lua").is_file());

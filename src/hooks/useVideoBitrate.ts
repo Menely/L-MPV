@@ -14,46 +14,46 @@ import {
 } from "../utils/videoBitrateLogic";
 
 /**
- * Входные параметры пользовательского хука useVideoBitrate.
+ * Input parameters for the useVideoBitrate custom hook.
  */
 export interface UseVideoBitrateParams {
-  /** Актуальное динамическое состояние воспроизведения из libmpv. */
+  /** Current dynamic playback state from libmpv. */
   liveState: PlaybackState | null;
-  /** Метаданные и статические параметры открытого медиафайла. */
+  /** Metadata and static properties of the opened media file. */
   mediaInfo: MediaInfo | null;
-  /** Текущая позиция воспроизведения в секундах (time-pos). */
+  /** Current playback position in seconds (time-pos). */
   position?: number;
   /**
-   * Интервал дискретизации в миллисекундах (сохранён для обратной совместимости API).
+   * Sampling interval in milliseconds (retained for API backward compatibility).
    */
   intervalMs?: number;
-  /** Предельная длина очереди истории точек битрейта для Sparkline (по умолчанию 25). */
+  /** Maximum queue length of bitrate history points for Sparkline (defaults to 25). */
   historyLimit?: number;
 }
 
 /**
- * Интерфейс возвращаемых данных хука useVideoBitrate.
+ * Return value interface for the useVideoBitrate hook.
  */
 export interface UseVideoBitrateReturn {
-  /** Текущий точный битрейт видео в бит/с (0 при отсутствии видео). */
+  /** Current exact video bitrate in bps (0 if no video track). */
   bitrate: number;
-  /** Векторная история точек битрейта в бит/с для Sparkline-графика. */
+  /** Vector history of bitrate points in bps for the Sparkline chart. */
   history: number[];
 }
 
 /**
- * Хук мониторинга мгновенного битрейта видеопотока, синхронизированного с текущим кадром (`position`).
+ * Monitors instantaneous video stream bitrate synchronized to the current frame (`position`).
  *
- * Архитектурные особенности:
- * 1. Запрашивает у бэкенда Rust точные полусекундные корзины битрейта по временным меткам показа (`PTS`)
- *    реальных видеопакетов контейнера вместо запаздывающего GOP-счётчика `mpv` `video-bitrate`.
- * 2. Полностью исключает инерционное EMA-сглаживание: смена тяжёлой динамичной сцены на статичную
- *    отражается на значении и графике `Sparkline` немедленно в момент смены кадра.
- * 3. Мгновенно строит ретроспективный график `Sparkline` (последние 12.5 с) при открытии оверлея `I`
- *    на любой секунде видео, на паузе и сразу после перемотки (seek).
+ * Architecture:
+ * 1. Queries the Rust backend for exact half-second bitrate buckets by presentation
+ *    timestamps (`PTS`) of real container video packets instead of `mpv`'s lagging GOP `video-bitrate`.
+ * 2. Avoids inertial EMA smoothing: transitions from high-motion to static scenes
+ *    update the value and `Sparkline` chart immediately at the frame boundary.
+ * 3. Builds a retrospective `Sparkline` (last 12.5s) immediately when opening the `I` overlay
+ *    at any second, while paused, or right after seeking.
  *
- * @param params Параметры состояния, позиции воспроизведения и размера истории.
- * @returns Текущий битрейт и синхронизированная по времени история замеров.
+ * @param params State, playback position, and history size parameters.
+ * @returns Current bitrate and time-synchronized measurement history.
  */
 export function useVideoBitrate({
   liveState,
@@ -94,7 +94,7 @@ export function useVideoBitrate({
     };
   }, []);
 
-  // Сброс накопленных метрик при смене медиафайла или видеодорожки
+  // Reset accumulated metrics when media file or video track changes
   useEffect(() => {
     requestEpochRef.current += 1;
     nextRequestIdRef.current = 0;
@@ -107,7 +107,7 @@ export function useVideoBitrate({
     setHistory([]);
   }, [activePath, activeVideoTrack]);
 
-  // Синхронизация битрейта и истории строго по индексу полусекундной корзины кадра
+  // Synchronize bitrate and history strictly by half-second frame bucket index
   useEffect(() => {
     if (!activePath || !hasVideo) {
       lastResolvedBinRef.current = -1;

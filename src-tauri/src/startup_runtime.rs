@@ -15,8 +15,8 @@ struct StartupMaintenance {
     started: Arc<AtomicBool>,
 }
 
-/// Инвалидирует устаревший кэш скриптов WebView2 при смене версии сборки,
-/// используя независимый маркер `.ui_version` (не затрагивает `settings.last_version` автообновлятора).
+/// Invalidates stale WebView2 script cache on build version change,
+/// using an independent `.ui_version` marker (does not touch the auto-updater's `settings.last_version`).
 fn invalidate_stale_webview_cache(exe_dir: &std::path::Path) {
     let webview_dir = logging::resolve_webview_data_dir(exe_dir);
     let marker_path = webview_dir.join(".ui_version");

@@ -11,44 +11,44 @@ import { TrackPopoverHeader } from "./TrackPopoverHeader";
 import { TrackRow } from "./TrackRow";
 
 /**
- * Интерфейс пропсов всплывающего окна аудиодорожек и субтитров.
+ * Props interface for the audio and subtitle track selection popover.
  */
 export interface TrackPopoversProps {
-  /** Активный тип открытого окна. */
+  /** Currently open popover type. */
   displayedPopover: "audio" | "sub" | null;
-  /** Реф корня окна для обработки кликов вне зоны. */
+  /** Ref to popover root for outside-click handling. */
   popoverRef: React.RefObject<HTMLDivElement | null>;
-  /** Реф активной строки для автопрокрутки. */
+  /** Ref to active row for auto-scrolling. */
   activeTrackItemRef: React.RefObject<HTMLButtonElement | null>;
-  /** Текущий стиль плеера. */
+  /** Current player style. */
   controlBarStyle: ControlBarStyle;
-  /** Список всех дорожек файла. */
+  /** List of all tracks in the file. */
   tracks: TrackInfo[];
-  /** Ключ скачиваемой дорожки (`audio-<id>` / `sub-<id>`). */
+  /** Key of the track currently downloading (`audio-<id>` / `sub-<id>`). */
   downloadingTrackKey: string | null;
-  /** Детальное состояние скачивания дорожки (проценты и статус завершения). */
+  /** Detailed track download state (percentage and completion status). */
   trackDownloadState?: TrackDownloadState | null;
-  /** Переключение аудиодорожки. */
+  /** Switch audio track. */
   onSelectAudioTrack: (id: number) => void;
-  /** Переключение субтитров (-1 — отключить). */
+  /** Switch subtitle track (-1 — disable). */
   onSelectSubTrack: (id: number) => void;
-  /** Закрытие окна (immediate — без анимации). */
+  /** Close popover (immediate — skip animation). */
   onClose: (immediate?: boolean) => void;
-  /** Скачивание дорожки. */
+  /** Download track. */
   onDownloadTrack: (track: TrackInfo) => void;
-  /** Отмена активного скачивания дорожки. */
+  /** Cancel active track download. */
   onCancelDownloadTrack?: (trackKey: string) => void;
-  /** Отключение субтитров. */
+  /** Disable subtitles. */
   onDisableSubtitles?: () => void;
-  /** Открытие окна поиска субтитров. */
+  /** Open subtitle search modal. */
   onOpenSubtitlesSearch?: () => void;
 }
 
 /**
- * Всплывающее окно выбора дорожек.
- * Разметка общая для всех стилей; внешний вид задаёт CSS-модификатор:
- * «Капсула» — шапка из двух островков и отдельный островок-список,
- * «Модерн» / «Классический» — единое цельное окно.
+ * Track selection popup popover.
+ * Markup is shared across all styles; visual appearance is driven by CSS modifier:
+ * "Capsule" — two-island header and a separate list island,
+ * "Modern" / "Classic" — single unified window.
  */
 export const TrackPopovers: React.FC<TrackPopoversProps> = ({
   displayedPopover,
@@ -92,8 +92,8 @@ export const TrackPopovers: React.FC<TrackPopoversProps> = ({
   };
 
   /**
-   * Выбор дорожки без закрытия окна — позволяет пользователю прослушать/проверить
-   * выбранный вариант и при необходимости переключить на другой.
+   * Selecting a track without closing the popover lets the user listen/preview
+   * the chosen option and switch to another if needed.
    */
   const select = (id: number): void => {
     if (isAudio) {

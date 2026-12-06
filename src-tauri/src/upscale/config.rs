@@ -1,17 +1,17 @@
-//! Управление конфигурацией, путями и локальной библиотекой ONNX-моделей.
+//! Configuration, paths, and local ONNX model library management.
 
 use super::hardware::detect_system_gpu;
 use super::types::{ModelFileItem, UpscaleStatus};
 use std::fs;
 use std::path::PathBuf;
 
-/// Токен версии кэша, используемый aji для рантайма TensorRT в AnimeJaNai.
+/// Cache version token used by aji for the TensorRT runtime in AnimeJaNai.
 pub const TRT_CACHE_VERSION: &str = "11.4.0";
 
-/// Хэш профиля оптимизации 1080p в aji.dll ("--builderOptimizationLevel=5 --optShapes=input:1x3x1080x1920 --skipInference").
+/// Hash of the 1080p optimization profile in aji.dll ("--builderOptimizationLevel=5 --optShapes=input:1x3x1080x1920 --skipInference").
 pub const TRT_1080P_PROFILE_HASH: &str = "780037328";
 
-/// Формирует точное имя файла скомпилированного 1080p движка TensorRT для заданной модели и GPU.
+/// Builds the exact filename of the compiled 1080p TensorRT engine for the given model and GPU.
 pub fn expected_engine_1080p_filename(
     model_stem: &str,
     gpu_clean: &str,
@@ -24,7 +24,7 @@ pub fn expected_engine_1080p_filename(
     )
 }
 
-/// Возвращает корневой каталог приложения
+/// Returns the application root directory
 pub fn get_app_root_dir() -> PathBuf {
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
@@ -34,7 +34,7 @@ pub fn get_app_root_dir() -> PathBuf {
     PathBuf::from(".")
 }
 
-/// Возвращает путь к универсальной папке моделей `models/onnx/`
+/// Returns the path to the universal models folder `models/onnx/`
 pub fn get_models_dir() -> PathBuf {
     let root = get_app_root_dir();
     let models_dir = root.join("models").join("onnx");
@@ -44,7 +44,7 @@ pub fn get_models_dir() -> PathBuf {
     models_dir
 }
 
-/// Возвращает актуальный каталог логов (синхронизировано с модулем централизованного логирования).
+/// Returns the active logs directory (synchronized with the centralized logging module).
 pub fn get_logs_dir() -> PathBuf {
     let logs_dir = crate::logging::get_logs_dir();
     if !logs_dir.exists() {
@@ -53,7 +53,7 @@ pub fn get_logs_dir() -> PathBuf {
     logs_dir
 }
 
-/// Возвращает путь к каталогу библиотек инференса `inference/`
+/// Returns the path to the inference libraries directory `inference/`
 pub fn get_inference_dir() -> PathBuf {
     let root = get_app_root_dir();
     let inf_dir = root.join("inference");
@@ -63,8 +63,8 @@ pub fn get_inference_dir() -> PathBuf {
     inf_dir
 }
 
-/// Инициализация путей к библиотекам инференса.
-/// Регистрирует каталоги в системном PATH и вызывает SetDllDirectoryW.
+/// Initializes inference library paths.
+/// Registers directories in system PATH and calls SetDllDirectoryW.
 pub fn ensure_inference_environment() {
     let inf_dir = get_inference_dir();
     let root = get_app_root_dir();
@@ -102,7 +102,7 @@ pub fn ensure_inference_environment() {
     }
 }
 
-/// Возвращает путь к конфигурационному файлу апскейлинга `config/upscale.conf`
+/// Returns the path to the upscaling configuration file `config/upscale.conf`
 pub fn get_upscale_conf_path() -> PathBuf {
     let root = get_app_root_dir();
     let cfg_dir = root.join("config");
@@ -112,7 +112,7 @@ pub fn get_upscale_conf_path() -> PathBuf {
     cfg_dir.join("upscale.conf")
 }
 
-/// Возвращает путь к файлу сохраненного порядка моделей `config/models_order.json`
+/// Returns the path to the saved model order file `config/models_order.json`
 pub fn get_models_order_path() -> PathBuf {
     let root = get_app_root_dir();
     let cfg_dir = root.join("config");
@@ -122,7 +122,7 @@ pub fn get_models_order_path() -> PathBuf {
     cfg_dir.join("models_order.json")
 }
 
-/// Сохраняет пользовательский порядок моделей в файл `config/models_order.json`
+/// Saves the user's model order to `config/models_order.json`
 pub fn save_models_order_internal(order: &[String]) -> Result<(), String> {
     save_models_order_to_root(&get_app_root_dir(), order)
 }
@@ -134,7 +134,7 @@ fn save_models_order_to_root(root: &std::path::Path, order: &[String]) -> Result
     crate::commands::write_atomic(&order_path, &json, false)
 }
 
-/// Вычисление контрольной суммы CRC32 по стандарту IEEE 802.3
+/// Computes the IEEE 802.3 CRC32 checksum
 pub fn crc32_ieee(data: &[u8]) -> u32 {
     let mut crc: u32 = 0xFFFF_FFFF;
     for &byte in data {
@@ -150,7 +150,7 @@ pub fn crc32_ieee(data: &[u8]) -> u32 {
     !crc
 }
 
-/// Проверка наличия скомпилированного 1080p движка TensorRT (.engine) для модели в каталоге под текущий GPU
+/// Checks whether a compiled 1080p TensorRT engine (.engine) exists for the model under the current GPU
 pub fn has_compiled_engine_for_model(
     models_dir: &std::path::Path,
     model_stem: &str,
@@ -184,7 +184,7 @@ pub fn has_compiled_engine_for_model(
     false
 }
 
-/// Сканирует папку `models/onnx/` и формирует список моделей
+/// Scans `models/onnx/` and builds the model list
 pub fn scan_onnx_models_internal() -> Vec<ModelFileItem> {
     let models_dir = get_models_dir();
     let mut items = Vec::new();
@@ -219,7 +219,7 @@ pub fn scan_onnx_models_internal() -> Vec<ModelFileItem> {
             }
         }
 
-        // Загружаем сохраненный пользователем порядок моделей (если он был настроен)
+        // Load user-saved model order (if configured)
         let order_path = get_models_order_path();
         let saved_order: Vec<String> = if order_path.exists() {
             fs::read_to_string(&order_path)
@@ -230,8 +230,8 @@ pub fn scan_onnx_models_internal() -> Vec<ModelFileItem> {
             Vec::new()
         };
 
-        // Сортируем модели: элементы из saved_order идут в строго заданном порядке,
-        // а новые модели, которых еще нет в сохраненном списке — в конце по алфавиту
+        // Sort models: items from saved_order come first in strict order,
+        // while new models not yet in the saved list follow alphabetically at the end
         paths.sort_by(|a, b| {
             let name_a = a
                 .file_name()
@@ -274,9 +274,9 @@ pub fn scan_onnx_models_internal() -> Vec<ModelFileItem> {
 
             let size_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
 
-            // Слот от 1 до 9 включительно — единственный поддерживаемый диапазон
-            // пользовательских слотов в aji_trt.dll. Модели сверх 9 получают slot=0
-            // (отключён), но на практике пользователи держат 1-3 модели.
+            // Slots 1 through 9 inclusive are the only supported range of user slots
+            // in aji_trt.dll. Models beyond 9 receive slot=0 (disabled),
+            // though in practice users keep 1-3 models.
             let slot = if idx < 9 { (idx + 1) as u32 } else { 0 };
 
             let crc_stem = crc32_ieee(model_stem.as_bytes());
@@ -346,7 +346,7 @@ fn model_cache_state(
     (has_1080p, has_cache && !context_current)
 }
 
-/// Проверяет физическое наличие всех требуемых библиотек инференса и статус подсистемы
+/// Checks physical presence of all required inference libraries and subsystem status
 pub fn check_upscale_status_internal() -> UpscaleStatus {
     let inf_dir = get_inference_dir();
     let root = get_app_root_dir();
@@ -358,7 +358,7 @@ pub fn check_upscale_status_internal() -> UpscaleStatus {
         || root.join("aji.dll").exists()
         || root.join("animejanai").join("inference").join("aji.dll").exists();
 
-    // DirectML требует полного набора: aji.dll + aji_dml.dll + DirectML.dll + onnxruntime.dll
+    // DirectML requires the full set: aji.dll + aji_dml.dll + DirectML.dll + onnxruntime.dll
     let has_directml_dll = inf_dir.join("DirectML.dll").exists()
         || root.join("DirectML.dll").exists()
         || root.join("animejanai").join("inference").join("DirectML.dll").exists();
@@ -373,7 +373,7 @@ pub fn check_upscale_status_internal() -> UpscaleStatus {
 
     let directml_present = aji_present && has_directml_dll && has_onnxruntime_dll && has_aji_dml_dll;
 
-    // TensorRT требует: aji.dll + aji_trt.dll + nvinfer_11.dll
+    // TensorRT requires: aji.dll + aji_trt.dll + nvinfer_11.dll
     let has_aji_trt_dll = inf_dir.join("aji_trt.dll").exists()
         || root.join("aji_trt.dll").exists()
         || root.join("animejanai").join("inference").join("aji_trt.dll").exists();
@@ -409,7 +409,7 @@ pub fn check_upscale_status_internal() -> UpscaleStatus {
     }
 }
 
-/// Записывает конфигурационный файл `upscale.conf` для нативного фильтра инференса
+/// Writes the `upscale.conf` configuration file for the native inference filter
 pub fn write_upscale_conf(backend: &str, default_slot: u32) -> Result<PathBuf, String> {
     let operation = super::operation::try_acquire(&get_app_root_dir())?;
     write_upscale_conf_locked(&operation, backend, default_slot)
@@ -431,7 +431,7 @@ pub(super) fn write_upscale_conf_locked(
     );
 
     for model in models {
-        // Модели с slot=0 выходят за пределы диапазона 1-9 — пропускаем
+        // Models with slot=0 are outside the 1-9 range — skip
         if model.slot == 0 {
             continue;
         }

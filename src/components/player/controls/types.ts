@@ -6,56 +6,56 @@ import type { MediaInfo } from "../../../contexts/PlayerStateContext";
 import type { ControlBarStyle } from "../../../theme/controlBarStyle";
 
 /**
- * Общие свойства для компонентов представления стилей панели управления.
+ * Shared props for control bar style layout components.
  */
 export interface ControlsLayoutProps {
-  /** Активный стиль панели управления («Капсула», «Модерн», «Классический»). */
+  /** Active control bar style ("Capsule", "Modern", "Classic"). */
   controlBarStyle?: ControlBarStyle;
-  /** Ссылка на корневой элемент панели для измерений и позиционирования. */
+  /** Ref to root bar element for measurements and positioning. */
   controlsPillRef: React.RefObject<HTMLDivElement | null>;
-  /** Флаг наведения курсора на панель управления. */
+  /** Whether the cursor is hovering over the control bar. */
   isControlsHovered: boolean;
-  /** Обработчик входа указателя в зону панели. */
+  /** Pointer enter handler for the control bar zone. */
   onPointerEnter: () => void;
-  /** Обработчик выхода указателя из зоны панели. */
+  /** Pointer leave handler for the control bar zone. */
   onPointerLeave: () => void;
-  /** Конфигурация аудиовизуализатора. */
+  /** Audio visualizer configuration. */
   visualizerConfig: VisualizerConfig;
-  /** Позиция отображения времени. */
+  /** Time display placement. */
   timePosition: TimeDisplayPosition;
-  /** Формат отображения времени. */
+  /** Time display format. */
   timeFormat: TimeFormatMode;
-  /** Метаданные текущего медиафайла. */
+  /** Metadata for the current media file. */
   mediaInfo: MediaInfo | null;
-  /** Переключение формата времени. */
+  /** Toggle time display format. */
   onCycleTimeFormat: () => void;
-  /** Рендер выпадающих меню дорожек. */
+  /** Renders track selection popovers. */
   renderTrackPopovers: () => React.ReactNode;
-  /** Рендер аудиовизуализатора над таймлайном. */
+  /** Renders audio visualizer above the timeline. */
   renderAudioVisualizerAbove: () => React.ReactNode;
-  /** Рендер плавающего бейджа времени над центром таймлайна. */
+  /** Renders floating time badge above the timeline center. */
   renderFloatingCenterTime: () => React.ReactNode;
-  /** Рендер строки таймлайна (для стилей с встроенным таймлайном). */
+  /** Renders timeline row (for styles with an embedded timeline). */
   renderTimelineRow: () => React.ReactNode;
-  /** Рендер кнопок дорожек (аудио, субтитры). */
+  /** Renders track buttons (audio, subtitles). */
   renderTrackButtons: () => React.ReactNode;
-  /** Рендер регулятора громкости. */
+  /** Renders volume control. */
   renderVolumeSlider: () => React.ReactNode;
-  /** Рендер транспортных кнопок воспроизведения/перемотки. */
+  /** Renders playback/seek transport buttons. */
   renderTransportButtons: () => React.ReactNode;
-  /** Рендер утилитных кнопок панели (в порядке, настроенном пользователем). */
+  /** Renders utility bar buttons (in user-configured order). */
   renderUtilityButtons: (options?: { excludeFullscreen?: boolean }) => React.ReactNode;
-  /** Рендер карточек-островков утилит для стиля «Капсула» по раскладке пользователя. */
+  /** Renders utility island cards for "Capsule" style per user layout. */
   renderUtilityIslands?: (toolbarRightTimeNode?: React.ReactNode) => React.ReactNode;
-  /** Рендер кнопки скорости воспроизведения (отображается при скорости != 1.0). */
+  /** Renders playback speed button (shown when speed != 1.0). */
   renderSpeedButton?: () => React.ReactNode;
-  /** Рендер отдельной кнопки полноэкранного режима. */
+  /** Renders standalone fullscreen button. */
   renderFullscreenButton?: () => React.ReactNode;
-  /** Флаг наведения на тепловую полосу. */
+  /** Whether the heatmap strip is hovered. */
   isStripHovered?: boolean;
-  /** Обработчик смены наведения на тепловую полосу. */
+  /** Heatmap strip hover state change handler. */
   setIsStripHovered?: (hovered: boolean) => void;
-  /** Флаг полноэкранного режима плеера. */
+  /** Whether the player is in fullscreen mode. */
   isFullscreen?: boolean;
 }
 

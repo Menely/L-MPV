@@ -9,13 +9,13 @@ import {
 } from "./morphIconPrimitives";
 
 export interface EyeMorphIconProps {
-  /** Перечёркнут/скрыт ли режим (true = EyeOff / непрозрачный, false = Eye / обычный). */
+  /** Whether mode is crossed out/hidden (true = EyeOff / opaque, false = Eye / normal). */
   off: boolean;
-  /** Размер SVG-иконки в пикселях (по умолчанию 16). */
+  /** SVG icon size in pixels (default 16). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
-  /** Толщина обводки (по умолчанию 2.15). */
+  /** Stroke width (default 2.15). */
   strokeWidth?: number;
 }
 
@@ -29,10 +29,11 @@ const FADE_TRANSITION: Transition = {
 };
 
 /**
- * Анимированная иконка Глаза (Eye <-> EyeOff):
- * сохраняет 1:1 оригинальные пропорции Lucide Eye (открытый, широкий миндалевидный разрез)
- * и Lucide EyeOff. При переключении в неактивный режим диагональная линия динамично
- * прочерчивается через иконку с упругим сглаживанием, а контуры бесшовно переходят в EyeOff.
+ * Animated Eye icon (Eye <-> EyeOff):
+ * preserves 1:1 original Lucide Eye proportions (open, wide almond shape)
+ * and Lucide EyeOff. When toggling to inactive mode, the diagonal line
+ * dynamically draws across the icon with elastic smoothing while contours
+ * seamlessly transition into EyeOff.
  */
 export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
   off,
@@ -51,7 +52,7 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
       className={className}
       style={{ display: "block" }}
     >
-      {/* Состояние: открытый глаз (полный классический контур Lucide Eye + зрачок) */}
+      {/* State: open eye (full classic Lucide Eye contour + pupil) */}
       <m.g
         initial={false}
         animate={{
@@ -65,7 +66,7 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
         <circle cx="12" cy="12" r="3" />
       </m.g>
 
-      {/* Состояние: перечёркнутый глаз (гармоничные контуры Lucide EyeOff) */}
+      {/* State: crossed-out eye (harmonious Lucide EyeOff contours) */}
       <m.g
         initial={false}
         animate={{
@@ -80,7 +81,7 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
         <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
       </m.g>
 
-      {/* Диагональная линия перечёркивания (живая анимация прочерчивания pathLength 0 -> 1) */}
+      {/* Diagonal strikethrough line (live pathLength 0 -> 1 drawing animation) */}
       <m.line
         x1="2"
         y1="2"

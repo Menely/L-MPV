@@ -1,48 +1,48 @@
-//! Типы данных и структуры для подсистемы извлечения метаданных медиафайлов.
+//! Data types and structures for the media metadata extraction subsystem.
 //!
-//! Предоставляет унифицированное описание тегов, хронометража и графических
-//! обложек для аудио- и видеофайлов, полученных через библиотеку Lofty.
+//! Provides unified tag, duration, and cover art descriptions
+//! for audio and video files extracted via Lofty.
 
 use serde::{Deserialize, Serialize};
 
-/// Унифицированная структура метаданных медиафайла.
+/// Unified media file metadata struct.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MediaMetadataInfo {
-    /// Название композиции или медиа-трека.
+    /// Track or media composition title.
     pub title: Option<String>,
-    /// Имя исполнителя или автора трека.
+    /// Track artist or author name.
     pub artist: Option<String>,
-    /// Название альбома.
+    /// Album title.
     pub album: Option<String>,
-    /// Исполнитель альбома (если отличается от основного).
+    /// Album artist (if different from track artist).
     pub album_artist: Option<String>,
-    /// Музыкальный жанр.
+    /// Music genre.
     pub genre: Option<String>,
-    /// Год выпуска.
+    /// Release year.
     pub year: Option<u32>,
-    /// Номер дорожки в альбоме.
+    /// Track number in album.
     pub track_number: Option<u32>,
-    /// Общее число дорожек в альбоме.
+    /// Total tracks in album.
     pub track_total: Option<u32>,
-    /// Номер диска.
+    /// Disc number.
     pub disc_number: Option<u32>,
-    /// Длительность дорожки в секундах.
+    /// Track duration in seconds.
     pub duration_sec: Option<f64>,
-    /// Признак наличия встроенной графической обложки.
+    /// Whether embedded cover art is present.
     pub has_cover: bool,
-    /// MIME-тип встроенной обложки (например, "image/jpeg" или "image/png").
+    /// MIME type of embedded cover art (e.g., "image/jpeg" or "image/png").
     pub cover_mime: Option<String>,
-    /// Встроенная обложка в формате Base64 Data URL (если запрошено клиентом).
+    /// Embedded cover art as Base64 Data URL (if requested by client).
     pub cover_data_url: Option<String>,
 }
 
-/// Параметры запроса извлечения метаданных медиафайла.
+/// Options for media metadata extraction request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MetadataExtractOptions {
-    /// Флаг включения встроенной обложки в ответе (в виде Base64 Data URL).
+    /// Flag to include embedded cover art in the response (as Base64 Data URL).
     #[serde(default)]
     pub include_cover: bool,
-    /// Максимальный размер обложки в байтах (для защиты от чрезмерного расхода памяти).
+    /// Maximum cover art size in bytes (guards against excessive memory usage).
     #[serde(default = "default_max_cover_bytes")]
     pub max_cover_bytes: usize,
 }
@@ -56,7 +56,7 @@ impl Default for MetadataExtractOptions {
     }
 }
 
-/// Значение по умолчанию для максимального размера обложки (8 МБ).
+/// Default maximum cover art size (8 MB).
 fn default_max_cover_bytes() -> usize {
     8 * 1024 * 1024
 }

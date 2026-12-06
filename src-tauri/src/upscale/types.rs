@@ -1,36 +1,36 @@
-//! Модели данных и структуры параметров подсистемы апскейлинга (AI Upscaling).
+//! Data models and parameter structs for the AI Upscaling subsystem.
 
 use serde::{Deserialize, Serialize};
 
-/// Метаданные отдельного файла ONNX-модели в библиотеке
+/// Metadata for an individual ONNX model file in the library
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelFileItem {
-    /// Имя файла модели (например, `2x_AnimeJaNai_HD_V3.1_Balanced.onnx`)
+    /// Model filename (e.g., `2x_AnimeJaNai_HD_V3.1_Balanced.onnx`)
     pub filename: String,
-    /// Отображаемое читаемое наименование модели
+    /// Human-readable display name of the model
     pub display_name: String,
-    /// Размер файла в байтах
+    /// File size in bytes
     pub size_bytes: u64,
-    /// Назначенный номер слота фильтра инференса (от 1001 до 9999)
+    /// Assigned inference filter slot number (from 1001 to 9999)
     pub slot: u32,
-    /// Полный абсолютный путь к файлу модели
+    /// Full absolute path to the model file
     pub full_path: String,
-    /// Флаг наличия скомпилированного TensorRT .engine для 1080p разрешения
+    /// Flag indicating whether a compiled TensorRT .engine exists for 1080p resolution
     pub has_engine_1080p: bool,
     /// Existing cache belongs to an old or unverified runtime/model/GPU context.
     pub engine_outdated: bool,
 }
 
-/// Настройки апскейлинга, передаваемые между фронтендом и бэкендом
+/// Upscaling settings exchanged between frontend and backend
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpscaleSettings {
-    /// Режим работы: "off" (выключен) или "ai" (активен)
+    /// Operating mode: "off" (disabled) or "ai" (active)
     pub mode: String,
-    /// Активный слот фильтра для инференса (по умолчанию 1001)
+    /// Active filter slot for inference (default 1001)
     pub active_slot: u32,
-    /// Выбранный движок инференса: "DirectML" или "TensorRT"
+    /// Selected inference engine: "DirectML" or "TensorRT"
     pub backend: String,
-    /// Выбранный файл модели для активного слота
+    /// Selected model file for the active slot
     pub selected_model: String,
 }
 
@@ -45,85 +45,85 @@ impl Default for UpscaleSettings {
     }
 }
 
-/// Аппаратные характеристики обнаруженного графического адаптера (GPU)
+/// Hardware specifications of the detected graphics adapter (GPU)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GpuHardwareInfo {
-    /// Полное наименование видеокарты (например, "NVIDIA GeForce RTX 5070 Ti")
+    /// Full GPU name (e.g., "NVIDIA GeForce RTX 5070 Ti")
     pub name: String,
-    /// Производитель ("NVIDIA" | "AMD" | "Intel" | "Microsoft" | "Unknown")
+    /// Vendor ("NVIDIA" | "AMD" | "Intel" | "Microsoft" | "Unknown")
     pub vendor: String,
-    /// Идентификатор производителя (PCI Vendor ID, например 0x10DE)
+    /// PCI Vendor ID (e.g., 0x10DE)
     pub vendor_id: u32,
-    /// Идентификатор графического чипа (Device ID)
+    /// Graphics chip Device ID
     pub device_id: u32,
-    /// Рекомендуемый движок апскейлинга ("TensorRT" для NVIDIA, "DirectML" для AMD/Intel)
+    /// Recommended upscaling engine ("TensorRT" for NVIDIA, "DirectML" for AMD/Intel)
     pub recommended_backend: String,
-    /// Поддержка аппаратно-программного стека NVIDIA TensorRT
+    /// Support for the NVIDIA TensorRT hardware/software stack
     pub supports_tensorrt: bool,
-    /// Архитектура шейдерных блоков NVIDIA ("sm120", "sm89", "sm86", "sm80", "sm75", "ptx")
+    /// NVIDIA shader block architecture ("sm120", "sm89", "sm86", "sm80", "sm75", "ptx")
     pub sm_architecture: String,
-    /// Объем выделенной видеопамяти (VRAM) в байтах
+    /// Dedicated video memory (VRAM) in bytes
     pub vram_bytes: u64,
 }
 
-/// Полный статус подсистемы апскейлинга и доступных компонентов
+/// Complete status of the upscaling subsystem and available components
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpscaleStatus {
-    /// Поддерживается ли нативный фильтр инференса в libmpv-2.dll
+    /// Whether the native inference filter is supported in libmpv-2.dll
     pub filter_supported: bool,
-    /// Наличие бинарного моста инференса aji.dll
+    /// Presence of the inference binary bridge aji.dll
     pub aji_present: bool,
-    /// Наличие полного набора библиотек DirectML (DirectML.dll, onnxruntime.dll, aji_dml.dll)
+    /// Presence of the complete DirectML library set (DirectML.dll, onnxruntime.dll, aji_dml.dll)
     pub directml_present: bool,
-    /// Наличие полного набора библиотек NVIDIA TensorRT (aji_trt.dll, nvinfer_11.dll)
+    /// Presence of the complete NVIDIA TensorRT library set (aji_trt.dll, nvinfer_11.dll)
     pub tensorrt_present: bool,
     pub directml_update_required: bool,
     pub tensorrt_update_required: bool,
     pub player_update_required: bool,
     pub runtime_restart_required: bool,
-    /// Количество обнаруженных ONNX моделей в папке models/onnx/
+    /// Number of ONNX models found in models/onnx/
     pub models_count: usize,
-    /// Путь к каталогу моделей
+    /// Path to the models directory
     pub models_dir: String,
-    /// Список обнаруженных файлов моделей
+    /// List of discovered model files
     pub models: Vec<ModelFileItem>,
-    /// Аппаратная информация об установленном видеоадаптере (GPU)
+    /// Hardware information about the installed GPU
     pub gpu_info: GpuHardwareInfo,
 }
 
-/// Информация о прогрессе загрузки и распаковки движка инференса
+/// Progress information for inference engine download and extraction
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpscaleDownloadProgress {
-    /// Наименование движка ("DirectML" или "TensorRT")
+    /// Engine name ("DirectML" or "TensorRT")
     pub engine: String,
-    /// Описание текущего этапа (например, "Скачивание Microsoft.AI.DirectML (3/3)...")
+    /// Description of the current stage (e.g., "Downloading Microsoft.AI.DirectML (3/3)...")
     pub stage: String,
-    /// Процент выполнения от 0.0 до 100.0
+    /// Completion percentage from 0.0 to 100.0
     pub percent: f64,
-    /// Количество загруженных байт для текущего файла
+    /// Downloaded bytes for the current file
     pub downloaded_bytes: u64,
-    /// Общий размер текущего файла в байтах
+    /// Total size of the current file in bytes
     pub total_bytes: u64,
-    /// Флаг завершения всех этапов установки
+    /// Flag indicating all installation stages are complete
     pub is_finished: bool,
-    /// Описание возникшей ошибки (если есть)
+    /// Error description if an error occurred
     pub error: Option<String>,
 }
 
-/// Информация о прогрессе предварительной компиляции TensorRT .engine под 1080p
+/// Progress information for 1080p TensorRT .engine precompilation
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpscaleCompileProgress {
-    /// Назначенный номер слота модели
+    /// Assigned model slot number
     pub slot: u32,
-    /// Имя файла модели
+    /// Model filename
     pub filename: String,
-    /// Описание текущего этапа оптимизации
+    /// Current optimization stage description
     pub stage: String,
-    /// Процент выполнения от 0.0 до 100.0
+    /// Build completion percentage from 0.0 to 100.0
     pub percent: f64,
-    /// Флаг завершения сборки
+    /// Build completion flag
     pub is_finished: bool,
-    /// Описание ошибки сборки (если возникла)
+    /// Build error description if an error occurred
     pub error: Option<String>,
 }
 

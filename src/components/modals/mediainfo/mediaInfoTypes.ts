@@ -19,7 +19,7 @@ export interface MediaInfoProcessedSection extends Omit<ParsedMediaInfoSection, 
 }
 
 /**
- * Определение ключа категории по названию секции отчёта MediaInfo.
+ * Determines category key from a MediaInfo report section title.
  */
 export function getSectionCategoryKey(title: string): CategoryKey {
   const t = title.toLowerCase();
@@ -32,7 +32,7 @@ export function getSectionCategoryKey(title: string): CategoryKey {
 }
 
 /**
- * Построение списка доступных интерактивных чипов-вкладок (только для присутствующих категорий).
+ * Builds the list of available interactive filter chip tabs (only for present categories).
  */
 export function buildCategoryTabs(
   sections: ParsedMediaInfoSection[],
@@ -82,21 +82,21 @@ export function buildCategoryTabs(
 }
 
 /**
- * Фильтрация секций по активной категории и поисковому запросу с подсветкой совпадений.
+ * Filters sections by active category and search query with match highlighting.
  */
 export function filterAndProcessSections(
   sections: ParsedMediaInfoSection[],
   activeCategory: CategoryKey,
   searchQuery: string
 ): MediaInfoProcessedSection[] {
-  // 1. Фильтрация по активной категории
+  // 1. Filter by active category
   const filtered = activeCategory === "all"
     ? sections
     : sections.filter((sec) => getSectionCategoryKey(sec.title) === activeCategory);
 
   const q = searchQuery.trim().toLowerCase();
 
-  // 2. Если поисковый запрос пуст — возвращаем секции без подсветки
+  // 2. If search query is empty — return sections without highlighting
   if (!q) {
     return filtered.map((sec) => ({
       ...sec,
@@ -106,7 +106,7 @@ export function filterAndProcessSections(
     }));
   }
 
-  // 3. Подсветка совпадений в ключах и значениях
+  // 3. Highlight matches in keys and values
   return filtered.map((sec) => {
     let matches = 0;
     const rows: ProcessedMediaInfoRow[] = sec.rows.map((r: ParsedMediaInfoRow): ProcessedMediaInfoRow => {

@@ -1,14 +1,14 @@
 /**
- * Русский словарь переводов плеера L-MPV.
+ * Russian translation dictionary for L-MPV.
  *
- * Базовая локаль. Все строки пишутся на профессиональном
- * русском языке с использованием принятой в community MPV терминологии.
+ * Base locale. All UI strings are written in professional Russian
+ * using established MPV community terminology.
  */
 
 import type { TranslationDict } from "../types";
 
 export const ru: TranslationDict = {
-  // ─── Панель управления ─────────────────────────────────────────
+  // ─── Control bar ───────────────────────────────────────────────
   controls: {
     play: "Воспроизведение",
     pause: "Пауза",
@@ -63,7 +63,7 @@ export const ru: TranslationDict = {
     speedReset: "Сбросить скорость (1.0x)",
   },
 
-  // ─── Плейлист ──────────────────────────────────────────────────
+  // ─── Playlist ──────────────────────────────────────────────────
   playlist: {
     title: "Плейлист",
     tabsLabel: "Плейлист и проводник",
@@ -116,7 +116,7 @@ export const ru: TranslationDict = {
     close: "Закрыть",
   },
 
-  // ─── Главы ─────────────────────────────────────────────────────
+  // ─── Chapters ──────────────────────────────────────────────────
   chapters: {
     title: "Главы",
     close: "Закрыть (Esc)",
@@ -125,7 +125,7 @@ export const ru: TranslationDict = {
     chapterItem: (index) => `Глава ${index}`,
   },
 
-  // ─── Медиаинфо ─────────────────────────────────────────────────
+  // ─── MediaInfo ─────────────────────────────────────────────────
   mediaInfo: {
     title: "Медиаинфо",
     close: "Закрыть",
@@ -149,7 +149,7 @@ export const ru: TranslationDict = {
     openStandalone: "Открыть в отдельном окне",
   },
 
-  // ─── Настройки ─────────────────────────────────────────────────
+  // ─── Settings ──────────────────────────────────────────────────
   settings: {
     title: "Настройки",
     close: "Закрыть (Esc)",
@@ -163,7 +163,7 @@ export const ru: TranslationDict = {
       integration: "Система",
     },
     general: {
-      // Скриншоты
+      // Screenshots
       screenshotsSection: "Скриншоты и медиатека",
       screenshotFolder: "Папка сохранения скриншотов",
       screenshotFolderDesc:
@@ -175,7 +175,7 @@ export const ru: TranslationDict = {
       resetDefaultTitle:
         "Сбросить на папку screenshots по умолчанию",
       loading: "Загрузка…",
-      // Воспроизведение
+      // Playback
       playbackSection: "Воспроизведение и окна",
       endOfVideoTitle: "Поведение по окончании видео",
       endOfVideoDesc:
@@ -194,7 +194,7 @@ export const ru: TranslationDict = {
         "Скрытие интерфейса у верхнего края экрана",
       hideControlsDesc:
         "В режиме во весь экран моментально скрывать шапку окна и панель управления, когда курсор подводится к верхней части экрана, для чистого погружения в просмотр.",
-      // Дорожки
+      // Tracks
       tracksSection: "Аудиодорожки и субтитры",
       autoLoadTracksTitle: "Автоматический подхват внешних дорожек",
       autoLoadTracksDesc:
@@ -218,24 +218,24 @@ export const ru: TranslationDict = {
       timelinePreviewTitle: "Предосмотр на таймлайне",
       timelinePreviewDesc: "Показывать кадр видео при наведении на шкалу времени.",
 
-      // Язык
+      // Language
       languageSection: "Язык интерфейса",
       languageTitle: "Язык интерфейса",
       languageDesc:
         "Выберите язык отображения элементов управления и настроек плеера.",
       languageRu: "Русский",
       languageEn: "English",
-      // Контекстное меню
+      // Context menu
       contextMenuSection: "Контекстное меню",
-      // Настройки видео и аудио
+      // Video and audio settings
       videoAudioSection: "Настройки видео и звука",
       volumeIndicatorTitle: "Индикатор громкости",
       volumeIndicatorDesc: "Показывать шкалу на экране при изменении громкости клавишами или колесом мыши.",
-      // Блок 1: Лимитер
+      // Block 1: Limiter
       audioLimiterTitle: "Лимитер пиков",
       audioLimiterDesc:
         "Ограничивает семпловые пики до 0 dBFS перед регулятором громкости. Межсемпловые пики не измеряются.",
-      // Блок 2: Тонемаппинг HDR
+      // Block 2: HDR tone mapping
       hdrToneMappingTitle: "Кривая тонемаппинга HDR",
       hdrToneMappingDesc:
         "Алгоритм преобразования HDR → SDR. \"Авто\" соответствует spline — плавная кривая mpv. \"BT.2446a\" рекомендована для хорошо мастерированного контента.",
@@ -249,7 +249,7 @@ export const ru: TranslationDict = {
       hdrContrastRecoveryOff: "Выкл",
       hdrContrastRecovery30: "30%",
       hdrContrastRecovery50: "50%",
-      // Блок 3: Дизеринг
+      // Block 3: Dithering
       ditherDepthTitle: "Глубина дизеринга",
       ditherDepthDesc:
         "Снижает постеризацию при конвертации цвета. \"Авто\" определяет глубину дисплея автоматически.",
@@ -257,7 +257,7 @@ export const ru: TranslationDict = {
       dither8bit: "8 бит",
       dither10bit: "10 бит",
       ditherOff: "Выкл",
-      // Блок 4: Бандинг
+      // Block 4: Debanding
       debandTitle: "Устранение бандинга",
       debandDesc:
         "GPU-шейдер сглаживания полос (deband). Выключен по умолчанию.",
@@ -266,11 +266,11 @@ export const ru: TranslationDict = {
       debandPresetLight: "Лёгкий",
       debandPresetBalanced: "Сбаланс.",
       debandPresetStrong: "Сильный",
-      // Блок 5: Задержка аудио
+      // Block 5: Audio delay
       audioLatencyFixTitle: "Фикс задержки аудиоустройства",
       audioLatencyFixDesc:
         "Устраняет проглатывание первых миллисекунд звука на Bluetooth-колонках и засыпающих ЦАП (audio-stream-silence + audio-wait-open).",
-      // Блок 6: Деинтерлейсинг
+      // Block 6: Deinterlacing
       deinterlaceTitle: "Деинтерлейсинг",
       deinterlaceDesc:
         "Убирает чересстрочность старых SD-записей и DVD. Yadif без 2x не дёргает поля на прогрессивном источнике, Yadif 2x удваивает число кадров.",
@@ -278,14 +278,14 @@ export const ru: TranslationDict = {
       deinterlaceAuto: "Авто",
       deinterlaceYadif: "Yadif",
       deinterlaceYadif2x: "Yadif 2x",
-      // Блок 7: Аппаратное декодирование
+      // Block 7: Hardware decoding
       hwdecTitle: "Аппаратное декодирование",
       hwdecDesc:
         "Передаёт декодирование видео видеокарте. Auto Copy расширяет список поддерживаемых кодеков ценой копирования кадра в системную память.",
       hwdecAutoSafe: "Auto Safe",
       hwdecAutoCopy: "Auto Copy",
       hwdecOff: "Программно",
-      // Блок 8: Нормализация громкости
+      // Block 8: Loudness normalization
       audioNormalizeTitle: "Нормализация громкости",
       audioNormalizeDesc:
         "Выравнивает тихие и громкие фрагменты дорожки: адаптивное выравнивание звука или мягкий ночной режим.",
@@ -293,7 +293,7 @@ export const ru: TranslationDict = {
       audioNormalizeDyn: "Динамич.",
       audioNormalizeLoud: "Ночной",
       audioNormalizeEbu128: "EBU 128",
-      // Блок 10: Раскладка секции видео и звука по тайлам
+      // Block 10: Video & audio section tile layout
       videoAudioDesc:
         "Рендеринг, цвет, звук и буфер данных mpv. Применяется на лету и сохраняется.",
       tileFrameTitle: "Обработка кадра",
@@ -310,7 +310,7 @@ export const ru: TranslationDict = {
         "Объём данных, который mpv читает ahead из потока (demuxer-max-bytes). Короткий буфер даёт минимальную задержку ввода, что важно для локальных файлов; большой переживает кратковременные обрывы сети и просадки битрейта на 4K-BD и ремуксах, но ввод становится заметно менее отзывчивым. Значение применяется к текущему файлу сразу и сохраняется в config/settings.json.",
       debandPresetTitle: "Сила дебандинга",
       audioNormalizeShort: "Ставится перед пиковым лимитером",
-      // Блок 11: Подсказки кнопок сброса
+      // Block 11: Reset button tooltips
       resetDeinterlace: "Сбросить деинтерлейсинг на «Авто»",
       resetHwdec: "Сбросить декодирование на «Auto Safe»",
       resetAudioNormalize: "Выключить нормализацию громкости",
@@ -319,7 +319,7 @@ export const ru: TranslationDict = {
       resetDither: "Сбросить дизеринг на «Авто»",
       resetDebandPreset: "Сбросить силу дебандинга на «Сбалансированный»",
       resetDemuxerCache: "Сбросить буфер на 64 МБ",
-      // Блок 12: Подсказки к сегментам (tooltip)
+      // Block 12: Segment tooltips
       DEINTERLACE_TIPS: {
         no: "Деинтерлейсинг выключен: чересстрочность на SD-видео остаётся.",
         auto: "Включать интерполяцию только на чересстрочных кадрах (по умолчанию mpv).",
@@ -1464,12 +1464,12 @@ export const ru: TranslationDict = {
     volume: "Громкость:",
     kbps: "kbps",
     ch: "ch",
-    // Вкладки оверлея
+    // Overlay tabs
     tabsAriaLabel: "Вкладки медиаинформации",
     tabSummary: "Сводка",
     tabRendering: "Рендеринг",
     tabTracks: "Дорожки",
-    // Секция рендеринга и железа
+    // Rendering and hardware section
     hardwareTitle: "Оборудование (Hardware)",
     decoderTitle: "Декодер и цвет",
     displaySyncTitle: "Синхронизация и дисплей",
@@ -1488,7 +1488,7 @@ export const ru: TranslationDict = {
     pcLabel: "ПК",
     delayedWord: "задерж.",
     mistimedWord: "сбоев",
-    // Секция дорожек и глав
+    // Tracks and chapters section
     audioTracksTitle: "Аудиодорожки",
     subTracksTitle: "Субтитры",
     chaptersTitle: "Главы",

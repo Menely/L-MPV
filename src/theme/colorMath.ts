@@ -1,4 +1,4 @@
-/** Чистые утилиты sRGB/OKLCH для генерации тем оформления и проверки контраста. */
+/** Pure sRGB/OKLCH utilities for theme generation and contrast verification. */
 export type Rgb = [number, number, number];
 
 export function normalizeHex(value: string): string | null {
@@ -69,13 +69,13 @@ function maxGamutChroma(lightness: number, h: number): number {
   return low;
 }
 
-/** Сохраняет цветовой тон, снижая насыщенность только при выходе за пределы sRGB. */
+/** Preserves hue while reducing chroma only when clamping into the sRGB gamut. */
 export function shiftLightness(hex: string, delta: number): string {
   const [oldL, oldC, h] = toOklch(hex);
   return fromOklch(oldL + delta, oldC, h);
 }
 
-/** Приводит цвет к целевой перцептивной светлоте и коэффициенту насыщенности в OKLCH. */
+/** Transforms color to target perceptual lightness and chroma factor in OKLCH. */
 export function transformOklch(hex: string, targetL: number, chromaFactor = 1.0): string {
   const [, oldC, h] = toOklch(hex);
   return fromOklch(targetL, oldC * chromaFactor, h);
@@ -87,7 +87,7 @@ function fromOklch(lightness: number, chroma: number, h: number): string {
   return colorHex(oklchToLinearRgb(L, C, h).map(v => encoded(v) * 255) as Rgb);
 }
 
-/** Смешивание перцептивных координат OKLab для нейтральных и тонированных поверхностей. */
+/** Mixes perceptual OKLab coordinates for neutral and tinted surfaces. */
 function mixOklab(base: string, tint: string, amount: number): [number, number, number] {
   const [l1, c1, h1] = toOklch(base), [l2, c2, h2] = toOklch(tint);
   const a = c1 * Math.cos(h1) * (1 - amount) + c2 * Math.cos(h2) * amount;
@@ -96,9 +96,9 @@ function mixOklab(base: string, tint: string, amount: number): [number, number, 
 }
 
 /**
- * Сдвиг светлоты для читаемого акцентного текста и иконок:
- * для насыщенных оранжевых тонов (33..66°) при клиппинге красного канала sRGB
- * плавно ведёт тон вдоль тёплого оранжевого ребра охвата, чтобы оранжевый не выцветал в лососево-розовый.
+ * Lightness shift for readable accent text and icons:
+ * for saturated orange hues (33..66 deg) when the sRGB red channel clips,
+ * smoothly guides hue along the warm orange gamut boundary so orange does not wash out to salmon-pink.
  */
 function shiftReadableTone(hex: string, delta: number): string {
   const [oldL, oldC, h] = toOklch(hex);
@@ -132,7 +132,7 @@ export function onColor(background: string): string {
   return "#000000";
 }
 
-/** Пять ограниченных тонов поверхностей: глубина меняет светлоту без накопления альфа-канала. */
+/** Five clamped surface tones: depth adjusts lightness without alpha accumulation. */
 export function buildThemeRoles(surface: string, glassRgb: string, accent: string) {
   const glass = colorHex(glassRgb.split(",").map(Number) as Rgb);
   const [baseL] = toOklch(glass);
@@ -143,18 +143,16 @@ export function buildThemeRoles(surface: string, glassRgb: string, accent: strin
     : fromOklch(Math.min(0.46, baseL + depth * step), Math.min(tintC, 0.05), tintH));
   const hoverLevels = levels.map(color => shiftLightness(color, 0.012));
   const insetLevels = levels.map(color => shiftLightness(color, -0.015));
-  // Эталон — строка шрифтов: полупрозрачный accent 16% поверх тёмного.
-  // Глухая заливка с фиксированной хромой для всех ломается:
-  // vivid кричит, пастель гаснет в серый. Поэтому селект = sRGB-микс
-  // уровня с сырым акцентом (16% subtle / 23% hover, как у эталона) +
-  // небольшой подъём светлоты. Светлый (пастельный) акцент приподнимаем
-  // сильнее, чтобы заливка не темнила относительно светлого бордера.
-  // Тон/хрома берутся из микса автоматически — отдельно не правим.
+  // Baseline is the font row: semi-transparent 16% accent over dark surface.
+  // Flat fill with fixed chroma breaks across palettes: vivid screams, pastel turns gray.
+  // Therefore selection = sRGB mix of level with raw accent (16% subtle / 23% hover, matching baseline)
+  // plus a small lightness lift. Light (pastel) accents are lifted slightly more so fill does not darken
+  // against the light border. Hue/chroma follow automatically from the mix.
   const selectedTone = (color: string, amount: number, delta: number) => {
     const [lvlL] = toOklch(color);
-    // Светлоту берём от уровня (не от акцента), иначе тёмный акцент
-    // затемняет заливку и ломает гард "selected must not darken".
-    // Тон/насыщенность — из sRGB-микса с сырым акцентом (как эталон 16%).
+    // Take lightness from the level (not the accent), otherwise a dark accent
+    // darkens the fill and violates the "selected must not darken" guard.
+    // Hue/saturation come from the sRGB mix with the raw accent (16% baseline).
     const mixed = mixColor(color, accent, amount);
     const [, mC, mH] = toOklch(mixed);
     const lift = delta + Math.max(0, accentL - 0.6) * 0.05;
@@ -164,9 +162,9 @@ export function buildThemeRoles(surface: string, glassRgb: string, accent: strin
   const selectedHoverLevels = levels.map(color => selectedTone(color, 0.23, 0.026));
   const elevated = levels[1];
   const brightestGlass = mixColor("#ffffff", glass, 0.87);
-  // Реально отрендеренная вуаль selected — это rgba(accent, 0.16/0.23) поверх
-  // подложки. Текст (особенно muted на строках сабов/трек-листах) лежит прямо
-  // на ней, поэтому добавляем сбленденные пробы в фоны для readableColor.
+  // Actually rendered selected veil is rgba(accent, 0.16/0.23) over the base.
+  // Text (especially muted on subtitle/track rows) sits directly on top,
+  // so include blended samples in backgrounds for readableColor.
   const veilProbeBases = [levels[1], levels[2], levels[4]];
   const veilProbes = [0.16, 0.23].flatMap(a => veilProbeBases.map(b => mixColor(b, accent, a)));
   const backgrounds = [surface, brightestGlass, ...levels, ...hoverLevels, ...selectedHoverLevels, ...veilProbes];

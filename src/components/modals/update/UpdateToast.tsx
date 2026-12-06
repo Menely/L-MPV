@@ -21,9 +21,9 @@ interface UpdateToastProps {
 }
 
 /**
- * Компактное всплывающее окно автообновления в правом нижнем углу
- * (уведомление → фоновое скачивание на том же месте → готовность к перезапуску).
- * Поддерживает как классические стили, так и островной дизайн «Капсула».
+ * Compact auto-update toast in the bottom-right corner
+ * (notification -> background download in place -> ready to restart).
+ * Supports both classic styles and the "Capsule" island design.
  */
 export const UpdateToast: React.FC<UpdateToastProps> = ({
   updateInfo,

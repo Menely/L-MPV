@@ -1,9 +1,9 @@
 // Copyright (c) 2026 L-MPV Developers
-// Модуль пропорционального масштабирования окна (Aspect Ratio Lock).
+// Proportional window scaling module (Aspect Ratio Lock).
 //
-// Реализует аппаратно-плавную фиксацию соотношения сторон окна плеера
-// при интерактивном растягивании за любой край или угол через Win32 Subclassing
-// оконных сообщений WM_SIZING (comctl32).
+// Implements hardware-smooth aspect ratio locking of the player window
+// during interactive resizing from any edge or corner via Win32 Subclassing
+// of WM_SIZING window messages (comctl32).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -19,37 +19,37 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WMSZ_LEFT, WMSZ_RIGHT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT,
 };
 
-/// Уникальный идентификатор подкласса окна L-MPV в comctl32.
+/// Unique window subclass identifier for L-MPV in comctl32.
 #[cfg(target_os = "windows")]
 const L_MPV_ASPECT_RATIO_SUBCLASS_ID: usize = 0x4C4D5056; // ASCII "LMPV"
 
-/// Эталонное соотношение сторон окна по умолчанию (16:9).
+/// Default reference window aspect ratio (16:9).
 pub const DEFAULT_ASPECT_RATIO: f64 = 16.0 / 9.0;
 
-/// Минимальная допустимая ширина окна (в логических пикселях).
+/// Minimum allowed window width (in logical pixels).
 pub const MIN_WINDOW_WIDTH: f64 = 560.0;
 
-/// Минимальная допустимая высота окна (в логических пикселях).
+/// Minimum allowed window height (in logical pixels).
 pub const MIN_WINDOW_HEIGHT: f64 = 180.0;
 
-/// Глобальное атомарное хранилище текущего соотношения сторон (битовое представление f64).
+/// Global atomic store of the current aspect ratio (f64 bit representation).
 static CURRENT_ASPECT_RATIO_BITS: AtomicU64 = AtomicU64::new(0);
 
-/// Устанавливает текущее целевое соотношение сторон видеопотока.
+/// Sets the current target video stream aspect ratio.
 ///
-/// Игнорирует невалидные значения (NaN, бесконечности, отрицательные или экстремальные числа).
+/// Ignores invalid values (NaN, infinities, negative, or extreme numbers).
 pub fn set_current_aspect_ratio(ratio: f64) {
     if ratio.is_finite() && ratio > 0.1 && ratio < 10.0 {
         CURRENT_ASPECT_RATIO_BITS.store(ratio.to_bits(), Ordering::Release);
     }
 }
 
-/// Сбрасывает текущее соотношение сторон окна к дефолтному (16:9).
+/// Resets the current window aspect ratio to default (16:9).
 pub fn reset_aspect_ratio() {
     CURRENT_ASPECT_RATIO_BITS.store(DEFAULT_ASPECT_RATIO.to_bits(), Ordering::Release);
 }
 
-/// Возвращает активное целевое соотношение сторон окна плеера.
+/// Returns the active target aspect ratio of the player window.
 pub fn get_current_aspect_ratio() -> f64 {
     let bits = CURRENT_ASPECT_RATIO_BITS.load(Ordering::Acquire);
     if bits == 0 {
@@ -64,7 +64,7 @@ pub fn get_current_aspect_ratio() -> f64 {
     }
 }
 
-/// Корректирует размеры (w, h) под заданное соотношение сторон с соблюдением минимальных лимитов.
+/// Adjusts dimensions (w, h) to the given aspect ratio while respecting minimum limits.
 pub fn clamp_dimensions_to_ratio(
     mut w: f64,
     mut h: f64,
@@ -96,12 +96,12 @@ pub fn clamp_dimensions_to_ratio(
 }
 
 #[cfg(target_os = "windows")]
-/// Математический расчёт и корректировка прямоугольника окна под заданное соотношение сторон.
+/// Mathematical calculation and adjustment of the window rectangle to the target aspect ratio.
 ///
-/// Обрабатывает все 8 направлений интерактивного растягивания границы:
-/// - Тяга за левый/правый край: подстраивает высоту, фиксируя верхний край;
-/// - Тяга за верхний/нижний край: подстраивает ширину, фиксируя левый край;
-/// - Тяга за любой из 4 углов: фиксирует противоположный угол и масштабирует вдоль диагонали.
+/// Handles all 8 interactive edge-resizing directions:
+/// - Dragging left/right edge: adjusts height while anchoring top edge;
+/// - Dragging top/bottom edge: adjusts width while anchoring left edge;
+/// - Dragging any of the 4 corners: anchors opposite corner and scales along the diagonal.
 pub fn apply_aspect_ratio(edge: u32, rect: &mut RECT, ratio: f64) {
     if !ratio.is_finite() || ratio <= 0.0 {
         return;
@@ -160,7 +160,7 @@ pub fn apply_aspect_ratio(edge: u32, rect: &mut RECT, ratio: f64) {
 }
 
 #[cfg(target_os = "windows")]
-/// Оконная процедура перехвата системного сообщения WM_SIZING для субклассированного окна.
+/// Window procedure intercepting WM_SIZING for the subclassed window.
 unsafe extern "system" fn aspect_ratio_subclass_proc(
     hwnd: HWND,
     msg: u32,
@@ -187,7 +187,7 @@ unsafe extern "system" fn aspect_ratio_subclass_proc(
     DefSubclassProc(hwnd, msg, wparam, lparam)
 }
 
-/// Устанавливает оконный сабкласс пропорционального масштабирования на заданный HWND.
+/// Installs the proportional scaling window subclass on the given HWND.
 #[cfg(target_os = "windows")]
 pub fn install_aspect_ratio_subclass(raw_hwnd: isize) -> bool {
     unsafe {
@@ -202,7 +202,7 @@ pub fn install_aspect_ratio_subclass(raw_hwnd: isize) -> bool {
     }
 }
 
-/// Заглушка установки сабкласса для платформ, отличных от Windows.
+/// Stub subclass installer for non-Windows platforms.
 #[cfg(not(target_os = "windows"))]
 pub fn install_aspect_ratio_subclass(_raw_hwnd: isize) -> bool {
     false
@@ -210,21 +210,21 @@ pub fn install_aspect_ratio_subclass(_raw_hwnd: isize) -> bool {
 
 // ─── Tauri IPC Commands ────────────────────────────────────────────────────────
 
-/// IPC-команда явной установки целевого соотношения сторон окна из фронтенда.
+/// IPC command to explicitly set the target window aspect ratio from the frontend.
 #[tauri::command]
 pub fn set_window_aspect_ratio(ratio: f64) -> Result<(), String> {
     set_current_aspect_ratio(ratio);
     Ok(())
 }
 
-/// IPC-команда сброса соотношения сторон к дефолтному эталону (16:9).
+/// IPC command to reset the aspect ratio to the default reference (16:9).
 #[tauri::command]
 pub fn reset_window_aspect_ratio() -> Result<(), String> {
     reset_aspect_ratio();
     Ok(())
 }
 
-/// IPC-команда получения активного соотношения сторон окна.
+/// IPC command to retrieve the active window aspect ratio.
 #[tauri::command]
 pub fn get_window_aspect_ratio() -> Result<f64, String> {
     Ok(get_current_aspect_ratio())
@@ -248,7 +248,7 @@ mod tests {
         set_current_aspect_ratio(4.0 / 3.0);
         assert!((get_current_aspect_ratio() - (4.0 / 3.0)).abs() < 1e-6);
 
-        // Невалидные значения игнорируются
+        // Invalid values are ignored
         set_current_aspect_ratio(-1.0);
         assert!((get_current_aspect_ratio() - (4.0 / 3.0)).abs() < 1e-6);
 
@@ -263,7 +263,7 @@ mod tests {
         assert!((w - 1280.0).abs() < 1e-6);
         assert!((h - 720.0).abs() < 1e-6);
 
-        // Минимальные лимиты
+        // Minimum limits
         let (w_min, h_min) = clamp_dimensions_to_ratio(100.0, 100.0, ratio, true);
         assert!(w_min >= MIN_WINDOW_WIDTH);
         assert!(h_min >= MIN_WINDOW_HEIGHT);
@@ -317,7 +317,7 @@ mod tests {
     fn test_apply_aspect_ratio_all_edges() {
         let ratio = 16.0 / 9.0;
 
-        // Правый край (WMSZ_RIGHT)
+        // Right edge (WMSZ_RIGHT)
         let mut rect_r = RECT { left: 100, top: 100, right: 1700, bottom: 600 };
         apply_aspect_ratio(WMSZ_RIGHT, &mut rect_r, ratio);
         let w = (rect_r.right - rect_r.left) as f64;
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(rect_r.top, 100);
         assert!((w / h - ratio).abs() < 0.01);
 
-        // Левый край (WMSZ_LEFT)
+        // Left edge (WMSZ_LEFT)
         let mut rect_l = RECT { left: 100, top: 100, right: 1700, bottom: 600 };
         apply_aspect_ratio(WMSZ_LEFT, &mut rect_l, ratio);
         let w = (rect_l.right - rect_l.left) as f64;
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(rect_l.top, 100);
         assert!((w / h - ratio).abs() < 0.01);
 
-        // Нижний край (WMSZ_BOTTOM)
+        // Bottom edge (WMSZ_BOTTOM)
         let mut rect_b = RECT { left: 100, top: 100, right: 800, bottom: 1000 };
         apply_aspect_ratio(WMSZ_BOTTOM, &mut rect_b, ratio);
         let w = (rect_b.right - rect_b.left) as f64;
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(rect_b.top, 100);
         assert!((w / h - ratio).abs() < 0.01);
 
-        // Верхний край (WMSZ_TOP)
+        // Top edge (WMSZ_TOP)
         let mut rect_t = RECT { left: 100, top: 100, right: 800, bottom: 1000 };
         apply_aspect_ratio(WMSZ_TOP, &mut rect_t, ratio);
         let w = (rect_t.right - rect_t.left) as f64;

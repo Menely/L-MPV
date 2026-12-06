@@ -1,8 +1,8 @@
-//! Управление `.ico`-иконками для ассоциаций видео- и аудиофайлов в Windows Explorer.
+//! `.ico` icon management for video and audio file associations in Windows Explorer.
 //!
-//! При смене расцветки логотипа генерирует отдельный файл `lmpv_assoc_<variant>.ico`
-//! и обновляет `DefaultIcon` для уже зарегистрированных ключей `L-MPV.Video`, `L-MPV.Audio`
-//! и `*\shell\LMPV.MediaInfo`, чтобы Проводник сбрасывал кэш и немедленно менял значки файлов.
+//! When changing the logo colorway, generates a distinct `lmpv_assoc_<variant>.ico` file
+//! and updates `DefaultIcon` for already registered keys `L-MPV.Video`, `L-MPV.Audio`,
+//! and `*\shell\LMPV.MediaInfo` so Explorer flushes its cache and updates file icons immediately.
 
 #[cfg(target_os = "windows")]
 mod windows_impl {
@@ -15,7 +15,7 @@ mod windows_impl {
 
     const ASSOC_ICON_PREFIX: &str = "lmpv_assoc_";
 
-    /// Выбирает записываемый каталог для хранения `.ico` ассоциаций.
+    /// Selects a writable directory for storing association `.ico` files.
     fn resolve_icons_dir() -> Option<PathBuf> {
         if let Ok(exe_path) = std::env::current_exe() {
             let lower = exe_path.to_string_lossy().to_ascii_lowercase();
@@ -35,7 +35,7 @@ mod windows_impl {
         Some(fallback)
     }
 
-    /// Гарантирует наличие актуального `.ico` файла для выбранной расцветки и очищает старые.
+    /// Ensures an up-to-date `.ico` file exists for the chosen colorway and cleans up old ones.
     pub fn ensure_assoc_ico_path(variant_id: &str) -> Option<PathBuf> {
         let normalized = normalize_variant_id(variant_id);
         let dir = resolve_icons_dir()?;
@@ -66,7 +66,7 @@ mod windows_impl {
         Some(target_path)
     }
 
-    /// Возвращает строку `DefaultIcon` для `system_integration::register_file_associations`.
+    /// Returns the `DefaultIcon` string for `system_integration::register_file_associations`.
     pub fn resolve_assoc_icon_spec(variant_id: &str, exe_fallback: &str) -> String {
         if let Some(ico_path) = ensure_assoc_ico_path(variant_id) {
             return format!("{},0", ico_path.display());
@@ -74,7 +74,7 @@ mod windows_impl {
         format!("{exe_fallback},0")
     }
 
-    /// Обновляет `DefaultIcon` у уже зарегистрированных ProgID плеера и оповещает Проводник.
+    /// Updates `DefaultIcon` on already registered player ProgIDs and notifies Explorer.
     pub fn update_registered_file_associations_icon(variant_id: &str) {
         let Some(ico_path) = ensure_assoc_ico_path(variant_id) else {
             return;

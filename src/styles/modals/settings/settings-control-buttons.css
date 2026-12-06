@@ -13,7 +13,7 @@
 .control-buttons-settings__toggle:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs); }
 .control-buttons-preview { display: flex; flex-direction: column; gap: 12px; padding: var(--padding-card); margin-bottom: var(--settings-section-gap); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-child); }
 
-/* ─── Конструктор порядка и карточек иконок ─── */
+/* ─── Control Bar Order & Icon Card Builder ─── */
 .control-buttons-builder__header {
   display: flex;
   align-items: flex-start;
@@ -67,18 +67,18 @@
   box-sizing: border-box;
 }
 
-/* Внешний вид полосы в стиле «Капсула» */
+/* Strip appearance in "Capsule" style */
 .control-buttons-builder__canvas--capsule {
   justify-content: flex-end;
 }
 
-/* Внешний вид полосы в стиле «Модерн» */
+/* Strip appearance in "Modern" style */
 .control-buttons-builder__canvas--modern {
   justify-content: flex-end;
   padding: 7px 12px;
 }
 
-/* Внешний вид полосы в стиле «Классический» (пристыкованная панель) */
+/* Strip appearance in "Classic" style (docked bar) */
 .control-buttons-builder__canvas--docked {
   justify-content: flex-end;
   padding: 7px 14px;
@@ -151,7 +151,7 @@
   padding: 6px 0;
 }
 
-/* Неподвижный слот для точных измерений dnd-kit */
+/* Stationary slot for accurate dnd-kit measurements */
 .control-buttons-builder__slot {
   display: inline-flex;
   flex-shrink: 0;

@@ -1,28 +1,27 @@
 import type { MenuItem } from "./contextMenuBuilder";
 
 /**
- * Описание логической островной карточки-группы внутри контекстного меню или подменю.
+ * Description of a logical island group card inside the context menu or submenu.
  */
 export interface MenuGroup {
-  /** Компактный заголовок карточки-группы (если задан). */
+  /** Compact title of the group card (if set). */
   header?: string;
-  /** Дочерние интерактивные элементы внутри карточки. */
+  /** Child interactive items inside the card. */
   items: MenuItem[];
 }
 
-/** Алиас для обратной совместимости со старыми модулями подменю. */
+/** Alias for backward compatibility with legacy submenu modules. */
 export type SubmenuGroup = MenuGroup;
 
 /**
- * Чистая функция группировки плоского списка элементов меню
- * в массив изолированных островных карточек (Island Grouping).
+ * Pure function grouping a flat list of menu items
+ * into an array of isolated island cards (Island Grouping).
  *
- * Правила разбиения:
- * 1. Элемент `{ type: "divider" }` завершает текущую карточку и открывает новую.
- * 2. Элемент `{ type: "header", label }` назначает заголовок для текущей пустой
- *    карточки, либо открывает новую карточку с этим заголовком, если в текущей
- *    уже накоплены элементы.
- * 3. Пустые группы автоматически отфильтровываются.
+ * Splitting rules:
+ * 1. `{ type: "divider" }` closes the current card and starts a new one.
+ * 2. `{ type: "header", label }` assigns a title to the current empty card,
+ *    or opens a new card with that title if items have already been added.
+ * 3. Empty groups are filtered out automatically.
  */
 export function groupMenuItems(items: MenuItem[]): MenuGroup[] {
   const groups: MenuGroup[] = [];
@@ -58,5 +57,5 @@ export function groupMenuItems(items: MenuItem[]): MenuGroup[] {
   return groups;
 }
 
-/** Алиас для группировки дочерних элементов подменю. */
+/** Alias for grouping child items of a submenu. */
 export const groupSubmenuChildren = groupMenuItems;

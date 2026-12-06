@@ -72,27 +72,27 @@ import {
 import { formatSpeedValue } from "./controls/SpeedPopover";
 
 interface ContextMenuProps {
-  /** Координата X для отображения меню. */
+  /** X coordinate to display the menu. */
   x: number;
-  /** Координата Y для отображения меню. */
+  /** Y coordinate to display the menu. */
   y: number;
-  /** Обработчик закрытия меню. */
+  /** Handler to close the menu. */
   onClose: () => void;
-  /** Открытие файла. */
+  /** Open file. */
   onOpenFile?: (filePath?: string) => void;
-  /** Открытие модального окна информации о файле. */
+  /** Open file info modal. */
   onShowMediaInfo: () => void;
-  /** Открытие окна детальных свойств MediaInfo. */
+  /** Open detailed MediaInfo properties window. */
   onShowDetailedMediaInfo?: () => void;
-  /** Открытие панели глав. */
+  /** Open chapters panel. */
   onShowChapters: () => void;
-  /** Открытие окна поиска по субтитрам. */
+  /** Open subtitles search modal. */
   onShowSubtitlesSearch?: () => void;
-  /** Открытие модального окна настроек. */
+  /** Open settings modal. */
   onShowSettings: () => void;
 }
 
-/** Вспомогательная функция безопасного получения коэффициента масштабирования интерфейса. */
+/** Helper to safely read the UI scale factor. */
 function getUiScale(): number {
   if (typeof window === "undefined") return 1;
   const zoomStr = getComputedStyle(document.documentElement).getPropertyValue("--ui-scale").trim();
@@ -101,9 +101,9 @@ function getUiScale(): number {
 }
 
 /**
- * Вычисляет безопасный вертикальный диапазон (в CSS-пикселях с учётом zoom),
- * чтобы контекстное меню и его подменю никогда не перекрывали верхний Titlebar
- * и нижнюю панель управления плеера ни в теме L-MPV, ни в теме Liquid Glass.
+ * Computes a safe vertical range (in CSS pixels accounting for zoom)
+ * so the context menu and its submenus never overlap the top Titlebar
+ * or bottom control bar in either L-MPV or Liquid Glass theme.
  */
 function getSafeVerticalBounds(zoom: number): { minY: number; maxY: number } {
   if (typeof window === "undefined") return { minY: 8, maxY: 800 };
@@ -188,11 +188,11 @@ export function ContextMenu({
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>(() => getRecentFiles());
   const [menuLayout, setMenuLayout] = useState<LayoutEntry[]>(() => getSavedLayout());
 
-  // Стейты пресетов пользователя
+  // User presets states
   const [userPresets, setUserPresets] = useState<SettingsPreset[]>([]);
   const [activePresetId, setActivePresetId] = useState<string | null>(() => getSavedActivePresetId());
 
-  // Стейты моделей апскейлинга
+  // Upscaling models states
   const [upscaleModels, setUpscaleModels] = useState<ModelFileItem[]>([]);
   const [upscaleMode, setUpscaleMode] = useState<"off" | "ai">(() =>
     (localStorage.getItem("l-mpv-upscale-mode") as "off" | "ai") || "off"
@@ -207,7 +207,7 @@ export function ContextMenu({
     (localStorage.getItem("l-mpv-upscale-backend") as "DirectML" | "TensorRT") || "DirectML"
   );
 
-  // Стейт видимости кнопок нижней панели
+  // Bottom control bar button visibility state
   const [visibleButtons, setVisibleButtons] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem("l-mpv-visible-buttons");
@@ -217,10 +217,10 @@ export function ContextMenu({
     }
   });
 
-  // Стейт пользовательских горячих клавиш для динамических шорткатов
+  // User custom hotkeys state for dynamic shortcuts
   const [hotkeys, setHotkeys] = useState<Record<string, string[]>>(() => getCustomHotkeys());
 
-  // Стейт конфигурации тепловой карты (Activity Heatmap)
+  // Activity Heatmap configuration state
   const [heatmapConfig, setHeatmapConfig] = useState<HeatmapConfig>(() => getHeatmapConfig());
 
   useEffect(() => {
@@ -271,7 +271,7 @@ export function ContextMenu({
         });
     };
 
-    // Загрузка пресетов
+    // Load presets
     loadUserPresets()
       .then((presets) => {
         if (isMounted) setUserPresets(presets);
@@ -280,7 +280,7 @@ export function ContextMenu({
         if (isMounted) console.error(err);
       });
 
-    // Загрузка моделей апскейлинга
+    // Load upscaling models
     invoke<UpscaleStatus>("get_upscale_status")
       .then((st) => {
         if (isMounted && st && Array.isArray(st.models)) {
@@ -356,10 +356,10 @@ export function ContextMenu({
     };
   }, []);
 
-  // Позиционирование меню с учётом масштаба интерфейса и границ экрана.
-  // Первый кадр скрыт (visibility), пока useLayoutEffect не замерит реальный
-  // размер: иначе меню сначала рисуется по грубой оценке 220x440, а затем
-  // видимо прыгает в измеренную позицию у краёв экрана.
+  // Menu positioning accounting for UI scale and screen edges.
+  // First frame is hidden (visibility) until useLayoutEffect measures actual
+  // dimensions: otherwise the menu draws first using a rough 220x440 estimate and then
+  // visibly jumps to the measured position near screen edges.
   const [positioned, setPositioned] = useState(false);
   const [menuWidth, setMenuWidth] = useState(220);
   const [adjustedPos, setAdjustedPos] = useState(() => {
@@ -400,8 +400,8 @@ export function ContextMenu({
       prevOriginCoordsRef.current = { x, y };
 
       if (!coordsChanged) {
-        // При смене стиля/темы прямо из меню сохраняем текущее положение окна,
-        // лишь мягко поджимая границы при росте высоты, чтобы меню не «прыгало» из-под курсора
+        // When switching style/theme directly from the menu, keep the current window position,
+        // only gently clamping bounds if height grows so the menu doesn't jump away from the cursor
         setAdjustedPos((prev) => {
           const clampedX = Math.max(8, Math.min(prev.x, cssInnerWidth - cssWidth - 8));
           const clampedY = Math.max(minY, Math.min(prev.y, maxY - cssHeight));
@@ -431,14 +431,14 @@ export function ContextMenu({
     }
   }, [x, y, controlBarStyle]);
 
-  // Инициализация скорости из стейта
+  // Initialize speed from state
   useEffect(() => {
     if (mediaInfo) {
       setCurrentSpeed(mediaInfo.speed || 1.0);
     }
   }, [mediaInfo?.speed]);
 
-  // Активный режим масштабирования кадра в окне (растянуть / вписать / заполнить)
+  // Active frame scaling mode in window (stretch / fit / fill)
   useEffect(() => {
     invoke<string>("get_frame_mode")
       .then((mode) => {
@@ -449,7 +449,7 @@ export function ContextMenu({
       .catch(console.error);
   }, []);
 
-  // Активный режим повтора, чтобы подменю сразу показывало отметку
+  // Active repeat mode so submenu immediately shows check indicator
   useEffect(() => {
     invoke<number>("get_repeat_mode")
       .then((mode) => {
@@ -507,7 +507,7 @@ export function ContextMenu({
     };
   }, [clearSubmenuTimers]);
 
-  // Закрытие по клику вне меню
+  // Close on click outside menu
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -520,7 +520,7 @@ export function ContextMenu({
     };
   }, [handleClose]);
 
-  // ─── Обработчики команд (мемоизированы для стабильности ссылок) ───
+  // ─── Command Handlers (memoized for reference stability) ───
   const handleSelectAudio = useCallback(async (id: number) => {
     await selectAudioTrack(id);
   }, [selectAudioTrack]);
@@ -648,7 +648,7 @@ export function ContextMenu({
     setRecentFiles([]);
   }, []);
 
-  // ── Обработчики пресетов ──────────────────────────
+  // ── Preset handlers ─────────────────────────────────
   const handleApplyPreset = useCallback(async (preset: SettingsPreset) => {
     try {
       await applySettingsPreset(preset);
@@ -660,7 +660,7 @@ export function ContextMenu({
     }
   }, [dict.settings.cmenuUI]);
 
-  // ── Обработчики апскейлинга ────────────────────────
+  // ── Upscaling handlers ──────────────────────────────
   const handleSetUpscaleOff = useCallback(async () => {
     const updated: UpscaleSettings = {
       mode: "off",
@@ -702,7 +702,7 @@ export function ContextMenu({
     }
   }, [upscaleBackend, dict.settings.cmenuUI]);
 
-  // ── Обработчик переключения видимости кнопки панели ─
+  // ── Control bar button visibility toggle handler ────
   const handleToggleControlButton = useCallback((buttonId: string, label: string, currentVal: boolean) => {
     const nextVal = !currentVal;
     const updated = { ...visibleButtons, [buttonId]: nextVal };
@@ -715,7 +715,7 @@ export function ContextMenu({
   const audioTracks = useMemo(() => tracks.filter((t) => t.type === "audio"), [tracks]);
   const subTracks = useMemo(() => tracks.filter((t) => t.type === "sub"), [tracks]);
 
-  // ── Обработчики позиционирования времени, формата и стиля панели ──
+  // ── Time placement, format, and bar style handlers ──
   const handleSelectTimePosition = useCallback(
     (pos: TimeDisplayPosition, label: string) => {
       saveTimePosition(pos);
@@ -780,7 +780,7 @@ export function ContextMenu({
     [dict.settings.appearance.interfaceTheme]
   );
 
-  // ── Обработчики тепловой карты (Activity Heatmap) ──
+  // ── Activity Heatmap handlers ───────────────────────
   const handleToggleHeatmap = useCallback(() => {
     const nextState = !heatmapConfig.enabled;
     const updated = saveHeatmapConfig({ enabled: nextState });
@@ -821,7 +821,7 @@ export function ContextMenu({
     [dict.settings.cmenuUI, dict.settings.appearance.heatmap?.styles]
   );
 
-  // ─── Динамическая сборка пунктов меню через модульную фабрику ─────
+  // ─── Dynamic assembly of menu items via modular factory ───────
   const menuItems: MenuItem[] = useMemo(
     () =>
       buildContextMenuItems({
@@ -953,7 +953,7 @@ export function ContextMenu({
 
   useLayoutEffect(() => {
     if (!positioned) return;
-    // Гарантируем, что открытое подменю также не пересекает верхний Titlebar и нижнюю панель управления
+    // Guarantee that an open submenu also never overlaps the top Titlebar or bottom control bar
     const submenuEl = menuRef.current?.querySelector<HTMLElement>(".context-menu__submenu");
     if (submenuEl) {
       submenuEl.style.transform = "";
@@ -983,22 +983,22 @@ export function ContextMenu({
     };
   }, [positioned, activeSubmenu, playerTheme, controlBarStyle, adjustedPos.x, adjustedPos.y, menuItems.length]);
 
-  // Проверка близости к правому краю для открытия подменю влево.
-  // Ширина меню — измеренная (а не константа), ширина подменю — оценка 220.
+  // Check proximity to right edge to flip submenu leftward.
+  // Menu width is measured (not a constant), submenu width is estimated at 220.
   const isRightScreenEdge = useMemo(() => {
     if (typeof window === "undefined") return false;
     const zoom = getUiScale();
     return adjustedPos.x + menuWidth + 220 > (window.innerWidth / zoom);
   }, [adjustedPos.x, menuWidth]);
 
-  // Для вложенного подменю третьего уровня: проверяем, поместятся ли оба окна
+  // For a nested third-level submenu: check whether both windows fit
   const isRightScreenEdgeForNested = useMemo(() => {
     if (typeof window === "undefined") return false;
     const zoom = getUiScale();
     return adjustedPos.x + menuWidth + 420 > (window.innerWidth / zoom);
   }, [adjustedPos.x, menuWidth]);
 
-  // Красивая точка роста меню: origin следует за реальным флипом по X/Y
+  // Polished menu growth origin: transform-origin tracks actual X/Y flip
   const menuOrigin = useMemo(() => {
     const zoom = getUiScale();
     const cssX = x / zoom;
@@ -1015,7 +1015,7 @@ export function ContextMenu({
     [menuItems],
   );
 
-  // ─── Рендеринг пункта меню ────────────────────────
+  // ─── Render menu item ─────────────────────────────
   const renderItem = useCallback(
     (item: MenuItem, index: number, depth: number = 0, currentInteractiveCount?: number) => {
       const activeItemCount = currentInteractiveCount ?? interactiveItemCount;

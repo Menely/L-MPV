@@ -1,39 +1,39 @@
 /**
- * Единый центр управления анимациями L-MPV.
+ * Centralized animation timing controller for L-MPV.
  *
- * Проблема которую решает модуль:
- * - раньше длительности закрытия (120/140/200мс) хардкодились в каждом
- *   `setTimeout` отдельно от CSS-переменных `--t-close-*`
- *   — рассинхрон давал обрезанные или залипающие анимации.
+ * Problem solved by this module:
+ * - previously, close durations (120/140/200ms) were hardcoded in each
+ *   `setTimeout` separately from CSS variables `--t-close-*`,
+ *   causing clipped or stuck animations on desync.
  *
- * Теперь: один источник правды. CSS-переменные в `variables.css` — эталон,
- * константы ниже — их JS-зеркало. При смене длительностей менять синхронно.
+ * Now: single source of truth. CSS variables in `variables.css` are the baseline,
+ * and the constants below are their JS mirror. Keep in sync when updating timings.
  *
- * Кинетическая модель (5 уровней):
- *   instant → fast → pop → panel → modal
- * Правило закрытия: exit ≈ 70% от entry (быстрее освобождаем экран).
+ * Kinetic model (5 levels):
+ *   instant -> fast -> pop -> panel -> modal
+ * Exit rule: exit ≈ 70% of entry (frees the screen faster).
  */
 
-/* ─── Entry durations (мс) — зеркало CSS --t-* ──────── */
-export const T_INSTANT_MS = 100;  // = --t-instant  (тактильный отклик)
-export const T_FAST_MS    = 160;  // = --t-fast     (ховеры, тултипы)
-export const T_POP_MS     = 220;  // = --t-pop      (поповеры, меню)
-export const T_PANEL_MS   = 280;  // = --t-panel    (плейлист, drawer)
-export const T_MODAL_MS   = 320;  // = --t-modal    (настройки, MediaInfo)
+/* ─── Entry durations (ms) — mirrors CSS --t-* ───────── */
+export const T_INSTANT_MS = 100;  // = --t-instant  (tactile feedback)
+export const T_FAST_MS    = 160;  // = --t-fast     (hovers, tooltips)
+export const T_POP_MS     = 220;  // = --t-pop      (popovers, menus)
+export const T_PANEL_MS   = 280;  // = --t-panel    (playlist, drawer)
+export const T_MODAL_MS   = 320;  // = --t-modal    (settings, MediaInfo)
 
-/* ─── Exit durations (мс) — зеркало CSS --t-close-* ─── */
-export const CLOSE_FAST_MS  = 120;  // = --t-close-fast  (ховер-состояния)
-export const CLOSE_POP_MS   = 155;  // = --t-close-pop   (поповеры, контекстное меню)
-export const CLOSE_PANEL_MS = 200;  // = --t-close-panel (плейлист, боковые панели)
-export const CLOSE_MODAL_MS = 230;  // = --t-close-modal (модальные окна)
+/* ─── Exit durations (ms) — mirrors CSS --t-close-* ──── */
+export const CLOSE_FAST_MS  = 120;  // = --t-close-fast  (hover states)
+export const CLOSE_POP_MS   = 155;  // = --t-close-pop   (popovers, context menu)
+export const CLOSE_PANEL_MS = 200;  // = --t-close-panel (playlist, side panels)
+export const CLOSE_MODAL_MS = 230;  // = --t-close-modal (modal windows)
 
-/** Запас на пропуск кадра / rAF-джиттер (добавляется к CSS-длительности в setTimeout). */
+/** Buffer for frame skip / rAF jitter (added to CSS duration in setTimeout). */
 export const CLOSE_BUFFER_MS = 40;
 
-/* Обратная совместимость: старые экспорты → псевдонимы */
-/** @deprecated Используй CLOSE_POP_MS */
+/* Backward compatibility: legacy exports -> aliases */
+/** @deprecated Use CLOSE_POP_MS */
 export const CLOSE_BASE_MS = CLOSE_POP_MS;
-/** @deprecated Используй CLOSE_POP_MS */
+/** @deprecated Use CLOSE_POP_MS */
 export const CLOSE_OSD_MS  = CLOSE_POP_MS;
 
 export type CloseKind = "fast" | "pop" | "panel" | "modal" | "base" | "osd";
@@ -44,21 +44,21 @@ export function getCloseCssMs(kind: CloseKind): number {
     case "pop":   return CLOSE_POP_MS;
     case "panel": return CLOSE_PANEL_MS;
     case "modal": return CLOSE_MODAL_MS;
-    /* обратная совместимость */
+    /* backward compatibility */
     case "base":  return CLOSE_POP_MS;
     case "osd":   return CLOSE_OSD_MS;
     default:      return CLOSE_POP_MS;
   }
 }
 
-/** Полный таймаут для JS (CSS + запас). Использовать везде вместо магических чисел. */
+/** Full timeout for JS (CSS + buffer). Use everywhere instead of magic numbers. */
 export function getCloseTimeoutMs(kind: CloseKind): number {
   return getCloseCssMs(kind) + CLOSE_BUFFER_MS;
 }
 
 const ANIM_KEY = "l-mpv-animations-enabled";
 
-/** Анимации разрешены? Учитывает ручной тумблер и системный reduce-motion. */
+/** Are animations allowed? Respects manual toggle and system prefers-reduced-motion. */
 export function isMotionAllowed(): boolean {
   try {
     if (typeof document !== "undefined") {
@@ -68,7 +68,7 @@ export function isMotionAllowed(): boolean {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
     }
   } catch {
-    /* ignore — считаем что motion разрешён */
+    /* ignore — assume motion is allowed */
   }
   return true;
 }
@@ -82,9 +82,9 @@ export function isAnimationsEnabled(): boolean {
 }
 
 /**
- * Единственная точка переключения анимаций.
- * Синхронизирует localStorage + класс + data-атрибут + событие.
- * Не делает IPC — персист в settings.json идёт через существующий uiSettingsSync.
+ * Single toggle point for animations.
+ * Syncs localStorage + class + data attribute + event.
+ * Performs no IPC — persistence to settings.json happens via existing uiSettingsSync.
  */
 export function setAnimationsEnabled(enabled: boolean): void {
   try {
@@ -105,7 +105,7 @@ export function setAnimationsEnabled(enabled: boolean): void {
   }
 }
 
-/** Применить текущее значение флага к DOM (вызывать при старте/гидратации). */
+/** Apply the current flag value to the DOM (call on startup/hydration). */
 export function applyAnimationsFlagToDom(): void {
   const enabled = isAnimationsEnabled();
   try {

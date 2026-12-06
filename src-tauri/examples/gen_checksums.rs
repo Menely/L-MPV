@@ -1,19 +1,19 @@
-//! Генератор манифеста целостности релиза `checksums.json`.
+//! Release integrity manifest generator for `checksums.json`.
 //!
-//! Публикуется вместе с бинарниками релиза: без него автообновление
-//! L-MPV отказывается устанавливать файлы (см. `updater.rs`).
+//! Published alongside release binaries: without it, L-MPV auto-update
+//! refuses to install files (see `updater.rs`).
 //!
-//! Запуск:
+//! Usage:
 //! ```sh
 //! cd src-tauri
-//! cargo run --release --example gen_checksums -- <каталог> [файл ...]
+//! cargo run --release --example gen_checksums -- <dir> [file ...]
 //! ```
 //!
-//! С каталогом сканируются все файлы верхнего уровня; с явными файлами
-//! берутся только они. Результат печатается в stdout — его нужно
-//! приложить к релизу как `checksums.json`.
+//! With a directory, all top-level files are scanned; with explicit files,
+//! only those files are included. Output is printed to stdout — attach it
+//! to the release as `checksums.json`.
 //!
-//! Пример:
+//! Example:
 //! ```sh
 //! cargo run --release --example gen_checksums -- ../../Portable-L-MPV
 //! ```
@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// Имя манифеста, которое ожидает автообновление.
+/// Manifest filename expected by auto-updater.
 const MANIFEST_NAME: &str = "checksums.json";
 
 fn hash_file(path: &Path) -> Result<String, String> {
@@ -44,9 +44,9 @@ fn hash_file(path: &Path) -> Result<String, String> {
     Ok(hasher.finalize().to_hex().to_string())
 }
 
-/// Ключ манифеста — имя файла в нижнем регистре.
+/// Manifest key is the lowercase filename.
 ///
-/// Так же ищет хэш и автообновление: `manifest.files.get(&name.to_lowercase())`.
+/// Auto-updater resolves hashes the same way: `manifest.files.get(&name.to_lowercase())`.
 fn manifest_key(name: &str) -> String {
     name.to_lowercase()
 }
@@ -82,7 +82,7 @@ fn collect_files(dir: Option<&Path>, explicit: &[String]) -> Result<Vec<PathBuf>
             Some(name) => name,
             None => continue,
         };
-        // Сам манифест и служебные файлы в хеши не попадают.
+        // Exclude the manifest itself and auxiliary files from hashing.
         if name.eq_ignore_ascii_case(MANIFEST_NAME)
             || name.eq_ignore_ascii_case("update.bat")
             || name.to_ascii_lowercase().ends_with(".pdb")

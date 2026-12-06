@@ -2,18 +2,18 @@ import React, { useEffect, useId, useRef } from "react";
 import { useMotionAllowed } from "../motion/useMotionAllowed";
 
 /**
- * Пропсы универсальной фоновой ленты жидкой заливки прогресса.
+ * Props for the universal liquid progress fill backdrop bar.
  */
 export interface LiquidProgressFillProps {
-  /** Текущий процент выполнения операции (0..100). */
+  /** Current operation completion percentage (0..100). */
   progress: number;
-  /** Состояние операции (`running` — активное волнение, `completed` — заполнение до 100% с затуханием волн). */
+  /** Operation state (`running` — active waves, `completed` — fill to 100% with wave decay). */
   status: "running" | "completed";
-  /** Дополнительный CSS-класс (например, `track-liquid-fill--vivid`). */
+  /** Optional extra CSS class (e.g., `track-liquid-fill--vivid`). */
   className?: string;
 }
 
-/** Точка профиля волны по высоте элемента. */
+/** Wave profile point along the element height. */
 interface WavePoint {
   x: number;
   y: number;
@@ -22,15 +22,15 @@ interface WavePoint {
 const WAVE_SEGMENTS = 8;
 
 /**
- * Создаёт предвыделенный массив точек волны для Zero-Allocation расчётов в цикле RAF.
+ * Creates a pre-allocated array of wave points for zero-allocation calculations in the RAF loop.
  */
 function createPreallocatedWavePoints(): WavePoint[] {
   return Array.from({ length: WAVE_SEGMENTS + 1 }, () => ({ x: 0, y: 0 }));
 }
 
 /**
- * Строит C1-гладкий замкнутый SVG-контур жидкости от левой стенки (x = 0)
- * до правого волнового фронта через кубический сплайн Catmull-Rom.
+ * Builds a C1-smooth closed SVG liquid contour from the left wall (x = 0)
+ * to the right wave front using a cubic Catmull-Rom spline.
  */
 function buildLiquidWavePath(points: ReadonlyArray<WavePoint>, height: number): string {
   const count = points.length;
@@ -59,9 +59,9 @@ function buildLiquidWavePath(points: ReadonlyArray<WavePoint>, height: number): 
 }
 
 /**
- * Вычисляет мягкую органическую X-координату передней волны.
- * Низкие волновые числа (меньше одного цикла на высоту) исключают острые зубцы,
- * а несоизмеримые частоты создают непрерывное нелинейное перекатывание.
+ * Computes the soft organic X-coordinate of the leading wave.
+ * Low wavenumbers (under one cycle per height) prevent sharp teeth,
+ * while incommensurate frequencies create continuous nonlinear rolling.
  */
 function evaluateMainWaveX(
   baseFrontX: number,
@@ -80,7 +80,7 @@ function evaluateMainWaveX(
 }
 
 /**
- * Вычисляет хаотично отстающую и опережающую X-координату задней глубинной волны.
+ * Computes the chaotically lagging and leading X-coordinate of the rear depth wave.
  */
 function evaluateSubWaveX(
   baseFrontX: number,
@@ -100,12 +100,12 @@ function evaluateSubWaveX(
 }
 
 /**
- * Универсальный бесшовный физический индикатор жидкой заливки прогресса:
- * - Единый SVG на всю область контейнера исключает любой вертикальный шов или зазор.
- * - Пологие C1-кривые Catmull-Rom с несоизмеримыми гармониками создают живые округлые волны.
- * - Внутренний переливающийся свет и поверхностное свечение мениска накладываются строго
- *   по контуру самих волн и плавно доходят до их вершин.
- * - Zero-Allocation цикл RAF с автоматической приостановкой после полного завершения (100%).
+ * Universal seamless physical liquid progress fill indicator:
+ * - Single SVG spanning the entire container prevents any vertical seam or gap.
+ * - Gentle C1 Catmull-Rom curves with incommensurate harmonics create organic rounded waves.
+ * - Inner shimmering light and surface meniscus glow follow strictly
+ *   along the wave contour and smoothly reach their crests.
+ * - Zero-allocation RAF loop with automatic pause after completion (100%).
  */
 export const LiquidProgressFill: React.FC<LiquidProgressFillProps> = React.memo(({
   progress,
@@ -182,8 +182,8 @@ export const LiquidProgressFill: React.FC<LiquidProgressFillProps> = React.memo(
     const subPoints = createPreallocatedWavePoints();
 
     /**
-     * Обновляет геометрию волн за один кадр.
-     * Возвращает `true`, если анимация ещё активна и требует следующего кадра RAF.
+     * Updates wave geometry for a single frame.
+     * Returns `true` if the animation is still active and needs the next RAF frame.
      */
     const applyFrame = (timeSec: number, dt: number): boolean => {
       const { width, height } = sizeRef.current;

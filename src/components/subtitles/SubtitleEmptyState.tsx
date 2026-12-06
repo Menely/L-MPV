@@ -1,9 +1,9 @@
 /**
- * Компонент заглушек списка субтитров.
- * Отображает одно из трёх состояний:
- *   - анализ в процессе (спиннер)
- *   - субтитры не найдены / ошибка анализа (с кнопкой загрузки файла)
- *   - запрос поиска не дал результатов
+ * Subtitle list empty-state placeholders component.
+ * Displays one of three states:
+ *   - analysis in progress (spinner)
+ *   - subtitles not found / analysis error (with file-load button)
+ *   - search query returned no results
  */
 
 import { Subtitles, Loader2, FolderOpen } from "lucide-react";
@@ -12,10 +12,10 @@ import { useTranslation } from "../../i18n/LanguageContext";
 interface SubtitleEmptyStateProps {
   isAnalyzing: boolean;
   /**
-   * true когда `lines.length === 0` — данных нет вообще (ошибка / не
-   * проанализировано). false когда строки есть, но фильтр не дал
-   * совпадений. Это разграничение важно для правильного приоритета:
-   * при отсутствии строк показываем ошибку, а не «ничего не найдено».
+   * true when `lines.length === 0` — no data at all (error / not
+   * analyzed). false when lines exist, but filter yielded no
+   * matches. This distinction matters for proper priority:
+   * when lines are absent, show the error rather than "nothing found".
    */
   isLinesEmpty: boolean;
   analyzeError: string | null;
@@ -59,9 +59,9 @@ export function SubtitleEmptyState({
     );
   }
 
-  // «Ничего не найдено по запросу» — только если строки ЕСТЬ, но фильтр пуст.
-  // Если строки отсутствуют вообще (ошибка / нет данных), показываем ошибку
-  // независимо от содержимого строки поиска.
+  // "Nothing found for query" — only if lines EXIST, but the filter is empty.
+  // If there are no lines at all (error / no data), show the error
+  // regardless of the search input contents.
   if (!isLinesEmpty && searchQuery.trim()) {
     return (
       <div

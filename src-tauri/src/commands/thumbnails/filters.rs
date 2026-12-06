@@ -18,8 +18,8 @@ fn color(hdr: Option<HdrTransfer>) -> String {
     }
 }
 
-/// `size` — итоговый размер миниатюры. Без `boxed` кадр только вписывается в
-/// квадрат со стороной ширины, рамку добавляет кодировщик.
+/// `size` — final thumbnail size. Without `boxed`, the frame only fits into a
+/// square of width side; the encoder adds padding.
 pub(super) fn software(hdr: Option<HdrTransfer>, boxed: bool, size: (u32, u32)) -> String {
     let (w, h) = size;
     let bounds = if boxed {

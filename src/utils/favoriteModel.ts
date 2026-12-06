@@ -1,14 +1,14 @@
 /**
- * Избранная модель апскейлинга (issue #7).
- * Хранится как имя файла в localStorage, поэтому переживает
- * переупорядочивание списка моделей. Избранной может быть только одна модель.
+ * Favorite upscaling model (issue #7).
+ * Stored as filename in localStorage so it survives model list reordering.
+ * Only one model can be marked as favorite.
  */
 
 export const FAVORITE_MODEL_STORAGE_KEY = "l-mpv-upscale-favorite-model";
 
 export const FAVORITE_MODEL_CHANGED_EVENT = "l-mpv-favorite-model-changed";
 
-/** Имя файла избранной модели или пустая строка, если не выбрана. */
+/** Filename of the favorite model, or empty string if none selected. */
 export function getFavoriteModel(): string {
   try {
     return localStorage.getItem(FAVORITE_MODEL_STORAGE_KEY) || "";
@@ -17,7 +17,7 @@ export function getFavoriteModel(): string {
   }
 }
 
-/** Сохранить избранную модель (пустая строка — снять выбор). */
+/** Saves the favorite model (empty string clears selection). */
 export function setFavoriteModel(filename: string): void {
   try {
     if (filename) {
@@ -34,7 +34,7 @@ export function setFavoriteModel(filename: string): void {
   }
 }
 
-/** Переключить: клик по звезде своей модели снимает выбор, чужой — назначает. */
+/** Toggles favorite status: clicking the active model's star clears it, another selects it. */
 export function toggleFavoriteModel(filename: string): string {
   const next = getFavoriteModel() === filename ? "" : filename;
   setFavoriteModel(next);

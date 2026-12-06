@@ -1,24 +1,24 @@
-//! Общие помощники для интерактивного поиска по субтитрам.
+//! Shared helpers for interactive subtitle search.
 //!
-//! Здесь живут чистые функции без зависимости от Tauri State:
-//! декодирование байтов с учётом кодировок, очистка разметки,
-//! парсинг SRT/WebVTT и ASS/SSA (включая стили, шрифты и слои),
-//! а также надежный дисковый LRU-кэш субтитров (до 20 файлов).
+//! Houses pure functions without Tauri State dependencies:
+//! encoding-aware byte decoding, markup stripping,
+//! SRT/WebVTT and ASS/SSA parsing (including styles, fonts, and layers),
+//! and a reliable disk LRU cache of subtitles (up to 20 files).
 
 use super::types::SubtitleLineInfo;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-/// Максимальный размер stdout FFmpeg или файла субтитров, который готовы разобрать (16 МБ).
-/// Защита от битых/злонамеренных файлов с гигантским потоком субтитров.
+/// Maximum FFmpeg stdout or subtitle file size we are willing to parse (16 MB).
+/// Guards against corrupted/malicious files with a giant subtitle stream.
 pub const MAX_SUBTITLE_STDOUT_BYTES: usize = 16 * 1024 * 1024;
 
-/// Проверка, является ли тег `<...>` известной разметкой субтитров.
+/// Checks whether `<...>` is a known subtitle markup tag.
 ///
-/// Удаляем только теги, которые точно понимаем: HTML/ASS
-/// (`b`, `i`, `u`, `s`, `font`) и WebVTT (`v`, `lang`, `c`, `ruby`, `rt`).
-/// Всё остальное (например, `5 < 10 > 3`) сохраняем как обычный текст.
+/// Removes only tags we explicitly understand: HTML/ASS
+/// (`b`, `i`, `u`, `s`, `font`) and WebVTT (`v`, `lang`, `c`, `ruby`, `rt`).
+/// Everything else (e.g., `5 < 10 > 3`) is preserved as plain text.
 fn is_known_subtitle_tag(inner: &str) -> bool {
     let tag = inner.trim().to_lowercase();
     if tag.is_empty() {
@@ -45,8 +45,8 @@ fn is_known_subtitle_tag(inner: &str) -> bool {
     )
 }
 
-/// Байтово-корректный срез первых `max_chars` символов строки.
-/// Окно поиска закрывающего тега, чтобы битые `<<<<...` не давали O(n²).
+/// Byte-safe slice of the first `max_chars` characters of a string.
+/// Search window for closing tag so malformed `<<<<...` doesn't trigger O(n^2).
 fn char_window(s: &str, max_chars: usize) -> &str {
     match s.char_indices().nth(max_chars) {
         Some((idx, _)) => &s[..idx],
@@ -54,9 +54,8 @@ fn char_window(s: &str, max_chars: usize) -> &str {
     }
 }
 
-/// Очистка текста субтитров от разметки ASS (`{\...}`), известных
-/// HTML/WebVTT-тегов (`<b>`, `<i>`, `<font...>` и т.п.) и жёстких
-/// переносов ASS (`\N`, `\n` — сохраняем как `\n`, `\h` — как пробел).
+/// Strips ASS markup (`{\...}`), known HTML/WebVTT tags (`<b>`, `<i>`, `<font...>`, etc.),
+/// and hard ASS line breaks (`\N`, `\n` preserved as `\n`, `\h` as space) from subtitle text.
 pub fn clean_subtitle_text(text: &str) -> String {
     const TAG_WINDOW: usize = 128;
     let mut result = String::with_capacity(text.len());
@@ -129,8 +128,8 @@ pub fn clean_subtitle_text(text: &str) -> String {
         .join("\n")
 }
 
-/// Парсинг временной метки субтитров
-/// (00:01:23,456 или 00:01:23.456 или 01:23.45) в секунды.
+/// Parses a subtitle timestamp
+/// (00:01:23,456 or 00:01:23.456 or 01:23.45) into seconds.
 pub(crate) fn parse_timestamp_seconds(
     s: &str,
 ) -> Option<f64> {
@@ -152,7 +151,7 @@ pub(crate) fn parse_timestamp_seconds(
     }
 }
 
-/// Описание стиля ASS/SSA из секции `[V4+ Styles]` / `[V4 Styles]`.
+/// ASS/SSA style descriptor from the `[V4+ Styles]` / `[V4 Styles]` section.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AssStyleDef {
     pub font_name: Option<String>,
@@ -161,7 +160,7 @@ pub(crate) struct AssStyleDef {
     pub alignment: Option<String>,
 }
 
-/// Конвертация цвета ASS `&HAABBGGRR` или `&HBBGGRR&` в `#RRGGBB`.
+/// Converts ASS color `&HAABBGGRR` or `&HBBGGRR&` into `#RRGGBB`.
 pub(crate) fn parse_ass_color(s: &str) -> Option<String> {
     let clean = s
         .trim()
@@ -178,7 +177,7 @@ pub(crate) fn parse_ass_color(s: &str) -> Option<String> {
     Some(format!("#{:02X}{:02X}{:02X}", r, g, b))
 }
 
-/// Извлечение инлайн override-тегов из текста ASS (`{\fn...}`, `{\fs...}`, `{\c...}`, `\pos(...)`, `\an...`).
+/// Extracts inline override tags from ASS text (`{\fn...}`, `{\fs...}`, `{\c...}`, `\pos(...)`, `\an...`).
 pub(crate) fn extract_ass_tags(
     text: &str,
 ) -> (
@@ -253,8 +252,8 @@ pub(crate) fn extract_ass_tags(
     (font, size, color, pos)
 }
 
-/// Парсинг файлов субтитров в форматах SRT и WebVTT.
-/// Многострочные реплики сохраняют переносы (`\n`), извлекаются спикеры и шрифтовые теги.
+/// Parses subtitle files in SRT and WebVTT formats.
+/// Multi-line cues preserve line breaks (`\n`); speaker labels and font tags are extracted.
 pub(crate) fn parse_srt_or_vtt(
     content: &str,
 ) -> Vec<SubtitleLineInfo> {
@@ -354,9 +353,9 @@ pub(crate) fn parse_srt_or_vtt(
     lines
 }
 
-/// Парсинг файлов субтитров в форматах ASS и SSA (стили и строки Dialogue).
-/// Автоматически пропускает секции встроенных бинарных шрифтов ([Fonts]) и графики ([Graphics]),
-/// предотвращая перегрузку памяти и ускоряя анализ тяжелых дорожек.
+/// Parses subtitle files in ASS and SSA formats (styles and Dialogue lines).
+/// Automatically skips embedded binary font ([Fonts]) and graphic ([Graphics]) sections,
+/// preventing memory bloat and speeding up analysis of heavy tracks.
 pub(crate) fn parse_ass(
     content: &str,
 ) -> Vec<SubtitleLineInfo> {
@@ -367,15 +366,15 @@ pub(crate) fn parse_ass(
     let mut in_ignored_section = false;
     let mut style_format_keys: Vec<String> = Vec::new();
 
-    // str::lines() стандартной библиотеки корректно обрабатывает как \n, так и \r\n
-    // без необходимости выделять многомегабайтную копию строки в памяти.
+    // std::str::lines() handles both \n and \r\n cleanly
+    // without allocating a multi-megabyte copy of the string in memory.
     for raw_line in content.lines() {
         let trimmed = raw_line.trim();
         if trimmed.starts_with('[') && trimmed.ends_with(']') {
             let section = trimmed.to_lowercase();
             in_styles = section.contains("style");
-            // Пропускаем секции встроенных шрифтов и графики ([Fonts], [Graphics]),
-            // которые могут занимать мегабайты Base64 данных и не содержат диалогов.
+            // Skip embedded font and graphic sections ([Fonts], [Graphics])
+            // which can hold megabytes of Base64 data and contain no dialogue lines.
             in_ignored_section = section.contains("font") || section.contains("graphic");
             continue;
         }
@@ -504,12 +503,12 @@ pub(crate) fn parse_ass(
     lines
 }
 
-// ─── Дисковый кэш субтитров (LRU до 20 файлов) ──────────────
+// ─── Subtitle Disk Cache (LRU up to 20 files) ────────────────
 
-/// Максимальное количество файлов кэша субтитров на диске (FIFO/LRU ротация).
+/// Maximum number of subtitle cache files on disk (FIFO/LRU pruning).
 pub const MAX_SUBTITLE_CACHE_FILES: usize = 500;
 
-/// Генерация 32-значного детерминированного hex-ключа для файла субтитров/видео.
+/// Generates a deterministic 32-char hex key for a subtitle/video file.
 pub fn generate_subtitles_cache_key(
     path: &str,
     file_size: u64,
@@ -527,7 +526,7 @@ pub fn generate_subtitles_cache_key(
     format!("{:016x}{:016x}", h1, h2)
 }
 
-/// Ротация дискового кэша: оставляет не более `max_files` самых свежих JSON-файлов.
+/// Disk cache pruning: keeps at most `max_files` most recent JSON files.
 pub fn prune_subtitles_cache(cache_dir: &Path, max_files: usize) {
     if let Ok(entries) = std::fs::read_dir(cache_dir) {
         let mut files: Vec<(PathBuf, std::time::SystemTime)> = Vec::new();
@@ -551,7 +550,7 @@ pub fn prune_subtitles_cache(cache_dir: &Path, max_files: usize) {
     }
 }
 
-/// Чтение разобранных реплик субтитров из дискового кэша.
+/// Reads parsed subtitle cues from disk cache.
 pub fn read_subtitles_cache(
     cache_dir: &Path,
     cache_key: &str,
@@ -571,7 +570,7 @@ pub fn read_subtitles_cache(
     None
 }
 
-/// Запись разобранных реплик субтитров в дисковый кэш с ротацией.
+/// Writes parsed subtitle cues to disk cache with pruning.
 pub fn write_subtitles_cache(
     cache_dir: &Path,
     cache_key: &str,
@@ -591,8 +590,8 @@ pub fn write_subtitles_cache(
     }
 }
 
-/// Декодирование одного байта windows-1251 в `char`.
-/// Покрывает кириллицу, украинские/белорусские буквы и типографику.
+/// Decodes a single windows-1251 byte into a `char`.
+/// Covers Cyrillic, Ukrainian/Belarusian letters, and typography.
 fn decode_windows1251_byte(b: u8) -> char {
     match b {
         0x00..=0x7F => b as char,
@@ -666,11 +665,11 @@ fn decode_windows1251_byte(b: u8) -> char {
     }
 }
 
-/// Декодирование байтов файла субтитров в строку.
+/// Decodes subtitle file bytes into a string.
 ///
-/// Порядок: BOM (UTF-8/UTF-16LE/UTF-16BE) → валидный UTF-8 →
-/// эвристика UTF-16 по нулевым байтам → windows-1251
-/// (типично для RU-раздач в кодировке Блокнота).
+/// Order: BOM (UTF-8/UTF-16LE/UTF-16BE) -> valid UTF-8 ->
+/// UTF-16 null-byte heuristic -> windows-1251
+/// (typical for RU releases saved in Notepad encoding).
 pub(crate) fn decode_subtitle_bytes(
     bytes: &[u8],
 ) -> String {
@@ -717,7 +716,7 @@ pub(crate) fn decode_subtitle_bytes(
         .collect()
 }
 
-/// Декодирование UTF-16LE/BE (с пропуском BOM, если есть).
+/// Decodes UTF-16LE/BE (skipping BOM if present).
 fn decode_utf16(bytes: &[u8], big_endian: bool) -> String {
     let mut start = 0;
     if bytes.len() >= 2 {
@@ -747,7 +746,7 @@ fn decode_utf16(bytes: &[u8], big_endian: bool) -> String {
         .to_string()
 }
 
-/// Поиск файла внешних субтитров на диске.
+/// Resolves an external subtitle file path on disk.
 pub(crate) fn resolve_external_subtitle_path(
     external_filename: &str,
     video_path: &str,
@@ -776,7 +775,7 @@ pub(crate) fn resolve_external_subtitle_path(
     None
 }
 
-/// Проверка, является ли дорожка графической (битмап без текстового слоя).
+/// Checks whether the track is image-based (bitmap without text layer).
 pub(crate) fn is_bitmap_subtitle(
     codec: &str,
     extension: &str,
@@ -880,11 +879,11 @@ mod tests {
         let temp_dir = std::env::temp_dir().join(format!("l_mpv_sub_test_{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         let _ = std::fs::create_dir_all(&temp_dir);
 
-        // Создаем 25 фиктивных файлов кэша
+        // Create 25 dummy cache files
         for i in 0..25 {
             let file_path = temp_dir.join(format!("cache_{:02}.json", i));
             let _ = std::fs::write(&file_path, "[]");
-            // Небольшая задержка или явный mtime
+            // Small delay or explicit mtime
             let past = std::time::SystemTime::now() - std::time::Duration::from_secs(100 - i * 2);
             let _ = std::fs::File::open(&file_path).and_then(|f| f.set_modified(past));
         }

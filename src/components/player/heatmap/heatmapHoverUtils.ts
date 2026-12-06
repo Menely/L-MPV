@@ -1,26 +1,26 @@
 /**
- * Модуль вычисления контекстной аналитики точки наведения на тепловую карту (Activity Heatmap Hover Info).
+ * Module for computing contextual analytics at the Activity Heatmap hover point.
  *
- * Архитектурные принципы:
- * - Single Responsibility: изолированный расчет физических величин без побочных эффектов.
- * - Чистые функции без мутаций входных массивов.
- * - Учет нелинейной гамма-характеристики бэкенда для точной аппроксимации локального битрейта.
- * - Логарифмический расчет акустического уровня в dBFS для амплитудного рельефа звука.
+ * Architectural principles:
+ * - Single Responsibility: isolated calculation of physical quantities without side effects.
+ * - Pure functions without mutating input arrays.
+ * - Accounts for the backend's nonlinear gamma curve for accurate local bitrate approximation.
+ * - Logarithmic calculation of acoustic level in dBFS for audio amplitude relief.
  */
 
 import { HeatmapDataSource, HeatmapDataResponse } from "./heatmapTypes";
 import { MediaInfo } from "../../../contexts/PlayerStateContext";
 
 export interface HeatmapHoverMetrics {
-  /** Форматированное значение времени (например, "14:02") */
+  /** Formatted time string (e.g., "14:02") */
   timeFormatted: string;
-  /** Числовое значение времени в секундах */
+  /** Numeric time value in seconds */
   timeSeconds: number;
-  /** Основной текстовый лейбл метрики */
+  /** Primary metric text label */
   metricValue: string;
-  /** Тип метрики для выбора иконки */
+  /** Metric type for icon selection */
   metricType: HeatmapDataSource;
-  /** Процентное соотношение от максимума (0..100) */
+  /** Percentage relative to maximum (0..100) */
   intensityPercent: number;
 }
 
@@ -35,7 +35,7 @@ export interface ResolveHoverInfoParams {
 }
 
 /**
- * Расчет физических параметров в точке наведения курсора на тепловую карту.
+ * Computes physical parameters at the cursor hover point on the heatmap.
  */
 export function resolveHeatmapHoverMetrics({
   hoverRatio,
@@ -65,7 +65,7 @@ export function resolveHeatmapHoverMetrics({
       ? response.duration_sec
       : 0;
 
-  // Используем единую шкалу времени [0 .. safeDuration], идентичную Timeline.tsx и seekTo
+  // Use the unified time scale [0 .. safeDuration], identical to Timeline.tsx and seekTo
   const timeSeconds = hoverRatio * safeDuration;
   const timeFormatted = safeDuration > 0 ? formatHoverTime(timeSeconds) : `${Math.round(hoverRatio * 100)}%`;
 
@@ -136,7 +136,7 @@ export function resolveHeatmapHoverMetrics({
 }
 
 /**
- * Форматирование секунд в формат ММ:СС или ЧЧ:ММ:СС.
+ * Formats seconds into MM:SS or HH:MM:SS format.
  */
 function formatHoverTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";

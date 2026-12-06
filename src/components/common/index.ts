@@ -1,5 +1,5 @@
 // ─── L-MPV · Shared presentational components ─────────────────────────
-// Переиспользуемые презентационные компоненты без привязки к конкретной модалке.
+// Reusable presentational components not tied to a specific modal.
 export { MarkdownRenderer } from "./MarkdownRenderer";
 export {
   LiquidProgressFill,

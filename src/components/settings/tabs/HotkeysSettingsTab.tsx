@@ -31,13 +31,13 @@ import {
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 export interface HotkeysSettingsTabProps {
-  /** Внешние состояния accordion-секций */
+  /** External accordion section states */
   openSections: Record<string, boolean>;
   onToggleSection: (id: string) => void;
   onRecordingChange?: (isRecording: boolean) => void;
 }
 
-/** Код комбинации из клавиатурного события. null — чистый модификатор. */
+/** Shortcut code from keyboard event. null — pure modifier. */
 function buildKeyCode(e: React.KeyboardEvent | KeyboardEvent): string | null {
   if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return null;
   const parts: string[] = [];
@@ -48,14 +48,14 @@ function buildKeyCode(e: React.KeyboardEvent | KeyboardEvent): string | null {
   return parts.join("+");
 }
 
-/** Код комбинации из события мыши. */
+/** Shortcut code from mouse event. */
 function buildMouseCode(e: React.MouseEvent): string {
   const btnMap: Record<number, string> = { 0: "MouseLeft", 1: "MouseMiddle", 2: "MouseRight" };
   return btnMap[e.button] || `MouseButton${e.button}`;
 }
 
 
-/** Владелец комбинации среди ДРУГИХ действий (для диалога конфликта). */
+/** Owner of the shortcut among OTHER actions (for conflict dialog). */
 function findConflictOwner(
   code: string,
   hotkeys: Record<string, string[]>,
@@ -84,7 +84,7 @@ interface HotkeyConflict {
   targetIndex: number;
   ownerId: string;
   ownerLabel: string;
-  /** Зарезервированная комбинация: перезапись запрещена, только отмена */
+  /** Reserved shortcut: overwrite forbidden, cancel only */
   reserved?: boolean;
 }
 
@@ -99,7 +99,7 @@ const CATEGORY_ICONS = {
   upscaling: Scaling,
 } as const;
 
-/** Группировка статична — считаем один раз на модуль, а не на каждый рендер. */
+/** Grouping is static — compute once per module rather than on every render. */
 const CATEGORIZED_HOTKEYS: Record<string, typeof HOTKEY_ACTIONS> = HOTKEY_ACTIONS.reduce(
   (acc, item) => {
     if (!acc[item.category]) acc[item.category] = [];
@@ -110,7 +110,7 @@ const CATEGORIZED_HOTKEYS: Record<string, typeof HOTKEY_ACTIONS> = HOTKEY_ACTION
 );
 
 /**
- * Баннер предупреждения о конфликте назначенной комбинации.
+ * Warning banner for an assigned shortcut conflict.
  */
 interface HotkeyConflictBannerProps {
   conflict: HotkeyConflict;
@@ -182,8 +182,8 @@ const HotkeyConflictBanner = React.memo<HotkeyConflictBannerProps>(({
 HotkeyConflictBanner.displayName = "HotkeyConflictBanner";
 
 /**
- * Вкладка настроек горячих клавиш.
- * Управляет своими состояниями самостоятельно.
+ * Hotkeys settings tab.
+ * Manages its own state independently.
  */
 export function HotkeysSettingsTab({
   openSections,
@@ -203,7 +203,7 @@ export function HotkeysSettingsTab({
     id: string;
     index: number;
   } | null>(null);
-  // Конфликт: комбинация уже занята другим действием, ждём решения юзера
+  // Conflict: shortcut is already bound to another action, awaiting user decision
   const [conflict, setConflict] = useState<HotkeyConflict | null>(null);
   const ignoreClickUntilRef = useRef<number>(0);
   const mouseClickTimerRef = useRef<number | null>(null);
@@ -217,7 +217,7 @@ export function HotkeysSettingsTab({
     setConflict(null);
   }, []);
 
-  // Финальная запись бинда. stealFrom — забрать комбинацию у другого действия.
+  // Final binding write. stealFrom — take shortcut away from another action.
   const applyBinding = useCallback((targetId: string, index: number, code: string, stealFrom: string | null) => {
     const next: Record<string, string[]> = { ...customHotkeysRef.current };
     if (stealFrom) {
@@ -233,7 +233,7 @@ export function HotkeysSettingsTab({
     const arr = [...(next[targetId] || [])];
     if (index < arr.length) arr[index] = code;
     else arr.push(code);
-    // Исключаем дубликаты одного и того же кода внутри действия
+    // Prevent duplicate codes within the same action
     next[targetId] = Array.from(new Set(arr));
     setCustomHotkeys(next);
     saveCustomHotkeys(next);
@@ -241,7 +241,7 @@ export function HotkeysSettingsTab({
     setConflict(null);
   }, []);
 
-  // Синхронизация локального состояния вкладки при сбросе настроек, изменении шага перемотки или применении пресетов
+  // Sync local tab state on settings reset, seek step change, or preset apply
   useEffect(() => {
     const handleSettingsChanged = () => {
       setCustomHotkeys(getCustomHotkeys());
@@ -264,7 +264,7 @@ export function HotkeysSettingsTab({
     if (value > 0) saveSkipOpeningSeconds(value);
   }, []);
 
-  // Запись с проверкой конфликта: чужой владелец -> диалог, свой -> тихо
+  // Record with conflict check: foreign owner -> dialog, own -> silent
   const tryCommitBinding = useCallback((
     targetId: string,
     index: number,
@@ -276,7 +276,7 @@ export function HotkeysSettingsTab({
       cancelRecording();
       return;
     }
-    // Shift+1 зарезервировано за выключением апскейлинга — диалог без перезаписи
+    // Shift+1 is reserved for disabling upscaling — show dialog without overwrite
     if (isCodeReservedForUpscaleOff(code, targetId)) {
       const offAction = HOTKEY_ACTIONS.find((a) => a.id === UPSCALE_OFF_ACTION_ID);
       setConflict({
@@ -306,7 +306,7 @@ export function HotkeysSettingsTab({
     const baseCode = buildMouseCode(e);
 
     if (e.detail === 2) {
-      // Распознан двойной клик мыши
+      // Double mouse click recognized
       if (mouseClickTimerRef.current) {
         window.clearTimeout(mouseClickTimerRef.current);
         mouseClickTimerRef.current = null;
@@ -314,7 +314,7 @@ export function HotkeysSettingsTab({
       const dblCode = `${baseCode}DoubleClick`;
       tryCommitBinding(targetId, index, dblCode);
     } else {
-      // Одиночный клик: ожидаем возможный второй клик для 2x LMB
+      // Single click: wait for possible second click for 2x LMB
       if (mouseClickTimerRef.current) {
         window.clearTimeout(mouseClickTimerRef.current);
       }
@@ -331,12 +331,12 @@ export function HotkeysSettingsTab({
     }
   }, [recordingAction, onRecordingChange]);
 
-  // Глобальный перехват клавиатуры и мыши при активном режиме записи
+  // Global keyboard and mouse intercept while recording mode is active
   useEffect(() => {
     if (!recordingAction) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Игнорируем нажатия чистых клавиш-модификаторов
+      // Ignore pure modifier key presses
       if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) {
         return;
       }
@@ -344,13 +344,13 @@ export function HotkeysSettingsTab({
       event.preventDefault();
       event.stopPropagation();
 
-      // Escape и Tab отменяют активную запись
+      // Escape and Tab cancel active recording
       if (event.key === "Escape" || event.key === "Tab") {
         cancelRecording();
         return;
       }
 
-      // При открытом баннере конфликта ожидаем выбор пользователя
+      // While conflict banner is open, wait for user choice
       if (conflict) return;
 
       const newCode = buildKeyCode(event);
@@ -361,7 +361,7 @@ export function HotkeysSettingsTab({
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      // Клик мимо блока записи отменяет режим назначения
+      // Click outside recording block cancels assignment mode
       if (!target?.closest("[data-hotkey-recorder]")) {
         cancelRecording();
       }
@@ -591,7 +591,7 @@ export function HotkeysSettingsTab({
                             );
                           })}
 
-                          {/* Кнопка добавления нового бинда */}
+                          {/* Add new binding button */}
                           {(() => {
                             const isRecordingNew = recordingAction?.id === item.id && recordingAction.index === currentCodes.length;
                             if (isRecordingNew) {
@@ -629,7 +629,7 @@ export function HotkeysSettingsTab({
                                     e.stopPropagation();
                                     return;
                                   }
-                                  // Новая запись отменяет висящий конфликт
+                                  // New recording cancels pending conflict
                                   setConflict(null);
                                   setRecordingAction({ id: item.id, index: currentCodes.length });
                                 }}
@@ -671,7 +671,7 @@ export function HotkeysSettingsTab({
                       </button>
                     </div>
 
-                    {/* Баннер конфликта: комбинация уже занята другим действием */}
+                    {/* Conflict banner: shortcut already bound to another action */}
                     {itemConflict && (
                       <HotkeyConflictBanner
                         conflict={itemConflict}

@@ -40,7 +40,7 @@ const MATRIX_DOT_GAP_X = 2.5;
 const MATRIX_DOT_GAP_Y = 2.0;
 
 /**
- * Гарантирует валидный размер буферов состояния и освобождает частицы в не-particle режимах.
+ * Ensures valid state buffer size and frees particles in non-particle modes.
  */
 function ensureStateBuffers(state: VisualizerAnimState, mode: VisualizerMode): void {
   if (!Array.isArray(state.bars) || state.bars.length < VISUALIZER_BAR_SLOTS) {
@@ -58,7 +58,7 @@ function ensureStateBuffers(state: VisualizerAnimState, mode: VisualizerMode): v
 }
 
 /**
- * Добавляет скруглённый прямоугольник в текущий открытый путь Canvas без сброса `beginPath`.
+ * Appends a rounded rectangle to the currently open Canvas path without resetting `beginPath`.
  */
 function appendRoundedRectPath(
   ctx: CanvasRenderingContext2D,
@@ -73,21 +73,21 @@ function appendRoundedRectPath(
       ctx.roundRect(x, y, width, height, radii);
       return;
     } catch {
-      /* переход на обычный прямоугольник ниже */
+      /* fallback to plain rectangle below */
     }
   }
   ctx.rect(x, y, width, height);
 }
 
 /**
- * Безопасное чтение нормализованного значения полосы спектра `[0..1]`.
+ * Safely reads a normalized spectrum band value `[0..1]`.
  */
 function readBand(spectrum: number[], index: number): number {
   const val = spectrum[index] ?? 0;
   return Number.isFinite(val) ? val : 0;
 }
 
-/** 1. Waveform: органическая спектральная волна. */
+/** 1. Waveform: organic spectral wave. */
 function renderWaveform(f: FrameContext): void {
   const { ctx, w, h, state, spectrum, isPaused, gradient, palette } = f;
   const centerY = h / 2;
@@ -135,7 +135,7 @@ function renderWaveform(f: FrameContext): void {
   ctx.stroke();
 }
 
-/** 2. Spectrum: студийный эквалайзер с батчингом столбиков и пиковых индикаторов. */
+/** 2. Spectrum: studio equalizer with batched bars and peak indicators. */
 function renderSpectrum(f: FrameContext): void {
   const { ctx, w, h, placement, state, spectrum, dt, isAudible, isPaused, gradient, palette } = f;
   const barCount = placement === "toolbar" ? 14 : Math.min(36, Math.max(18, Math.floor(w / 16)));
@@ -184,7 +184,7 @@ function renderSpectrum(f: FrameContext): void {
   }
 }
 
-/** 3. Bars: симметричные ритм-капсулы (1 draw call на кадр). */
+/** 3. Bars: symmetric rhythm capsules (1 draw call per frame). */
 function renderBars(f: FrameContext): void {
   const { ctx, w, h, placement, state, spectrum, dt, isAudible, isPaused, gradient, palette } = f;
   const barCount = placement === "toolbar" ? 12 : Math.min(32, Math.max(16, Math.floor(w / 18)));
@@ -216,7 +216,7 @@ function renderBars(f: FrameContext): void {
   ctx.fill();
 }
 
-/** 4. Matrix: светодиодная LED-матрица с батчингом активных и фоновых ячеек (2 draw calls). */
+/** 4. Matrix: LED matrix with batched active and background cells (2 draw calls). */
 function renderMatrix(f: FrameContext): void {
   const { ctx, w, h, placement, state, spectrum, dt, isAudible, isPaused, gradient, palette } = f;
   const barCount = placement === "toolbar" ? 14 : Math.min(48, Math.max(16, Math.floor(w / 14)));
@@ -233,7 +233,7 @@ function renderMatrix(f: FrameContext): void {
     state.bars[i] = prevVal + (targetVal - prevVal) * Math.min(1.0, dt * attackSpeed);
   }
 
-  // Проход 1: неактивные сегменты (без тени)
+  // Pass 1: inactive segments (no shadow)
   ctx.beginPath();
   for (let i = 0; i < barCount; i++) {
     const activeDots = Math.min(numDots, Math.max(0, Math.round(state.bars[i] * numDots)));
@@ -248,7 +248,7 @@ function renderMatrix(f: FrameContext): void {
   ctx.shadowBlur = 0;
   ctx.fill();
 
-  // Проход 2: активные сегменты (единый градиент и свечение)
+  // Pass 2: active segments (unified gradient and glow)
   ctx.beginPath();
   for (let i = 0; i < barCount; i++) {
     const activeDots = Math.min(numDots, Math.max(0, Math.round(state.bars[i] * numDots)));
@@ -265,7 +265,7 @@ function renderMatrix(f: FrameContext): void {
   ctx.fill();
 }
 
-/** 5. Ribbon: жидкая заполненная лента с переиспользуемыми координатными буферами. */
+/** 5. Ribbon: liquid filled ribbon with reusable coordinate buffers. */
 function renderRibbon(f: FrameContext): void {
   const { ctx, w, h, state, spectrum, isPaused, gradient, palette } = f;
   const segs = Math.min(MAX_RIBBON_POINTS - 1, Math.max(24, Math.floor(w / 10)));
@@ -318,7 +318,7 @@ function renderRibbon(f: FrameContext): void {
   ctx.stroke();
 }
 
-/** 6. Particles: звёздный салют частиц. */
+/** 6. Particles: starburst particle salute. */
 function renderParticles(f: FrameContext): void {
   const { ctx, w, h, state, spectrum, dt, isAudible, isPaused, totalAudioEnergy, palette } = f;
   ctx.beginPath();
@@ -370,7 +370,7 @@ function renderParticles(f: FrameContext): void {
   }
 }
 
-/** 7. Circular: радиальный пульсар с объединением лучей в один draw call. */
+/** 7. Circular: radial pulsar combining rays into a single draw call. */
 function renderCircular(f: FrameContext): void {
   const { ctx, w, h, placement, state, spectrum, isAudible, isPaused, bassEnergy, gradient, palette } = f;
   const ringCount = placement === "toolbar" ? 1 : Math.max(1, Math.min(5, Math.floor(w / 140)));
@@ -415,7 +415,7 @@ function renderCircular(f: FrameContext): void {
   }
 }
 
-/** 8. Blob: органическая плазма без аллокации массивов точек. */
+/** 8. Blob: organic plasma without point array allocations. */
 function renderBlob(f: FrameContext): void {
   const { ctx, w, h, placement, state, spectrum, isPaused, gradient, palette } = f;
   const blobCount = placement === "toolbar" ? 1 : Math.max(1, Math.min(3, Math.floor(w / 220)));
@@ -464,7 +464,7 @@ function renderBlob(f: FrameContext): void {
   }
 }
 
-/** 9. Strings: резонансные осциллографические струны. */
+/** 9. Strings: resonant oscilloscope strings. */
 function renderStrings(f: FrameContext): void {
   const { ctx, w, h, state, spectrum, isAudible, isPaused, bassEnergy, midEnergy, palette } = f;
   const highEnergy = Math.max(readBand(spectrum, 18), readBand(spectrum, 24), readBand(spectrum, 28));
@@ -514,8 +514,8 @@ const MODE_RENDERERS: Record<VisualizerMode, ModeRenderer> = {
 };
 
 /**
- * Единый движок рендеринга 9 режимов аудио-визуализатора.
- * Используется на панели плеера и в интерактивном предпросмотре настроек.
+ * Unified rendering engine for 9 audio visualizer modes.
+ * Used in the player bar and interactive settings preview.
  */
 export function renderVisualizerFrame(
   ctx: CanvasRenderingContext2D,

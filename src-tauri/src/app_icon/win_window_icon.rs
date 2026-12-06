@@ -1,9 +1,9 @@
-//! Нативное Win32-управление системными иконками окон (Панель задач Windows, Alt+Tab, Заголовок).
+//! Native Win32 management of system window icons (Windows Taskbar, Alt+Tab, Titlebar).
 //!
-//! В Tauri 2 стандартный `window.set_icon()` устанавливает только `ICON_SMALL`,
-//! не обновляя `ICON_BIG` (`set_taskbar_icon`). Данный модуль напрямую создаёт
-//! 32-битные HICON для обоих размеров (`64×64` для `ICON_BIG` и `32×32` для `ICON_SMALL`)
-//! и применяет их через `WM_SETICON` с защитой от утечек GDI-ресурсов.
+//! In Tauri 2, standard `window.set_icon()` only sets `ICON_SMALL`
+//! without updating `ICON_BIG` (`set_taskbar_icon`). This module directly creates
+//! 32-bit HICONs for both sizes (`64x64` for `ICON_BIG` and `32x32` for `ICON_SMALL`)
+//! and applies them via `WM_SETICON` while guarding against GDI resource leaks.
 
 #[cfg(target_os = "windows")]
 mod windows_impl {
@@ -17,25 +17,25 @@ mod windows_impl {
         GCLP_HICONSM, HICON, ICON_BIG, ICON_SMALL, SMTO_ABORTIFHUNG, WM_SETICON,
     };
 
-    /// Пара активных GDI-иконок, привязанных к окну.
+    /// Pair of active GDI icons bound to a window.
     struct WindowHiconPair {
         big: HICON,
         small: HICON,
     }
 
-    // Безопасно: HICON является глобальным GDI-объектом процесса Windows
+    // Safe: HICON is a global GDI handle of the Windows process
     unsafe impl Send for WindowHiconPair {}
 
     static ACTIVE_WINDOW_HICONS: OnceLock<Mutex<HashMap<isize, WindowHiconPair>>> = OnceLock::new();
 
-    /// Создаёт нативный Win32 `HICON` из RGBA-буфера с корректной 1-bpp AND-маской.
+    /// Creates a native Win32 `HICON` from an RGBA buffer with a proper 1-bpp AND mask.
     fn create_hicon_from_rgba(rgba: &[u8], width: u32, height: u32) -> Result<HICON, String> {
         let pixel_count = (width as usize) * (height as usize);
         if rgba.len() != pixel_count * 4 {
             return Err("Некорректный размер RGBA-буфера иконки".to_string());
         }
 
-        // Переупорядочиваем RGBA -> BGRA и строим 1-bpp AND-маску с выравниванием строки по 4 байта
+        // Reorder RGBA -> BGRA and build a 1-bpp AND mask with 4-byte row alignment
         let mut bgra = Vec::with_capacity(rgba.len());
         let stride = (((width as usize) + 31) / 32) * 4;
         let mut and_mask = vec![0u8; stride * (height as usize)];
@@ -51,7 +51,7 @@ mod windows_impl {
                 let a = rgba[idx + 3];
                 bgra.extend_from_slice(&[b, g, r, a]);
 
-                // Прозрачный пиксель (a == 0) помечается битом 1 в AND-маске
+                // Transparent pixel (a == 0) is marked with bit 1 in the AND mask
                 if a == 0 {
                     let byte_idx = mask_row_start + (x / 8);
                     let bit_mask = 0x80u8 >> (x % 8);
@@ -74,7 +74,7 @@ mod windows_impl {
         }
     }
 
-    /// Отправляет `WM_SETICON` окну безопасно с таймаутом (исключает взаимоблокировку потоков).
+    /// Sends `WM_SETICON` to a window safely with a timeout (prevents thread deadlocks).
     #[inline]
     fn send_wm_seticon(hwnd: HWND, icon_type: u32, hicon: HICON) {
         let mut _result = 0usize;
@@ -91,13 +91,13 @@ mod windows_impl {
         }
     }
 
-    /// Генерирует и создаёт `HICON` для указанного размера и пресета.
+    /// Generates and creates an `HICON` for the given size and preset.
     fn build_hicon_for_size(variant_id: &str, size: u32) -> Result<HICON, String> {
         let (w, h, rgba) = render_rgba_for_size(variant_id, size)?;
         create_hicon_from_rgba(&rgba, w, h)
     }
 
-    /// Применяет выбранную градиентную расцветку к конкретному окну (панель задач + Alt+Tab + заголовок).
+    /// Applies the chosen gradient colorway to a specific window (taskbar + Alt+Tab + titlebar).
     pub fn apply_window_icon(window: &WebviewWindow, variant_id: &str) {
         let Ok(hwnd_wrapper) = window.hwnd() else {
             return;
@@ -123,7 +123,7 @@ mod windows_impl {
             }
         };
 
-        // Сначала передаём окну и классу окна новые дескрипторы HICON
+        // First pass the new HICON handles to the window and window class
         send_wm_seticon(hwnd, ICON_BIG, new_big);
         send_wm_seticon(hwnd, ICON_SMALL, new_small);
         unsafe {
@@ -131,7 +131,7 @@ mod windows_impl {
             SetClassLongPtrW(hwnd, GCLP_HICONSM, new_small.0 as isize);
         }
 
-        // Затем заменяем запись в кэше и освобождаем предыдущие HICON только если они не заняты другим окном
+        // Then replace the cache entry and free previous HICONs only if not used by another window
         let store = ACTIVE_WINDOW_HICONS.get_or_init(|| Mutex::new(HashMap::new()));
         if let Ok(mut map) = store.lock() {
             if let Some(prev) = map.insert(
@@ -155,7 +155,7 @@ mod windows_impl {
         }
     }
 
-    /// Освобождает все кэшированные GDI-иконки при завершении работы приложения.
+    /// Frees all cached GDI icons when the application shuts down.
     pub fn cleanup_window_icons() {
         if let Some(store) = ACTIVE_WINDOW_HICONS.get() {
             if let Ok(mut map) = store.lock() {

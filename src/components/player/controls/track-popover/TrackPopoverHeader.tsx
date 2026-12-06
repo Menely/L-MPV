@@ -2,23 +2,23 @@ import React from "react";
 import { Search } from "lucide-react";
 
 /**
- * Пропсы шапки всплывающего окна дорожек.
+ * Props for the track popover header.
  */
 export interface TrackPopoverHeaderProps {
-  /** Заголовок окна («Аудиодорожки» / «Субтитры»). */
+  /** Window title ("Audio Tracks" / "Subtitles"). */
   title: string;
-  /** Количество доступных дорожек для бейджа-счётчика. */
+  /** Number of available tracks for the counter badge. */
   count: number;
-  /** Подпись кнопки поиска субтитров (если поиск доступен). */
+  /** Tooltip/label for the subtitle search button (when search is available). */
   searchLabel?: string;
-  /** Обработчик открытия поиска субтитров (если поиск доступен). */
+  /** Handler to open subtitle search (when search is available). */
   onSearch?: () => void;
 }
 
 /**
- * Шапка окна дорожек. В стиле «Капсула» распадается на два островка:
- * слева — название со счётчиком, справа — кнопки действий.
- * В остальных стилях — обычная строка шапки цельного окна.
+ * Track popover header. In "Capsule" style, splits into two islands:
+ * title with counter on the left, action buttons on the right.
+ * In other styles, renders as a standard header row of a monolithic window.
  */
 export const TrackPopoverHeader: React.FC<TrackPopoverHeaderProps> = ({
   title,

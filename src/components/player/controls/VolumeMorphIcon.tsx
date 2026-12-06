@@ -9,11 +9,11 @@ import {
 } from "../../common/morphIconPrimitives";
 
 export interface VolumeMorphIconProps {
-  /** Текущий уровень громкости (0..150). При 0 — состояние Mute. */
+  /** Current volume level (0..150). At 0 — Mute state. */
   volume: number;
-  /** Размер SVG-иконки в пикселях (по умолчанию 19). */
+  /** SVG icon size in pixels (default 19). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -29,17 +29,17 @@ const WAVE_TRANSITION: Transition = {
 };
 
 /**
- * Контур монолитного рупора динамика.
- * Остаётся неподвижным якорем композиции, слегка наполняясь плотностью при активном звуке.
+ * Contour of the monolithic speaker horn.
+ * Remains a stationary anchor of the composition, subtly gaining density during active sound.
  */
 const SPEAKER_HORN_PATH =
   "M 11.2 4.8 L 6.2 8.8 H 2.8 C 2.14 8.8 1.6 9.34 1.6 10.0 V 14.0 C 1.6 14.66 2.14 15.2 2.8 15.2 H 6.2 L 11.2 19.2 Z";
 
 /**
- * Вычисляет пару кубических кривых Безье для правой части иконки звука:
- * - При `volume === 0` (Mute): две звуковые дуги скрещиваются в воздухе и выпрямляются в чёткий крестик `×`.
- * - При `volume > 0`: крестик расплетается в упругие звуковые волны, радиус и раскрытие которых
- *   плавно растут по мере прибавления громкости (вплоть до режима Boost 150%).
+ * Computes a pair of cubic Bezier curves for the right side of the sound icon:
+ * - At `volume === 0` (Mute): the two sound arcs cross in midair and straighten into a crisp `×` cross.
+ * - At `volume > 0`: the cross unweaves into elastic sound waves whose radius and aperture
+ *   grow smoothly as volume increases (up to 150% Boost mode).
  */
 function computeVolumeWavePaths(volume: number): {
   innerPath: string;
@@ -82,10 +82,10 @@ function computeVolumeWavePaths(volume: number): {
 }
 
 /**
- * Анимированная иконка звука и Mute:
- * - Монолитный рупор динамика остаётся на месте с лёгким упругим откликом.
- * - Справа от рупора звуковые волны плавно вырастают при увеличении громкости.
- * - При нажатии Mute две звуковые дуги скрещиваются и перетекают в крестик `×`.
+ * Animated sound and Mute icon:
+ * - Monolithic speaker horn stays in place with a light elastic response.
+ * - To the right of the horn, sound waves smoothly grow as volume increases.
+ * - When muted, two sound arcs cross and morph into an `×`.
  */
 export const VolumeMorphIcon: React.FC<VolumeMorphIconProps> = React.memo(({
   volume,
@@ -103,7 +103,7 @@ export const VolumeMorphIcon: React.FC<VolumeMorphIconProps> = React.memo(({
 
   return (
     <MorphStrokeSvg size={size} strokeWidth={2.35} className={className}>
-      {/* Монолитный рупор динамика */}
+      {/* Monolithic speaker horn */}
       <m.path
         d={SPEAKER_HORN_PATH}
         fill="currentColor"
@@ -117,14 +117,14 @@ export const VolumeMorphIcon: React.FC<VolumeMorphIconProps> = React.memo(({
         transition={hornTransition}
       />
 
-      {/* Внутренняя звуковая дуга <-> Первая диагональ крестика (\) */}
+      {/* Inner sound arc <-> First cross diagonal (\) */}
       <m.path
         initial={false}
         animate={{ d: innerPath }}
         transition={pathTransition}
       />
 
-      {/* Внешняя звуковая дуга <-> Вторая диагональ крестика (/) */}
+      {/* Outer sound arc <-> Second cross diagonal (/) */}
       <m.path
         initial={false}
         animate={{

@@ -1,7 +1,7 @@
 /**
- * Модуль управления цветовым оформлением плеера L-MPV:
- * темы оформления плеера (расцветки фона, поверхностей, текста),
- * палитры акцентных цветов, адаптивное неоновое свечение и динамическая гармонизация.
+ * Color styling management module for L-MPV:
+ * player themes (background, surface, and text colors),
+ * accent color palettes, adaptive neon glow, and dynamic harmonization.
  */
 
 import { buildThemeRoles, colorRgb, mixColor, normalizeHex, onColor, readableColor, shiftLightness } from "./colorMath";
@@ -14,7 +14,7 @@ export const PLAYER_THEME_STORAGE_KEY = "l-mpv-player-theme";
 export const DEFAULT_PLAYER_THEME: PlayerThemeId = "graphite";
 
 /**
- * Получить сохраненную тему оформления плеера.
+ * Get the saved player theme.
  */
 export function getSavedPlayerTheme(): PlayerThemeId {
   try {
@@ -29,7 +29,7 @@ export function getSavedPlayerTheme(): PlayerThemeId {
 }
 
 /**
- * Получить фактический HEX акцентного цвета с учетом сохраненного цвета Windows.
+ * Get the effective HEX accent color taking saved Windows accent color into account.
  */
 export function getEffectiveAccentColor(): string {
   try {
@@ -67,7 +67,7 @@ function getCurrentUiOpacity(): number {
 let isApplyingPlayerTheme = false;
 
 /**
- * Применить тему оформления плеера (цвета фона, поверхностей, текста, бордеров).
+ * Apply the player theme (background, surface, text, and border colors).
  */
 export function applyPlayerTheme(themeId: string): void {
   if (isApplyingPlayerTheme) return;
@@ -85,7 +85,7 @@ export function applyPlayerTheme(themeId: string): void {
     root.style.setProperty("--bg-glass-rgb", tokens.bgGlassRgb);
     root.style.setProperty("--bg-pill-rgb", tokens.bgPillRgb);
 
-    // Напрямую рассчитываем и применяем динамические свойства фона с текущей прозрачностью
+    // Directly compute and apply dynamic background properties with current opacity
     root.style.setProperty("--bg-pill", `rgba(${tokens.bgPillRgb}, ${curOpacity})`);
     root.style.setProperty("--bg-glass", `rgba(${tokens.bgGlassRgb}, ${curOpacity})`);
     root.style.setProperty("--bg-elevated", `rgba(${tokens.bgGlassRgb}, ${curOpacity})`);
@@ -98,7 +98,7 @@ export function applyPlayerTheme(themeId: string): void {
     root.style.setProperty("--border-hover", tokens.borderHover);
     root.style.setProperty("--border-default", tokens.border);
 
-    // Пересчитываем текущий акцентный цвет с гармонизацией под новую тему
+    // Recompute current accent color harmonized for the new theme
     applyAccentColor(getEffectiveAccentColor());
 
     window.dispatchEvent(new CustomEvent("l-mpv-player-theme-changed", { detail: config.id }));
@@ -109,7 +109,7 @@ export function applyPlayerTheme(themeId: string): void {
 }
 
 /**
- * Сохранить и мгновенно применить тему оформления плеера.
+ * Save and immediately apply the player theme.
  */
 export function savePlayerTheme(themeId: string): void {
   const validId = themeId in PLAYER_THEMES ? (themeId as PlayerThemeId) : DEFAULT_PLAYER_THEME;
@@ -124,13 +124,13 @@ export function savePlayerTheme(themeId: string): void {
   window.dispatchEvent(new Event("l-mpv-settings-changed"));
 }
 
-// ─── Пресеты акцентных цветов ───────────────────────────────────────────────
+// ─── Accent color presets ───────────────────────────────────────────────────
 
 export const MAX_CUSTOM_COLORS = 15;
 const CUSTOM_COLORS_STORAGE_KEY = "l-mpv-custom-accent-colors";
 
 /**
- * Получить список сохраненных пользовательских цветов из localStorage.
+ * Get the list of saved custom colors from localStorage.
  */
 export function getCustomColors(): string[] {
   try {
@@ -147,7 +147,7 @@ export function getCustomColors(): string[] {
 }
 
 /**
- * Сохранить список пользовательских цветов в localStorage.
+ * Save the list of custom colors to localStorage.
  */
 export function saveCustomColors(colors: string[]): void {
   try {
@@ -158,7 +158,7 @@ export function saveCustomColors(colors: string[]): void {
   }
 }
 
-// Преобразование HEX в RGB
+// Convert HEX to RGB
 export function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   const cleanHex = hex.replace("#", "").trim();
   if (cleanHex.length !== 6 && cleanHex.length !== 3) return null;
@@ -175,14 +175,14 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } | nul
     : null;
 }
 
-// Преобразование RGB в HEX
+// Convert RGB to HEX
 export function rgbToHex(r: number, g: number, b: number): string {
   const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
   const toHex = (v: number) => clamp(v).toString(16).padStart(2, "0");
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-// Преобразование HSL в RGB
+// Convert HSL to RGB
 export function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
   h = ((h % 360) + 360) % 360;
   const sNorm = Math.max(0, Math.min(100, s)) / 100;
@@ -223,7 +223,7 @@ export function hslToRgb(h: number, s: number, l: number): { r: number; g: numbe
   };
 }
 
-// Преобразование RGB в HSL
+// Convert RGB to HSL
 export function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
   const rNorm = r / 255;
   const gNorm = g / 255;
@@ -255,12 +255,12 @@ export function rgbToHsl(r: number, g: number, b: number): { h: number; s: numbe
   };
 }
 
-// Изменение яркости цвета
+// Adjust color brightness
 export function adjustBrightness(hex: string, percent: number): string {
   return normalizeHex(hex) ? shiftLightness(hex, percent / 250) : hex;
 }
 
-// ─── Интенсивность неонового свечения (Glow Intensity) ───────────────────────
+// ─── Neon glow intensity (Glow Intensity) ───────────────────────────────────
 
 export type GlowIntensity = "off" | "soft" | "medium" | "intense";
 export const GLOW_INTENSITY_STORAGE_KEY = "l-mpv-glow-intensity";
@@ -286,7 +286,7 @@ export function saveGlowIntensity(intensity: GlowIntensity): void {
   window.dispatchEvent(new Event("l-mpv-settings-changed"));
 }
 
-// ─── Конфигурация слоев неонового свечения ───────────────────────────────────
+// ─── Neon glow layer configuration ──────────────────────────────────────────
 
 interface GlowProfile {
   alpha: [standard: number, oled: number];
@@ -328,7 +328,7 @@ const GLOW_PROFILES: Record<Exclude<GlowIntensity, "off">, GlowProfile> = {
   },
 };
 
-// ─── Применение акцентного цвета с динамической гармонизацией под тему ───────
+// ─── Apply accent color with dynamic theme harmonization ──────────────────────
 
 let isApplyingAccent = false;
 
@@ -338,8 +338,8 @@ export function applyAccentColor(value: string): void {
   try {
     const root = document.documentElement;
     const hex = normalizeHex(value === "windows" ? getEffectiveAccentColor() : value) || "#7fc7ff";
-    // Единая вуаль эталона (строка шрифтов): все selected-заливки плеера —
-    // 16% сырого акцента, hover 22%. Тон один везде, для ярких и пастели.
+    // Unified baseline veil (font row): all selected fills in the player use
+    // 16% raw accent, 22% hover. Same tone everywhere for both vivid and pastel colors.
     const accentVeil = colorRgb(hex).join(", ");
     const accentVeilSubtle = `rgba(${accentVeil}, 0.16)`;
     const accentVeilHover = `rgba(${accentVeil}, 0.22)`;
@@ -436,9 +436,9 @@ export function applyAccentColor(value: string): void {
     root.style.setProperty("--accent-dim", dim);
     root.style.setProperty("--accent-dark", dark);
 
-    // Адаптация акцентов для полупрозрачного стекла Liquid Glass поверх живого видео:
-    // тёмные и глубокие оттенки мягко осветляются вдоль OKLCH-тона, сохраняя контраст
-    // на цветном стекле и светлых кадрах, а пастельные остаются неизменными.
+    // Adapt accents for translucent Liquid Glass over live video:
+    // dark and deep shades are gently lightened along OKLCH hue, preserving contrast
+    // on tinted glass and bright frames while pastel shades remain unchanged.
     const glassProbeBackgrounds = ["#1e232c", "#2d3542", "#3e4756"];
     const glassAccent = readableColor(hex, glassProbeBackgrounds, 4.2);
     const glassAccentText = readableColor(hex, glassProbeBackgrounds, 4.8);

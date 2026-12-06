@@ -9,7 +9,7 @@ const importMediaInfo = () =>
     return { default: module.MediaInfoModal };
   });
 
-/** Предзагружает чанк оверлея медиаинформации (однократно, с дедупликацией). */
+/** Preloads the media info overlay chunk (once, with deduplication). */
 export function loadMediaInfoModal() {
   return (mediaInfoRequest ??= importMediaInfo().catch((error) => {
     mediaInfoRequest = undefined;
@@ -20,7 +20,7 @@ export function loadMediaInfoModal() {
 const LazyMediaInfoModal = lazy(loadMediaInfoModal);
 
 /**
- * Обёртка без задержки Suspense после завершения предзагрузки модуля.
+ * Wrapper without Suspense delay once module preloading completes.
  */
 export function MediaInfoModalView(props: ComponentProps<typeof LazyMediaInfoModal>) {
   const [View] = useState(() => loadedMediaInfo ?? LazyMediaInfoModal);
@@ -28,8 +28,8 @@ export function MediaInfoModalView(props: ComponentProps<typeof LazyMediaInfoMod
 }
 
 /**
- * Прогревает модуль MediaInfo в фоне после старта воспроизведения,
- * чтобы открытие окна по клавише I происходило без задержки подгрузки чанка.
+ * Warms up the MediaInfo module in the background after playback starts,
+ * so opening the overlay with the I key happens without chunk loading delay.
  */
 export function useMediaInfoModulePreload(playbackReady: boolean): void {
   useEffect(() => {

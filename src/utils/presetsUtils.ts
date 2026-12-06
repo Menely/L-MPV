@@ -1,8 +1,8 @@
 import { saveAmbientSettings } from "./ambientPreviewQueue";
-// ─── Утилиты управления пресетами настроек L-MPV ──────────────
-// Данный модуль обеспечивает создание снимков текущих настроек,
-// их портативное сохранение в config/presets.json и localStorage,
-// а также мгновенное применение любых пресетов в рантайме.
+// ─── L-MPV Settings Presets Management Utilities ──────────────
+// Provides snapshotting of current settings,
+// portable persistence in config/presets.json and localStorage,
+// and instant runtime application of any preset.
 
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -101,87 +101,87 @@ import {
 import { getUserPresetsCache, setUserPresetsCache, userPresetsCacheRevision } from "./userPresetsCache";
 
 export interface SettingsPresetData {
-  /** Режим оформления интерфейса плеера (L-MPV или Liquid Glass) */
+  /** Player UI mode (L-MPV or Liquid Glass) */
   playerInterfaceTheme?: PlayerTheme;
-  /** Тема оформления плеера (расцветка фона и поверхностей) */
+  /** Player color theme (background and surface colors) */
   playerTheme?: PlayerThemeId | string;
-  /** Стиль панели управления в теме Liquid Glass */
+  /** Control bar style in Liquid Glass mode */
   liquidGlassStyle?: ControlBarStyle;
-  /** Интенсивность размытия Liquid Glass (0 - 100) */
+  /** Liquid Glass blur intensity (0 - 100) */
   liquidGlassBlur?: number;
-  /** Степень оптического преломления Liquid Glass (0 - 10) */
+  /** Liquid Glass optical refraction level (0 - 10) */
   liquidGlassRefraction?: number;
-  /** Степень хроматической дисперсии Liquid Glass (0 - 10) */
+  /** Liquid Glass chromatic dispersion level (0 - 10) */
   liquidGlassDispersion?: number;
-  /** Оттенок стекла в Liquid Glass ("transparent" или ID темы плеера) */
+  /** Glass tint in Liquid Glass mode ("transparent" or player theme ID) */
   liquidGlassTint?: GlassTintId;
-  /** Стиль окна настроек (модальное окно или боковая панель) */
+  /** Settings window style (modal or side panel) */
   settingsStyle?: UiSettingsStyle;
-  /** Язык интерфейса (ru или en) */
+  /** UI language (ru or en) */
   language?: Locale;
-  /** Семейство шрифта интерфейса */
+  /** UI font family */
   uiFont?: UiFontId | string;
-  /** Положение отображения времени воспроизведения видео */
+  /** Playback time display position */
   timePosition?: TimeDisplayPosition;
-  /** Формат отображения времени (прошедшее/общее, оставшееся, расчет окончания) */
+  /** Playback time display format (elapsed/total, remaining, finish time) */
   timeFormat?: TimeFormatMode;
-  /** Стиль панели управления (парящий остров или пристыкованная плашка) */
+  /** Control bar style (floating island or docked bar) */
   controlBarStyle?: ControlBarStyle;
-  /** Акцентный цвет (HEX или "windows") */
+  /** Accent color (HEX or "windows") */
   accentColor: string;
-  /** Интенсивность неонового свечения */
+  /** Neon glow intensity */
   glowIntensity: GlowIntensity;
-  /** Прозрачность интерфейса (0.2 - 1.0) */
+  /** UI opacity (0.2 - 1.0) */
   uiOpacity: number;
-  /** Уровень скругления интерфейса */
+  /** UI border radius level */
   uiRadius?: UiRadiusLevel | { level: UiRadiusLevel; value?: number };
-  /** Масштаб интерфейса */
+  /** UI scale */
   uiScale?: {
     mode: UiScaleMode;
     value?: number;
   };
-  /** Включение плавных пружинящих анимаций */
+  /** Enable smooth spring animations */
   animationsEnabled: boolean;
-  /** Отображение названий аудио- и субтитров на панели */
+  /** Show audio and subtitle track names in the control bar */
   showTrackNames: boolean;
-  /** Карта видимости кнопок нижней панели управления */
+  /** Visibility map for bottom control bar buttons */
   visibleButtons: Record<string, boolean>;
-  /** Распределение и порядок кнопок утилит по карточкам */
+  /** Distribution and order of utility buttons across cards */
   utilityButtonCards?: UtilityButtonId[][];
-  /** Пользовательская сохранённая палитра цветов */
+  /** User-saved custom color palette */
   customColors?: string[];
-  /** Параметры подсветки полос (Blur) */
+  /** Letterbox bar ambient light parameters */
   ambient: AmbientPresetSettings;
-  /** Конфигурация аудио-визуализатора */
+  /** Audio visualizer configuration */
   visualizer: VisualizerConfig;
-  /** Конфигурация тепловой карты таймлайна */
+  /** Timeline heatmap configuration */
   heatmap?: HeatmapConfig;
-  /** Сохранять извлечённые дорожки в папку с видео */
+  /** Save extracted tracks next to the video folder */
   saveTracksToVideoDir: boolean;
-  /** Автоподхват внешних дорожек при перетаскивании */
+  /** Auto-load external tracks on drag-and-drop */
   hotloadEnabled: boolean;
-  /** Количество секунд пропуска опенинга */
+  /** Skip-opening duration in seconds */
   skipOpeningSeconds: number;
-  /** Количество секунд шага перемотки (стрелки / кнопки) */
+  /** Seek step duration in seconds (arrows / buttons) */
   seekStepSeconds?: number;
-  /** Пользовательские горячие клавиши */
+  /** Custom user hotkeys */
   customHotkeys?: Record<string, string[]>;
 }
 
 export interface SettingsPreset {
-  /** Уникальный идентификатор пресета */
+  /** Unique preset identifier */
   id: string;
-  /** Отображаемое название пресета */
+  /** Preset display name */
   name: string;
-  /** Описание стиля пресета */
+  /** Preset style description */
   description?: string;
-  /** Timestamp времени создания */
+  /** Creation timestamp */
   createdAt: number;
-  /** Timestamp времени последнего изменения */
+  /** Last modified timestamp */
   updatedAt?: number;
-  /** Флаг встроенного системного пресета */
+  /** Built-in system preset flag */
   isBuiltIn?: boolean;
-  /** Данные настроек */
+  /** Settings payload */
   data: SettingsPresetData;
 }
 
@@ -202,11 +202,11 @@ const BUILTIN_DEFAULT_CARDS: UtilityButtonId[][] = [
 ];
 
 /**
- * Встроенные заводские пресеты для быстрого выбора визуального стиля.
+ * Built-in factory presets for quick visual style selection.
  */
 // Explicit geometry and full configuration make every built-in style self-contained and consistent.
 export const BUILT_IN_PRESETS: SettingsPreset[] = [
-  // ─── 10 сбалансированных готовых стилей: от чистой классики до авторского арт-дизайна ───
+  // ─── 10 balanced ready-made styles: from pure classic to custom art design ───
   {
     id: "builtin_classic_lmpv",
     name: "Классический L-MPV",
@@ -909,7 +909,7 @@ export const BUILT_IN_PRESETS: SettingsPreset[] = [
 ];
 
 /**
- * Создание снимка текущих настроек плеера в виде объекта пресета.
+ * Creates a snapshot of current player settings as a preset object.
  */
 export async function captureCurrentSettings(name: string): Promise<SettingsPreset> {
   const accentColor = localStorage.getItem("l-mpv-accent-color") || "#7fc7ff";
@@ -1017,7 +1017,7 @@ export async function captureCurrentSettings(name: string): Promise<SettingsPres
 }
 
 /**
- * Мгновенное применение всех параметров выбранного пресета.
+ * Immediately applies all parameters of the selected preset.
  */
 export async function applySettingsPreset(preset: SettingsPreset): Promise<void> {
   const { data } = preset;
@@ -1028,7 +1028,7 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     window.dispatchEvent(new CustomEvent("l-mpv-ambient-changed", { detail: ambient }));
   }
 
-  // 0. Главный режим интерфейса (L-MPV или Liquid Glass) и параметры стекла
+  // 0. Main interface mode (L-MPV or Liquid Glass) and glass parameters
   const targetInterfaceTheme: PlayerTheme =
     data.playerInterfaceTheme === "glass" || data.playerInterfaceTheme === "lmpv"
       ? data.playerInterfaceTheme
@@ -1054,12 +1054,12 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     saveGlassTint(data.liquidGlassTint);
   }
 
-  // 0.1. Тема оформления плеера (расцветка фона и поверхностей L-MPV)
+  // 0.1. Player theme (L-MPV background and surface colors)
   if (data.playerTheme) {
     savePlayerTheme(data.playerTheme);
   }
 
-  // 1. Акцентный цвет
+  // 1. Accent color
   if (data.accentColor) {
     if (data.accentColor === "windows") {
       try {
@@ -1076,18 +1076,18 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     }
   }
 
-  // 2. Интенсивность свечения
+  // 2. Glow intensity
   if (data.glowIntensity) {
     saveGlowIntensity(data.glowIntensity);
   }
 
-  // 3. Прозрачность UI
+  // 3. UI opacity
   if (typeof data.uiOpacity === "number") {
     saveUiOpacity(data.uiOpacity);
   }
 
 
-  // 3.1 Скругление интерфейса
+  // 3.1 UI border radius
   if (data.uiRadius) {
     if (typeof data.uiRadius === "string") {
       saveUiRadius(data.uiRadius);
@@ -1096,27 +1096,27 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     }
   }
 
-  // 3.2 Масштаб интерфейса
+  // 3.2 UI scale
   if (data.uiScale) {
     saveUiScale(data.uiScale.mode, data.uiScale.value);
   }
 
-  // 3.3 Шрифт интерфейса
+  // 3.3 UI font
   if (data.uiFont) {
     saveUiFont(data.uiFont as UiFontId);
   }
 
-  // 3.4 Положение времени воспроизведения
+  // 3.4 Playback time display position
   if (data.timePosition) {
     saveTimePosition(data.timePosition);
   }
 
-  // 3.5 Формат времени воспроизведения
+  // 3.5 Playback time format
   if (data.timeFormat) {
     saveTimeFormat(data.timeFormat);
   }
 
-  // 3.6 Стиль панели управления (раздельно для L-MPV и Liquid Glass)
+  // 3.6 Control bar style (separate for L-MPV and Liquid Glass)
   if (data.liquidGlassStyle) {
     saveControlBarStyle(data.liquidGlassStyle, "glass");
   }
@@ -1143,22 +1143,22 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     saveUiSettingsStyle(data.settingsStyle);
   }
 
-  // 3.7 Язык интерфейса
+  // 3.7 UI language
   if (data.language === "ru" || data.language === "en") {
     saveLocale(data.language);
   }
 
-  // 4. Плавные анимации — через единый сеттер (localStorage + класс + data-атрибут)
+  // 4. Smooth animations — via unified setter (localStorage + class + data attribute)
   if (typeof data.animationsEnabled === "boolean") {
     setAnimationsEnabled(data.animationsEnabled);
   }
 
-  // 5. Названия дорожек
+  // 5. Track titles
   if (typeof data.showTrackNames === "boolean") {
     localStorage.setItem("l-mpv-show-track-names", data.showTrackNames ? "true" : "false");
   }
 
-  // 6. Видимые кнопки
+  // 6. Visible buttons
   if (data.visibleButtons) {
     localStorage.setItem("l-mpv-visible-buttons", JSON.stringify(data.visibleButtons));
   }
@@ -1167,22 +1167,22 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     window.dispatchEvent(new Event(UTILITY_CARDS_CHANGED_EVENT));
   }
 
-  // 7. Пользовательские цвета
+  // 7. Custom colors
   if (data.customColors && Array.isArray(data.customColors)) {
     saveCustomColors(data.customColors);
   }
 
-  // 9. Аудио-визуализатор
+  // 9. Audio visualizer
   if (data.visualizer) {
     saveVisualizerConfig(data.visualizer);
   }
 
-  // 9.1. Тепловая карта таймлайна
+  // 9.1. Timeline heatmap
   if (data.heatmap) {
     saveHeatmapConfig(data.heatmap);
   }
 
-  // 10. Поведение сохранения дорожек и хотлоад
+  // 10. Track persistence and hotload behavior
   if (typeof data.saveTracksToVideoDir === "boolean") {
     localStorage.setItem("l-mpv-save-tracks-to-video-dir", data.saveTracksToVideoDir ? "true" : "false");
   }
@@ -1196,19 +1196,19 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     saveSeekStepSeconds(data.seekStepSeconds, false);
   }
 
-  // 11. Горячие клавиши (если сохранены в пресете)
+  // 11. Hotkeys (if saved in the preset)
   if (data.customHotkeys && Object.keys(data.customHotkeys).length > 0) {
     saveCustomHotkeys(data.customHotkeys);
   }
 
-  // 12. Глобальные оповещения для синхронизации всех открытых компонентов
+  // 12. Global events to synchronize all open components
   saveActivePresetId(preset.id);
   window.dispatchEvent(new Event("l-mpv-settings-changed"));
   window.dispatchEvent(new CustomEvent("l-mpv-preset-applied", { detail: preset }));
 }
 
 /**
- * Загрузка пользовательских пресетов из индивидуальных файлов в config/presets/*.json и localStorage.
+ * Loads user presets from individual files in config/presets/*.json and localStorage.
  */
 export async function loadUserPresets(): Promise<SettingsPreset[]> {
   const revision = userPresetsCacheRevision();
@@ -1232,7 +1232,7 @@ export async function loadUserPresets(): Promise<SettingsPreset[]> {
   };
 
   try {
-    // 1. Попытка чтения из бэкенда (сканирование папки config/presets/*.json)
+    // 1. Try reading from backend (scanning config/presets/*.json)
     const jsonFromBackend = await invoke<string>("get_settings_presets");
     if (jsonFromBackend && jsonFromBackend.trim() !== "") {
       const parsed = JSON.parse(jsonFromBackend);
@@ -1247,7 +1247,7 @@ export async function loadUserPresets(): Promise<SettingsPreset[]> {
     console.warn("Чтение пресетов из бэкенда не удалось, используется локальное хранилище:", e);
   }
 
-  // 2. Фолбэк на localStorage
+  // 2. Fallback to localStorage
   try {
     const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
     if (raw) {
@@ -1264,7 +1264,7 @@ export async function loadUserPresets(): Promise<SettingsPreset[]> {
 }
 
 /**
- * Сохранение списка пользовательских пресетов в localStorage и config/presets.json.
+ * Saves the user preset list to localStorage and config/presets.json.
  */
 export async function saveUserPresets(presets: SettingsPreset[]): Promise<void> {
   const userOnly = presets.filter((p) => !p.isBuiltIn);
@@ -1283,7 +1283,7 @@ export async function saveUserPresets(presets: SettingsPreset[]): Promise<void> 
 }
 
 /**
- * Экспорт выбранного пресета с обязательным диалогом выбора места сохранения.
+ * Exports the selected preset with a mandatory save location dialog.
  */
 export async function exportPresetToFile(preset: SettingsPreset): Promise<string | null> {
   const cleanName = preset.name.replace(/[\\/:*?"<>|]/g, "_").trim() || "preset";
@@ -1299,7 +1299,7 @@ export async function exportPresetToFile(preset: SettingsPreset): Promise<string
 }
 
 /**
- * Экспорт всех пользовательских пресетов с обязательным диалогом выбора места сохранения.
+ * Exports all user presets with a mandatory save location dialog.
  */
 export async function exportAllPresetsToFile(presets: SettingsPreset[]): Promise<string | null> {
   const userOnly = presets.filter((p) => !p.isBuiltIn);
@@ -1315,7 +1315,7 @@ export async function exportAllPresetsToFile(presets: SettingsPreset[]): Promise
 }
 
 /**
- * Нативный импорт пресетов через окно выбора файла проводника Windows.
+ * Native preset import via Windows Explorer file picker dialog.
  */
 export async function importPresetsFromNativeDialog(): Promise<SettingsPreset[]> {
   try {
@@ -1344,7 +1344,7 @@ export async function importPresetsFromNativeDialog(): Promise<SettingsPreset[]>
 }
 
 /**
- * Открытие портативной папки config/presets/ в Проводнике Windows.
+ * Opens the portable config/presets/ folder in Windows Explorer.
  */
 export async function openPresetsFolder(): Promise<void> {
   try {
@@ -1355,7 +1355,7 @@ export async function openPresetsFolder(): Promise<void> {
 }
 
 /**
- * Парсинг и валидация импортированного JSON текста с пресетами.
+ * Parses and validates imported JSON text containing presets.
  */
 export function parseImportedPresets(jsonString: string): SettingsPreset[] {
   try {
@@ -1443,7 +1443,7 @@ export function parseImportedPresets(jsonString: string): SettingsPreset[] {
 export const ACTIVE_PRESET_STORAGE_KEY = "l-mpv-active-preset-id";
 
 /**
- * Получить ID последнего применённого или сохранённого пресета.
+ * Gets the ID of the last applied or saved preset.
  */
 export function getSavedActivePresetId(): string | null {
   try {
@@ -1454,7 +1454,7 @@ export function getSavedActivePresetId(): string | null {
 }
 
 /**
- * Зафиксировать ID активного пресета в хранилище.
+ * Records the active preset ID in storage.
  */
 export function saveActivePresetId(id: string | null): void {
   try {
@@ -1469,7 +1469,7 @@ export function saveActivePresetId(id: string | null): void {
 }
 
 /**
- * Проверяет, соответствуют ли текущие настройки плеера конфигурации пресета.
+ * Checks whether current player settings match the preset configuration.
  */
 export function isSettingsMatchingPreset(
   current: SettingsPresetData,
@@ -1477,7 +1477,7 @@ export function isSettingsMatchingPreset(
 ): boolean {
   if (!current || !preset) return false;
 
-  // 0. Режим интерфейса (L-MPV / Liquid Glass)
+  // 0. Interface mode (L-MPV / Liquid Glass)
   if (preset.playerInterfaceTheme) {
     if ((current.playerInterfaceTheme || "lmpv") !== preset.playerInterfaceTheme) {
       return false;
@@ -1486,7 +1486,7 @@ export function isSettingsMatchingPreset(
   const effectiveInterfaceTheme: PlayerTheme =
     preset.playerInterfaceTheme || current.playerInterfaceTheme || "lmpv";
 
-  // 1. Цвет плеера (L-MPV) или оттенок и размытие Liquid Glass
+  // 1. Player color (L-MPV) or Liquid Glass tint and blur
   if (effectiveInterfaceTheme === "glass") {
     if (typeof preset.liquidGlassBlur === "number") {
       const curBlur = Math.round(Number(current.liquidGlassBlur ?? DEFAULT_GLASS_BLUR));
@@ -1514,7 +1514,7 @@ export function isSettingsMatchingPreset(
     if (curTheme !== preTheme) return false;
   }
 
-  // 2. Шрифт интерфейса
+  // 2. UI font
   const curFont = current.uiFont || "inter";
   const preFont = preset.uiFont || "inter";
   if (curFont !== preFont) return false;
@@ -1546,24 +1546,24 @@ export function isSettingsMatchingPreset(
   if (preset.timePosition && (current.timePosition || "timeline_right") !== preset.timePosition) return false;
   if (preset.timeFormat && (current.timeFormat || "elapsed_total") !== preset.timeFormat) return false;
 
-  // 3. Акцентный цвет
+  // 3. Accent color
   const curAccent = (current.accentColor || "#7fc7ff").toLowerCase();
   const preAccent = (preset.accentColor || "#7fc7ff").toLowerCase();
   if (curAccent !== preAccent) return false;
 
-  // 4. Интенсивность неонового свечения
+  // 4. Neon glow intensity
   const curGlow = current.glowIntensity || "soft";
   const preGlow = preset.glowIntensity || "soft";
   if (curGlow !== preGlow) return false;
 
-  // 5. Прозрачность UI (применяется в классическом режиме L-MPV)
+  // 5. UI opacity (used in classic L-MPV mode)
   if (effectiveInterfaceTheme !== "glass") {
     const curOpacity = Math.round(Number(current.uiOpacity ?? 0.88) * 100);
     const preOpacity = Math.round(Number(preset.uiOpacity ?? 0.88) * 100);
     if (curOpacity !== preOpacity) return false;
   }
 
-  // 6. Скругление углов
+  // 6. Border radius
   const curRadiusLevel = typeof current.uiRadius === "string" ? current.uiRadius : current.uiRadius?.level || "default";
   const preRadiusLevel = typeof preset.uiRadius === "string" ? preset.uiRadius : preset.uiRadius?.level || "default";
   if (curRadiusLevel !== preRadiusLevel) return false;
@@ -1573,7 +1573,7 @@ export function isSettingsMatchingPreset(
     if (curVal !== preVal) return false;
   }
 
-  // 7. Масштаб UI
+  // 7. UI scale
   const curScaleMode = current.uiScale?.mode || "auto";
   const preScaleMode = preset.uiScale?.mode || "auto";
   if (curScaleMode !== preScaleMode) return false;
@@ -1583,13 +1583,13 @@ export function isSettingsMatchingPreset(
     if (curScaleVal !== preScaleVal) return false;
   }
 
-  // 8. Плавные анимации
+  // 8. Smooth animations
   if (Boolean(current.animationsEnabled) !== Boolean(preset.animationsEnabled)) return false;
 
-  // 9. Названия дорожек
+  // 9. Track titles
   if (Boolean(current.showTrackNames) !== Boolean(preset.showTrackNames)) return false;
 
-  // 10. Видимые кнопки и карточки утилит
+  // 10. Visible buttons and utility cards
   if (current.visibleButtons && preset.visibleButtons) {
     const allKeys = Array.from(new Set([...Object.keys(current.visibleButtons), ...Object.keys(preset.visibleButtons)]));
     for (const key of allKeys) {
@@ -1604,7 +1604,7 @@ export function isSettingsMatchingPreset(
     }
   }
 
-  // 10.2 Положение и формат времени
+  // 10.2 Time position and format
   if (preset.timePosition && current.timePosition) {
     if (current.timePosition !== preset.timePosition) return false;
   }
@@ -1623,7 +1623,7 @@ export function isSettingsMatchingPreset(
 
   }
 
-  // 12. Аудио-визуализатор
+  // 12. Audio visualizer
   if (current.visualizer && preset.visualizer) {
     const curVisEnabled = Boolean(current.visualizer.enabled && current.visualizer.placement !== "off");
     const preVisEnabled = Boolean(preset.visualizer.enabled && preset.visualizer.placement !== "off");
@@ -1636,7 +1636,7 @@ export function isSettingsMatchingPreset(
     }
   }
 
-  // 12.1. Тепловая карта таймлайна
+  // 12.1. Timeline heatmap
   if (preset.heatmap) {
     const curHeatmap = current.heatmap || DEFAULT_HEATMAP_CONFIG;
     if (Boolean(curHeatmap.enabled) !== Boolean(preset.heatmap.enabled)) return false;
@@ -1650,13 +1650,13 @@ export function isSettingsMatchingPreset(
     }
   }
 
-  // 13. Дополнительные опции
+  // 13. Additional options
   if (Boolean(current.saveTracksToVideoDir) !== Boolean(preset.saveTracksToVideoDir)) return false;
   if (Boolean(current.hotloadEnabled) !== Boolean(preset.hotloadEnabled)) return false;
   if (Number(current.skipOpeningSeconds || 90) !== Number(preset.skipOpeningSeconds || 90)) return false;
   if (Number(current.seekStepSeconds || 10) !== Number(preset.seekStepSeconds || 10)) return false;
 
-  // 14. Горячие клавиши (если они определены в пресете)
+  // 14. Hotkeys (if defined in the preset)
   if (preset.customHotkeys && Object.keys(preset.customHotkeys).length > 0) {
     if (!current.customHotkeys) return false;
     for (const [key, binds] of Object.entries(preset.customHotkeys)) {

@@ -108,7 +108,7 @@ fn current_runtime(root: &Path, backend: &str) -> Result<RuntimeStamp, String> {
     })
 }
 
-/// Проверяет, содержит ли папка `inference/` архитектурный билдер TensorRT для указанного SM (или универсальный `ptx`).
+/// Checks whether `inference/` contains the TensorRT architectural builder for the given SM (or universal `ptx`).
 pub fn runtime_supports_gpu_sm(root: &Path, sm_arch: &str) -> bool {
     let trimmed = sm_arch.trim();
     if trimmed.is_empty() {
@@ -153,10 +153,10 @@ pub fn runtime_current(root: &Path, backend: &str) -> bool {
     if saved == current {
         return true;
     }
-    // Если плеер обновился вместе с libmpv-2.dll (native_matches_package(root) == true),
-    // а все DLL самого рантайма (files) и схема штампа идентичны тем, что записаны в lmpv-*.json,
-    // автоматически перепривязываем штамп к новому libmpv-2.dll, чтобы не заставлять пользователя
-    // перекачивать 660 МБ TensorRT / DirectML, когда они уже соответствуют контракту.
+    // If the player updated together with libmpv-2.dll (native_matches_package(root) == true),
+    // while all runtime DLLs (files) and stamp schema match what is recorded in lmpv-*.json,
+    // automatically rebind the stamp to the new libmpv-2.dll so the user is not forced
+    // to re-download 660 MB of TensorRT / DirectML when they already match the contract.
     if saved.schema == current.schema
         && saved.contract == current.contract
         && saved.files == current.files
@@ -261,7 +261,7 @@ fn validate_contract_archives(value: &serde_json::Value) -> Result<(), String> {
     Ok(())
 }
 
-/// Проверяет размер и криптографический хэш (SHA-256 / BLAKE3) скачанного архива по контракту `dependency-sources.json`.
+/// Verifies file size and cryptographic hash (SHA-256 / BLAKE3) of a downloaded archive against `dependency-sources.json`.
 pub fn verify_downloaded_archive(
     contract: &serde_json::Value,
     archive_name: &str,
@@ -330,11 +330,11 @@ fn context(root: &Path, model: &Path, gpu: &str) -> Result<ModelContext, String>
 fn model_record(model: &Path) -> PathBuf {
     model.with_extension("lmpv-cache.json")
 }
-/// Сравнивает рантайм TensorRT, в котором был скомпилирован `.engine` модели, с текущим рантаймом:
-/// ядра TensorRT (`nvinfer_11.dll`, `nvinfer_plugin_11.dll`, `cudart64_13.dll`, `trtexec.exe`
-/// и архитектурные билдеры `nvinfer_builder_resource_*`)
-/// обязаны совпадать побайтно, однако обновление обвязки `libmpv-2.dll`, `aji.dll`, `aji_trt.dll` или `contract`
-/// при неизменном TensorRT 11 не делает скомпилированный `.engine` устаревшим.
+/// Compares the TensorRT runtime that compiled the model's `.engine` against the current runtime:
+/// TensorRT cores (`nvinfer_11.dll`, `nvinfer_plugin_11.dll`, `cudart64_13.dll`, `trtexec.exe`
+/// and architectural builders `nvinfer_builder_resource_*`)
+/// must match byte-for-byte, whereas updating wrapper DLLs `libmpv-2.dll`, `aji.dll`, `aji_trt.dll` or `contract`
+/// with unchanged TensorRT 11 does not invalidate a compiled `.engine`.
 fn model_runtime_compatible(saved: &RuntimeStamp, current: &RuntimeStamp) -> bool {
     if saved.schema != current.schema {
         return false;
@@ -374,8 +374,8 @@ pub fn model_current(root: &Path, model: &Path, gpu: &str) -> bool {
         && saved.gpu == current.gpu
         && model_runtime_compatible(&saved.runtime, &current.runtime)
     {
-        // Автоматически обновляем штамп кэша модели под новый мост aji/libmpv,
-        // так как сам компилятор TensorRT и ONNX-модель не изменились.
+        // Automatically update the model cache stamp for the new aji/libmpv bridge
+        // since the TensorRT compiler and ONNX model themselves did not change.
         let _ = write_record(&path, &current);
         return true;
     }
@@ -398,7 +398,7 @@ pub fn gpu_key(gpu: &super::types::GpuHardwareInfo) -> String {
     )
 }
 
-/// Подготовка активации апскейлинга с переданным списком моделей (без обратного вызова `config::scan_onnx_models_internal`).
+/// Prepares upscaling activation with a provided model list (without calling back into `config::scan_onnx_models_internal`).
 pub fn prepare_activation_with_models(
     root: &Path,
     backend: &str,
@@ -422,9 +422,9 @@ pub fn prepare_activation_with_models(
     Ok(())
 }
 
-/// Максимальное число хранимых поколений архивов в `_stale`.
+/// Maximum number of retained archive generations in `_stale`.
 pub const MAX_STALE_GENERATIONS: usize = 2;
-/// Максимальный суммарный объём одного каталога `_stale` (512 МБ).
+/// Maximum total size of a single `_stale` directory (512 MB).
 pub const MAX_STALE_BYTES: u64 = 512 * 1024 * 1024;
 
 fn dir_total_bytes(path: &Path) -> u64 {
@@ -443,7 +443,7 @@ fn dir_total_bytes(path: &Path) -> u64 {
     total
 }
 
-/// Ограничивает каталог `_stale` по числу поколений (`max_generations`) и суммарному размеру (`max_total_bytes`).
+/// Caps the `_stale` directory by generation count (`max_generations`) and total size (`max_total_bytes`).
 pub fn prune_stale_archives(stale_root: &Path, max_generations: usize, max_total_bytes: u64) {
     let Ok(entries) = fs::read_dir(stale_root) else {
         return;
@@ -463,7 +463,7 @@ pub fn prune_stale_archives(stale_root: &Path, max_generations: usize, max_total
         snapshots.push((path, modified, name, size));
     }
 
-    // Сортируем от самых новых к самым старым
+    // Sort from newest to oldest
     snapshots.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.2.cmp(&a.2)));
 
     let mut kept_count = 0usize;
@@ -482,7 +482,7 @@ pub fn prune_stale_archives(stale_root: &Path, max_generations: usize, max_total
     }
 }
 
-/// Очистка всех каталогов `_stale` (`models/onnx/_stale` и `inference/_stale`) при обслуживании.
+/// Cleans all `_stale` directories (`models/onnx/_stale` and `inference/_stale`) during maintenance.
 pub fn prune_all_stale_dirs(root: &Path) {
     prune_stale_archives(
         &root.join("models").join("onnx").join("_stale"),
@@ -670,7 +670,7 @@ mod tests {
         record_runtime(&f.0, "TensorRT").unwrap();
         record_model(&f.0, &model, "gpu1").unwrap();
 
-        // Ждём смены системного времени и перезаписываем те же байты, меняя mtime
+        // Wait for system clock tick and overwrite the same bytes, changing mtime
         std::thread::sleep(std::time::Duration::from_millis(20));
         let ort = f.0.join("inference/onnxruntime.dll");
         let nvinfer = f.0.join("inference/nvinfer_11.dll");
@@ -686,11 +686,11 @@ mod tests {
     #[test]
     fn tensorrt_runtime_detects_missing_builder_for_new_gpu_sm() {
         let f = Fixture::new();
-        // В фикстуре установлен только nvinfer_builder_resource_sm120.dll
+        // Only nvinfer_builder_resource_sm120.dll is installed in the fixture
         assert!(runtime_supports_gpu_sm(&f.0, "sm120"));
         assert!(!runtime_supports_gpu_sm(&f.0, "sm89"));
 
-        // Проверяем формат имени с суффиксом версии (TensorRT 11: sm89_11)
+        // Verify filename format with version suffix (TensorRT 11: sm89_11)
         fs::write(
             f.0.join("inference/nvinfer_builder_resource_sm89_11.dll"),
             b"sm89-11-builder",
@@ -725,7 +725,7 @@ mod tests {
         assert!(remaining.contains(&"1004".to_string()));
         assert!(remaining.contains(&"1003".to_string()));
 
-        // При лимите 250 байт остаётся только 1 снимок по 200 байт
+        // With a 250-byte limit, only 1 snapshot of 200 bytes remains
         prune_stale_archives(&stale, 2, 250);
         let remaining_after_byte_cap: Vec<String> = fs::read_dir(&stale)
             .unwrap()
@@ -821,16 +821,16 @@ mod tests {
         record_model(&f.0, &model, "gpu1").unwrap();
         assert!(model_current(&f.0, &model, "gpu1"));
 
-        // Обновляем libmpv-2.dll и мост aji.dll + aji_trt.dll (но НЕ трогаем nvinfer_11.dll/trtexec.exe)
+        // Update libmpv-2.dll and the aji.dll + aji_trt.dll bridge (do NOT touch nvinfer_11.dll/trtexec.exe)
         fs::write(f.0.join("libmpv-2.dll"), b"mpv-updated-v042").unwrap();
         fs::write(f.0.join("inference/aji.dll"), b"aji-v025").unwrap();
         fs::write(f.0.join("inference/aji_trt.dll"), b"aji-trt-v025").unwrap();
         record_runtime(&f.0, "TensorRT").unwrap();
 
-        // Кэш .engine остаётся валидным и автоматически обновляет свой штамп
+        // The .engine cache remains valid and automatically updates its stamp
         assert!(model_current(&f.0, &model, "gpu1"));
 
-        // Однако если обновился сам компилятор/рантайм TensorRT (nvinfer_11.dll), кэш становится устаревшим
+        // However, if the TensorRT compiler/runtime itself updated (nvinfer_11.dll), the cache becomes stale
         fs::write(f.0.join("inference/nvinfer_11.dll"), b"nvinfer-12-new").unwrap();
         record_runtime(&f.0, "TensorRT").unwrap();
         assert!(!model_current(&f.0, &model, "gpu1"));

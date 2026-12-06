@@ -1,17 +1,17 @@
 import React from "react";
 
 export interface AppPlayIconPath {
-  /** SVG PathData контура. */
+  /** Contour SVG PathData. */
   d: string;
-  /** Правило заливки (только для треугольника Play с вырезом). */
+  /** Fill rule (only for the Play triangle with cutout). */
   fillRule?: "evenodd";
-  /** Правило отсечения (только для треугольника Play с вырезом). */
+  /** Clip rule (only for the Play triangle with cutout). */
   clipRule?: "evenodd";
 }
 
 /**
- * Контуры фирменной иконки для мест, где нужен `<use>`
- * (сетка мини-логотипов экрана-заглушки). Геометрия 1-в-1 как в компоненте ниже.
+ * Brand icon contours for places requiring `<use>`
+ * (the mini-logo grid on the idle splash screen). Geometry matches the component below 1-to-1.
  */
 export const APP_PLAY_ICON_PATHS: AppPlayIconPath[] = [
   {
@@ -31,18 +31,18 @@ export const APP_PLAY_ICON_PATHS: AppPlayIconPath[] = [
 ];
 
 export interface AppPlayIconProps extends React.SVGProps<SVGSVGElement> {
-  /** Размер иконки в пикселях (по умолчанию 28). */
+  /** Icon size in pixels (default 28). */
   size?: number;
-  /** Пользовательский класс CSS. */
+  /** Custom CSS class. */
   className?: string;
 }
 
 /**
- * Монохромная векторная иконка Play на основе силуэта логотипа L-MPV.
+ * Monochrome vector Play icon based on the L-MPV logo silhouette.
  *
- * Повторяет геометрию фирменной иконки приложения (внешние звуковые волны,
- * верхний акцент и основной скруглённый треугольник Play) с уплотнённым
- * штрихом и безопасными полями viewBox, чтобы свечение при наведении не обрезалось.
+ * Replicates the signature app icon geometry (outer sound waves,
+ * top accent, and main rounded Play triangle) with a slightly bolder
+ * stroke and safe viewBox margins so hover glow is never clipped.
  */
 export const AppPlayIcon: React.FC<AppPlayIconProps> = ({
   size = 28,
@@ -61,13 +61,13 @@ export const AppPlayIcon: React.FC<AppPlayIconProps> = ({
       aria-hidden="true"
       {...props}
     >
-      {/* Внешняя дуга */}
+      {/* Outer arc */}
       <path d="M1.14 7.10 C0.51 7.19 0.09 7.84 0.25 8.45 C0.39 8.96 0.88 9.32 1.15 9.75 C1.60 10.47 1.85 11.31 1.85 12.16 C1.85 12.97 1.62 13.78 1.15 14.44 C0.85 14.86 0.34 15.25 0.23 15.77 C0.09 16.53 0.84 17.19 1.57 16.97 C2.22 16.78 2.73 16.02 3.07 15.47 C4.19 13.64 4.25 11.32 3.40 9.38 C3.11 8.71 2.70 8.10 2.20 7.57 C1.92 7.28 1.57 7.04 1.14 7.10 Z" />
-      {/* Внутренняя дуга */}
+      {/* Inner arc */}
       <path d="M4.14 4.52 C3.51 4.63 3.07 5.31 3.27 5.93 C3.37 6.24 3.61 6.47 3.81 6.72 C4.09 7.07 4.35 7.43 4.57 7.82 C5.34 9.14 5.77 10.64 5.76 12.16 C5.76 13.65 5.34 15.10 4.59 16.38 C4.36 16.75 4.11 17.11 3.83 17.45 C3.63 17.70 3.36 17.94 3.28 18.26 C3.10 19.01 3.79 19.74 4.55 19.57 C4.92 19.49 5.18 19.20 5.41 18.93 C5.86 18.39 6.25 17.82 6.59 17.21 C8.18 14.35 8.27 10.82 7.01 7.82 C6.62 6.88 6.06 5.95 5.40 5.17 C5.08 4.79 4.68 4.43 4.14 4.52 Z" />
-      {/* Верхний акцент логотипа */}
+      {/* Top logo accent */}
       <path d="M8.17 1.24 C7.88 1.29 7.62 1.42 7.38 1.59 C7.22 1.72 7.06 1.87 6.94 2.04 C6.56 2.57 6.48 3.27 6.74 3.87 C6.89 4.20 7.14 4.48 7.33 4.79 C7.64 5.27 7.94 5.75 8.20 6.26 C8.43 6.70 8.63 7.15 8.81 7.62 C8.88 7.79 8.94 8.06 9.12 8.16 C9.24 8.23 9.37 8.17 9.45 8.07 C9.62 7.88 9.73 7.62 9.86 7.40 C9.99 7.20 10.12 7.01 10.27 6.82 C10.37 6.70 10.49 6.56 10.52 6.40 C10.55 6.21 10.46 6.04 10.37 5.87 C10.23 5.60 10.08 5.32 9.93 5.04 C9.83 4.86 9.72 4.68 9.64 4.48 C9.61 4.41 9.57 4.32 9.63 4.25 C9.67 4.22 9.74 4.26 9.77 4.27 C9.88 4.31 9.98 4.37 10.08 4.43 C10.50 4.68 10.92 4.94 11.34 5.18 C11.47 5.25 11.60 5.31 11.74 5.31 C11.94 5.30 12.11 5.18 12.28 5.09 C12.47 4.99 12.67 4.90 12.86 4.82 C13.09 4.73 13.35 4.68 13.57 4.57 C13.67 4.52 13.77 4.45 13.78 4.34 C13.79 4.17 13.65 4.06 13.52 3.98 C13.21 3.77 12.89 3.59 12.56 3.40 C11.69 2.87 10.82 2.34 9.95 1.80 C9.40 1.46 8.84 1.11 8.17 1.24 Z" />
-      {/* Основной треугольник Play с внутренним вырезом */}
+      {/* Main Play triangle with inner cutout */}
       <path
         fillRule="evenodd"
         clipRule="evenodd"

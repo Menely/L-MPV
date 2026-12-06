@@ -9,13 +9,13 @@ import {
 } from "./morphIconPrimitives";
 
 export interface WindowMaximizeMorphIconProps {
-  /** Развёрнуто ли окно на весь экран (`true` = режим восстановления каскада, `false` = один квадрат). */
+  /** Whether the window is maximized (`true` = cascade restore mode, `false` = single square). */
   maximized: boolean;
-  /** Размер SVG-иконки в пикселях (по умолчанию 14). */
+  /** SVG icon size in pixels (default 14). */
   size?: number;
-  /** Толщина линий обводки (по умолчанию 2.8). */
+  /** Stroke width (default 2.8). */
   strokeWidth?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -32,10 +32,10 @@ const WINDOW_REAR_TRANSITION: Transition = {
 };
 
 /**
- * Анимированная иконка «Развернуть / Восстановить» для заголовков окон:
- * - В обычном состоянии отображается чёткий одиночный контур окна.
- * - При разворачивании переднее окно смещается вниз и влево, а сзади
- *   без зазора на стыке выезжает каскадная рамка восстановления.
+ * Animated "Maximize / Restore" icon for window titlebars:
+ * - In normal state, displays a crisp single window outline.
+ * - When maximized, the front window shifts down-left while a cascading
+ *   restore frame slides out behind it without a gap at the seam.
  */
 export const WindowMaximizeMorphIcon: React.FC<WindowMaximizeMorphIconProps> = React.memo(({
   maximized,
@@ -54,7 +54,7 @@ export const WindowMaximizeMorphIcon: React.FC<WindowMaximizeMorphIconProps> = R
       className={className}
       style={{ display: "block" }}
     >
-      {/* Заднее каскадное окно режима восстановления (без перелёта для плотного стыка) */}
+      {/* Rear cascade window for restore mode (no overshoot for a tight seam) */}
       <m.path
         d="M 8.5 7.5 V 5.0 C 8.5 4.0 9.0 3.5 10.0 3.5 H 19.0 C 20.0 3.5 20.5 4.0 20.5 5.0 V 14.0 C 20.5 15.0 20.0 15.5 19.0 15.5 H 16.5"
         initial={false}
@@ -66,7 +66,7 @@ export const WindowMaximizeMorphIcon: React.FC<WindowMaximizeMorphIconProps> = R
         transition={rearTransition}
       />
 
-      {/* Передний прямоугольник окна */}
+      {/* Front window rectangle */}
       <m.rect
         fill="none"
         initial={false}

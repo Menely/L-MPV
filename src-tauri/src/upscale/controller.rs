@@ -1,4 +1,4 @@
-//! Контроллер взаимодействия с медиа-движком libmpv и OSD при апскейлинге.
+//! Controller for interacting with the libmpv media engine and OSD during upscaling.
 
 use super::config::{
     ensure_inference_environment, get_inference_dir, get_models_dir, write_upscale_conf_locked,
@@ -21,7 +21,7 @@ pub(super) fn get_last_applied_state() -> Option<AppliedState> {
     LAST_APPLIED.lock().ok().and_then(|state| state.clone())
 }
 
-/// Возвращает имя последнего активного вычислительного бэкенда AI-апскейлинга (`TensorRT` / `DirectML`).
+/// Returns the name of the last active AI upscaling compute backend (`TensorRT` / `DirectML`).
 pub fn get_active_backend_name() -> Option<String> {
     get_last_applied_state().map(|state| state.backend)
 }
@@ -51,7 +51,7 @@ fn configuration_changed(previous: Option<&AppliedState>, backend: &str, models:
         || !previous.model_order.iter().map(String::as_str).eq(models.iter().map(|model| model.filename.as_str())))
 }
 
-/// Подготовка активации апскейлинга: проверяет совместимость рантайма и кэша модели для слота.
+/// Prepares upscaling activation: verifies runtime and model cache compatibility for the slot.
 pub fn prepare_activation(backend: &str, slot: u32) -> Result<(), String> {
     let root = super::config::get_app_root_dir();
     let gpu = super::hardware::detect_system_gpu();
@@ -63,20 +63,20 @@ pub fn prepare_activation(backend: &str, slot: u32) -> Result<(), String> {
     }
 }
 
-/// Принудительно заставляет mpv перерисовать и отобразить апскейленный кадр,
-/// если воспроизведение активного файла стоит на паузе.
+/// Forces mpv to redraw and display the upscaled frame
+/// when playback of the active file is paused.
 pub fn force_frame_refresh(mpv: &MpvManager) {
     if let Ok(paused) = mpv.get_property_bool("pause") {
         let eof = mpv.get_property_bool("eof-reached").unwrap_or(false);
         let duration = mpv.get_property_double("duration").unwrap_or(0.0);
         if paused && !eof && duration > 0.0 {
-            // Мягкая перерисовка текущего кадра без сдвига позиции и без дерганий вперед-назад
+            // Gentle redraw of the current frame without shifting position or jittering back and forth
             let _ = mpv.command("seek 0 relative exact");
         }
     }
 }
 
-/// Применение настроек апскейлинга к активному экземпляру mpv
+/// Applies upscaling settings to the active mpv instance
 pub fn apply_upscale_settings_impl(
     mpv: &MpvManager,
     settings: UpscaleSettings,
@@ -92,7 +92,7 @@ pub fn apply_upscale_settings_impl(
 
     if settings.mode == "ai" {
         prepare_activation(&settings.backend, active_slot)?;
-        // Проверяем, установлены ли необходимые библиотеки выбранного движка
+        // Check whether the required libraries for the selected engine are installed
         let status = super::config::check_upscale_status_internal();
         let is_installed = if settings.backend.eq_ignore_ascii_case("TensorRT") {
             status.tensorrt_present && status.aji_present
@@ -101,7 +101,7 @@ pub fn apply_upscale_settings_impl(
         };
 
         if !is_installed {
-            // Если движок не установлен — отключаем AI фильтр, не ломая цепочку вывода
+            // If the engine is not installed — disable the AI filter without breaking the output chain
             let _ = mpv.disable_ai_upscale();
             return Err(format!("UPSCALE_RUNTIME_UPDATE:{}", settings.backend));
         }
@@ -129,7 +129,7 @@ pub fn apply_upscale_settings_impl(
     Ok(())
 }
 
-/// Переключение видов нейросетей по горячим клавишам Shift+1..4 на лету
+/// Switches neural network presets on the fly via Shift+1..4 hotkeys
 pub fn switch_upscale_network_hotkey_impl(
     mpv: &MpvManager,
     slot: u32,
@@ -147,7 +147,7 @@ pub fn switch_upscale_network_hotkey_impl(
         mpv.disable_ai_upscale()?;
     } else {
         prepare_activation(&chosen_backend, slot)?;
-        // Проверяем, установлены ли необходимые библиотеки выбранного движка
+        // Check whether the required libraries for the selected engine are installed
         let status = super::config::check_upscale_status_internal();
         let is_installed = if chosen_backend.eq_ignore_ascii_case("TensorRT") {
             status.tensorrt_present && status.aji_present
@@ -181,7 +181,7 @@ pub fn switch_upscale_network_hotkey_impl(
     Ok(())
 }
 
-/// Открытие папки моделей в системном Проводнике Windows
+/// Opens the models folder in Windows Explorer
 pub fn open_models_folder_impl() -> Result<(), String> {
     let dir = get_models_dir();
     Command::new("explorer.exe")
@@ -191,7 +191,7 @@ pub fn open_models_folder_impl() -> Result<(), String> {
     Ok(())
 }
 
-/// Открытие каталога библиотек инференса в Проводнике Windows
+/// Opens the inference libraries directory in Windows Explorer
 pub fn open_inference_folder_impl() -> Result<(), String> {
     let dir = get_inference_dir();
     Command::new("explorer.exe")

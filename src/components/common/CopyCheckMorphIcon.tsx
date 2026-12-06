@@ -5,13 +5,13 @@ import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { MORPH_EASE, resolveMorphTransition } from "./morphIconPrimitives";
 
 export interface CopyCheckMorphIconProps {
-  /** Состояние успешного копирования (true = зелёная галочка Check, false = два листочка Copy). */
+  /** Copy success state (true = green Check, false = two Copy sheets). */
   copied: boolean;
-  /** Размер SVG-иконки в пикселях (по умолчанию 14). */
+  /** SVG icon size in pixels (default 14). */
   size?: number;
-  /** Цвет в состоянии галочки (по умолчанию var(--success-text)). */
+  /** Color in the check state (default var(--success-text)). */
   copiedColor?: string;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -27,18 +27,18 @@ const POP_SPRING: Transition = {
 };
 
 /**
- * Контуры заднего и переднего листочков Copy, которые при клике складываются
- * друг с другом и перетекают в единую геометрию галочки Check, а через 2 секунды
- * плавно разворачиваются обратно в два листочка.
+ * Contours of the back and front Copy sheets that fold together on click
+ * and morph into a unified Check geometry, then smoothly unfold back
+ * into two sheets after 2 seconds.
  */
 const COPY_CHECK_PATHS = {
-  /** Задний листочек (2 сегмента C) <-> основная дуга галочки Check. */
+  /** Back sheet (2 C segments) <-> main Check arc. */
   backSheetCopy:
     "M 4.20 15.20 C 4.20 9.00 4.20 4.80 4.80 4.20 C 5.40 4.20 9.60 4.20 15.20 4.20",
   backSheetCheck:
     "M 4.40 12.50 C 6.20 14.30 8.00 16.10 9.80 17.90 C 13.15 14.25 16.50 10.60 19.80 6.90",
 
-  /** Передний листочек (4 сегмента C) <-> складывается по диагонали прямо в контур галочки Check. */
+  /** Front sheet (4 C segments) <-> folds diagonally directly into the Check contour. */
   frontSheetCopy:
     "M 8.60 14.30 C 8.60 9.00 8.60 8.60 14.30 8.60 C 20.00 8.60 20.00 9.00 20.00 14.30 C 20.00 19.60 20.00 20.00 14.30 20.00 C 8.60 20.00 8.60 19.60 8.60 14.30",
   frontSheetCheck:
@@ -46,9 +46,9 @@ const COPY_CHECK_PATHS = {
 } as const;
 
 /**
- * Анимированная иконка копирования Copy <-> Check:
- * при клике два листочка Copy складываются друг в друга и перетекают в зелёную
- * галочку Check, а по истечении таймера плавно разворачиваются обратно.
+ * Animated Copy <-> Check icon:
+ * on click, the two Copy sheets fold together and morph into a green
+ * Check mark, then smoothly unfold back once the timer expires.
  */
 export const CopyCheckMorphIcon: React.FC<CopyCheckMorphIconProps> = React.memo(({
   copied,
@@ -86,7 +86,7 @@ export const CopyCheckMorphIcon: React.FC<CopyCheckMorphIconProps> = React.memo(
       }}
       transition={popTransition}
     >
-      {/* Задний листочек Copy <-> Галочка Check */}
+      {/* Back Copy sheet <-> Check mark */}
       <m.path
         initial={false}
         animate={{
@@ -97,7 +97,7 @@ export const CopyCheckMorphIcon: React.FC<CopyCheckMorphIconProps> = React.memo(
         transition={foldTransition}
       />
 
-      {/* Передний листочек Copy <-> Складывается в галочку Check */}
+      {/* Front Copy sheet <-> Folds into Check mark */}
       <m.path
         initial={false}
         animate={{

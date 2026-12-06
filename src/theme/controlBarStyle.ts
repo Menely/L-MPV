@@ -1,8 +1,8 @@
 /**
- * Утилиты для управления стилем панели управления («Стиль плеера») в L-MPV:
- * - "capsule": Парящая панель с группами кнопок, отдельным таймлайном и временем.
- * - "modern": Единая парящая капсула со встроенным таймлайном (ранее "floating").
- * - "docked": Классический стиль во всю ширину окна внизу без зазоров.
+ * Utilities for managing the control bar style ("Player Style") in L-MPV:
+ * - "capsule": Floating bar with button groups, separate timeline and time islands.
+ * - "modern": Unified floating capsule with an embedded timeline (formerly "floating").
+ * - "docked": Classic full-width bottom bar with no gaps.
  */
 
 import { getPlayerTheme, readGlassLayout, writeGlassLayout, type PlayerTheme } from "./liquidGlass/preferences";
@@ -41,8 +41,8 @@ export const CONTROL_BAR_STYLE_OPTIONS: ControlBarStyleOption[] = [
 ];
 
 /**
- * Чтение сохранённого стиля панели управления из localStorage с валидацией
- * и автоматической миграцией устаревшего значения "floating" -> "modern".
+ * Reads the saved control bar style from localStorage with validation
+ * and automatic migration of the legacy "floating" value -> "modern".
  */
 export function getSavedControlBarStyle(theme: PlayerTheme = getPlayerTheme()): ControlBarStyle {
   try {
@@ -60,7 +60,7 @@ export function getSavedControlBarStyle(theme: PlayerTheme = getPlayerTheme()): 
 }
 
 /**
- * Сохранение стиля панели управления в localStorage и отправка глобального события.
+ * Saves the control bar style to localStorage and dispatches a global event.
  */
 export function saveControlBarStyle(style: ControlBarStyle | "floating", theme: PlayerTheme = getPlayerTheme()): void {
   try {

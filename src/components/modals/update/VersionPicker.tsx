@@ -21,7 +21,7 @@ interface VersionPickerProps {
 }
 
 /**
- * Выпадающий список выбора целевой версии релиза (Upgrade / Downgrade).
+ * Dropdown list for selecting target release version (Upgrade / Downgrade).
  */
 export const VersionPicker: React.FC<VersionPickerProps> = React.memo(({
   currentVersion,

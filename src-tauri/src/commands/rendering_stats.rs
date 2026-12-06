@@ -1,70 +1,70 @@
-//! Модуль сбора системных метрик производительности и рендеринга (Hardware & Rendering Monitor).
+//! System performance and rendering telemetry collector (Hardware & Rendering Monitor).
 //!
-//! Обеспечивает легковесный замер нагрузки CPU (L-MPV и система),
-//! оперативной памяти RAM, видеопамяти VRAM (DXGI), параметров аппаратного
-//! декодирования и дисплейной синхронизации (V-Sync, A/V Sync).
+//! Provides lightweight measurements of CPU load (L-MPV and system-wide),
+//! RAM usage, VRAM usage (DXGI), hardware decoding parameters,
+//! and display synchronization (V-Sync, A/V Sync).
 
 use super::types::PlayerState;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-/// Метрики оборудования, рендеринга и синхронизации для вкладки инспектора.
+/// Hardware, rendering, and synchronization metrics for the inspector tab.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenderingAndSystemStats {
-    // ─── Оборудование (Hardware Monitor) ───
-    /// Процент загрузки процессора процессом L-MPV (0.0..100.0).
+    // ─── Hardware Monitor ───
+    /// CPU load percentage for the L-MPV process (0.0..100.0).
     pub cpu_app_percent: f64,
-    /// Суммарный процент загрузки процессора всей системой (0.0..100.0).
+    /// Total system-wide CPU load percentage (0.0..100.0).
     pub cpu_total_percent: f64,
-    /// Оперативная память, занятая процессом L-MPV (Working Set в байтах).
+    /// RAM occupied by the L-MPV process (Working Set in bytes).
     pub ram_app_bytes: u64,
-    /// Занятая оперативная память всей системы (в байтах).
+    /// Total system-wide used RAM (in bytes).
     pub ram_total_used_bytes: u64,
-    /// Общий объём физической оперативной памяти ПК (в байтах).
+    /// Total physical PC RAM (in bytes).
     pub ram_total_bytes: u64,
-    /// Наименование графического процессора (GPU).
+    /// Graphics adapter name (GPU).
     pub gpu_name: String,
-    /// Процент загрузки активного GPU процессом L-MPV (0.0..100.0).
+    /// Active GPU load percentage by the L-MPV process (0.0..100.0).
     pub gpu_app_percent: f64,
-    /// Общий процент загрузки активного GPU всей системой (0.0..100.0).
+    /// Total system-wide load percentage of the active GPU (0.0..100.0).
     pub gpu_total_percent: f64,
-    /// Флаг доступности телеметрии загрузки GPU от ОС.
+    /// Flag indicating whether OS GPU load telemetry is available.
     pub gpu_load_available: bool,
-    /// Занятый объём видеопамяти VRAM (в байтах).
+    /// Used VRAM (in bytes).
     pub vram_used_bytes: u64,
-    /// Общий доступный объём видеопамяти VRAM (в байтах).
+    /// Total available VRAM (in bytes).
     pub vram_total_bytes: u64,
 
-    // ─── Рендеринг и декодер (Decoder & Color) ───
-    /// Текущий активный декодер (d3d11va, nvdec, cpu и т.д.).
+    // ─── Decoder & Color ───
+    /// Currently active decoder (d3d11va, nvdec, cpu, etc.).
     pub hwdec_current: String,
-    /// Флаг аппаратного ускорения декодирования.
+    /// Hardware decoding acceleration flag.
     pub hwdec_active: bool,
-    /// Формат пикселей видеопотока (yuv420p10le, nv12, yuv420p и т.д.).
+    /// Video stream pixel format (yuv420p10le, nv12, yuv420p, etc.).
     pub pixel_format: String,
-    /// Цветовой диапазон (limited, full).
+    /// Color range (limited, full).
     pub color_range: String,
-    /// Цветовое пространство (bt.709, bt.2020 и т.д.).
+    /// Color space / matrix (bt.709, bt.2020, etc.).
     pub color_space: String,
-    /// Цветовые праймериз (BT.709, BT.2020, DCI-P3).
+    /// Color primaries (BT.709, BT.2020, DCI-P3).
     pub color_primaries: String,
-    /// Передаточная характеристика / гамма (srgb, bt.709, smpte2084, arib-std-b67).
+    /// Transfer characteristics / gamma (srgb, bt.709, smpte2084, arib-std-b67).
     pub color_transfer: String,
-    /// Максимальный уровень освещенности контента (MaxCLL) в нитах.
+    /// Maximum Content Light Level (MaxCLL) in nits.
     pub max_cll: f64,
-    /// Максимальный средний уровень освещенности кадра (MaxFALL) в нитах.
+    /// Maximum Frame-Average Light Level (MaxFALL) in nits.
     pub max_fall: f64,
 
-    // ─── Синхронизация и дисплей (Display & V-Sync) ───
-    /// Реальная частота обновления дисплея (Display FPS в Гц).
+    // ─── Display & V-Sync ───
+    /// Actual display refresh rate (Display FPS in Hz).
     pub display_fps: f64,
-    /// Рассинхронизация аудио и видео (A/V Sync в миллисекундах).
+    /// Audio/video desynchronization (A/V Sync in milliseconds).
     pub av_sync_ms: f64,
-    /// Количество задержанных кадров вывода (vo-delayed-frame-count).
+    /// Number of delayed output frames (vo-delayed-frame-count).
     pub vo_delayed_frames: i64,
-    /// Количество рассинхронизированных кадров (mistimed frames).
+    /// Number of mistimed frames.
     pub vo_mistimed_frames: i64,
-    /// Количество пропущенных декодером кадров (dropped frames).
+    /// Number of frames dropped by the decoder.
     pub drop_frame_count: i64,
 }
 
@@ -146,7 +146,7 @@ mod win_hardware {
 
     static LAST_CPU: Mutex<Option<CpuSnapshot>> = Mutex::new(None);
 
-    /// Считывание текущей нагрузки CPU (для процесса и всей системы).
+    /// Reads current CPU load (for this process and system-wide).
     pub fn sample_cpu() -> (f64, f64) {
         unsafe {
             let mut proc_creation = FileTime::default();
@@ -187,7 +187,7 @@ mod win_hardware {
             let result = if let Some(prev) = *lock {
                 let elapsed = current.time.duration_since(prev.time);
                 if elapsed.as_secs() > 5 {
-                    // Превышен таймаут непрерывного замера — сбрасываем устаревший снимок
+                    // Continuous measurement timeout exceeded — discard stale snapshot
                     (0.0, 0.0)
                 } else {
                     let d_proc_kernel = current.proc_kernel.saturating_sub(prev.proc_kernel);
@@ -223,7 +223,7 @@ mod win_hardware {
         }
     }
 
-    /// Считывание текущего потребления оперативной памяти RAM.
+    /// Reads current RAM consumption.
     pub fn sample_ram() -> (u64, u64, u64) {
         unsafe {
             let mut app_bytes = 0u64;
@@ -274,12 +274,11 @@ mod win_hardware {
         }
     }
 
-    /// Считывание данных о видеоадаптере, его LUID и видеопамяти VRAM через DXGI.
+    /// Reads graphics adapter info, LUID, and VRAM via DXGI.
     ///
-    /// Опрашивает видеоадаптеры в системе и определяет активный GPU, используемый L-MPV.
-    /// Суммирует как выделенную локальную видеопамять (LOCAL), так и разделяемую
-    /// системную память (NON_LOCAL), что гарантирует корректность показаний как
-    /// для дискретных видеокарт, так и для встроенных GPU (iGPU / APU).
+    /// Queries system graphics adapters and identifies the active GPU used by L-MPV.
+    /// Sums both dedicated local memory (LOCAL) and shared system memory (NON_LOCAL),
+    /// ensuring accurate readings for both discrete GPUs and integrated GPUs (iGPU / APU).
     pub fn sample_vram() -> (String, u64, u64, Option<u64>) {
         use windows::core::ComInterface;
         use windows::Win32::Graphics::Dxgi::{
@@ -315,9 +314,9 @@ mod win_hardware {
                                     .trim()
                                     .to_string();
 
-                            // Для дискретных видеокарт берётся DedicatedVideoMemory;
-                            // для встроенных GPU (iGPU), где выделенная память равна 0 или 128 МБ,
-                            // берётся доступная общая видеопамять SharedSystemMemory.
+                            // For discrete GPUs, use DedicatedVideoMemory;
+                            // for integrated GPUs (iGPU) where dedicated memory is 0 or 128 MB,
+                            // use available SharedSystemMemory.
                             let candidate_total = if desc.DedicatedVideoMemory > 0 {
                                 desc.DedicatedVideoMemory as u64
                             } else {
@@ -332,7 +331,7 @@ mod win_hardware {
                                 best_fallback_luid = Some(luid);
                             }
 
-                            // Проверяем текущее использование видеопамяти процессом L-MPV
+                            // Check current VRAM usage by the L-MPV process
                             if let Ok(adapter3) = adapter.cast::<IDXGIAdapter3>() {
                                 let mut local_info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
                                 let mut non_local_info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
@@ -357,8 +356,8 @@ mod win_hardware {
                                         .CurrentUsage
                                         .saturating_add(non_local_info.CurrentUsage);
 
-                                    // Если на этом адаптере процесс L-MPV уже выделил видеопамять,
-                                    // фиксируем его как гарантированно активный GPU рендеринга.
+                                    // If L-MPV has already allocated VRAM on this adapter,
+                                    // lock it in as the confirmed active rendering GPU.
                                     if current_used > 0 && active_gpu.is_none() {
                                         active_gpu = Some((
                                             candidate_name,
@@ -385,7 +384,7 @@ mod win_hardware {
         ("Direct3D 11 Video".to_string(), 0, 0, None)
     }
 
-    /// Элемент массива значений счётчика PDH (`PDH_FMT_COUNTERVALUE_ITEM_W`).
+    /// PDH counter value array item (`PDH_FMT_COUNTERVALUE_ITEM_W`).
     #[repr(C)]
     struct PdhFmtCountervalueDouble {
         c_status: u32,
@@ -588,7 +587,7 @@ mod win_hardware {
         let mut app_found = false;
 
         for item in items {
-            // PDH_CSTATUS_VALID_DATA (0) и PDH_CSTATUS_NEW_DATA (1)
+            // PDH_CSTATUS_VALID_DATA (0) and PDH_CSTATUS_NEW_DATA (1)
             if item.fmt_value.c_status > 1 || item.sz_name.is_null() {
                 continue;
             }
@@ -641,7 +640,7 @@ mod win_hardware {
 
     static GPU_MONITOR: Mutex<Option<PdhGpuMonitor>> = Mutex::new(None);
 
-    /// Замер текущей загрузки активного GPU (процессом L-MPV и всей системой) через Windows PDH.
+    /// Samples current active GPU load (by L-MPV process and system-wide) via Windows PDH.
     pub fn sample_gpu_load(active_luid: Option<u64>) -> (f64, f64, bool) {
         let Some(api) = PdhApi::get() else {
             return (0.0, 0.0, false);
@@ -654,7 +653,7 @@ mod win_hardware {
             return (0.0, 0.0, false);
         };
 
-        // Не пересоздаём дорогостоящий PDH wildcard-запрос при простое: достаточно обновить базовый срез.
+        // Do not recreate expensive PDH wildcard query while idle: updating baseline sample is enough.
         let elapsed = mon.last_sample_at.elapsed();
         if elapsed.as_secs() > 6 || (!mon.app_seen && elapsed.as_secs_f64() > 2.5) {
             if !mon.refresh_baseline() {
@@ -669,7 +668,7 @@ mod win_hardware {
         if let Some((app_pct, total_pct, _found)) = mon.sample(pid, active_luid) {
             return (app_pct, total_pct, true);
         }
-        // Сбой чтения счётчика (например, сброс драйвера GPU) — пересоздадим при следующем опросе
+        // Counter read failure (e.g., GPU driver reset) — recreate on next poll
         *guard = None;
 
         (0.0, 0.0, false)
@@ -681,7 +680,7 @@ mod win_hardware {
     }
 }
 
-/// Разбор имени инстанса счётчика Windows GPU Engine (`pid_<PID>_luid_0x<HIGH>_0x<LOW>_phys_<P>_eng_<E>_engtype_<T>`).
+/// Parses Windows GPU Engine counter instance name (`pid_<PID>_luid_0x<HIGH>_0x<LOW>_phys_<P>_eng_<E>_engtype_<T>`).
 fn parse_gpu_engine_instance(name: &str) -> Option<(u32, u64, u32)> {
     let rest = name.strip_prefix("pid_")?;
     let pid_end = rest.find('_')?;
@@ -711,11 +710,11 @@ fn parse_gpu_engine_instance(name: &str) -> Option<(u32, u64, u32)> {
     Some((pid, packed_luid, eng_id))
 }
 
-/// Синхронный сбор метрик оборудования и рендеринга (выполняется в фоновом пуле потоков).
+/// Synchronous collection of hardware and rendering metrics (runs on background thread pool).
 fn collect_rendering_and_system_stats(
     mpv: &crate::mpv_manager::MpvManager,
 ) -> RenderingAndSystemStats {
-    // ─── Замер оборудования (Hardware) ───
+    // ─── Hardware metrics ───
     #[cfg(windows)]
     let (cpu_app_percent, cpu_total_percent) = win_hardware::sample_cpu();
     #[cfg(not(windows))]
@@ -741,7 +740,7 @@ fn collect_rendering_and_system_stats(
         (0.0, 0.0, false)
     };
 
-    // ─── Замер рендеринга и декодирования из mpv ───
+    // ─── Rendering and decoder metrics from mpv ───
     let hwdec_current = mpv
         .get_property_string("hwdec-current")
         .unwrap_or_else(|_| "no".to_string());
@@ -773,7 +772,7 @@ fn collect_rendering_and_system_stats(
     let max_cll = mpv.get_property_double("video-params/max-cll").unwrap_or(0.0);
     let max_fall = mpv.get_property_double("video-params/max-fall").unwrap_or(0.0);
 
-    // ─── Замер синхронизации и дисплея из mpv ───
+    // ─── Sync and display metrics from mpv ───
     let display_fps = mpv.get_property_double("display-fps").unwrap_or(0.0);
     let av_sync_sec = mpv.get_property_double("avsync").unwrap_or(0.0);
     let av_sync_ms = av_sync_sec * 1000.0;
@@ -817,8 +816,8 @@ fn collect_rendering_and_system_stats(
     }
 }
 
-/// Получение комплексного отчёта о производительности и рендеринге в реальном времени.
-/// Выполняется асинхронно в `spawn_blocking`, не блокируя главный UI-поток Tauri/WebView2.
+/// Retrieves a comprehensive real-time performance and rendering report.
+/// Runs asynchronously in `spawn_blocking` without blocking the main Tauri/WebView2 UI thread.
 #[tauri::command]
 pub async fn get_rendering_and_system_stats(
     state: State<'_, PlayerState>,

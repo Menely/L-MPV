@@ -20,8 +20,8 @@ pub(super) fn valid_jpeg(bytes: &[u8]) -> bool {
         && bytes.ends_with(&[0xff, 0xd9])
 }
 
-/// Идентичность файла: путь, размер, время изменения и создания.
-/// Считается при разрешении источника, а не на каждый запрос кадра.
+/// File identity: path, size, modified and created timestamps.
+/// Computed when resolving the source rather than on every frame request.
 pub(super) fn source_identity(path: &Path) -> Result<String, String> {
     let metadata = path.metadata().map_err(|e| e.to_string())?;
     if !metadata.is_file() {
@@ -51,8 +51,8 @@ pub(super) fn source_identity(path: &Path) -> Result<String, String> {
     Ok(hash.finalize().to_hex().to_string())
 }
 
-/// Ключ кадра без системных вызовов. `stream` включает дорожку, преобразования,
-/// профиль и размер миниатюры.
+/// Frame key without syscalls. `stream` includes track, transforms,
+/// profile, and thumbnail size.
 pub(super) fn cache_key(
     identity: &str,
     stream: &str,
@@ -96,7 +96,7 @@ impl FrameCache {
         ))
     }
 
-    /// Получение миниатюры из оперативной памяти без глубокого копирования буфера (O(1)).
+    /// Retrieves a thumbnail from RAM without deep-copying the buffer (O(1)).
     pub fn get(&mut self, key: &str) -> Option<Arc<[u8]>> {
         let index = self.entries.iter().position(|entry| entry.0 == key)?;
         let entry = self.entries.remove(index)?;
@@ -105,7 +105,7 @@ impl FrameCache {
         Some(result)
     }
 
-    /// Вставка кадра в LRU-кеш памяти с контролем объема памяти и числа записей.
+    /// Inserts a frame into the in-memory LRU cache while enforcing memory and entry limits.
     pub fn insert(&mut self, key: String, bytes: Arc<[u8]>) {
         if !valid_jpeg(&bytes) {
             return;
@@ -124,12 +124,12 @@ impl FrameCache {
         }
     }
 
-    /// Чтение миниатюры из дискового кеша с быстрой валидацией целостности.
+    /// Reads a thumbnail from the disk cache with fast integrity validation.
     ///
-    /// Проверяет допустимый размер файла, наличие маркеров JPEG (SOI/EOI)
-    /// и совпадение габаритов по заголовку без полной декомпрессии пикселей на CPU.
-    /// Файл открывается только на чтение; обновление mtime для LRU делает
-    /// фоновый писатель (`DiskWriter::touch`), а не путь запроса.
+    /// Checks allowed file size, JPEG markers (SOI/EOI),
+    /// and header dimensions without full CPU pixel decompression.
+    /// File is opened read-only; LRU mtime updates are performed by
+    /// the background writer (`DiskWriter::touch`), not the request path.
     pub fn read_disk(dir: &Path, key: &str, size: (u32, u32)) -> Option<Arc<[u8]>> {
         let path = dir.join(format!("{key}.jpg"));
         let mut file = fs::File::open(&path).ok()?;
@@ -145,8 +145,8 @@ impl FrameCache {
             image::ImageReader::with_format(std::io::Cursor::new(&bytes), image::ImageFormat::Jpeg)
                 .into_dimensions()
                 .ok();
-        // Быстрая проверка целостности миниатюры перед декодированием ограниченного изображения:
-        // валидация маркеров начала/конца кадра и чтение геометрии из заголовка SOF.
+        // Fast thumbnail integrity check before decoding a bounded image:
+        // validate start/end frame markers and read geometry from SOF header.
         if valid_jpeg(&bytes) && dimensions == Some(size) {
             Some(Arc::from(bytes.into_boxed_slice()))
         } else {
@@ -175,14 +175,14 @@ impl FrameCache {
     }
 }
 
-/// Обновляет mtime файла кеша (LRU). Вызывается из фонового писателя.
+/// Updates cache file mtime (LRU). Called from the background writer.
 pub(super) fn touch(path: &Path) {
     if let Ok(file) = fs::OpenOptions::new().write(true).open(path) {
         let _ = file.set_times(fs::FileTimes::new().set_modified(std::time::SystemTime::now()));
     }
 }
 
-/// Проверка, является ли запись файловой системы ссылкой или точкой повторной обработки (reparse point).
+/// Checks whether a filesystem entry is a symlink or reparse point.
 fn is_linked_entry(meta: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -195,7 +195,7 @@ fn is_linked_entry(meta: &fs::Metadata) -> bool {
     }
 }
 
-/// Рекурсивный сбор всех файлов кеша (`.jpg` и `.lmsb`) и списка подпапок на любую глубину вложенности.
+/// Recursively collects all cache files (`.jpg` and `.lmsb`) and subfolder list at any nesting depth.
 fn collect_disk_cache_entries(
     root_dir: &Path,
 ) -> (Vec<(PathBuf, u64, std::time::SystemTime)>, Vec<PathBuf>) {
@@ -229,7 +229,7 @@ fn collect_disk_cache_entries(
     (files, subdirs)
 }
 
-/// Очистка дискового кеша предпросмотра с учётом всех подпапок видео по общим лимитам объёма и числа файлов.
+/// Prunes the preview disk cache across all video subfolders by shared size and file count limits.
 pub(super) fn prune_disk(dir: &Path) {
     let (mut files, subdirs) = collect_disk_cache_entries(dir);
     let mut bytes: u64 = files.iter().map(|entry| entry.1).sum();
@@ -244,7 +244,7 @@ pub(super) fn prune_disk(dir: &Path) {
             count -= 1;
         }
     }
-    // Удаляем опустевшие подпапки снизу вверх от глубоких к верхним.
+    // Remove emptied subfolders bottom-up from deepest to shallowest.
     for subdir in subdirs.into_iter().rev() {
         let _ = fs::remove_dir(subdir);
     }
@@ -311,7 +311,7 @@ mod tests {
             .unwrap();
         drop(f);
         let _ = FrameCache::read_disk(&dir, &first, (320, 180));
-        // Чтение больше не пишет в файл: mtime обновляет только фоновый писатель.
+        // Reading no longer writes to the file: mtime is updated only by the background writer.
         assert_eq!(file_path.metadata().unwrap().modified().unwrap(), old_time);
         touch(&file_path);
         assert!(file_path.metadata().unwrap().modified().unwrap() > old_time);
@@ -349,7 +349,7 @@ mod tests {
         assert!(remaining_bytes <= DISK_BYTES);
         assert!(!huge_dir.exists());
 
-        // Проверяем подсчёт файлов во всех подпапках (включая вложенные) по общему лимиту DISK_FILES.
+        // Verify file counting across all subfolders (including nested ones) against shared DISK_FILES limit.
         let nested_sub = video_dir.join("nested-part");
         let second_video_dir = dir.join("video-second-title");
         fs::create_dir_all(&nested_sub).unwrap();

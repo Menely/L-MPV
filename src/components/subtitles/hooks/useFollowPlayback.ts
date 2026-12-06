@@ -14,12 +14,12 @@ interface UseFollowPlaybackParams {
   estimatedRowHeight: number;
   listContainerRef: RefObject<HTMLDivElement | null>;
   activeLineElRef: RefObject<HTMLDivElement | null>;
-  /** Ref синхронизации последнего программного scrollTop (исключает
-   *  ложное срабатывание ручного-скролл-детектора). */
+  /** Ref syncing the last programmatic scrollTop (prevents
+   *  false positives in the manual-scroll detector). */
   expectedScrollTopRef: RefObject<number>;
-  /** Ref текущего scrollOffset для виртуализатора. */
+  /** Ref of the current scrollOffset for the virtualizer. */
   scrollOffsetRef: RefObject<number>;
-  /** Ref временной метки последней ручной навигации (стрелками или кликом). */
+  /** Timestamp ref of the last manual navigation (arrow keys or click). */
   lastManualNavTimeRef?: RefObject<number>;
 }
 
@@ -80,8 +80,8 @@ export function useFollowPlayback({
         return;
       }
 
-      // Если пользователь недавно переключал реплики стрелками или кликал вручную —
-      // не перетягиваем список в центр принудительно, даём спокойно просмотреть фрагмент
+      // If the user recently stepped through cues with arrows or clicked manually —
+      // do not force-center the list; let them inspect the passage calmly
       const manualPauseRemaining = 2000 - (Date.now() - (lastManualNavTimeRef?.current ?? 0));
       if (manualPauseRemaining > 0) {
         resumeTimer = setTimeout(() => {
@@ -91,7 +91,7 @@ export function useFollowPlayback({
         return;
       }
 
-      // Находим актуальный DOM-элемент активной реплики (проверяем соответствие data-sub-idx)
+      // Locate the actual DOM element of the active cue (verify data-sub-idx match)
       let targetEl = activeLineElRef.current;
       if (
         !targetEl ||
@@ -107,7 +107,7 @@ export function useFollowPlayback({
 
       if (targetEl && targetEl.isConnected) {
         missFrames = 0;
-        // Элемент присутствует в DOM — центруем по нему точно
+        // Element is present in DOM — center on it accurately
         const elRect = targetEl.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
         const scale = container.offsetHeight > 0 ? containerRect.height / container.offsetHeight : 1;
@@ -120,8 +120,8 @@ export function useFollowPlayback({
           needsAnotherTick = applyScroll(container, container.scrollTop + delta, elapsedMs);
         }
       } else if (activeLineIndex >= 0) {
-        // Защита: не прыгаем по грубой estimatedRowHeight сразу в первом же кадре смены реплики,
-        // даём React до 3 кадров смонтировать DOM-элемент. Это предотвращает раскачку "вниз-вверх".
+        // Guard: do not jump using rough estimatedRowHeight on the very first frame of cue change;
+        // give React up to 3 frames to mount the DOM element. Prevents up-down bounce.
         missFrames++;
         if (missFrames > 3) {
           const activePos = filteredLines.findIndex(

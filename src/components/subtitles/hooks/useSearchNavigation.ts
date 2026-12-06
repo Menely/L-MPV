@@ -23,7 +23,7 @@ interface UseSearchNavigationParams {
   setClickedLineIndex: Dispatch<SetStateAction<number | null>>;
   clickedTimerRef: RefObject<ReturnType<typeof setTimeout> | null>;
   seekTo: (time: number) => void;
-  /** Ref временной метки последней ручной навигации. */
+  /** Timestamp ref of the last manual navigation. */
   lastManualNavTimeRef?: RefObject<number>;
 }
 
@@ -32,21 +32,21 @@ interface UseSearchNavigationResult {
   navPos: number;
   jumpToMatch: (dir: 1 | -1) => void;
   handleStepSubtitle: (dir: 1 | -1) => void;
-  /** Сброс якоря навигации (например, при прямом клике на строку). */
+  /** Reset navigation anchor (e.g., on direct row click). */
   resetNavAnchor: (lineIndex?: number) => void;
-  /** Обновляемый ref для globalKeyDown-слушателя (всегда актуален). */
+  /** Updatable ref for the globalKeyDown listener (always fresh). */
   handleStepSubtitleRef: RefObject<(dir: 1 | -1) => void>;
 }
 
 /**
- * Навигация по совпадениям поиска (Enter) и деликатное листание реплик стрелками.
+ * Search match navigation (Enter) and gentle arrow-key cue stepping.
  *
- * `jumpToMatch` — перемещение по результатам поиска: не трогает видео,
- *   только скроллирует список и отключает следование.
+ * `jumpToMatch` — moves across search results: does not seek video,
+ *   only scrolls the list and disables follow mode.
  *
- * `handleStepSubtitle` — листание соседних реплик (↑/↓ с клавиатуры):
- *   перематывает видео на целевую реплику и аккуратно скроллит только
- *   при выходе за границы видимости, не срывая список в центр экрана.
+ * `handleStepSubtitle` — steps through adjacent cues (Up/Down from keyboard):
+ *   seeks video to the target cue and scrolls gently only when
+ *   moving outside the visible bounds, without snapping the list to center.
  */
 export function useSearchNavigation({
   filteredLines,
@@ -69,7 +69,7 @@ export function useSearchNavigation({
   const navPosRef = useRef(0);
   const lastNavIndexRef = useRef<number | null>(null);
 
-  // Сброс якоря при смене запроса или набора строк
+  // Reset anchor when query or row set changes
   useEffect(() => {
     navPosRef.current = 0;
     setNavPos(0);
@@ -78,8 +78,8 @@ export function useSearchNavigation({
   }, [searchQuery, lines]);
 
   /**
-   * Доводка до якоря навигации после смены окна виртуализации или
-   * переключения совпадения.
+   * Align to navigation anchor after virtualization window change or
+   * match switch.
    */
   useEffect(() => {
     if (navAnchor == null) return;
@@ -105,14 +105,14 @@ export function useSearchNavigation({
     });
 
     return () => cancelAnimationFrame(rafId);
-    // filteredLines нужны как триггер после изменения окна виртуализации
+    // filteredLines are needed as a trigger after virtualization window updates
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navAnchor, filteredLines]);
 
   /**
-   * Переход к следующему/предыдущему совпадению поиска.
-   * Только скролл — видео не перематываем; следование выключаем, чтобы
-   * rAF-цикл не утащил список обратно к текущей реплике.
+   * Jump to next/previous search match.
+   * Scroll only — do not seek video; disable follow mode so the
+   * rAF loop doesn't pull the list back to the active cue.
    */
   const jumpToMatch = useCallback(
     (dir: 1 | -1) => {
@@ -161,9 +161,9 @@ export function useSearchNavigation({
   );
 
   /**
-   * Листание реплик стрелками (↑/↓ с клавиатуры).
-   * Перематывает видео на целевую реплику и деликатно прокручивает
-   * список только при приближении к границам экрана.
+   * Step through cues with arrow keys (Up/Down on keyboard).
+   * Seeks video to the target cue and scrolls gently only
+   * when approaching screen boundaries.
    */
   const handleStepSubtitle = useCallback(
     (dir: 1 | -1) => {
@@ -173,30 +173,30 @@ export function useSearchNavigation({
 
       const container = listContainerRef.current;
 
-      // 1. Определение текущей опорной реплики
+      // 1. Determine current anchor cue
       let currentIdx = -1;
 
-      // Приоритет A: предыдущая выбранная реплика из клавиатурной навигации
+      // Priority A: previously selected cue from keyboard navigation
       if (lastNavIndexRef.current !== null) {
         currentIdx = targetLines.findIndex(
           (l) => l.index === lastNavIndexRef.current
         );
       }
 
-      // Приоритет B: якорь совпадения поиска
+      // Priority B: search match anchor
       if (currentIdx === -1 && navAnchor !== null) {
         currentIdx = targetLines.findIndex((l) => l.index === navAnchor);
       }
 
-      // Приоритет C: активная реплика из воспроизведения
+      // Priority C: active cue from playback
       if (currentIdx === -1 && activeLineIndex >= 0) {
         currentIdx = targetLines.findIndex(
           (l) => l.index === activeLineIndex
         );
       }
 
-      // Проверка: если строка найдена, но пользователь вручную ускроллил список
-      // в сторону так, что её нет в видимой зоне, отталкиваемся от видимой реплики
+      // Check: if row is found, but the user manually scrolled the list
+      // away so it is out of the visible area, anchor from a visible cue instead
       if (container && currentIdx !== -1) {
         const lineItem = targetLines[currentIdx];
         const el = container.querySelector<HTMLElement>(
@@ -214,7 +214,7 @@ export function useSearchNavigation({
         }
       }
 
-      // Приоритет D: если опорная реплика за пределами экрана — находим видимую в контейнере
+      // Priority D: if anchor cue is offscreen — find a visible one in the container
       if (currentIdx === -1 && container) {
         const cr = container.getBoundingClientRect();
         const rendered = Array.from(
@@ -230,7 +230,7 @@ export function useSearchNavigation({
         }
       }
 
-      // Вычисляем следующий индекс: шаг вперёд (+1) или назад (-1)
+      // Compute next index: step forward (+1) or backward (-1)
       let nextIdx: number;
       if (currentIdx !== -1) {
         nextIdx = Math.max(
@@ -268,16 +268,16 @@ export function useSearchNavigation({
         setClickedLineIndex(null);
       }, 1500);
 
-      // Фиксируем время ручного действия, чтобы rAF-следование не срывало список
+      // Record manual action timestamp so rAF follow mode doesn't yank the list
       if (lastManualNavTimeRef) {
         lastManualNavTimeRef.current = Date.now();
       }
 
       seekTo(target.start);
 
-      // 2. Деликатный скролл без хаотичных прыжков:
-      // Если целевая реплика уже в видимой зоне — скролл = 0.
-      // Если выходит за границы — подкручиваем ровно на недостающее расстояние строки.
+      // 2. Gentle scroll without erratic jumps:
+      // If target cue is already in the visible area — scroll = 0.
+      // If it goes out of bounds — adjust by the exact missing row height.
       if (container) {
         const targetEl = container.querySelector<HTMLElement>(
           `[data-sub-idx="${target.index}"]`
@@ -293,11 +293,11 @@ export function useSearchNavigation({
           let targetScrollTop = container.scrollTop;
 
           if (topDiff < PADDING) {
-            // Элемент выше зоны комфорта (выходит за верхний край)
+            // Element is above comfort zone (overflows top edge)
             const delta = PADDING - topDiff;
             targetScrollTop = Math.max(0, container.scrollTop - delta);
           } else if (bottomDiff < PADDING) {
-            // Элемент ниже зоны комфорта (выходит за нижний край)
+            // Element is below comfort zone (overflows bottom edge)
             const delta = PADDING - bottomDiff;
             const maxScroll = Math.max(
               0,
@@ -312,7 +312,7 @@ export function useSearchNavigation({
             container.scrollTop = targetScrollTop;
           }
         } else {
-          // Если элемента нет в DOM (редкий прыжок через виртуализацию)
+          // If element is not in DOM (rare jump across virtualization)
           const targetPos = targetLines.findIndex(
             (l) => l.index === target!.index
           );
@@ -346,7 +346,7 @@ export function useSearchNavigation({
     ]
   );
 
-  // Обновляемый ref для глобального keydown-слушателя
+  // Updatable ref for the global keydown listener
   const handleStepSubtitleRef = useRef<(dir: 1 | -1) => void>(
     handleStepSubtitle
   );

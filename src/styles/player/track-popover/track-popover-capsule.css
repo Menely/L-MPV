@@ -1,8 +1,8 @@
-/* ─── Окно выбора дорожек: стиль «Капсула» (островной дизайн) ────────────
-   Контейнер абсолютно прозрачный без общих подложек и паразитных рамок.
-   Состоит из двух гармоничных блоков:
-   1. Шапка: островки названия и действия
-   2. Единый монолитный островок списка дорожек (без ряби от десятков рамок) */
+/* ─── Track Selection Popover: "Capsule" style (island design) ──────────
+   Container is completely transparent with no shared backdrops or stray borders.
+   Consists of two harmonious blocks:
+   1. Header: title and action islands
+   2. Single monolithic track list island (without visual noise from dozens of borders) */
 .track-popover.track-popover--capsule,
 .track-popover--capsule {
   transform-origin: bottom left !important;
@@ -26,8 +26,8 @@
 }
 
 
-/* Шапка — прозрачная строка между островком названия и кнопкой действий.
-   Фиксированный z-index: 2 гарантирует приоритет отрисовки над списком */
+/* Header — transparent row between title island and action button.
+   Fixed z-index: 2 guarantees render priority over the list */
 .track-popover--capsule .track-popover__header {
   position: relative;
   z-index: 2;
@@ -38,7 +38,7 @@
   background: transparent !important;
 }
 
-/* Островок 1: Название и счётчик дорожек */
+/* Island 1: Track title and counter */
 .track-popover--capsule .track-popover__heading {
   background: var(--bg-glass) !important;
   border: 1px solid var(--border-pill) !important;
@@ -54,7 +54,7 @@
               box-shadow var(--t-fast) var(--ease-smooth);
 }
 
-/* Островок 2: Кнопка действия в шапке (поиск субтитров) */
+/* Island 2: Header action button (subtitles search) */
 .track-popover--capsule .track-popover__header-actions {
   --track-action-padding: 4px;
   --track-action-border: 1px;
@@ -73,7 +73,7 @@
 }
 
 
-/* Островок «Выключить субтитры»: отдельная самостоятельная карточка-островок */
+/* "Disable subtitles" island: standalone independent island card */
 .track-popover--capsule .track-popover__disable-sub-card {
   position: relative;
   z-index: 2;
@@ -94,7 +94,7 @@
 .track-popover--capsule .track-popover__disable-sub-card .track-popover__item {
   min-height: var(--size-menu-row) !important;
   padding: 6px 10px !important;
-  /* Концентрическое скругление с учётом padding 6px и border 1px */
+  /* Concentric rounding accounting for 6px padding and 1px border */
   border-radius: max(0px, calc(var(--radius-controls, 16px) - 7px)) !important;
 }
 
@@ -102,8 +102,8 @@
   background: var(--hover-veil-float) !important;
 }
 
-/* Скролл-контейнер списка дорожек:
-   Единый монолитный островок с мягким фоном и тонким скроллбаром */
+/* Track list scroll container:
+   Single monolithic island with soft background and thin scrollbar */
 .track-popover--capsule .track-popover__list-surface {
   position: relative;
   min-height: 0;
@@ -138,8 +138,8 @@
   height: 0 !important;
 }
 
-/* Строка списка в монолитном островке:
-   Прозрачная, служит flex-контейнером для дорожки и отдельной кнопки скачивания */
+/* List row inside monolithic island:
+   Transparent, acts as flex container for track and separate download button */
 .track-popover--capsule .track-popover__row {
   display: flex !important;
   align-items: center !important;
@@ -154,11 +154,11 @@
   box-sizing: border-box !important;
 }
 
-/* Пункт выбора дорожки внутри строки:
-   - Фон прозрачный
-   - Наведение: мягкая подсветка var(--bg-hover)
-   - Выбранная дорожка НЕ заливается плашкой и не имеет рамки,
-     а обозначается исключительно светящейся неоновой радио-точкой справа */
+/* Track choice item inside row:
+   - Transparent background
+   - Hover: soft var(--bg-hover) highlight
+   - Selected track is NOT filled with a badge and has no border;
+     it is marked solely by a glowing neon radio dot on the right */
 .track-popover--capsule .track-popover__item {
   background: transparent !important;
   border: none !important;
@@ -201,7 +201,7 @@
   background: transparent !important;
 }
 
-/* Кнопка скачивания: тот же «голый» дизайн и та же высота, что и у строки дорожки при наведении */
+/* Download button: same bare design and height as hovered track row */
 .track-popover--capsule .track-download-btn {
   border-radius: max(0px, calc(var(--radius-controls, 16px) - 7px)) !important;
   align-self: stretch;
@@ -238,12 +238,12 @@
   color: var(--success-text) !important;
 }
 
-/* Разделитель между «Выключить» и списком в монолитном режиме скрывается */
+/* Divider between "Disable" and list is hidden in monolithic mode */
 .track-popover--capsule .track-popover__divider {
   display: none !important;
 }
 
-/* Островок при отсутствии аудиодорожек */
+/* Empty state island when no audio tracks exist */
 .track-popover--capsule .track-popover__empty {
   background: transparent !important;
   border: none !important;
@@ -254,7 +254,7 @@
   color: var(--text-secondary) !important;
 }
 
-/* Концентрическое скругление кнопки поиска в шапке окна дорожек */
+/* Concentric rounding for search button in track popover header */
 .track-popover--capsule .track-popover__icon-btn {
   border-radius: max(0px, calc(var(--radius-controls, 16px) - var(--track-action-padding, 0px) - var(--track-action-border, 0px))) !important;
 }

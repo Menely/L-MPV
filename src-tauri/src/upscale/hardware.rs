@@ -1,8 +1,8 @@
-//! Модуль аппаратного анализа видеоадаптера (GPU) через DirectX Graphics Infrastructure (DXGI).
+//! Hardware GPU adapter analysis module using DirectX Graphics Infrastructure (DXGI).
 
 use super::types::GpuHardwareInfo;
 
-/// Очистка наименования GPU в строгий токен для файловых путей и движков (идентично sanitize_token из libaji)
+/// Sanitizes GPU name into a strict token for file paths and engines (identical to `sanitize_token` in libaji)
 pub fn sanitize_gpu_token(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for c in name.chars() {
@@ -41,9 +41,9 @@ fn contains_any(haystack: &str, keywords: &[&str]) -> bool {
     keywords.iter().any(|&k| haystack.contains(k))
 }
 
-/// Вычисление мажорного суффикса поколения архитектуры NVIDIA (-sm{major})
-/// В libaji имя движка строится через: tok + "-sm" + std::to_string(prop.major).
-/// Например: RTX 50xx -> sm12, RTX 40xx/30xx -> sm8, RTX 20xx/16xx -> sm7, GTX 10xx -> sm6.
+/// Computes the major NVIDIA architecture generation suffix (-sm{major})
+/// In libaji, engine name is built via: tok + "-sm" + std::to_string(prop.major).
+/// For example: RTX 50xx -> sm12, RTX 40xx/30xx -> sm8, RTX 20xx/16xx -> sm7, GTX 10xx -> sm6.
 pub fn determine_nvidia_sm_major(name: &str, sm_arch: &str) -> String {
     if sm_arch.eq_ignore_ascii_case("sm120") {
         return "sm12".to_string();
@@ -64,7 +64,7 @@ pub fn determine_nvidia_sm_major(name: &str, sm_arch: &str) -> String {
         return "sm7".to_string();
     }
 
-    // Для универсального ptx определяем точную старшую версию вычислительной архитектуры
+    // For universal ptx, determine exact major compute architecture version
     let lower = name.to_lowercase();
     if contains_any(&lower, BLACKWELL_KEYWORDS) {
         return "sm12".to_string();
@@ -88,7 +88,7 @@ pub fn determine_nvidia_sm_major(name: &str, sm_arch: &str) -> String {
     "sm6".to_string()
 }
 
-/// Запуск внешней команды с таймаутом и принудительным уничтожением при зависании
+/// Runs an external command with timeout and forced kill on hang
 pub fn run_command_with_timeout(
     mut cmd: std::process::Command,
     timeout: std::time::Duration,
@@ -119,9 +119,9 @@ pub fn run_command_with_timeout(
     }
 }
 
-/// Определение архитектуры шейдерных блоков NVIDIA (Streaming Multiprocessors)
+/// Detects NVIDIA Streaming Multiprocessor (SM) shader architecture
 pub fn determine_nvidia_sm(name: &str, _device_id: u32) -> String {
-    // 1. Запрос точной compute capability через nvidia-smi с сопоставлением видеокарты
+    // 1. Query exact compute capability via nvidia-smi with GPU matching
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -153,13 +153,13 @@ pub fn determine_nvidia_sm(name: &str, _device_id: u32) -> String {
                         .collect();
                     if !cleaned.is_empty() {
                         let sm = format!("sm{}", cleaned);
-                        // Проверяем наличие нативного архитектурного пакета в релизах TensorRT 11
+                        // Check for native architectural package in TensorRT 11 releases
                         match sm.as_str() {
                             "sm120" | "sm100" | "sm90" | "sm89" | "sm86" | "sm80" | "sm75" => {
                                 return sm;
                             }
                             _ => {
-                                // Для всех прочих (Pascal sm61/sm60, Volta sm70 и др.) используется универсальный ptx
+                                // For all others (Pascal sm61/sm60, Volta sm70, etc.), universal ptx is used
                                 return "ptx".to_string();
                             }
                         }
@@ -171,53 +171,53 @@ pub fn determine_nvidia_sm(name: &str, _device_id: u32) -> String {
 
     let lower = name.to_lowercase();
 
-    // 2. Архитектура Blackwell (RTX 5090, 5080, 5070 Ti, 5070, 5060, 5050 и модификации) -> sm120
+    // 2. Blackwell architecture (RTX 5090, 5080, 5070 Ti, 5070, 5060, 5050 and variants) -> sm120
     if contains_any(&lower, BLACKWELL_KEYWORDS) {
         return "sm120".to_string();
     }
 
-    // Архитектура Blackwell Datacenter (B100, B200) -> sm100
+    // Blackwell Datacenter architecture (B100, B200) -> sm100
     if lower.contains("b100") || lower.contains("b200") {
         return "sm100".to_string();
     }
 
-    // Архитектура Hopper (H100, H200, H800) -> sm90
+    // Hopper architecture (H100, H200, H800) -> sm90
     if lower.contains("h100") || lower.contains("h200") || lower.contains("h800") {
         return "sm90".to_string();
     }
 
-    // Архитектура Ada Lovelace (RTX 40xx, RTX 2000/4000/4500/5000 Ada, L40, L4) -> sm89
+    // Ada Lovelace architecture (RTX 40xx, RTX 2000/4000/4500/5000 Ada, L40, L4) -> sm89
     if contains_any(&lower, ADA_KEYWORDS) {
         return "sm89".to_string();
     }
 
-    // Архитектура Ampere (RTX 30xx, RTX A2000-A6000) -> sm86
+    // Ampere architecture (RTX 30xx, RTX A2000-A6000) -> sm86
     if contains_any(&lower, AMPERE_KEYWORDS) {
         return "sm86".to_string();
     }
 
-    // Архитектура Ampere datacenter (A100) -> sm80
+    // Ampere datacenter architecture (A100) -> sm80
     if lower.contains("a100") {
         return "sm80".to_string();
     }
 
-    // Архитектура Turing (RTX 20xx, GTX 16xx, Quadro RTX, T4, T1000/T600/T400) -> sm75
+    // Turing architecture (RTX 20xx, GTX 16xx, Quadro RTX, T4, T1000/T600/T400) -> sm75
     if contains_any(&lower, TURING_KEYWORDS) {
         return "sm75".to_string();
     }
 
-    // Для Pascal (GTX 10xx, MX, P-series), Volta (Titan V, V100) и других чипов в TRT 11 используется универсальный PTX JIT
+    // For Pascal (GTX 10xx, MX, P-series), Volta (Titan V, V100) and other chips, TRT 11 uses universal PTX JIT
     "ptx".to_string()
 }
 
-/// Получение точного наименования GPU через утилиту nvidia-smi (соответствует CUDA Runtime `cudaGetDeviceProperties`)
+/// Queries exact GPU name via nvidia-smi (matches CUDA Runtime `cudaGetDeviceProperties`)
 pub fn get_cuda_gpu_name() -> Option<String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         let mut cmd = std::process::Command::new("nvidia-smi");
         cmd.args(["--query-gpu=name", "--format=csv,noheader"]);
-        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW: скрывает консольное окно
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW: hides console window
         if let Ok(output) = run_command_with_timeout(cmd, std::time::Duration::from_secs(4)) {
             if output.status.success() {
                 let stdout = String::from_utf8_lossy(&output.stdout);
@@ -237,7 +237,7 @@ use std::sync::OnceLock;
 
 static CACHED_GPU: OnceLock<GpuHardwareInfo> = OnceLock::new();
 
-/// Получение сведений о текущем графическом процессоре системы через DXGI (с кэшированием)
+/// Retrieves information about the system's active GPU via DXGI (with caching)
 pub fn detect_system_gpu() -> GpuHardwareInfo {
     CACHED_GPU.get_or_init(detect_system_gpu_uncached).clone()
 }
@@ -286,8 +286,8 @@ fn detect_system_gpu_uncached() -> GpuHardwareInfo {
                             "DirectML".to_string()
                         };
 
-                        // Для карт NVIDIA отдаем приоритет наименованию из CUDA/nvidia-smi,
-                        // поскольку именно его libaji использует для поиска скомпилированных .engine файлов
+                        // For NVIDIA GPUs, prioritize the name from CUDA/nvidia-smi
+                        // because libaji uses that exact name to locate compiled .engine files
                         let name = if supports_tensorrt {
                             get_cuda_gpu_name().unwrap_or(raw_name)
                         } else {

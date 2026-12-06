@@ -1,10 +1,10 @@
-//! Модуль акустического анализа звуковой дорожки для тепловой карты (Audio Heatmap).
+//! Acoustic analysis module for the audio track Activity Heatmap.
 //!
-//! Обеспечивает:
-//! - Потоковое декодирование аудиопотока через FFmpeg в 16-бит стерео PCM (48000 Гц);
-//! - Энергетическое сведение стереоканалов `sqrt((L^2 + R^2) / 2)` без противофазного гашения;
-//! - Выравнивание 4-байтовых стереофреймов на границах произвольных чанков пайпа;
-//! - Расчёт RMS dBFS и Peak dBFS для каждого из 2048 интервалов.
+//! Provides:
+//! - Streaming audio decoding via FFmpeg into 16-bit stereo PCM (48000 Hz);
+//! - Energy summing of stereo channels `sqrt((L^2 + R^2) / 2)` without phase cancellation;
+//! - 4-byte stereo frame alignment across arbitrary pipe chunk boundaries;
+//! - RMS dBFS and Peak dBFS calculation for each of 2048 intervals.
 
 use super::cache::WAVEFORM_SAMPLES_COUNT;
 use super::manager::HeatmapTaskManager;
@@ -13,10 +13,10 @@ use super::build_ffmpeg_command;
 use std::path::Path;
 use tokio::io::AsyncReadExt;
 
-/// Частота дискретизации аудиоанализа (48000 Гц охватывает полный слышимый человеком спектр до 24 кГц).
+/// Audio analysis sampling rate (48000 Hz covers the full human-audible spectrum up to 24 kHz).
 pub const SAMPLE_RATE_HZ: u32 = 48000;
 
-/// Структура потокового накопителя акустических метрик для 2048 интервалов.
+/// Streaming accumulator of acoustic metrics across 2048 intervals.
 #[derive(Debug, Clone)]
 pub struct AudioStreamAccumulator {
     pub sum_sq: Vec<f64>,
@@ -24,14 +24,14 @@ pub struct AudioStreamAccumulator {
     pub count: Vec<u64>,
     pub samples_per_bin: f64,
     pub current_sample_idx: u64,
-    /// Буфер для склейки неполных 4-байтовых стереофреймов на границе чтения из пайпа.
+    /// Buffer for stitching partial 4-byte stereo frames across pipe reads.
     pub remainder: [u8; 4],
-    /// Текущее число сохранённых байт (0..3) в буфере остатка.
+    /// Current number of buffered remainder bytes (0..3).
     pub remainder_len: usize,
 }
 
 impl AudioStreamAccumulator {
-    /// Инициализация накопителя по хронометражу и частоте дискретизации.
+    /// Initializes the accumulator from track duration and sample rate.
     pub fn new(duration_sec: f64, sample_rate: u32, bins_count: usize) -> Self {
         let safe_duration = if duration_sec.is_finite() && duration_sec > 0.05 {
             duration_sec
@@ -52,14 +52,14 @@ impl AudioStreamAccumulator {
         }
     }
 
-    /// Внутренняя регистрация одного полного 4-байтового стереофрейма (16-бит LE).
+    /// Registers a single complete 4-byte stereo frame (16-bit LE) internally.
     #[inline]
     fn push_stereo_frame(&mut self, frame: [u8; 4]) {
         let bins_count = self.sum_sq.len();
         let left = i16::from_le_bytes([frame[0], frame[1]]) as f32 / 32768.0;
         let right = i16::from_le_bytes([frame[2], frame[3]]) as f32 / 32768.0;
 
-        // Энергетическая амплитуда, защищающая от противофазного гашения
+        // Energy amplitude preventing anti-phase cancellation
         let energy_amp = ((left * left + right * right) * 0.5).sqrt();
 
         let bin_idx = ((self.current_sample_idx as f64 / self.samples_per_bin) as usize)
@@ -73,14 +73,14 @@ impl AudioStreamAccumulator {
         self.current_sample_idx += 1;
     }
 
-    /// Обработка порции стерео 16-бит PCM сэмплов с сохранением выравнивания 4-байтовых фреймов.
-    /// Сведение каналов выполняется по закону сложения энергий: sqrt((L^2 + R^2) / 2).
+    /// Processes a chunk of 16-bit stereo PCM samples while preserving 4-byte frame alignment.
+    /// Channel mixing uses energy summation: sqrt((L^2 + R^2) / 2).
     pub fn process_interleaved_s16_chunk(&mut self, mut chunk: &[u8]) {
         if chunk.is_empty() {
             return;
         }
 
-        // Если с предыдущего чтения остался неполный фрейм (1..3 байта), достраиваем его
+        // If a partial frame (1..3 bytes) remained from the previous read, complete it
         if self.remainder_len > 0 {
             let needed = 4 - self.remainder_len;
             if chunk.len() < needed {
@@ -97,20 +97,20 @@ impl AudioStreamAccumulator {
             chunk = &chunk[needed..];
         }
 
-        // Обработка выровненных 4-байтовых стереофреймов
+        // Process aligned 4-byte stereo frames
         let (frames, rem) = chunk.as_chunks::<4>();
         for &frame in frames {
             self.push_stereo_frame(frame);
         }
 
-        // Сохраняем остаток (1..3 байта) для склейки со следующей порцией чтения
+        // Save trailing remainder (1..3 bytes) to stitch with the next read chunk
         if !rem.is_empty() {
             self.remainder[..rem.len()].copy_from_slice(rem);
             self.remainder_len = rem.len();
         }
     }
 
-    /// Финализация вычислений в нормализованные визуальные байты (0..255) и децибелы (RMS/Peak dBFS).
+    /// Finalizes computations into normalized visual bytes (0..255) and decibels (RMS/Peak dBFS).
     pub fn finalize(self) -> (Vec<u8>, Vec<f32>, Vec<f32>) {
         let bins_count = self.sum_sq.len();
         let mut visual_bins = Vec::with_capacity(bins_count);
@@ -140,7 +140,7 @@ impl AudioStreamAccumulator {
                 min_db
             };
 
-            // Линейно-гамма маппинг диапазона -60 dBFS..0 dBFS в шкалу 0..255
+            // Linear-gamma mapping of -60 dBFS..0 dBFS range onto 0..255 scale
             let norm = ((r_db - min_db) / (-min_db)).clamp(0.0, 1.0);
             let visual_byte = (norm.powf(0.8) * 255.0).round() as u8;
 
@@ -153,7 +153,7 @@ impl AudioStreamAccumulator {
     }
 }
 
-/// Потоковое извлечение аудиокарты медиафайла через FFmpeg.
+/// Streaming extraction of a media file's audio map via FFmpeg.
 pub async fn stream_audio_heatmap(
     media_path: &Path,
     ffmpeg_bin: &Path,
@@ -232,7 +232,7 @@ pub async fn stream_audio_heatmap(
         accumulator.process_interleaved_s16_chunk(&buffer[..bytes_read]);
     }
 
-    // Проверяем успешный код возврата процесса FFmpeg (защита от отравления кэша обрезком)
+    // Verify successful FFmpeg exit code (guards against poisoning cache with truncated output)
     task_manager.finish_active_child(generation_id).await?;
 
     if accumulator.current_sample_idx == 0 {

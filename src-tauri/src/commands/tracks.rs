@@ -1,8 +1,8 @@
-//! Управление аудио-, видео- и субтитровыми дорожками.
+//! Management of audio, video, and subtitle tracks.
 //!
-//! Включает алгоритмы глубокого сканирования внешних дорожек
-//! и субтитров, эвристическое сопоставление по имени файла,
-//! и извлечение дорожек через FFmpeg.
+//! Includes deep scanning algorithms for external tracks
+//! and subtitles, heuristic filename matching,
+//! and track extraction via FFmpeg.
 
 use super::dir_scan::{
     current_open_generation, dir_mtime, list_folder_while,
@@ -30,9 +30,9 @@ mod subtitle_io;
 static SUBTITLE_ANALYSIS_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static SUBTITLE_ANALYSIS_LOCK: OnceLock<std::sync::Arc<tokio::sync::Mutex<()>>> = OnceLock::new();
 
-// ─── Переключение дорожек ───────────────────────────────
+// ─── Track Switching ────────────────────────────────────
 
-/// Переключение аудиодорожки по ID.
+/// Switches audio track by ID.
 #[tauri::command]
 pub fn set_audio_track(
     state: State<'_, PlayerState>,
@@ -48,8 +48,8 @@ pub fn set_audio_track(
     }
 }
 
-/// Переключение субтитров по ID.
-/// Если track_id <= 0, субтитры полностью отключаются (sid = "no").
+/// Switches subtitle track by ID.
+/// If `track_id <= 0`, subtitles are completely disabled (`sid = "no"`).
 #[tauri::command]
 pub fn set_subtitle_track(
     state: State<'_, PlayerState>,
@@ -64,7 +64,7 @@ pub fn set_subtitle_track(
     }
 }
 
-/// Отключение субтитров.
+/// Disables subtitles.
 #[tauri::command]
 pub fn disable_subtitles(
     state: State<'_, PlayerState>,
@@ -72,8 +72,8 @@ pub fn disable_subtitles(
     state.mpv.set_property_string("sid", "no")
 }
 
-/// Сдвиг таймингов субтитров (секунды, + — позже, − — раньше).
-/// Положительное значение задерживает показ реплик.
+/// Subtitle timing offset (seconds, + — later, - — earlier).
+/// Positive value delays cue display.
 #[tauri::command]
 pub fn set_sub_delay(
     state: State<'_, PlayerState>,
@@ -82,7 +82,7 @@ pub fn set_sub_delay(
     state.mpv.set_property_double("sub-delay", delay)
 }
 
-/// Текущий сдвиг таймингов субтитров в секундах.
+/// Current subtitle timing offset in seconds.
 #[tauri::command]
 pub fn get_sub_delay(
     state: State<'_, PlayerState>,
@@ -90,9 +90,9 @@ pub fn get_sub_delay(
     state.mpv.get_property_double("sub-delay")
 }
 
-/// Загрузка внешнего файла субтитров (Хотлоад).
+/// Loads an external subtitle file (Hotload).
 ///
-/// Двухшаговый подход: sub-add cached + ручное переключение sid.
+/// Two-step approach: `sub-add cached` + manual `sid` switch.
 #[tauri::command]
 pub fn load_subtitle_file(
     state: State<'_, PlayerState>,
@@ -100,13 +100,13 @@ pub fn load_subtitle_file(
 ) -> Result<(), String> {
     let safe_path = escape_mpv_path(&path);
 
-    // Шаг 1: добавляем субтитры без немедленного переключения
+    // Step 1: add subtitles without immediate switching
     state.mpv.command(&format!(
         "sub-add \"{}\" cached",
         safe_path
     ))?;
 
-    // Шаг 2: находим ID только что добавленных субтитров и активируем их
+    // Step 2: locate ID of newly added subtitles and activate them
     let updated_count = state
         .mpv
         .get_property_double("track-list/count")
@@ -139,14 +139,14 @@ pub fn load_subtitle_file(
     Ok(())
 }
 
-/// Горячее подключение внешнего аудиофайла (hotload audio) с автоматическим выбором.
+/// Hot-loads an external audio file (hotload audio) with automatic selection.
 ///
-/// Используем двухшаговый подход (аналогично load_external_tracks_internal):
-/// 1. Добавляем аудиодорожку с флагом `cached` — это НЕ сбрасывает видеоконвейер.
-/// 2. Находим ID добавленной дорожки в track-list и переключаем `aid` вручную.
+/// Uses a two-step approach (similar to `load_external_tracks_internal`):
+/// 1. Add audio track with `cached` flag — this does NOT reset the video pipeline.
+/// 2. Locate the added track's ID in `track-list` and switch `aid` manually.
 ///
-/// Флаг `select` вызывает полную пересборку демультиплексора в режиме wid,
-/// что приводит к потере видеоизображения.
+/// The `select` flag triggers a full demuxer rebuild in wid mode,
+/// which causes video frame loss.
 #[tauri::command]
 pub fn load_audio_file(
     state: State<'_, PlayerState>,
@@ -158,13 +158,13 @@ pub fn load_audio_file(
     );
     let safe_path = escape_mpv_path(&path);
 
-    // Шаг 1: добавляем дорожку без немедленного переключения
+    // Step 1: add track without immediate switching
     state.mpv.command(&format!(
         "audio-add \"{}\" auto",
         safe_path
     ))?;
 
-    // Шаг 2: находим ID только что добавленной дорожки и активируем её
+    // Step 2: locate ID of newly added track and activate it
     let updated_count = state
         .mpv
         .get_property_double("track-list/count")
@@ -202,7 +202,7 @@ pub fn load_audio_file(
     Ok(())
 }
 
-/// Переключение видеодорожки по ID.
+/// Switches video track by ID.
 #[tauri::command]
 pub fn set_video_track(
     state: State<'_, PlayerState>,
@@ -213,12 +213,12 @@ pub fn set_video_track(
         .set_property_string("vid", &track_id.to_string())
 }
 
-/// Получение списка всех доступных дорожек (аудио, субтитры, видео).
+/// Returns the list of all available tracks (audio, subtitles, video).
 ///
-/// Обеспечивает мгновенную синхронную доступность встроенных дорожек: если
-/// демультиплексор mpv только начинает чтение контейнера после loadfile,
-/// выполняет ультракороткое адаптивное ожидание (до 60 мс с шагом 5 мс),
-/// после чего атомарно собирает снимок за один захват мьютекса mpv.
+/// Ensures instant synchronous availability of embedded tracks: if the mpv
+/// demuxer has just started reading the container after `loadfile`, performs
+/// an ultra-short adaptive wait (up to 60 ms in 5 ms steps), then atomically
+/// captures a snapshot under a single mpv mutex acquisition.
 #[tauri::command]
 pub fn get_tracks(
     state: State<'_, PlayerState>,
@@ -228,8 +228,8 @@ pub fn get_tracks(
         .get_property_double("track-list/count")
         .unwrap_or(0.0) as i64;
 
-    // Если список пуст, но файл уже открыт демуксером, ожидаем готовности
-    // встроенных дорожек (типичный парсинг MKV/MP4 занимает 2-10 мс).
+    // If list is empty while the file is already open in demuxer, wait for
+    // embedded tracks readiness (typical MKV/MP4 parsing takes 2-10 ms).
     if count == 0 {
         let current_path =
             mpv.get_property_string("path").unwrap_or_default();
@@ -249,13 +249,13 @@ pub fn get_tracks(
     mpv.get_tracks_snapshot()
 }
 
-/// Сканирование и загрузка внешних дорожек и субтитров для указанного медиафайла.
+/// Scans and loads external audio and subtitle tracks for the given media file.
 #[tauri::command]
 pub fn load_external_tracks_for_file(
     state: State<'_, PlayerState>,
     path: String,
 ) -> Result<(), String> {
-    // Флаги читаются один раз здесь, а не внутри каждого прохода.
+    // Flags are read once here rather than inside each pass.
     let settings = AppSettings::load_portable();
     if !settings.auto_load_tracks {
         return Ok(());
@@ -264,14 +264,14 @@ pub fn load_external_tracks_for_file(
         &state.mpv,
         std::path::Path::new(&path),
         settings.auto_select_external_audio,
-        // Прямой вызов для текущего файла: поколение не отслеживаем,
-        // актуальность определяется совпадением пути в mpv.
+        // Direct call for current file: no generation tracking,
+        // validity is checked via matching path in mpv.
         None,
         "",
     )
 }
 
-/// Поиск пути к встроенному или системному исполняемому файлу FFmpeg.
+/// Resolves path to the bundled or system FFmpeg executable.
 fn resolve_ffmpeg_path() -> Result<PathBuf, String> {
     let exe_dir = get_app_dir()?;
     let candidates = [
@@ -289,31 +289,31 @@ fn resolve_ffmpeg_path() -> Result<PathBuf, String> {
     Ok(PathBuf::from("ffmpeg"))
 }
 
-// ─── Извлечение дорожек через FFmpeg ────────────────────
+// ─── Track Extraction via FFmpeg ─────────────────────────
 
-/// Полезная нагрузка события прогресса извлечения дорожки через FFmpeg.
+/// Progress event payload for FFmpeg track extraction.
 #[derive(Clone, serde::Serialize)]
 pub struct TrackExtractProgress {
-    /// Уникальный ключ дорожки (`audio-<id>` или `sub-<id>`).
+    /// Unique track key (`audio-<id>` or `sub-<id>`).
     pub track_key: String,
-    /// Текущий прогресс в процентах (0..100).
+    /// Current progress percentage (0..100).
     pub progress: f64,
-    /// Статус операции (`running`, `completed`, `cancelled`, `error`).
+    /// Operation status (`running`, `completed`, `cancelled`, `error`).
     pub status: String,
 }
 
-/// Контроллер отмены активного процесса извлечения дорожки.
+/// Cancellation controller for an active track extraction process.
 struct ActiveExtractControl {
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
     abort_handle: Option<tokio::task::AbortHandle>,
 }
 
-/// Глобальный реестр активных задач извлечения дорожек.
+/// Global registry of active track extraction tasks.
 static ACTIVE_TRACK_EXTRACTS: OnceLock<
     std::sync::Mutex<std::collections::HashMap<String, ActiveExtractControl>>,
 > = OnceLock::new();
 
-/// RAII-страж для гарантированной очистки записи об активном извлечении.
+/// RAII guard ensuring active extraction entry cleanup.
 struct ExtractGuard {
     key: Option<String>,
 }
@@ -330,7 +330,7 @@ impl Drop for ExtractGuard {
     }
 }
 
-/// Отправка события прогресса извлечения на фронтенд.
+/// Emits extraction progress event to the frontend.
 fn emit_extract_progress(
     app: &tauri::AppHandle,
     track_key: Option<&String>,
@@ -350,7 +350,7 @@ fn emit_extract_progress(
     }
 }
 
-/// Разбор текущей временной позиции из вывода FFmpeg `-progress pipe:1`.
+/// Parses current time position from FFmpeg `-progress pipe:1` output.
 fn parse_ffmpeg_progress_secs(line: &str) -> Option<f64> {
     if let Some(val) = line.strip_prefix("out_time=") {
         let trimmed = val.trim();
@@ -372,7 +372,7 @@ fn parse_ffmpeg_progress_secs(line: &str) -> Option<f64> {
     None
 }
 
-/// Сохранение `AbortHandle` текущей задачи FFmpeg в глобальный реестр отмены.
+/// Stores `AbortHandle` of the current FFmpeg task in the global cancel registry.
 fn set_active_extract_abort(
     track_key: Option<&String>,
     abort_handle: Option<tokio::task::AbortHandle>,
@@ -388,7 +388,7 @@ fn set_active_extract_abort(
     }
 }
 
-/// Асинхронный запуск FFmpeg с чтением прогресса и поддержкой отмены.
+/// Runs FFmpeg asynchronously with progress reading and cancellation support.
 #[allow(clippy::too_many_arguments)]
 async fn run_ffmpeg_with_progress(
     ffmpeg_path: &Path,
@@ -432,7 +432,7 @@ async fn run_ffmpeg_with_progress(
     let key_clone = track_key.cloned();
 
     let task = tokio::spawn(async move {
-        // Дренируем stderr в отдельной задаче, чтобы исключить блокировку буфера.
+        // Drain stderr in a separate task to prevent pipe buffer deadlock.
         let stderr_handle = tokio::spawn(async move {
             let mut buf = String::new();
             if let Some(mut err_pipe) = stderr {
@@ -510,7 +510,7 @@ async fn run_ffmpeg_with_progress(
     }
 }
 
-/// Отмена активного извлечения дорожки по ключу.
+/// Cancels active track extraction by key.
 #[tauri::command]
 pub async fn cancel_track_extract(track_key: String) -> Result<bool, String> {
     if let Some(map) = ACTIVE_TRACK_EXTRACTS.get() {
@@ -528,7 +528,7 @@ pub async fn cancel_track_extract(track_key: String) -> Result<bool, String> {
     Ok(false)
 }
 
-/// Извлечение аудиодорожки или субтитров в отдельный файл с помощью встроенного FFmpeg.
+/// Extracts an audio or subtitle track to a separate file using bundled FFmpeg.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn extract_track(
@@ -543,7 +543,7 @@ pub async fn extract_track(
     track_key: Option<String>,
     duration_sec: Option<f64>,
 ) -> Result<String, String> {
-    // Если извлекается аудиодорожка с расширением .aac, автоматически упаковываем в контейнер .m4a
+    // When extracting an .aac audio track, automatically mux into .m4a container
     let effective_target_path = if track_type == "audio"
         && target_path.to_lowercase().ends_with(".aac")
     {
@@ -558,7 +558,7 @@ pub async fn extract_track(
     let cancel_flag =
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-    // Регистрация задачи в глобальном реестре отмены
+    // Register task in global cancel registry
     if let Some(ref key) = track_key {
         let map = ACTIVE_TRACK_EXTRACTS.get_or_init(|| {
             std::sync::Mutex::new(std::collections::HashMap::new())
@@ -579,7 +579,7 @@ pub async fn extract_track(
 
     emit_extract_progress(&app, track_key.as_ref(), 0.0, "running");
 
-    // Определяем общую длительность для точного расчёта процентов прогресса
+    // Determine total duration for accurate progress percentage calculation
     let resolved_duration = match duration_sec {
         Some(d) if d.is_finite() && d > 0.1 => Some(d),
         _ => state
@@ -589,7 +589,7 @@ pub async fn extract_track(
             .filter(|d| d.is_finite() && *d > 0.1),
     };
 
-    // Определение пути к встроенному исполняемому файлу ffmpeg
+    // Resolve bundled ffmpeg executable path
     let ffmpeg_path = match resolve_ffmpeg_path() {
         Ok(p) => p,
         Err(e) => {
@@ -598,7 +598,7 @@ pub async fn extract_track(
         }
     };
 
-    // Создание родительской директории, если она отсутствует
+    // Create parent directory if missing
     if let Some(parent) =
         std::path::Path::new(&effective_target_path)
             .parent()
@@ -606,14 +606,14 @@ pub async fn extract_track(
         let _ = std::fs::create_dir_all(parent);
     }
 
-    // 1. Проверка внешнего файла: если дорожка уже из внешнего файла
+    // 1. Check external file: if track already comes from an external file
     if let Some(ref ext_path) = external_filename {
         if !ext_path.is_empty() {
             let resolved = resolve_external_subtitle_path(ext_path, &video_path)
                 .unwrap_or_else(|| std::path::PathBuf::from(ext_path));
             if resolved.exists() {
                 let resolved_str = resolved.to_string_lossy().to_string();
-                // Если исходный файл aac, а целевой контейнер m4a — упаковываем через FFmpeg
+                // If source file is aac and target container is m4a — remux via FFmpeg
                 if resolved_str
                     .to_lowercase()
                     .ends_with(".aac")
@@ -668,7 +668,7 @@ pub async fn extract_track(
         }
     }
 
-    // 2. Проверка локального видеофайла (если это не сетевой стрим http/https)
+    // 2. Check local video file (unless it is an http/https network stream)
     let is_remote = video_path.starts_with("http://")
         || video_path.starts_with("https://");
     if !is_remote {
@@ -682,7 +682,7 @@ pub async fn extract_track(
         }
     }
 
-    // Спецификатор потока для FFmpeg: используем точный ff_index (если доступен), иначе тип:индекс
+    // FFmpeg stream specifier: use exact ff_index (if available), otherwise type:index
     let stream_specifier = if let Some(ffi) = ff_index {
         if ffi > 0 || (ffi == 0 && track_type != "sub") {
             format!("0:{}", ffi)
@@ -697,7 +697,7 @@ pub async fn extract_track(
         format!("0:s:{}", track_index.max(0))
     };
 
-    // Попытка 1: Прямое копирование потока (-c copy)
+    // Attempt 1: Direct stream copy (-c copy)
     let copy_args = vec![
         "-y".to_string(),
         "-i".to_string(),
@@ -721,8 +721,8 @@ pub async fn extract_track(
     )
     .await?;
 
-    // Попытка 2 (Fallback): Если прямое копирование потока завершилось ошибкой,
-    // пробуем извлечь с автоматической конвертацией FFmpeg
+    // Attempt 2 (Fallback): If direct stream copy failed,
+    // try extracting with automatic FFmpeg conversion
     if !success {
         let retry_args = vec![
             "-y".to_string(),
@@ -778,17 +778,17 @@ pub async fn extract_track(
     Ok(effective_target_path)
 }
 
-// ─── Внутренние алгоритмы обнаружения дорожек ───────────
+// ─── Internal Track Detection Algorithms ──────────────────
 
-/// Идентификатор сезона и серии для сопоставления видео с внешними дорожками.
+/// Season and episode identifier for matching videos with external tracks.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 struct EpisodeKey {
     season: Option<u32>,
     episode: u32,
 }
 
-/// Извлечение идентификатора сезона и серии из названия файла.
-/// Поддерживает паттерны: sXXeYY, sXX.eYY, XXxYY, epXX, eXX, а также изолированные номера серий.
+/// Extracts season and episode identifier from a filename.
+/// Supports patterns: sXXeYY, sXX.eYY, XXxYY, epXX, eXX, and isolated episode numbers.
 fn extract_episode_key(
     name: &str,
 ) -> Option<EpisodeKey> {
@@ -796,7 +796,7 @@ fn extract_episode_key(
     let bytes = s.as_bytes();
     let len = bytes.len();
 
-    // 1. Паттерн sXXeYY / sXX.eYY / sXX_eYY
+    // 1. Pattern sXXeYY / sXX.eYY / sXX_eYY
     let mut i = 0;
     while i < len {
         if bytes[i] == b's' {
@@ -853,7 +853,7 @@ fn extract_episode_key(
         i += 1;
     }
 
-    // 2. Паттерн XXxYY (например, 01x05)
+    // 2. Pattern XXxYY (e.g., 01x05)
     i = 0;
     while i < len {
         if bytes[i] == b'x' && i > 0 {
@@ -898,7 +898,7 @@ fn extract_episode_key(
         i += 1;
     }
 
-    // 3. Паттерн epXX или eXX (например, ep05 или e05)
+    // 3. Pattern epXX or eXX (e.g., ep05 or e05)
     i = 0;
     while i < len {
         let is_e = bytes[i] == b'e';
@@ -938,7 +938,7 @@ fn extract_episode_key(
         i += 1;
     }
 
-    // 4. Паттерн изолированного номера серии в квадратных скобках [05] или пробелах " - 05 "
+    // 4. Pattern of isolated episode number in brackets [05] or spaces " - 05 "
     i = 0;
     while i < len {
         if (bytes[i] == b'['
@@ -980,8 +980,8 @@ fn extract_episode_key(
     None
 }
 
-/// Сопоставление названия дорожки с текущим видеофайлом.
-/// Обеспечивает строгую привязку к серии: дорожки от других серий отсекаются.
+/// Matches a track name against the current video file.
+/// Ensures strict episode binding: tracks from other episodes are rejected.
 fn is_track_matching_video(
     video_stem: &str,
     track_stem: &str,
@@ -989,14 +989,14 @@ fn is_track_matching_video(
     let v_lower = video_stem.to_lowercase();
     let t_lower = track_stem.to_lowercase();
 
-    // Быстрая проверка: полное совпадение или дорожка начинается с названия видео
+    // Quick check: exact match or track starts with video name
     if t_lower == v_lower
         || t_lower.starts_with(&v_lower)
     {
         return true;
     }
 
-    // Обратная проверка: имя видео начинается с имени дорожки (если в видео добавлены теги качества/рипа)
+    // Reverse check: video name starts with track name (if video has quality/rip tags appended)
     if v_lower.starts_with(&t_lower)
         && t_lower.len() >= 4
     {
@@ -1030,12 +1030,12 @@ fn is_track_matching_video(
     }
 }
 
-// ─── Кэш сканирования внешних дорожек ────────────────
+// ─── External Track Scan Cache ──────────────────────────
 
-/// Результат скана конкретного видео с проверкой mtime родителя и прямых подкаталогов.
+/// Scan result for a specific video, checking mtime of parent and direct subdirectories.
 ///
-/// Списки уже отфильтрованы по имени видео; соседняя серия не может использовать
-/// этот кэш. Проверки зависимостей выполняются без удержания мьютекса кэша.
+/// Lists are already filtered by video name; a sibling episode cannot reuse
+/// this cache. Dependency checks run without holding the cache mutex.
 #[derive(Clone)]
 struct ExternalScanCache {
     video_path: PathBuf,
@@ -1050,16 +1050,16 @@ static EXTERNAL_SCAN_CACHE: OnceLock<
     Mutex<Option<ExternalScanCache>>,
 > = OnceLock::new();
 
-/// Глобальная сериализация фазы добавления внешних дорожек.
+/// Global serialization of the external track addition phase.
 ///
-/// Фоновая задача `open_file` и вызов `load_external_tracks_for_file` из
-/// фронтенда могут идти параллельно для одного файла. Без мьютекса обе
-/// стороны видели бы пустой `track-list` и добавляли бы дубликаты.
-/// Сканирование каталога под мьютекс не берётся (только чтение).
+/// Background `open_file` task and `load_external_tracks_for_file` from
+/// frontend can run in parallel for the same file. Without a mutex, both
+/// sides would see an empty `track-list` and add duplicates.
+/// Directory scanning does not hold the mutex (read-only).
 static EXTERNAL_LOAD_LOCK: OnceLock<Mutex<()>> =
     OnceLock::new();
 
-/// Принудительный сброс кэша сканирования внешних дорожек (например, при включении настройки подхвата на лету).
+/// Forces reset of the external track scan cache (e.g., when enabling auto-load on the fly).
 pub fn invalidate_external_scan_cache() {
     if let Some(lock) = EXTERNAL_SCAN_CACHE.get() {
         if let Ok(mut slot) = lock.lock() {
@@ -1080,10 +1080,10 @@ fn task_still_current(
     !current.is_empty() && super::background_io::same_path(&current, &video_path.to_string_lossy())
 }
 
-/// Скан внешних дорожек с mtime-кэшем по родительскому каталогу.
+/// External track scan with parent-directory mtime cache.
 ///
-/// Промах кэша — полный скан; попадание — клон двух векторов без единого
-/// обращения к диску, кроме одного `metadata()` для сверки mtime.
+/// Cache miss — full scan; hit — clone of two vectors without a single
+/// disk access other than one `metadata()` call to check mtime.
 fn cached_scan_external_tracks(
     video_path: &Path,
     keep_reading: &mut impl FnMut() -> bool,
@@ -1135,8 +1135,8 @@ fn scan_external_tracks(
         None => return Some((audio_files, subtitle_files, subdir_mtimes)),
     };
 
-    // Имя видеофайла в нижнем регистре: тот же каталог => совпадение
-    // имён однозначно идентифицирует сам файл без canonicalize на запись.
+    // Lowercase video filename: same directory => matching
+    // names uniquely identify the file without canonicalize on write.
     let video_file_lower = video_path
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
@@ -1149,11 +1149,11 @@ fn scan_external_tracks(
         None => return Some((audio_files, subtitle_files, subdir_mtimes)),
     };
 
-    // Один проход по каталогу вместо stat-сисколла на файл.
+    // Single pass over directory instead of per-file stat syscalls.
     let listing = list_folder_while(parent, keep_reading)?;
     let mut direct_subdirs = Vec::new();
 
-    // 1. Уровень 0: каталог рядом с видеофайлом
+    // 1. Level 0: directory alongside the video file
     for entry in listing.entries.iter().filter(|e| e.is_file) {
         if !video_file_lower.is_empty()
             && entry.file_name_lower == video_file_lower
@@ -1181,7 +1181,7 @@ fn scan_external_tracks(
         direct_subdirs.push(entry.path.clone());
     }
 
-    // 2. Уровень 1: прямые подкаталоги (например, Subs, Audio, Subtitles и др.), без рекурсии дальше
+    // 2. Level 1: direct subdirectories (e.g., Subs, Audio, Subtitles, etc.), no deeper recursion
     for subdir in direct_subdirs {
         if !keep_reading() { return None; }
         subdir_mtimes.push((subdir.clone(), dir_mtime(&subdir)));
@@ -1209,7 +1209,7 @@ fn scan_external_tracks(
         }
     }
 
-    // Сортировка естественным порядком (Natural Sort)
+    // Sort using natural order (Natural Sort)
     audio_files.sort_by(|a, b| {
         let na = a
             .file_name()
@@ -1236,14 +1236,14 @@ fn scan_external_tracks(
     Some((audio_files, subtitle_files, subdir_mtimes))
 }
 
-/// Внутренняя функция автоподхвата внешних дорожек и субтитров для медиафайла.
+/// Internal auto-load helper for external audio and subtitle tracks.
 ///
-/// Принимает готовый `&MpvManager` (а не всё `PlayerState`), чтобы вызываться
-/// из фонового потока открытия файла. Флаги читаются вызывающим кодом один
-/// раз, скан каталога берётся из mtime-кэша (`cached_scan_external_tracks`).
-/// `generation` + `prev_path` защищают от подмешивания дорожек в чужой файл
-/// (см. `task_still_current`); фаза добавления сериализована глобальным
-/// мьютексом против дублей при параллельных вызовах.
+/// Accepts a ready `&MpvManager` (rather than full `PlayerState`) so it can be called
+/// from the background file-open thread. Flags are read once by the caller;
+/// directory scan comes from the mtime cache (`cached_scan_external_tracks`).
+/// `generation` + `prev_path` guard against mixing tracks into the wrong file
+/// (see `task_still_current`); addition phase is serialized by a global
+/// mutex against duplicates on parallel calls.
 pub fn load_external_tracks_internal(
     mpv: &MpvManager,
     video_path: &std::path::Path,
@@ -1270,13 +1270,13 @@ pub fn load_external_tracks_internal(
         .get_or_init(|| Mutex::new(()))
         .lock()
         .ok();
-    // Повторная проверка под мьютексом: пока ждали очередь,
-    // файл могли уже переключить.
+    // Re-check under mutex: while waiting in queue,
+    // the file may have already been switched.
     if !task_still_current(mpv, video_path, prev_path, generation) {
         return Ok(());
     }
 
-    // Запоминаем текущие активные аудиодорожку и субтитры перед добавлением внешних файлов
+    // Remember currently active audio and subtitle tracks before adding external files
     let original_aid = mpv
         .get_property_string("aid")
         .unwrap_or_default();
@@ -1284,7 +1284,7 @@ pub fn load_external_tracks_internal(
         .get_property_string("sid")
         .unwrap_or_default();
 
-    // Собираем уже загруженные внешние файлы для предотвращения повторной загрузки
+    // Collect already loaded external files to prevent duplicate loading
     let track_count = mpv
         .get_property_double("track-list/count")
         .unwrap_or(0.0) as i64;
@@ -1307,7 +1307,7 @@ pub fn load_external_tracks_internal(
 
     let mut newly_added_audio = false;
 
-    // Подключение найденных внешних аудиодорожек
+    // Load discovered external audio tracks
     for audio_path in audio_files {
         if !keep_reading() { return Ok(()); }
         let _transition = super::dir_scan::lock_open_transition()?;
@@ -1335,9 +1335,9 @@ pub fn load_external_tracks_internal(
         }
     }
 
-    // Если подключена внешняя аудиодорожка:
-    // Если автовыбор ВЫКЛЮЧЕН (по умолчанию), принудительно восстанавливаем исходную дорожку видео.
-    // Если автовыбор ВКЛЮЧЕН, переключаем на последнюю внешнюю дорожку.
+    // When an external audio track is loaded:
+    // If auto-select is OFF (default), forcibly restore the original video's audio track.
+    // If auto-select is ON, switch to the last external track.
     if newly_added_audio {
         let _transition = super::dir_scan::lock_open_transition()?;
         if !task_still_current(mpv, video_path, "", generation) { return Ok(()); }
@@ -1350,7 +1350,7 @@ pub fn load_external_tracks_internal(
                     );
             }
         } else {
-            // Переключаемся на подхваченную аудиодорожку (последний добавившийся ID в track-list)
+            // Switch to the loaded audio track (last added ID in track-list)
             let updated_count = mpv
                 .get_property_double("track-list/count")
                 .unwrap_or(0.0) as i64;
@@ -1382,7 +1382,7 @@ pub fn load_external_tracks_internal(
 
     let mut newly_added_sub = false;
 
-    // Подключение найденных внешних субтитров с флагом "auto" (без принудительной активации)
+    // Load discovered external subtitles with "auto" flag (without forcing activation)
     for sub_path in subtitle_files {
         if !keep_reading() { return Ok(()); }
         let _transition = super::dir_scan::lock_open_transition()?;
@@ -1410,8 +1410,8 @@ pub fn load_external_tracks_internal(
         }
     }
 
-    // Гарантируем, что подключение внешних субтитров не собьёт и не включит субтитры насильно:
-    // сохраняем исходное состояние выбора субтитров (включая "no").
+    // Ensure loading external subtitles does not alter or force-enable subtitles:
+    // preserve the original subtitle selection state (including "no").
     if newly_added_sub && !original_sid.is_empty() {
         let _transition = super::dir_scan::lock_open_transition()?;
         if !task_still_current(mpv, video_path, "", generation) { return Ok(()); }
@@ -1429,24 +1429,24 @@ pub fn load_external_tracks_internal(
     Ok(())
 }
 
-// ─── Интерактивный поиск по субтитрам (Searchable Subtitles) ───
-/// Выбирает оптимальную последовательность пар `(кодек_выхода, формат_муксера, parse_as_ass)`
-/// для извлечения встроенной дорожки субтитров через FFmpeg в зависимости от кодека.
+// ─── Interactive Subtitle Search (Searchable Subtitles) ───
+/// Chooses the optimal sequence of `(output_codec, muxer_format, parse_as_ass)` pairs
+/// for extracting an embedded subtitle track via FFmpeg based on its codec.
 fn subtitle_extraction_strategies(
     codec: &str,
     is_mkv_family: bool,
 ) -> Vec<(&'static str, &'static str, bool)> {
     let c = codec.to_ascii_lowercase();
     if c.contains("ass") || c.contains("ssa") {
-        // Нативный ASS/SSA: сначала быстрое копирование со стилями, затем пересборка.
+        // Native ASS/SSA: fast copy with styles first, then rebuild.
         return vec![("copy", "ass", true), ("ass", "ass", true), ("srt", "srt", false)];
     }
     if c.contains("srt") || c.contains("subrip") {
-        // Нативный SRT: сначала копирование, затем пересборка.
+        // Native SRT: copy first, then rebuild.
         return vec![("copy", "srt", false), ("srt", "srt", false), ("ass", "ass", true)];
     }
     if c.contains("webvtt") || c.contains("vtt") {
-        // WebVTT (WebM / HLS / MP4): копирование сохраняет <v Speaker> и теги, далее SRT/ASS.
+        // WebVTT (WebM / HLS / MP4): copy preserves <v Speaker> and tags, then SRT/ASS.
         return vec![("copy", "webvtt", false), ("srt", "srt", false), ("ass", "ass", true)];
     }
     if c.contains("mov_text")
@@ -1457,13 +1457,13 @@ fn subtitle_extraction_strategies(
         || c.contains("jacosub")
         || c.contains("subviewer")
     {
-        // Контейнерные и богатые текстовые кодеки (MP4/MOV/3GP и др.): -c:s copy несовместим
-        // с muxer'ами ASS/SRT, поэтому сразу транскодируем (сначала ASS для сохранения тегов).
+        // Container and rich text codecs (MP4/MOV/3GP, etc.): -c:s copy is incompatible
+        // with ASS/SRT muxers, so transcode directly (ASS first to preserve tags).
         return vec![("ass", "ass", true), ("srt", "srt", false)];
     }
     if !c.is_empty() {
-        // Прочие текстовые/эфирные кодеки (eia_608, dvb_teletext, microdvd, mpl2, text, arib и др.):
-        // прямая конвертация в SRT, затем резерв в ASS.
+        // Other text/broadcast codecs (eia_608, dvb_teletext, microdvd, mpl2, text, arib, etc.):
+        // direct conversion to SRT, then fallback to ASS.
         return vec![("srt", "srt", false), ("ass", "ass", true)];
     }
     if is_mkv_family {
@@ -1473,7 +1473,7 @@ fn subtitle_extraction_strategies(
     }
 }
 
-/// Запускает встроенный FFmpeg для извлечения или транскодирования субтитров на stdout.
+/// Launches bundled FFmpeg to extract or transcode subtitles to stdout.
 async fn run_ffmpeg_subtitle_extract<F>(
     ffmpeg_path: &Path,
     input_path: &str,
@@ -1538,16 +1538,16 @@ where
     Ok(Vec::new())
 }
 
-// Парсинг, декодирование и очистка вынесены в `super::subtitles`,
-// чтобы одна и та же логика обслуживала и FFmpeg-извлечение,
-// и чтение `sub-lines` из памяти mpv без расхождений копий.
+// Parsing, decoding, and cleanup live in `super::subtitles`
+// so the exact same logic serves both FFmpeg extraction
+// and reading `sub-lines` from mpv memory without copy drift.
 
-/// Полный анализ и извлечение всех реплик субтитров для указанной дорожки через встроенный FFmpeg.
+/// Full analysis and extraction of all subtitle cues for the given track via bundled FFmpeg.
 ///
-/// Команда находит целевую дорожку по track_id (или использует активную),
-/// и, если дорожка встроена в видеофайл (MKV, MP4 и др.), вызывает оптимизированный
-/// процесс FFmpeg с конвертацией в SRT напрямую в поток stdout без записи на диск.
-/// Для внешних дорожек выполняется мгновенный разбор файла с диска.
+/// Finds the target track by `track_id` (or uses the active one),
+/// and if the track is embedded in a video file (MKV, MP4, etc.), spawns an optimized
+/// FFmpeg process converting to SRT directly to stdout without disk writes.
+/// For external tracks, parses the file directly from disk instantaneously.
 #[tauri::command]
 pub async fn analyze_subtitle_track(
     state: State<'_, PlayerState>,
@@ -1562,19 +1562,19 @@ pub async fn analyze_subtitle_track(
     if SUBTITLE_ANALYSIS_GENERATION.load(std::sync::atomic::Ordering::SeqCst) != generation {
         return Err("Subtitle extraction cancelled".into());
     }
-    // 1. Получаем путь к медиафайлу
+    // 1. Get media file path
     let video_path_str = state.mpv.get_property_string("path").unwrap_or_default();
 
     let cancelled = || SUBTITLE_ANALYSIS_GENERATION.load(std::sync::atomic::Ordering::SeqCst) != generation
         || !super::background_io::same_path(&state.mpv.get_property_string("path").unwrap_or_default(), &video_path_str);
-    // 2. Получаем список всех дорожек
+    // 2. Get list of all tracks
     let all_tracks = get_tracks(state.clone())?;
     let sub_tracks: Vec<TrackInfo> = all_tracks.into_iter().filter(|t| t.track_type == "sub").collect();
     if sub_tracks.is_empty() {
         return Ok(Vec::new());
     }
 
-    // 3. Определяем целевую дорожку
+    // 3. Determine target track
     let target_track = if let Some(tid) = track_id {
         sub_tracks.iter().find(|t| t.id == tid).cloned()
     } else {
@@ -1586,7 +1586,7 @@ pub async fn analyze_subtitle_track(
         None => return Ok(Vec::new()),
     };
 
-    // Дисковый кэш разобранных субтитров (LRU до 20 файлов)
+    // Disk cache of parsed subtitles (LRU up to 20 files)
     let cache_dir_opt = get_data_dir().ok().map(|d| d.join("cache").join("subtitles"));
     let target_file_path = if target.external && !target.external_filename.is_empty() {
         resolve_external_subtitle_path(&target.external_filename, &video_path_str)
@@ -1619,8 +1619,8 @@ pub async fn analyze_subtitle_track(
 
     if let (Some(ref cache_dir), Some(ref key)) = (&cache_dir_opt, &cache_key_opt) {
         if let Some(cached_lines) = read_subtitles_cache(cache_dir, key) {
-            // Защита от повреждённого кэша: если файл длиннее 2 минут, но в кэше <= 10 строк,
-            // кэш считается неполным фрагментом плейхеда и выполняется повторный скан.
+            // Guard against corrupted cache: if file is longer than 2 minutes, but cache has <= 10 cues,
+            // treat cache as an incomplete playhead fragment and re-scan.
             let duration = state.mpv.get_property_double("duration").unwrap_or(0.0);
             if duration <= 120.0 || cached_lines.len() > 10 {
                 return Ok(cached_lines);
@@ -1628,9 +1628,9 @@ pub async fn analyze_subtitle_track(
         }
     }
 
-    // 4. Если дорожка внешняя — читаем файл напрямую с диска.
-    // Путь от mpv может быть относительным: ищем рядом с видеофайлом.
-    // Декодируем с учётом кодировки (UTF-8/UTF-16/windows-1251).
+    // 4. If track is external — read file directly from disk.
+    // Path from mpv may be relative: look alongside the video file.
+    // Decode with encoding detection (UTF-8/UTF-16/windows-1251).
     if target.external {
         if target.external_filename.is_empty() {
             return Err("Файл внешних субтитров не указан".to_string());
@@ -1639,8 +1639,8 @@ pub async fn analyze_subtitle_track(
             &target.external_filename,
             &video_path_str,
         );
-        // Файл внешней дорожки исчез с диска: дальше идти нельзя —
-        // FFmpeg по индексу вытащил бы реплики чужой встроенной дорожки.
+        // External track file disappeared from disk: cannot continue —
+        // FFmpeg by index would pull cues from an unrelated embedded track.
         if ext_path_opt.is_none() {
             return Err(format!(
                 "Файл внешних субтитров не найден: {}",
@@ -1669,7 +1669,7 @@ pub async fn analyze_subtitle_track(
             } else {
                 parse_srt_or_vtt(&content)
             };
-            // Если расширение не ASS, но внутри разметка ASS/SSA — пробуем распарсить как ASS.
+            // If extension is not ASS, but content has ASS/SSA markup — try parsing as ASS.
             if parsed.is_empty()
                 && ext != "ass"
                 && ext != "ssa"
@@ -1677,8 +1677,8 @@ pub async fn analyze_subtitle_track(
             {
                 parsed = parse_ass(&content);
             }
-            // Если внешний файл в редком текстовом формате (.sub MicroDVD, .smi SAMI, .sbv, .stl, .rt и др.),
-            // конвертируем его в стандартный SRT через встроенный FFmpeg.
+            // If external file is in a rare text format (.sub MicroDVD, .smi SAMI, .sbv, .stl, .rt, etc.),
+            // convert it to standard SRT via bundled FFmpeg.
             if parsed.is_empty() {
                 if let Ok(ffmpeg_path) = resolve_ffmpeg_path() {
                     let ext_str = ext_path.to_string_lossy().into_owned();
@@ -1714,17 +1714,17 @@ pub async fn analyze_subtitle_track(
         }
     }
 
-    // Графические встроенные дорожки FFmpeg в текст не конвертирует —
-    // пропускаем тяжёлые вызовы и сразу идём к резервному источнику.
+    // Image-based embedded tracks cannot be converted to text by FFmpeg —
+    // skip heavy calls and go straight to the fallback source.
     let embedded_bitmap =
         !target.external && is_bitmap_subtitle(&target.codec, "");
 
     let vpath = std::path::Path::new(&video_path_str);
 
-    // 5. Первичный и ультрабыстрый источник для MKV / WebM / MKA / MK3D:
-    // прямой легковесный Rust-парсер контейнера Matroska (аналогично алгоритму Aegisub).
-    // Сканирует заголовки кластеров и делает seek-прыжки через видеокадры,
-    // извлекая полный текст субтитров за ~50–150 мс даже из файлов по 40–80 ГБ.
+    // 5. Primary and ultra-fast source for MKV / WebM / MKA / MK3D:
+    // direct lightweight Rust Matroska container parser (similar to Aegisub's algorithm).
+    // Scans cluster headers and seeks past video frames,
+    // extracting full subtitle text in ~50-150 ms even from 40-80 GB files.
     let lower_path = video_path_str.to_lowercase();
     let is_matroska_file = lower_path.ends_with(".mkv")
         || lower_path.ends_with(".webm")
@@ -1739,8 +1739,8 @@ pub async fn analyze_subtitle_track(
             .position(|t| t.id == target.id)
             .unwrap_or(0);
 
-        // Разбор выполняется в пуле блокирующих задач, чтобы дисковый
-        // ввод-вывод не занимал рабочие потоки асинхронного рантайма.
+        // Parsing runs in the blocking thread pool so disk I/O
+        // does not occupy async runtime worker threads.
         let mkv_path = vpath.to_path_buf();
         let mkv_title = target.title.clone();
         let mkv_lang = target.lang.clone();
@@ -1780,12 +1780,12 @@ pub async fn analyze_subtitle_track(
         }
     }
 
-    // 6. Универсальный источник через FFmpeg для всех контейнеров (MP4/MOV/M4V/AVI/TS/WMV/OGM/FLV и др.)
-    // или в качестве fallback для нестандартных MKV/WebM.
+    // 6. Universal FFmpeg source for all containers (MP4/MOV/M4V/AVI/TS/WMV/OGM/FLV, etc.)
+    // or as fallback for non-standard MKV/WebM.
     if !target.external && !embedded_bitmap && vpath.exists() && vpath.is_file() {
         let ffmpeg_path = resolve_ffmpeg_path()?;
 
-        // Индекс среди встроенных субтитров видеофайла для спецификатора FFmpeg
+        // Index among embedded video file subtitles for the FFmpeg specifier
         let embedded_subs: Vec<&TrackInfo> =
             sub_tracks.iter().filter(|t| !t.external).collect();
         let embedded_sub_index = embedded_subs
@@ -1793,8 +1793,8 @@ pub async fn analyze_subtitle_track(
             .position(|t| t.id == target.id)
             .unwrap_or(0);
 
-        // Список спецификаторов без дублей:
-        // 0:s:{embedded_sub_index} и точный 0:{ff_index} (при ff_index >= 0).
+        // Deduplicated list of specifiers:
+        // 0:s:{embedded_sub_index} and exact 0:{ff_index} (when ff_index >= 0).
         let primary_spec = format!("0:s:{}", embedded_sub_index);
         let mut stream_specifiers = vec![primary_spec.clone()];
         if target.ff_index >= 0 {
@@ -1835,7 +1835,7 @@ pub async fn analyze_subtitle_track(
                         return Err(error);
                     }
                     Err(error) => {
-                        // Продолжаем перебор стратегий и спецификаторов; не повторяем при превышении лимитов.
+                        // Keep trying strategies and specifiers; do not retry when limits are exceeded.
                         eprintln!(
                             "[L-MPV] Subtitle extraction ({fmt_opt} -c:s {codec_opt}, {target_spec}): {error}"
                         );
@@ -1845,9 +1845,9 @@ pub async fn analyze_subtitle_track(
         }
     }
 
-    // 7. Резервный источник: чтение sub-lines из памяти mpv (для стриминга или сетевых URL).
-    // Не сохраняем этот фрагмент в дисковый кэш, так как sub-lines содержит
-    // только реплики вокруг текущей позиции воспроизведения.
+    // 7. Fallback source: reading `sub-lines` from mpv memory (for streaming or network URLs).
+    // Do not save this fragment to disk cache, since `sub-lines` contains
+    // only cues around the current playback position.
     if let Ok(lines) = state.mpv.get_sub_lines("sub-lines") {
         if !lines.is_empty() {
             return Ok(lines);
@@ -1871,7 +1871,7 @@ pub async fn analyze_subtitle_track(
     Ok(Vec::new())
 }
 
-/// Получение распарсенных строк субтитров для текущей активной дорожки.
+/// Returns parsed subtitle lines for the currently active track.
 #[tauri::command]
 pub async fn get_active_subtitle_lines(
     state: State<'_, PlayerState>,

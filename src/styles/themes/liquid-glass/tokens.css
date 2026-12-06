@@ -1,6 +1,6 @@
-/* ─── Тема Liquid Glass (гибрид: GLSL-стекло в mpv + адаптированные акценты L-MPV) ─── */
+/* ─── Liquid Glass theme (hybrid: mpv GLSL glass + adapted L-MPV accents) ─── */
 
-/* Полное удаление затеняющих теней (box-shadow) во всех стилях темы Liquid Glass */
+/* Complete removal of drop shadows (box-shadow) across all Liquid Glass styles */
 html[data-interface-theme="glass"] {
   --shadow-sm: none;
   --shadow-md: none;
@@ -90,7 +90,7 @@ html[data-interface-theme="glass"] .preset-toast {
   --hover-icon-glow: var(--glass-hover-icon-glow, none);
 }
 
-/* В Liquid Glass убраны все тени под окнами, карточками, поповерами и элементами во всех стилях */
+/* In Liquid Glass all shadows under windows, cards, popovers, and elements are removed across all styles */
 html[data-interface-theme="glass"] .modal__header {
   animation: none !important;
   box-shadow: none !important;
@@ -264,7 +264,7 @@ html[data-interface-theme="glass"] :is(.update-modal-card, .update-modal-capsule
   box-shadow: none !important;
 }
 
-/* В Liquid Glass иконки в покое не имеют паразитного свечения и bitmap-фильтров (исключает белые/серые ореолы) */
+/* In Liquid Glass idle icons have no stray glow or bitmap filters (prevents white/gray halos) */
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn:not(:hover) svg,
 html[data-interface-theme="glass"] .titlebar__btn:not(.titlebar__btn--close):not(:hover) svg,
 html[data-interface-theme="glass"] .settings-accordion--open .settings-accordion__icon,
@@ -272,7 +272,7 @@ html[data-interface-theme="glass"] .settings-accordion--open .settings-accordion
   filter: none !important;
 }
 
-/* Подсветка иконок при наведении по глобальной настройке свечения */
+/* Icon hover glow governed by global glow intensity setting */
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn:hover svg {
   filter: var(--hover-icon-glow, none);
 }

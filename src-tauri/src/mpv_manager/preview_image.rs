@@ -5,8 +5,8 @@ use fast_image_resize::{
     FilterType, ImageView, ResizeAlg, ResizeOptions, Resizer,
 };
 
-/// Буфер для упаковки строк с отступами больше этого размера не удерживается
-/// между кадрами: иначе один 4K-кадр навсегда занимал бы ~33 МБ.
+/// A row-packing buffer larger than this size is not retained
+/// across frames: otherwise a single 4K frame would permanently hold ~33 MB.
 const RETAINED_PACKED_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Default)]

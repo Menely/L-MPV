@@ -13,7 +13,7 @@ type ReadPermit<'a> = Option<&'a dyn Fn() -> bool>;
 #[derive(Default)]
 pub(super) struct NativeDecoder {
     core: Option<PreviewCore>,
-    /// Позиция и режим начальной загрузки, если её PLAYBACK_RESTART ещё не получен.
+    /// Position and mode of initial load if its PLAYBACK_RESTART has not arrived yet.
     loading: Option<(f64, bool)>,
     identity: String,
     last_used: Option<Instant>,
@@ -85,7 +85,7 @@ mod tests {
         }
     }
 
-    /// Замер задержек: LMPV_THUMB_ROOT и LMPV_THUMB_BENCH (путь к видео).
+    /// Latency benchmark: LMPV_THUMB_ROOT and LMPV_THUMB_BENCH (video path).
     #[test]
     #[ignore = "requires LMPV_THUMB_ROOT and LMPV_THUMB_BENCH"]
     fn bench_hover_latency() {
@@ -145,7 +145,7 @@ mod tests {
             avg(&exact),
             max(&exact)
         );
-        // Холодный старт с отменой во время загрузки и следующим запросом.
+        // Cold start with cancellation during loading and a subsequent request.
         let mut decoder = NativeDecoder::default();
         source.seconds = (duration * 0.5).floor();
         std::thread::scope(|scope| {
@@ -195,7 +195,7 @@ mod tests {
                 image.get_pixel(image.width() / 2, image.height() / 2).0,
             )
         };
-        // Прогрев не ждёт кадра: загрузка завершится в следующем запросе.
+        // Warmup does not wait for a frame: loading completes in the next request.
         decoder.prewarm(&root, &source);
         assert!(decoder.core.is_some() && decoder.loading.is_some());
         source.seconds = 4.2;
@@ -244,7 +244,7 @@ mod tests {
                 "frame after background yield: {green:?}"
             );
         }
-        // Кадр раскадровки — ключевой кадр в своём размере, с его позицией.
+        // Storyboard frame is a keyframe at its own size, with its actual position.
         source.seconds = 3.5;
         let (bytes, actual) = decoder
             .extract_tile(&root, &source, (240, 135), &cancelled, &stopped, None)
@@ -260,14 +260,14 @@ mod tests {
             color[2] > 100 && color[0] < 80
         };
         assert!(matches, "tile at keyframe {actual}: {color:?}");
-        // Кадр раскадровки не попадает в кеш живых интервалов (другой размер).
+        // Storyboard frame does not enter the live interval cache (different size).
         let (size, _) = pixel(
             &decoder
                 .extract(&root, &source, false, &cancelled, &stopped)
                 .unwrap(),
         );
         assert_eq!(size, (320, 180));
-        // HiDPI-размер пересоздаёт ядро под новый размер.
+        // HiDPI size recreates the core for the new size.
         source.size = (480, 270);
         source.seconds = 0.2;
         let (size, red) = pixel(
@@ -743,11 +743,11 @@ mod tests {
     }
 }
 
-/// Сколько живёт простаивающее ядро превью. Раскадровка закрывает холодный
-/// старт при быстром ведении, поэтому ядро не нужно держать долго.
+/// How long an idle preview core lives. Storyboard covers cold start
+/// during fast scrubbing, so the core does not need to stay alive long.
 pub(super) const IDLE_RELEASE: Duration = Duration::from_secs(20);
 
-/// Как закодировать результат: размер живой миниатюры или кадра раскадровки.
+/// How to encode the result: live thumbnail size or storyboard frame size.
 #[derive(Clone, Copy)]
 pub(super) enum Output {
     Live,
@@ -755,8 +755,8 @@ pub(super) enum Output {
 }
 
 impl NativeDecoder {
-    /// Освобождает неактивный контекст libmpv после `IDLE_RELEASE` бездействия.
-    /// Возвращает true, если декодер еще активен, или false, если освобожден.
+    /// Releases an inactive libmpv context after `IDLE_RELEASE` of inactivity.
+    /// Returns true if the decoder is still active, or false if released.
     pub fn release_if_idle(&mut self) -> bool {
         if self
             .last_used
@@ -796,8 +796,8 @@ impl NativeDecoder {
         .map(|(bytes, _)| bytes)
     }
 
-    /// Кадр раскадровки: ближайший ключевой кадр, закодированный в `size`.
-    /// Возвращает JPEG и фактическую позицию ключевого кадра.
+    /// Storyboard frame: nearest keyframe encoded at `size`.
+    /// Returns JPEG bytes and actual keyframe position.
     pub fn extract_tile(
         &mut self,
         root: &Path,
@@ -819,8 +819,8 @@ impl NativeDecoder {
         )
     }
 
-    /// Создаёт ядро и начинает загрузку файла, не дожидаясь первого кадра.
-    /// Следующий запрос дождётся окончания загрузки (см. `loading`).
+    /// Creates a core and starts loading the file without waiting for the first frame.
+    /// The next request will wait for load completion (see `loading`).
     pub fn prewarm(&mut self, root: &Path, source: &SourceRequest) {
         self.adopt_identity(source);
         if self.core.is_none() {
@@ -955,9 +955,9 @@ impl NativeDecoder {
                 encode(core).map(|bytes| (bytes, actual))
             };
             if let Some(opened_at) = self.loading {
-                // Загрузка файла могла начаться в отменённом запросе или при
-                // прогреве. Сначала дожидаемся её PLAYBACK_RESTART: тогда её
-                // позднее событие уже не будет принято за ответ на наш seek.
+                // File loading may have started in a cancelled request or during warmup.
+                // First wait for its PLAYBACK_RESTART so its late event
+                // won't be mistaken for the response to our seek.
                 if let Err(error) = wait_restart(core, cancelled, stopped, None, deadline, permit) {
                     loading_failed = error == "THUMBNAIL_MPV_END";
                     return Err(error);
@@ -993,10 +993,9 @@ impl NativeDecoder {
             }
         }
         if let Err(err) = &result {
-            // Отмена, таймаут и несовпадение позиции — штатные исходы: контекст
-            // сохраняется, в том числе если загрузка файла ещё не закончилась.
-            // Уничтожается он только при неисправимой ошибке или если сам файл
-            // не загрузился.
+            // Cancellation, timeout, and position mismatch are normal outcomes: the context
+            // is kept alive, including when file loading hasn't finished yet.
+            // It is destroyed only on unrecoverable error or if the file itself failed to load.
             let recoverable = matches!(
                 err.as_str(),
                 "THUMBNAIL_CANCELLED"
@@ -1055,9 +1054,9 @@ fn wait_restart(
                             if (actual - requested).abs() <= core.frame_tolerance() {
                                 return Ok(());
                             }
-                            // Позиция не совпадает: это запоздалое событие от ранее отменённого сика.
-                            // Продолжаем ожидание события PLAYBACK_RESTART от актуального сика,
-                            // не сбрасывая seeking, так как событие 20 для текущего сика уже поступило.
+                            // Position mismatch: this is a late event from a previously cancelled seek.
+                            // Continue waiting for PLAYBACK_RESTART from the current seek without
+                            // resetting seeking, since event 20 for the current seek already arrived.
                             continue;
                         } else if actual <= requested + 0.1 && requested - actual <= 120.0 {
                             return Ok(());

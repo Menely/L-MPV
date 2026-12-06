@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { isMotionAllowed, CLOSE_OSD_MS } from "../utils/animationUtils";
 
 /**
- * Явный тип иконки для Glass HUD, не зависящий от языка текста уведомления.
+ * Explicit icon type for Glass HUD, independent of notification text language.
  */
 export type HudIconType =
   | "error"
@@ -22,24 +22,24 @@ export type HudIconType =
   | "info";
 
 /**
- * Интерфейс возвращаемого значения хука useOsd.
+ * Return value interface for the useOsd hook.
  */
 export interface UseOsdReturn {
-  /** Текущий отображаемый текст OSD или null, если сообщение отсутствует */
+  /** Currently displayed OSD text, or null if none */
   osdText: string | null;
-  /** Явный тип иконки для активного OSD-уведомления */
+  /** Explicit icon type for the active OSD notification */
   osdIcon: HudIconType | null;
-  /** Флаг анимации затухания OSD перед полным скрытием */
+  /** Fade-out animation flag before hiding OSD completely */
   isOsdClosing: boolean;
-  /** Является ли текущее OSD-сообщение ошибкой (красная плашка и увеличенная задержка) */
+  /** Whether the current OSD message is an error (red banner and longer delay) */
   isOsdError: boolean;
   /**
-   * Запуск показа OSD-сообщения с заданной задержкой.
+   * Triggers showing an OSD message with the given duration.
    *
-   * @param text Текст сообщения для отображения.
-   * @param durationMs Длительность показа в миллисекундах (по умолчанию 1400 мс).
-   * @param isError Флаг ошибки (по умолчанию false).
-   * @param icon Явный тип иконки (опционально, для языконезависимого отображения).
+   * @param text Message text to display.
+   * @param durationMs Display duration in milliseconds (defaults to 1400 ms).
+   * @param isError Error flag (defaults to false).
+   * @param icon Explicit icon type (optional, for language-independent display).
    */
   triggerOsd: (
     text: string,
@@ -47,18 +47,18 @@ export interface UseOsdReturn {
     isError?: boolean,
     icon?: HudIconType
   ) => void;
-  /** Немедленная очистка и закрытие активного OSD-сообщения */
+  /** Immediately clears and closes the active OSD message */
   clearOsd: () => void;
-  /** Получение актуального значения OSD-текста без подписки на ререндер */
+  /** Reads the current OSD text without subscribing to re-renders */
   getOsdText: () => string | null;
 }
 
 /**
- * Глобальная утилита отправки экранного OSD-сообщения из любой части кодовой базы.
- * Не требует прокидывания пропсов или контекста.
+ * Global utility to dispatch an on-screen OSD message from anywhere in the codebase
+ * without prop drilling or React context.
  *
- * @param text Текст сообщения.
- * @param options Настройки: isError, durationMs и явный icon.
+ * @param text Message text.
+ * @param options Options: isError, durationMs, and explicit icon.
  */
 export function showOsd(
   text: string,
@@ -75,34 +75,34 @@ export function showOsd(
 }
 
 /**
- * Пользовательский хук для централизованного управления экранными уведомлениями (OSD).
+ * Custom hook for centralized on-screen display (OSD) notification management.
  *
- * Инкапсулирует:
- * - Отображение текста OSD, статус ошибки и статус анимации исчезновения.
- * - Управление таймерами активности и плавного затухания.
- * - Прослушивание глобального системного события "show-osd" через window.
- * - Корректную очистку ресурсов при размонтировании компонента.
+ * Encapsulates:
+ * - OSD text, error state, and fade-out animation state.
+ * - Active display and fade-out timer management.
+ * - Listening for the global "show-osd" window event.
+ * - Proper resource cleanup on component unmount.
  *
- * @returns {UseOsdReturn} Объект с состоянием и методами управления OSD.
+ * @returns {UseOsdReturn} Object with OSD state and control methods.
  */
 export function useOsd(): UseOsdReturn {
-  // Состояние отображаемого текста OSD
+  // Currently displayed OSD text state
   const [osdText, setOsdText] = useState<string | null>(null);
-  // Явный тип иконки OSD
+  // Explicit OSD icon type
   const [osdIcon, setOsdIcon] = useState<HudIconType | null>(null);
-  // Состояние выполнения анимации затухания OSD
+  // OSD fade-out animation state
   const [isOsdClosing, setIsOsdClosing] = useState<boolean>(false);
-  // Состояние ошибки OSD
+  // OSD error state
   const [isOsdError, setIsOsdError] = useState<boolean>(false);
 
-  // Реф для хранения актуального значения OSD текста (для доступа из стабильных коллбэков)
+  // Ref holding the latest OSD text (accessible from stable callbacks)
   const osdTextRef = useRef<string | null>(null);
-  // Таймер времени отображения сообщения
+  // Display duration timer
   const osdTimerRef = useRef<number | null>(null);
-  // Таймер анимации плавного скрытия (fade-out)
+  // Smooth fade-out timer
   const osdFadeTimerRef = useRef<number | null>(null);
 
-  /** Очистка активных таймеров для предотвращения утечек памяти и наслоения сообщений. */
+  /** Clears active timers to prevent memory leaks and overlapping messages. */
   const clearTimers = useCallback(() => {
     if (osdTimerRef.current !== null) {
       window.clearTimeout(osdTimerRef.current);
@@ -114,7 +114,7 @@ export function useOsd(): UseOsdReturn {
     }
   }, []);
 
-  /** Полный сброс OSD состояния. */
+  /** Full reset of OSD state. */
   const resetOsdState = useCallback(() => {
     osdTextRef.current = null;
     setOsdText(null);
@@ -123,13 +123,13 @@ export function useOsd(): UseOsdReturn {
     setIsOsdError(false);
   }, []);
 
-  /** Немедленно очищает все таймеры OSD и скрывает сообщение. */
+  /** Immediately clears all OSD timers and hides the message. */
   const clearOsd = useCallback(() => {
     clearTimers();
     resetOsdState();
   }, [clearTimers, resetOsdState]);
 
-  /** Отображает OSD-сообщение с автоматическим затуханием через durationMs. */
+  /** Displays an OSD message with automatic fade-out after durationMs. */
   const triggerOsd = useCallback(
     (
       text: string,
@@ -162,12 +162,12 @@ export function useOsd(): UseOsdReturn {
     [clearTimers, resetOsdState]
   );
 
-  /** Получение текущего текста OSD из рефа (для избежания замыканий). */
+  /** Reads current OSD text from ref to avoid stale closures. */
   const getOsdText = useCallback((): string | null => {
     return osdTextRef.current;
   }, []);
 
-  // Слушатель глобального события "show-osd" для отображения сообщений из любой части приложения
+  // Global "show-osd" event listener to show notifications from anywhere in the app
   useEffect(() => {
     const handleOsd = (event: Event) => {
       const detail = (event as CustomEvent).detail;

@@ -18,7 +18,7 @@ class ThumbnailMemoryCache {
     const compoundKey = `${source}::${key}`;
     const hit = this.entries.get(compoundKey);
     if (hit) {
-      // Обновление порядка использования в LRU
+      // Update LRU usage order
       this.entries.delete(compoundKey);
       this.entries.set(compoundKey, hit);
     }
@@ -64,7 +64,7 @@ class ThumbnailMemoryCache {
 
 export const thumbnailMemoryCache = new ThumbnailMemoryCache(MAX_READY_FRAMES);
 
-/** Сброс всего модульного кеша миниатюр при смене медиафайла или очистке. */
+/** Clears the entire module thumbnail cache on media file change or cleanup. */
 export function clearTimelineThumbnailCache(): void {
   thumbnailMemoryCache.clearAll();
 }

@@ -1,12 +1,12 @@
 /**
- * Вспомогательные функции для всплывающего окна информации о медиафайле.
+ * Helper functions for the media info popup overlay.
  */
 
 /**
- * Преобразует размер в байтах в человекочитаемую строку (B, KB, MB, GB, TB).
+ * Converts a byte count into a human-readable string (B, KB, MB, GB, TB).
  *
- * @param bytes - Размер файла в байтах.
- * @returns Строка с отформатированным числом и единицей измерения.
+ * @param bytes - File size in bytes.
+ * @returns Formatted string with value and unit.
  */
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0 || !Number.isFinite(bytes)) {
@@ -25,12 +25,12 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * Идентификаторы активных вкладок всплывающего окна информации.
+ * Identifiers for active overlay tabs.
  */
 export type MediaInfoOverlayTab = "summary" | "rendering" | "tracks";
 
 /**
- * Метрики оборудования, рендеринга и синхронизации, получаемые из бэкенда.
+ * Hardware, rendering, and sync metrics fetched from the backend.
  */
 export interface RenderingAndSystemStats {
   cpu_app_percent: number;

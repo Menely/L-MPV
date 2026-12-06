@@ -597,7 +597,7 @@
 //!HEIGHT 220
 //!WHEN mzg_on 0.5 lg_capture > *
 //!DESC [ModernZ] glass: downscale
-// Фиксированная высота 220 строк даёт глубокое гладкое размытие без блочной ряби на любых экранах
+// Fixed 220-line height gives deep smooth blur without blockiness on any display
 vec4 hook() {
     // box filter over the source texels under this one with bilinear taps
     int n = clamp(int(ceil(HOOKED_size.y / 540.0)), 2, 4);
@@ -620,7 +620,7 @@ vec4 hook() {
 //!DESC [ModernZ] glass: horizontal blur
 vec4 hook() {
     // Variable-radius 11-tap separable Gaussian:
-    // Шаг ограничен <= 1.32 для сплошного перекрытия без интерференционной гребенки.
+    // Step capped <= 1.32 for continuous overlap without interference comb artifacts.
     const float w[6] = float[](0.13304, 0.23238, 0.13539, 0.05118, 0.01254, 0.00199);
     const float o[6] = float[](0.0, 1.4584, 3.4040, 5.3518, 7.3029, 9.2582);
     float blur_scale = mix(0.05, 1.32, clamp(lg_blur, 0.0, 1.0));
@@ -660,8 +660,8 @@ vec4 hook() {
 //!WHEN mzg_on 0.5 lg_capture > *
 //!DESC [ModernZ] glass: composite
 
-// Единая геометрия скругления углов в полном соответствии с правилами CSS border-radius L-MPV:
-// Внешний контур точно повторяет круговой радиус элементов интерфейса без искажения формы.
+// Unified corner-rounding geometry matching L-MPV CSS border-radius rules:
+// Outer contour faithfully follows the circular UI element radius without shape distortion.
 float mzg_box_n(vec2 p, float x, float y, float w, float h, float r, out float mh, out float d_bevel, out vec2 bn) {
     vec2 half_size = 0.5 * vec2(w, h) * HOOKED_size;
     vec2 rel = p - (vec2(x, y) * HOOKED_size + half_size);
@@ -686,13 +686,13 @@ float mzg_box_n(vec2 p, float x, float y, float w, float h, float r, out float m
         return d;
     }
 
-    // Гладкая внутренняя фаска по R-функции без заломов на углах
+    // Smooth inner bevel via R-function without corner kinks
     vec2 neg_q = max(-q, 0.0);
     float neg_r = (neg_q.x * neg_q.y) / max(length(neg_q), 1e-4);
     float ridge = mix(min(neg_q.x, neg_q.y), neg_r, 0.85);
     d_bevel = out_len - ridge - rad;
 
-    // Плавное поле нормалей с аналитической softplus-функцией без швов на осях симметрии
+    // Smooth normal field via analytical softplus function without symmetry-axis seams
     vec2 k_ax = max(vec2(6.0), 0.36 * half_size);
     vec2 s_smooth = rel / sqrt(rel * rel + k_ax * k_ax);
     float k_n = clamp(max(4.5, 0.25 * mh), 4.5, 11.0);
@@ -738,10 +738,10 @@ void mzg_sdf_full(
     MZG_SLOT_N(20) MZG_SLOT_N(21) MZG_SLOT_N(22) MZG_SLOT_N(23)
 }
 
-// Единый оптический расчёт стеклянной поверхности (для базового слоя и вложенных карточек Капсулы):
-// Сочетает выразительное 3D-преломление Снеллиуса на фаске, физическую дисперсию Коши (lg_disp),
-// двухкольцевое размытие без ряби, адаптивное осветление тёмных сцен, фильтр Бугера—Ламберта—Бера
-// и двунаправленный контурный блик с внутренним свечением фаски.
+// Unified optical glass surface calculation (for base layer and nested Capsule cards):
+// Combines expressive 3D Snell refraction on bevel, physical Cauchy dispersion (lg_disp),
+// ripple-free dual-ring blur, adaptive brightening of dark scenes, Beer-Lambert filter,
+// and bidirectional specular edge highlight with inner bevel glow.
 vec3 mzg_sample_glass(
     vec2 p,
     float d_val,
@@ -766,7 +766,7 @@ vec3 mzg_sample_glass(
     float n_sin = sqrt(max(1.0 - n_cos2 * 0.82, 0.06));
     vec3 normal = normalize(vec3(n * n_cos, n_sin));
 
-    // Полноценное 3D-преломление Снеллиуса (IOR = 1.52) с сохранением чёткости на фаске
+    // Full 3D Snell refraction (IOR = 1.52) preserving crispness along the bevel
     vec3 refract_vec = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.52);
     float dome_h = thickness * sqrt(max(1.0 - bevel_smooth * bevel_smooth, 0.0));
     float length_mul = mix(7.5, 6.0, is_nested);
@@ -779,18 +779,18 @@ vec3 mzg_sample_glass(
 
     vec2 q = clamp((p + disp_vec) / HOOKED_size, vec2(0.0), vec2(1.0));
 
-    // Физическая призматическая дисперсия Коши вдоль преломлённого луча (lg_disp):
-    // коротковолновый синий спектр (IOR выше) отклоняется сильнее (+chroma_vec),
-    // длинноволновый красный спектр (IOR ниже) отклоняется слабее (-chroma_vec).
+    // Physical prismatic Cauchy dispersion along the refracted ray (lg_disp):
+    // short-wavelength blue spectrum (higher IOR) bends more (+chroma_vec),
+    // long-wavelength red spectrum (lower IOR) bends less (-chroma_vec).
     float disp_scale = clamp(lg_disp, 0.0, 2.5);
     float chroma_damp = 1.0 / max(1.0, sqrt(refract_scale));
     vec2 chroma_vec = disp_vec * (mix(0.095, 0.082, is_nested) * bevel_smooth * chroma_damp * disp_scale);
     vec2 qR = clamp((p + disp_vec - chroma_vec) / HOOKED_size, vec2(0.0), vec2(1.0));
     vec2 qB = clamp((p + disp_vec + chroma_vec) / HOOKED_size, vec2(0.0), vec2(1.0));
 
-    // Двухкольцевое сглаженное ядро: на преломляющей фаске шаг кольца сжимается (bevel_atten),
-    // чтобы живое преломление оставалось чистым и без волнистой ряби, а внутри сохранялся плотный фрост.
-    // При нулевом преломлении размытие равномерно заполняет всю карточку до самой кромки.
+    // Dual-ring smoothed kernel: ring step compresses on the refracting bevel (bevel_atten)
+    // so live refraction stays clean and ripple-free while preserving dense frosting inside.
+    // At zero refraction, blur fills the entire card uniformly up to the edge.
     float frost_blend = clamp(frost_val, 0.0, 1.0);
     float raw_bevel_atten = mix(1.0 - 0.88 * bevel_smooth, 1.0 - 0.72 * bevel_smooth, frost_blend);
     float bevel_atten = mix(1.0, raw_bevel_atten, refract_factor);
@@ -806,8 +806,8 @@ vec3 mzg_sample_glass(
         vec3(MZG_C_tex(qR + rim_streak).r, MZG_C_tex(q + rim_streak).g, MZG_C_tex(qB + rim_streak).b) +
         vec3(MZG_C_tex(qR - rim_streak).r, MZG_C_tex(q - rim_streak).g, MZG_C_tex(qB - rim_streak).b)
     );
-    // Внутреннее кольцо размытия сохраняет хроматическое разделение каналов (qR, q, qB),
-    // чтобы матовое рассеивание не «съедало» и не обесцвечивало призматическую дисперсию на фаске.
+    // Inner blur ring preserves chromatic channel separation (qR, q, qB)
+    // so frosted diffusion doesn't eat away or desaturate prismatic dispersion on the bevel.
     vec3 inner_ring = (
         vec3(MZG_C_tex(qR + s1 * 0.5).r, MZG_C_tex(q + s1 * 0.5).g, MZG_C_tex(qB + s1 * 0.5).b) +
         vec3(MZG_C_tex(qR - s1 * 0.5).r, MZG_C_tex(q - s1 * 0.5).g, MZG_C_tex(qB - s1 * 0.5).b) +
@@ -826,8 +826,8 @@ vec3 mzg_sample_glass(
     vec3 base_glass = mix(blur_center, blur_edge, 0.38 * bevel_smooth);
     vec3 blur_g = mix(base_glass, ring_g, ring_weight);
 
-    // Хрустальная кромка (edgeClarity): на полированной грани плавно проявляем преломлённый оптический буфер MZG_A,
-    // чтобы ярко подчеркнуть линзу и призму без рваных 1px-контуров сырого неразмытого кадра.
+    // Crystal edge (edgeClarity): smoothly reveal the refracted optical buffer MZG_A along the polished facet
+    // to accentuate lens and prism without jagged 1px contours of the raw unblurred frame.
     vec3 lens_col = vec3(MZG_A_tex(qR).r, MZG_A_tex(q).g, MZG_A_tex(qB).b);
     float edge_clarity = (bevel_smooth * bevel_smooth) * 0.22 * refract_factor * mix(1.0, 0.65, is_nested);
     vec3 g = mix(blur_g, lens_col, edge_clarity);
@@ -839,7 +839,7 @@ vec3 mzg_sample_glass(
     float l = dot(g, luma);
     g = clamp(mix(vec3(l), g, 1.36), 0.0, 1.0);
 
-    // Балансировка яркости: сдерживание пересветов на светлых сценах и деликатный подъём глубоких теней (без белёсой дымки)
+    // Luminance balancing: clamp highlights on bright scenes and gently lift deep shadows (no milky haze)
     float under = dot(blur_g, luma);
     float bright_norm = smoothstep(0.34, 0.96, under);
     float bright_damp = mzg_tone * mix(0.22, 0.30, frost_blend) * bright_norm;
@@ -864,7 +864,7 @@ vec3 mzg_sample_glass(
         float crystal_scatter = tint_a * pigment_base * bevel_protect;
         g = mix(g, tint_rgb, crystal_scatter);
     } else {
-        // Для бесцветного режима (transparent): невесомая дымка (<= 16%) только при высокой яркости фона
+        // For colorless mode (transparent): weightless haze (<= 16%) only at high background luminance
         float neutral_smoke = (
             0.10 * bright_norm * (0.40 + 0.60 * frost_blend) +
             0.06 * is_nested * mix(0.25, 1.0, bright_norm)
@@ -872,8 +872,8 @@ vec3 mzg_sample_glass(
         g = mix(g, vec3(0.12, 0.14, 0.17), clamp(neutral_smoke, 0.0, 0.16));
     }
 
-    // Двунаправленный спекулярный блик (верх-лево + отражённое эхо низ-право) и приглушённое свечение фаски,
-    // окрашенное цветами и яркостью сцены (scene_light_gain) вместо белого ореола на тёмном фоне.
+    // Bidirectional specular highlight (top-left + reflected bottom-right echo) and muted bevel glow
+    // tinted by scene colors and luminance (scene_light_gain) instead of a white halo on dark backgrounds.
     float light_dir = dot(n, normalize(vec2(-0.55, -0.83)));
     float fp = max(light_dir, 0.0);
     float fn = max(-light_dir, 0.0);
@@ -908,7 +908,7 @@ vec4 hook() {
     vec2 n_sub;
     mzg_sdf_full(p, d, d_bevel, alpha, frost, min_half, n, d_sub, d_bev_sub, a_sub, mh_sub, n_sub);
 
-    // Истинная евклидова норма экранных производных (строго до условных выходов, для всех 2x2 квадов GPU)
+    // True Euclidean norm of screen-space derivatives (strictly before conditional returns, for all GPU 2x2 quads)
     float aa_base = max(length(vec2(dFdx(d), dFdy(d))), 0.75);
     float aa_sub = max(length(vec2(dFdx(d_sub), dFdy(d_sub))), 0.75);
 
@@ -982,7 +982,7 @@ vec4 hook() {
         out_rgb = mix(out_rgb, g_sub, m_sub);
     }
 
-    // Суббитный треугольный дизеринг (IGN) подавляет 8-битный бандинг на плавных градиентах стекла
+    // Sub-bit triangular dithering (IGN) suppresses 8-bit banding on smooth glass gradients
     float ign = fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
     out_rgb = clamp(out_rgb + (ign - 0.5) / 255.0, 0.0, 1.0);
 

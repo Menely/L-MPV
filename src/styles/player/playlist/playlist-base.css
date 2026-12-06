@@ -1,6 +1,6 @@
-/* ─── Окно плейлиста: базовый вид (монолитное окно) ─────────────
-   Используется стилями «Модерн» и «Классический».
-   Стиль «Капсула» переопределяет оформление в playlist-capsule.css. */
+/* ─── Playlist Window: base view (monolithic window) ───────────────
+   Used by "Modern" and "Classic" styles.
+   "Capsule" style overrides appearance in playlist-capsule.css. */
 
 .playlist-drawer {
   position: fixed;
@@ -46,7 +46,7 @@
   transition: none !important;
 }
 
-/* ─── Левая граница для растягивания ширины ─────────────────── */
+/* ─── Left edge for width resizing ───────────────────────────── */
 .playlist-drawer__resize-handle {
   position: absolute;
   left: 0;
@@ -82,9 +82,9 @@
   height: 56px;
 }
 
-/* ─── Анимации прозрачностью (без замыливания шрифтов) ──────── */
+/* ─── Opacity animations (without font blurring) ──────────────── */
 
-/* ─── Шапка плейлиста ────────────────────────────────────────── */
+/* ─── Playlist header ────────────────────────────────────────── */
 .playlist-drawer__header {
   display: flex;
   align-items: center;
@@ -189,7 +189,7 @@
   transform: scale(0.92);
 }
 
-/* ─── Строка поиска ──────────────────────────────────────────── */
+/* ─── Search bar ─────────────────────────────────────────────── */
 .playlist-drawer__search {
   display: flex;
   align-items: center;
@@ -257,7 +257,7 @@
   color: var(--text-primary);
 }
 
-/* ─── Контейнер списка ───────────────────────────────────────── */
+/* ─── List container ─────────────────────────────────────────── */
 .playlist-drawer__content {
   flex: 1;
   min-height: 0;
@@ -298,7 +298,7 @@
   height: 0 !important;
 }
 
-/* ─── Строка элемента плейлиста ──────────────────────────────── */
+/* ─── Playlist item row ──────────────────────────────────────── */
 .playlist-item {
   position: relative;
   overflow: hidden;
@@ -329,7 +329,7 @@
   transform: scale(0.985);
 }
 
-/* Выбранный файл во всех стилях: без плашки, номер в неоновом кружке */
+/* Selected file across all styles: no badge background, number inside neon circle */
 .playlist-item--current {
   background: transparent !important;
   border-color: transparent !important;
@@ -405,7 +405,7 @@
   flex-shrink: 0;
 }
 
-/* ─── Анимированный эквалайзер воспроизводимого файла ─── */
+/* ─── Animated equalizer for currently playing file ─────── */
 .playing-equalizer-bars {
   display: inline-flex;
   align-items: flex-end;
@@ -431,7 +431,7 @@
   will-change: transform;
 }
 
-/* Режим воспроизведения: непрерывная плавная пульсация */
+/* Playing mode: continuous smooth pulse */
 .playing-equalizer-bars--playing .playing-equalizer-bars__bar--1 {
   animation: equalizerBounce1 0.95s ease-in-out infinite alternate;
 }
@@ -444,7 +444,7 @@
   animation: equalizerBounce3 1.05s ease-in-out infinite alternate;
 }
 
-/* Режим паузы: спокойная фиксация высоты */
+/* Paused mode: calm fixed bar heights */
 .playing-equalizer-bars--paused .playing-equalizer-bars__bar--1 {
   transform: scaleY(0.38);
 }
@@ -504,7 +504,7 @@ html.no-animations .playing-equalizer-bars__bar {
   font-weight: 600;
 }
 
-/* ─── Watch Progress Bar (Netflix/YouTube стиль) ─── */
+/* ─── Watch Progress Bar (Netflix/YouTube style) ───────── */
 .playlist-item__progress-track {
   position: absolute;
   bottom: 0;

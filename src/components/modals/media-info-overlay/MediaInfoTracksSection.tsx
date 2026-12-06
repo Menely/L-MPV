@@ -4,29 +4,29 @@ import { formatTime } from "../../../utils/timeUtils";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 /**
- * Пропсы секции дорожек аудио, субтитров и глав медиафайла.
+ * Props for the audio tracks, subtitles, and chapters section.
  */
 export interface MediaInfoTracksSectionProps {
-  /** Список всех медиадорожек файла (аудио, субтитры). */
+  /** List of all media tracks in the file (audio, subtitles). */
   tracks: TrackInfo[];
-  /** Список глав медиафайла. */
+  /** List of media file chapters. */
   chapters: Chapter[];
-  /** Текущая позиция воспроизведения в секундах. */
+  /** Current playback position in seconds. */
   currentPosition: number;
-  /** Обработчик переключения аудиодорожки. */
+  /** Audio track selection handler. */
   onSelectAudioTrack: (id: number) => void;
-  /** Обработчик переключения субтитров. */
+  /** Subtitle track selection handler. */
   onSelectSubtitleTrack: (id: number) => void;
-  /** Обработчик перехода к главе. */
+  /** Chapter seek handler. */
   onSeekToChapter: (chapter: Chapter) => void;
 }
 
 /**
- * Модульная секция потоков и глав медиафайла (Вкладка 3).
- * В стиле «Капсула» разделяется на самостоятельные парящие карточки:
- * 1. Аудиодорожки (с интерактивным выбором и бейджем активной)
- * 2. Субтитры (с указанием формата и языка)
- * 3. Главы (с таймкодами и переходом)
+ * Modular media streams and chapters section (Tab 3).
+ * In "Capsule" style, splits into standalone floating cards:
+ * 1. Audio tracks (with interactive selection and active badge)
+ * 2. Subtitles (showing format and language)
+ * 3. Chapters (with timecodes and seeking)
  */
 export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
   tracks,
@@ -41,7 +41,7 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
   const audioTracks = tracks.filter((t) => t.type === "audio");
   const subTracks = tracks.filter((t) => t.type === "sub");
 
-  // Определение индекса текущей активной главы
+  // Determine index of the currently active chapter
   let currentChapterIndex = -1;
   for (let i = chapters.length - 1; i >= 0; i--) {
     if (currentPosition + 0.1 >= chapters[i].time) {
@@ -54,7 +54,7 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
 
   return (
     <>
-      {/* ─── Карточка 1: Аудиодорожки ─── */}
+      {/* ─── Card 1: Audio Tracks ─── */}
       <div className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
@@ -105,7 +105,7 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
         )}
       </div>
 
-      {/* ─── Карточка 2: Субтитры ─── */}
+      {/* ─── Card 2: Subtitles ─── */}
       <div className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
@@ -156,7 +156,7 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
         )}
       </div>
 
-      {/* ─── Карточка 3: Главы ─── */}
+      {/* ─── Card 3: Chapters ─── */}
       <div className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">

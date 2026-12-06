@@ -1,15 +1,14 @@
-//! Низкоуровневый разбор формата EBML (Extensible Binary Meta Language).
+//! Low-level EBML (Extensible Binary Meta Language) parser.
 //!
-//! Предоставляет идентификаторы элементов спецификации Matroska,
-//! структуру заголовка `ElementHeader` и высокопроизводительный читатель
-//! `EbmlReader` с отслеживанием позиции и нулевыми накладными расходами
-//! на перемещения внутри буфера памяти.
+//! Provides Matroska specification element IDs,
+//! the `ElementHeader` struct, and the high-performance `EbmlReader`
+//! with position tracking and zero overhead for in-buffer seeks.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
-/// Идентификаторы ключевых элементов EBML спецификации Matroska.
+/// Key EBML element IDs from the Matroska specification.
 pub mod ebml_id {
     pub const EBML_HEADER: u32 = 0x1A45_DFA3;
     pub const SEGMENT: u32 = 0x1853_8067;
@@ -51,8 +50,8 @@ pub mod ebml_id {
     pub const ATTACHMENTS: u32 = 0x1941_A469;
     pub const CHAPTERS: u32 = 0x1043_A770;
 
-    /// Проверяет, является ли идентификатор элементом верхнего уровня Segment.
-    /// Встреча с ними внутри кластера неизвестного размера означает конец кластера.
+    /// Checks whether the ID is a top-level Segment element.
+    /// Encountering one inside an unknown-size cluster marks the end of that cluster.
     #[inline]
     pub fn is_top_level(id: u32) -> bool {
         matches!(
@@ -69,35 +68,35 @@ pub mod ebml_id {
     }
 }
 
-/// Максимальный допустимый объём метаданных одного служебного элемента (64 МБ).
+/// Maximum allowed metadata size of a single service element (64 MB).
 pub const MAX_METADATA_BYTES: u64 = 64 * 1024 * 1024;
 /// Names, codec identifiers and language tags never need binary-blob budgets.
 pub const MAX_METADATA_STRING_BYTES: u64 = 64 * 1024;
 
-/// Заголовок элемента EBML: идентификатор, размер данных и абсолютное смещение данных.
+/// EBML element header: ID, data size, and absolute data offset.
 #[derive(Debug, Clone, Copy)]
 pub struct ElementHeader {
-    /// Числовой идентификатор EBML (1–4 байта с сохранением маски длины).
+    /// Numeric EBML ID (1-4 bytes preserving length mask).
     pub id: u32,
-    /// Размер полезной нагрузки элемента в байтах (`None` — размер неизвестен).
+    /// Element payload size in bytes (`None` — unknown size).
     pub size: Option<u64>,
-    /// Абсолютное смещение полезной нагрузки от начала файла в байтах.
+    /// Absolute byte offset of payload from file start.
     pub data_start: u64,
 }
 
 impl ElementHeader {
-    /// Вычисляет абсолютную позицию конца данных элемента, если размер известен.
+    /// Computes the absolute end position of element data if size is known.
     #[inline]
     pub fn data_end(&self) -> Option<u64> {
         self.size.map(|s| self.data_start.saturating_add(s))
     }
 }
 
-/// Высокопроизводительный буферизованный читатель потока EBML.
+/// High-performance buffered EBML stream reader.
 ///
-/// В отличие от стандартного `std::io::BufReader`, прыжки внутри текущего буфера
-/// выполняются арифметическим смещением курсора без сброса закэшированных данных
-/// и без системных вызовов `SetFilePointerEx`.
+/// Unlike standard `std::io::BufReader`, jumps within the current buffer
+/// are performed via arithmetic cursor offset without flushing cached data
+/// or issuing `SetFilePointerEx` syscalls.
 pub struct EbmlReader {
     file: File,
     buf: Vec<u8>,
@@ -108,7 +107,7 @@ pub struct EbmlReader {
 }
 
 impl EbmlReader {
-    /// Открывает файл и создаёт буферизованный читатель с заданным размером буфера.
+    /// Opens a file and creates a buffered reader with the given buffer size.
     pub fn open(path: &Path, buffer_size: usize) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| {
             format!(
@@ -129,25 +128,25 @@ impl EbmlReader {
         })
     }
 
-    /// Возвращает текущую абсолютную позицию чтения в файле.
+    /// Returns the current absolute read position in the file.
     #[inline]
     pub fn position(&self) -> u64 {
         self.buf_start + self.cursor as u64
     }
 
-    /// Возвращает общую длину файла в байтах.
+    /// Returns the total file length in bytes.
     #[inline]
     pub fn file_len(&self) -> u64 {
         self.file_len
     }
 
-    /// Проверяет, достигнут ли конец файла.
+    /// Checks whether end-of-file has been reached.
     #[inline]
     pub fn at_eof(&self) -> bool {
         self.position() >= self.file_len
     }
 
-    /// Подгружает следующую порцию данных в буфер памяти.
+    /// Refills the in-memory buffer with the next chunk of data.
     pub fn refill(&mut self) -> io::Result<bool> {
         self.buf_start += self.buf_len as u64;
         self.cursor = 0;
@@ -164,10 +163,10 @@ impl EbmlReader {
         }
     }
 
-    /// Перемещает позицию чтения на абсолютное смещение `pos`.
+    /// Moves the read position to absolute offset `pos`.
     ///
-    /// Если целевая позиция находится внутри уже загруженного буфера памяти,
-    /// перемещение происходит мгновенно без обращения к файловой системе.
+    /// If the target position lies inside the already loaded memory buffer,
+    /// seeking is instantaneous with zero filesystem syscalls.
     pub fn seek_to(&mut self, pos: u64) -> io::Result<()> {
         let buf_end = self.buf_start + self.buf_len as u64;
         if pos >= self.buf_start && pos <= buf_end {
@@ -181,7 +180,7 @@ impl EbmlReader {
         Ok(())
     }
 
-    /// Считывает один байт из потока.
+    /// Reads a single byte from the stream.
     #[inline]
     pub fn read_u8(&mut self) -> io::Result<u8> {
         if self.cursor >= self.buf_len && !self.refill()? {
@@ -192,7 +191,7 @@ impl EbmlReader {
         Ok(b)
     }
 
-    /// Считывает точное количество байтов в целевой буфер `out`.
+    /// Reads an exact number of bytes into target buffer `out`.
     pub fn read_exact(&mut self, out: &mut [u8]) -> io::Result<()> {
         let mut written = 0usize;
         while written < out.len() {
@@ -210,7 +209,7 @@ impl EbmlReader {
         Ok(())
     }
 
-    /// Считывает вектор байтов заданной длины с проверкой лимита безопасности.
+    /// Reads a byte vector of the specified length with a safety limit check.
     pub fn read_vec(&mut self, len: u64, limit: u64) -> io::Result<Vec<u8>> {
         if len > limit {
             return Err(io::Error::new(
@@ -223,7 +222,7 @@ impl EbmlReader {
         Ok(out)
     }
 
-    /// Считывает идентификатор EBML (от 1 до 4 байт с сохранением битов длины).
+    /// Reads an EBML ID (1 to 4 bytes preserving length bits).
     pub fn read_id(&mut self) -> io::Result<u32> {
         let b0 = self.read_u8()?;
         let len = b0.leading_zeros() as usize + 1;
@@ -240,8 +239,8 @@ impl EbmlReader {
         Ok(id)
     }
 
-    /// Считывает целое число переменной длины VINT.
-    /// Возвращает кортеж `(значение, длина_в_байтах, признак_неизвестного_размера)`.
+    /// Reads a variable-length integer VINT.
+    /// Returns tuple `(value, byte_length, is_unknown_size)`.
     pub fn read_vint(&mut self) -> io::Result<(u64, usize, bool)> {
         let b0 = self.read_u8()?;
         if b0 == 0 {
@@ -262,7 +261,7 @@ impl EbmlReader {
         Ok((value, len, all_ones))
     }
 
-    /// Считывает полный заголовок элемента EBML (идентификатор и длину).
+    /// Reads a full EBML element header (ID and length).
     pub fn read_header(&mut self) -> io::Result<ElementHeader> {
         let id = self.read_id()?;
         let (size, _, unknown) = self.read_vint()?;
@@ -273,7 +272,7 @@ impl EbmlReader {
         })
     }
 
-    /// Считывает беззнаковое big-endian число заданной длины до 8 байт.
+    /// Reads an unsigned big-endian integer of the given length up to 8 bytes.
     pub fn read_uint(&mut self, len: u64) -> io::Result<u64> {
         if len > 8 {
             self.skip(len)?;
@@ -286,7 +285,7 @@ impl EbmlReader {
         Ok(value)
     }
 
-    /// Считывает текстовую строку UTF-8 с отсечением завершающих нулей.
+    /// Reads a UTF-8 string trimming trailing null bytes.
     pub fn read_string(&mut self, len: u64) -> io::Result<String> {
         let bytes = self.read_vec(len, MAX_METADATA_STRING_BYTES)?;
         let trimmed: &[u8] = match bytes.iter().position(|&b| b == 0) {
@@ -296,7 +295,7 @@ impl EbmlReader {
         Ok(String::from_utf8_lossy(trimmed).trim().to_string())
     }
 
-    /// Пропускает `len` байтов вперёд от текущей позиции.
+    /// Skips `len` bytes forward from the current position.
     #[inline]
     pub fn skip(&mut self, len: u64) -> io::Result<()> {
         let target = self.position().saturating_add(len);
@@ -326,10 +325,10 @@ mod tests {
         std::fs::write(
             &path,
             [
-                0x81, // 1 байт: 1
-                0x01, 0, 0, 0, 0, 0, 0x01, 0x23, // 8 байт: 0x123
-                0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // неизвестный
-                0x40, 0x02, // 2 байта: 2
+                0x81, // 1 byte: 1
+                0x01, 0, 0, 0, 0, 0, 0x01, 0x23, // 8 bytes: 0x123
+                0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // unknown
+                0x40, 0x02, // 2 bytes: 2
             ],
         )
         .unwrap();
@@ -364,7 +363,7 @@ mod tests {
         let sample = b"0123456789ABCDEFabcdef";
         std::fs::write(&path, sample).unwrap();
 
-        // Буфер намеренно мал (4 байта), чтобы принудительно вызывать refill
+        // Buffer is intentionally small (4 bytes) to force refill calls
         let mut r = EbmlReader::open(&path, 4).unwrap();
         let mut out = [0u8; 10];
         r.read_exact(&mut out).unwrap();
@@ -381,9 +380,9 @@ mod tests {
     #[test]
     fn test_read_id_and_uint() {
         let path = std::env::temp_dir().join("l_mpv_id_test.bin");
-        // 0x1A, 0x45, 0xDF, 0xA3 = EBML_HEADER (4 байта)
-        // 0xAE = TRACK_ENTRY (1 байт)
-        // 0x01, 0x02 = 2-байтовое uint (0x0102 = 258)
+        // 0x1A, 0x45, 0xDF, 0xA3 = EBML_HEADER (4 bytes)
+        // 0xAE = TRACK_ENTRY (1 byte)
+        // 0x01, 0x02 = 2-byte uint (0x0102 = 258)
         std::fs::write(&path, [0x1A, 0x45, 0xDF, 0xA3, 0xAE, 0x01, 0x02]).unwrap();
 
         let mut r = EbmlReader::open(&path, 8).unwrap();
@@ -397,7 +396,7 @@ mod tests {
     #[test]
     fn test_read_string_trimmed() {
         let path = std::env::temp_dir().join("l_mpv_str_test.bin");
-        // Текст "Русский" + нулевой байт '\0'
+        // UTF-8 bytes for the Russian word + null byte '\0'
         let mut data = "Русский".as_bytes().to_vec();
         data.push(0);
         std::fs::write(&path, &data).unwrap();

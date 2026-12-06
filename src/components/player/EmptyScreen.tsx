@@ -8,26 +8,26 @@ import {
   EMPTY_SCREEN_BRAND_WIDTH,
 } from "./emptyScreenBrand";
 
-/** Опорное меньшее измерение окна для адаптации сетки (1280x750). */
+/** Reference smaller window dimension for grid adaptation (1280x750). */
 const BASE_REF_DIM = 750;
-/** Базовый шаг сетки мини-логотипов. */
+/** Base spacing step for the mini-logo grid. */
 const BASE_GRID_STEP = 44;
-/** Базовый размер иконки у центра кадра, px. */
+/** Base icon size near the frame center, px. */
 const BASE_CENTER_ICON = 27;
-/** Базовый размер иконки у краёв кадра, px. */
+/** Base icon size near the frame edges, px. */
 const BASE_EDGE_ICON = 7;
-/** Непрозрачность мини-логотипов (затухание к краям даёт CSS-маска). */
+/** Mini-logo opacity (edge fade is applied by CSS mask). */
 const MARK_OPACITY = 0.3;
 
 /**
- * Экран-заглушка без медиа: крупное название L-MPV (Permanent Marker,
- * дефис в акценте темы) поверх сетки из мини-логотипов плеера.
- * Иконки крупнее у центра и мельче к краям.
+ * Idle splash screen when no media is loaded: large L-MPV wordmark (Permanent Marker,
+ * hyphen in theme accent) over a grid of player mini-logos.
+ * Icons are larger near the center and smaller toward the edges.
  */
 export function EmptyScreen() {
   const ref = useRef<HTMLDivElement>(null);
-  // Стартуем с размеров окна синхронно, чтобы первая отрисовка
-  // уже содержала правильную сетку (video-area занимает всё окно).
+  // Start synchronously with window dimensions so the very first render
+  // already contains the proper grid (video-area fills the entire window).
   const [size, setSize] = useState(() => ({
     w:
       typeof window !== "undefined"
@@ -38,7 +38,7 @@ export function EmptyScreen() {
         ? Math.max(1, Math.round(window.innerHeight))
         : 750,
   }));
-  // Тяжёлую сетку монтируем кадром позже: название появляется мгновенно.
+  // Mount the heavy grid one frame later so the wordmark appears instantaneously.
   const [fieldReady, setFieldReady] = useState(false);
 
   useEffect(() => {

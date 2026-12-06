@@ -1,8 +1,8 @@
 import { MediaInfoOverlay, MediaInfoOverlayProps } from "./media-info-overlay";
 
 /**
- * Всплывающее окно с подробной информацией о медиафайле (вызывается по нажатию клавиши I).
- * Полностью делегирует отображение модульному компоненту MediaInfoOverlay.
+ * Popup window with detailed media file info (opened by pressing the I key).
+ * Fully delegates rendering to the modular MediaInfoOverlay component.
  */
 export const MediaInfoModal = MediaInfoOverlay;
 export default MediaInfoModal;

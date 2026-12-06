@@ -1,12 +1,12 @@
-/* ─── Окно MediaInfo: стиль «Капсула» (островная архитектура) ────────────
-   Корневой контейнер прозрачен, интерфейс разделяется на парящие
-   независимые карточки-островки с системным зазором 6px, глобальной
-   прозрачностью (--bg-glass), мягкими тенями (--shadow-elevated)
-   и адаптивным скруглением углов (--radius-controls, 16px).
-   Никаких дешевых неоновых свечений, размытий текста или лишних подложек.
+/* ─── MediaInfo Window: "Capsule" style (island architecture) ────────────
+   Root container is transparent; UI splits into floating
+   independent island cards with a 6px system gap, global
+   opacity (--bg-glass), soft shadows (--shadow-elevated),
+   and adaptive corner radii (--radius-controls, 16px).
+   No cheap neon glows, blurry text, or extra backdrops.
 ──────────────────────────────────────────────────────────────────────────── */
 
-/* ─── 1. Автономное изолированное окно MediaInfo (Shift+F10) ─────────────── */
+/* ─── 1. Standalone isolated MediaInfo window (Shift+F10) ─────────────── */
 .mediainfo-standalone.mediainfo-standalone--capsule {
   background: transparent !important;
   background-color: transparent !important;
@@ -25,7 +25,7 @@
   overflow: hidden !important;
 }
 
-/* Общий базовый стиль для всех парящих островков окна MediaInfo */
+/* Shared base style for all floating islands in the MediaInfo window */
 .mediainfo-standalone--capsule .mediainfo-standalone__titlebar-left,
 .mediainfo-standalone--capsule .mediainfo-standalone__window-controls,
 .mediainfo-standalone--capsule .mediainfo-standalone__search-wrapper,
@@ -44,7 +44,7 @@
               background var(--t-fast) var(--ease-smooth) !important;
 }
 
-/* ── Ряд 1: Верхняя панель (Шапка) ───────────────────────────────────────── */
+/* ── Row 1: Top bar (Header) ───────────────────────────────────────── */
 .mediainfo-standalone--capsule .mediainfo-standalone__titlebar {
   display: flex !important;
   align-items: center !important;
@@ -60,7 +60,7 @@
   cursor: default !important;
 }
 
-/* Островок 1: Информация о файле */
+/* Island 1: File info */
 .mediainfo-standalone--capsule .mediainfo-standalone__titlebar-left {
   flex: 1 1 auto !important;
   min-width: 0 !important;
@@ -78,7 +78,7 @@
   cursor: grabbing !important;
 }
 
-/* Чистая иконка без подложек и рамок */
+/* Clean icon without backdrops or borders */
 .mediainfo-standalone--capsule .mediainfo-standalone__icon {
   background: transparent !important;
   border: none !important;
@@ -101,7 +101,7 @@
   flex: 1 1 auto !important;
 }
 
-/* Островок 2: Управление окном (Pin, Свернуть, Развернуть, Закрыть) */
+/* Island 2: Window controls (Pin, Minimize, Maximize, Close) */
 .mediainfo-standalone--capsule .mediainfo-standalone__window-controls {
   width: 160px !important;
   min-width: 160px !important;
@@ -142,21 +142,21 @@
   color: var(--accent-text) !important;
 }
 
-/* Активное состояние кнопки Always on Top */
+/* Active state for Always on Top button */
 .mediainfo-standalone--capsule .mediainfo-standalone__control-btn--active {
   background: var(--surface-accent-subtle) !important;
   color: var(--accent-text) !important;
   border-color: var(--selection-frame) !important;
 }
 
-/* Кнопка закрытия окна */
+/* Window close button */
 .mediainfo-standalone--capsule .mediainfo-standalone__control-btn--active:hover {
   background: var(--surface-accent-hover) !important;
   color: var(--accent-text) !important;
   border-color: var(--selection-frame) !important;
 }
 
-/* Кнопка закрытия окна */
+/* Window close button */
 .mediainfo-standalone--capsule .mediainfo-standalone__control-btn--close {
   display: grid !important;
   place-items: center !important;
@@ -178,7 +178,7 @@
   border-color: transparent !important;
 }
 
-/* ── Ряд 2: Панель поиска и действий ─────────────────────────────────────── */
+/* ── Row 2: Search and actions bar ────────────────────────────────────────── */
 .mediainfo-standalone--capsule .mediainfo-standalone__toolbar {
   display: flex !important;
   align-items: center !important;
@@ -191,7 +191,7 @@
   flex-shrink: 0 !important;
 }
 
-/* Островок 3: Поле поиска по свойствам */
+/* Island 3: Property search input */
 .mediainfo-standalone--capsule .mediainfo-standalone__search-wrapper {
   height: 42px !important;
   min-height: 42px !important;
@@ -259,7 +259,7 @@
   border-radius: var(--radius-control) !important;
 }
 
-/* Островок 4: Кнопки действий (Язык, Копировать, Экспорт) — без вложенных рамок */
+/* Island 4: Action buttons (Language, Copy, Export) — no nested borders */
 .mediainfo-standalone--capsule .mediainfo-standalone__actions {
   width: 160px !important;
   min-width: 160px !important;
@@ -336,7 +336,7 @@
   border-color: transparent !important;
 }
 
-/* ── Ряд 3: Островок чипов категорий (Tabs Bar без матрёшки рамок) ─────────── */
+/* ── Row 3: Category chips island (Tabs Bar without nested borders) ─────────── */
 .mediainfo-standalone--capsule .mediainfo-standalone__tabs-bar {
   min-height: 40px !important;
   padding: 4px 6px !important;
@@ -447,7 +447,7 @@
   line-height: 1 !important;
 }
 
-/* ── Ряд 4: Островок контента (Тело отчёта) ───────────────────────────────── */
+/* ── Row 4: Content island (Report body) ───────────────────────────────────── */
 .mediainfo-standalone--capsule .mediainfo-standalone__body {
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -476,7 +476,7 @@
   margin-top: 0 !important;
 }
 
-/* Интерактивный триггер сворачивания секции */
+/* Interactive section collapse trigger */
 .mediainfo-standalone--capsule .mediainfo-section__collapse-trigger {
   background: var(--surface-level-2) !important;
   border: 1px solid var(--border-pill, rgba(255, 255, 255, 0.08)) !important;
@@ -513,7 +513,7 @@
   font-weight: 600 !important;
 }
 
-/* Кнопка копирования секции (только иконка) */
+/* Section copy button (icon only) */
 .mediainfo-standalone--capsule .mediainfo-section__copy-btn {
   width: 24px !important;
   height: 24px !important;
@@ -540,7 +540,7 @@
   border-color: rgba(74, 222, 128, 0.4) !important;
 }
 
-/* Строки свойств */
+/* Property rows */
 .mediainfo-standalone--capsule .mediainfo-row {
   border-radius: var(--radius-xs) !important;
   padding: 2px 6px !important;
@@ -568,7 +568,7 @@
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-/* Отключение градиентного затемнения при скролле */
+/* Disable scroll gradient fade */
 .mediainfo-standalone [data-scroll-fade],
 .mediainfo-floating-window [data-scroll-fade],
 .mediainfo-standalone__body,
@@ -578,7 +578,7 @@
   -webkit-mask-image: none !important;
 }
 
-/* Drag and Drop оверлей в капсульном режиме */
+/* Drag and Drop overlay in capsule mode */
 .mediainfo-standalone--capsule .mediainfo-standalone__drag-overlay {
   border-radius: var(--radius-controls, 16px) !important;
   padding: 12px !important;
@@ -589,7 +589,7 @@
   background: rgba(var(--accent-rgb, 127, 199, 255), 0.05) !important;
 }
 
-/* ─── 2. Модальное плавающее окно MediaInfo (в плеере) ──────────────────── */
+/* ─── 2. Modal floating MediaInfo window (in player) ──────────────────── */
 .mediainfo-floating-window.mediainfo-floating-window--capsule {
   background: transparent !important;
   background-color: transparent !important;

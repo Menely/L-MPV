@@ -99,7 +99,7 @@ const FONT_SANS =
   '"Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
 const FONT_BRAND = '"Permanent Marker", cursive, sans-serif';
 
-/** Загружает шрифты документа перед отрисовкой Canvas (особенно фирменный `Permanent Marker`). */
+/** Loads document fonts before Canvas drawing (especially the signature `Permanent Marker`). */
 async function ensureCanvasFonts(): Promise<void> {
   try {
     await Promise.allSettled([
@@ -109,11 +109,11 @@ async function ensureCanvasFonts(): Promise<void> {
     ]);
     await document.fonts.ready;
   } catch {
-    // Игнорируем сбой предзагрузки шрифтов и рисуем доступным фолбэком
+    // Ignore font preload failures and fall back to available fonts
   }
 }
 
-/** Считывает текущую тему, палитру и цвета карточек плеера из CSS-переменных. */
+/** Reads the current player theme, palette, and card colors from CSS variables. */
 function resolveCanvasTheme(): CanvasTheme {
   const root = document.documentElement;
   const cs = getComputedStyle(root);
@@ -167,7 +167,7 @@ function roundRectPath(
   ctx.closePath();
 }
 
-/** Отрисовывает карточку по стандартам плеера с мягкой глубиной и чёткой рамкой. */
+/** Renders a card per player standards with soft depth and crisp border. */
 function drawCardShell(
   ctx: CanvasRenderingContext2D,
   theme: CanvasTheme,
@@ -280,7 +280,7 @@ function formatDateTimeStamp(unixSec: number | null, locale: string): string {
   });
 }
 
-/** Отрисовывает оригинальный векторный логотип L-MPV в активной расцветке приложения. */
+/** Renders the original L-MPV vector logo in the app's active colorway. */
 function drawPlayerLogo(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -319,7 +319,7 @@ function drawPlayerLogo(
   return Math.ceil(vbW * scale);
 }
 
-/** Рисует шапку отчёта с логотипом приложения, брендом `L-MPV` шрифтом Permanent Marker и датой. */
+/** Draws the report header with app logo, Permanent Marker `L-MPV` brand, and date. */
 function drawHeader(
   ctx: CanvasRenderingContext2D,
   theme: CanvasTheme,
@@ -349,7 +349,7 @@ function drawHeader(
   ctx.fillText("MPV", textX + wL + wHyphen, cy);
   const wBrand = wL + wHyphen + ctx.measureText("MPV").width;
 
-  // Разделитель и заголовок раздела
+  // Divider and section title
   const divX = textX + wBrand + 16;
   ctx.fillStyle = theme.borderStrong;
   ctx.fillRect(divX, cy - 12, 1.5, 24);
@@ -364,7 +364,7 @@ function drawHeader(
   ctx.font = `500 13px ${FONT_SANS}`;
   ctx.fillText(`·  ${subText}`, divX + 16 + wTitle + 10, cy + 1);
 
-  // Правый статус-бейдж
+  // Right status badge
   const firstStr = summary.first_recorded_at
     ? formatDateTimeStamp(summary.first_recorded_at, locale)
     : formatDateTimeStamp(null, locale);
@@ -776,7 +776,7 @@ function drawFeaturesPanel(
     }
   });
 
-  // Нижняя строка: AI-бэкенды и аудиокодеки компактными бейджами
+  // Bottom row: AI backends and audio codecs as compact badges
   let px = x + 18;
   const py = y + h - 34;
   ctx.textAlign = "left";
@@ -793,7 +793,7 @@ function drawFeaturesPanel(
   ctx.restore();
 }
 
-/** Компактная карточка кольцевой диаграммы (кольцо сверху + плотная легенда внизу для коротких имён). */
+/** Compact donut chart card (ring on top + dense legend below for short names). */
 function drawCompactDonutCard(
   ctx: CanvasRenderingContext2D,
   theme: CanvasTheme,
@@ -929,7 +929,7 @@ function drawCompactDonutCard(
   ctx.restore();
 }
 
-/** Компактная панель контейнеров/форматов (300px ширины — без лишних пустых промежутков). */
+/** Compact containers/formats panel (300px wide — no wasted empty gaps). */
 function drawCompactFormatsCard(
   ctx: CanvasRenderingContext2D,
   theme: CanvasTheme,
@@ -996,7 +996,7 @@ function drawCompactFormatsCard(
     ctx.fillStyle = theme.textSecondary;
     ctx.fillText(`${Math.round(row.share_pct)}%`, xRight, ry + 18);
 
-    // Мини-полоса доли под строкой для компактности и выразительности
+    // Mini share bar below row for compactness and visual clarity
     const barW = w - 36;
     roundRectPath(ctx, x + 18, ry + 32, barW, 4, 999);
     ctx.fillStyle = theme.bgTrack;
@@ -1215,7 +1215,7 @@ function drawLanguagesPanel(
     colW,
   );
 
-  // Деликатный разделитель между колонками озвучки и субтитров
+  // Delicate divider between audio and subtitle language columns
   ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -1238,8 +1238,8 @@ function drawLanguagesPanel(
 }
 
 /**
- * Генерирует широкоформатный PNG-постер в фирменном стиле L-MPV и запрашивает путь сохранения.
- * Возвращает `true`, если файл сохранён, и `false`, если пользователь отменил диалог.
+ * Generates a widescreen PNG poster in signature L-MPV style and prompts for save path.
+ * Returns `true` if the file was saved, and `false` if the user cancelled the dialog.
  */
 export async function exportAnalyticsToPng({
   summary,
@@ -1292,7 +1292,7 @@ export async function exportAnalyticsToPng({
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  // Фон, равномерная сетка логотипов и деликатный световой акцент в углу
+  // Background, uniform logo grid, and subtle corner light accent
   ctx.fillStyle = theme.bgPage;
   ctx.fillRect(0, 0, CARD_WIDTH, totalHeight);
   drawLogoPatternBackground(ctx, theme, CARD_WIDTH, totalHeight);
@@ -1306,7 +1306,7 @@ export async function exportAnalyticsToPng({
   y = drawHeader(ctx, theme, summary, locale, labels, y);
   y = drawKpiRow(ctx, theme, summary, locale, labels, y);
 
-  // Ряд 2: два графика + режимы/движок (используем ширину и высоту)
+  // Row 2: two charts + modes/engine (uses full width and height)
   const chartW = 516;
   const featW = CONTENT_W - chartW * 2 - GAP * 2;
   drawDailyChartCard(ctx, theme, summary, locale, labels, PAD_X, y, chartW, row2H);
@@ -1314,7 +1314,7 @@ export async function exportAnalyticsToPng({
   drawFeaturesPanel(ctx, theme, summary, locale, labels, PAD_X + (chartW + GAP) * 2, y, featW, row2H);
   y += row2H + GAP;
 
-  // Ряд 3: короткие карточки по 296–300px и широкая карточка топ-медиа
+  // Row 3: narrow 296-300px cards and wide top-media card
   const donutW = 296;
   const fmtW = 300;
   const mediaW = CONTENT_W - donutW * 2 - fmtW - GAP * 3;

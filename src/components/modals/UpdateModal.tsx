@@ -41,7 +41,7 @@ interface UpdateModalProps {
 }
 
 /**
- * Модальное окно уведомления о доступном обновлении, списке изменений и откате версий.
+ * Modal window for available update notifications, changelogs, and version rollback.
  */
 export const UpdateModal: React.FC<UpdateModalProps> = ({
   updateInfo,

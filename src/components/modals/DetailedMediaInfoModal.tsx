@@ -69,7 +69,7 @@ export function DetailedMediaInfoModal({
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
 
-  // Синхронизация стиля оформления интерфейса
+  // Sync UI appearance style
   useEffect(() => {
     const handleSettingsChanged = () => {
       setControlBarStyle(getSavedControlBarStyle());
@@ -90,7 +90,7 @@ export function DetailedMediaInfoModal({
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copySectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Очистка таймеров копирования при размонтировании
+  // Clear copy timers on unmount
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -98,7 +98,7 @@ export function DetailedMediaInfoModal({
     };
   }, []);
 
-  // Получение актуального коэффициента масштабирования интерфейса из CSS-переменной --ui-scale
+  // Read current UI scale factor from CSS variable --ui-scale
   const getUiScale = useCallback((): number => {
     if (typeof document === "undefined") return 1;
     const zoomStr = getComputedStyle(document.documentElement)
@@ -108,7 +108,7 @@ export function DetailedMediaInfoModal({
     return Number.isFinite(scale) && scale> 0 ? scale : 1;
   }, []);
 
-  // Позиционирование по центру окна при первом открытии
+  // Center within window on first open
   const setInitialPosition = useCallback(() => {
     if (!modalRef.current) return;
     const rect = modalRef.current.getBoundingClientRect();
@@ -120,7 +120,7 @@ export function DetailedMediaInfoModal({
     modalRef.current.style.top = `${targetTop / uiScale}px`;
   }, [getUiScale]);
 
-  // Загрузка подробного отчёта MediaInfo
+  // Load detailed MediaInfo report
   const loadInfo = useCallback(async () => {
     if (!currentPath) {
       setError(dict.detailedMediaInfoModal.analysisFailed);
@@ -155,14 +155,14 @@ export function DetailedMediaInfoModal({
     }
   }, [isOpen, loadInfo, setInitialPosition]);
 
-  // Закрытие окна с анимацией
+  // Close window with animation
   const { isClosing, handleClose } = useOverlayDismiss({
     onClose,
     kind: "pop",
     closeOnEscape: false,
   });
 
-  // Закрытие по Escape или Shift+F10 (если в поиске есть текст — первый Esc очищает поиск)
+  // Close on Escape or Shift+F10 (if search has text, first Esc clears search)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -194,23 +194,23 @@ export function DetailedMediaInfoModal({
     };
   }, [isOpen, handleClose, searchQuery]);
 
-  // Базовый парсинг и структурирование отчёта по секциям
+  // Base parsing and section structuring of the report
   const baseReport = useMemo(() => {
     if (!data?.text) return { rawText: "", cleanText: "", lines: [], sections: [] };
     return parseMediaInfoLines(data.text, useRussian);
   }, [data?.text, useRussian]);
 
-  // Список доступных интерактивных чипов-вкладок
+  // List of available interactive filter chip tabs
   const categoryTabs = useMemo(() => {
     return buildCategoryTabs(baseReport.sections, useRussian);
   }, [baseReport.sections, useRussian]);
 
-  // Фильтрация и подсветка поиска по свойствам категорий
+  // Category filtering and search match highlighting
   const displaySections = useMemo(() => {
     return filterAndProcessSections(baseReport.sections, activeCategory, searchQuery);
   }, [baseReport.sections, activeCategory, searchQuery]);
 
-  // Переключение состояния сворачивания отдельной секции
+  // Toggle collapse state of a single section
   const toggleSection = useCallback((sectionId: string) => {
     setCollapsedSections((prev) => {
       const next = new Set(prev);
@@ -223,13 +223,13 @@ export function DetailedMediaInfoModal({
     });
   }, []);
 
-  // Проверка: все ли отображаемые секции свернуты
+  // Check whether all visible sections are collapsed
   const areAllCollapsed = useMemo(() => {
     if (displaySections.length === 0) return false;
     return displaySections.every((sec) => collapsedSections.has(sec.id));
   }, [displaySections, collapsedSections]);
 
-  // Свернуть все / Развернуть все
+  // Collapse all / Expand all
   const toggleCollapseAll = useCallback(() => {
     if (areAllCollapsed) {
       setCollapsedSections(new Set());
@@ -239,7 +239,7 @@ export function DetailedMediaInfoModal({
     }
   }, [areAllCollapsed, displaySections]);
 
-  // Подсчёт количества совпадений поиска по строкам
+  // Count search matches across rows
   const matchCount = useMemo(() => {
     if (!searchQuery.trim()) return 0;
     let count = 0;
@@ -251,7 +251,7 @@ export function DetailedMediaInfoModal({
     return count;
   }, [searchQuery, displaySections]);
 
-  // Навигация по совпадениям поиска
+  // Navigate search matches
   const { activeMatchIndex, jumpMatch, handleSearchKeyDown } = useMediaInfoSearchNav({
     searchQuery,
     activeCategory,
@@ -260,7 +260,7 @@ export function DetailedMediaInfoModal({
     motionAllowed,
   });
 
-  // Копирование полного отчёта без пробелов перед двоеточием
+  // Copy full report without extra spaces before colon
   const handleCopy = useCallback(async () => {
     const textToCopy = baseReport.cleanText || baseReport.rawText;
     if (!textToCopy) return;
@@ -279,7 +279,7 @@ export function DetailedMediaInfoModal({
     }
   }, [baseReport.cleanText, baseReport.rawText, dict]);
 
-  // Копирование отдельной категории
+  // Copy single category
   const handleCopySection = useCallback(async (sectionTitle: string, sectionCleanText: string) => {
     if (!sectionCleanText) return;
     try {
@@ -297,7 +297,7 @@ export function DetailedMediaInfoModal({
     }
   }, [dict]);
 
-  // Экспорт в текстовый файл
+  // Export to text file
   const handleExportTxt = useCallback(() => {
     const textToExport = baseReport.cleanText || baseReport.rawText;
     if (!textToExport) return;
@@ -335,7 +335,7 @@ export function DetailedMediaInfoModal({
       role="dialog"
       aria-label={dict.detailedMediaInfoModal.title}
       >
-      {/* Шапка окна с кнопками управления */}
+      {/* Window header with action buttons */}
       <div
         className="mediainfo-floating-window__header"
         >
@@ -347,7 +347,7 @@ export function DetailedMediaInfoModal({
         </div>
 
         <div className="mediainfo-floating-window__actions">
-          {/* Переключение языка (RU / EN) */}
+          {/* Language switch (RU / EN) */}
           <button
             type="button"
             onClick={() => setUseRussian(!useRussian)}
@@ -363,7 +363,7 @@ export function DetailedMediaInfoModal({
 
           <span className="mediainfo-actions-divider" aria-hidden="true" />
 
-          {/* Копировать всё */}
+          {/* Copy all */}
           <button
             type="button"
             onClick={handleCopy}
@@ -375,7 +375,7 @@ export function DetailedMediaInfoModal({
             <CopyCheckMorphIcon copied={copied} size={15} />
           </button>
 
-          {/* Экспорт в TXT */}
+          {/* Export to TXT */}
           <button
             type="button"
             onClick={handleExportTxt}
@@ -387,7 +387,7 @@ export function DetailedMediaInfoModal({
             <Download size={14} />
           </button>
 
-          {/* Закрыть окно */}
+          {/* Close window */}
           <button
             type="button"
             onClick={handleClose}
@@ -400,7 +400,7 @@ export function DetailedMediaInfoModal({
         </div>
       </div>
 
-      {/* Панель поиска по свойствам */}
+      {/* Property search bar */}
       <div className="mediainfo-floating-window__search-bar">
         <Search size={14} className="mediainfo-floating-window__search-icon" />
         <input
@@ -454,7 +454,7 @@ export function DetailedMediaInfoModal({
         )}
       </div>
 
-      {/* Интерактивные чипы-вкладки категорий и управление аккордеоном */}
+      {/* Interactive category chip tabs and accordion controls */}
       {!loading && !error && (
         <MediaInfoTabsBar
           tabs={categoryTabs}
@@ -467,7 +467,7 @@ export function DetailedMediaInfoModal({
         />
       )}
 
-      {/* Тело окна со скроллом */}
+      {/* Scrollable window body */}
       <div className="mediainfo-floating-window__body" ref={bodyRef}>
         {loading && (
           <MediaInfoSkeleton label={dict.detailedMediaInfoModal.loading} />

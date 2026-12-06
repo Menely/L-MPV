@@ -7,15 +7,15 @@ import { AudioVisualizer } from "../AudioVisualizer";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 /**
- * Модульное представление панели управления для стиля «Капсула»:
- * - Парящая полоса таймлайна в отдельной карточке
- * - Вынесенное время в самостоятельный парящий островок-кнопку
- * - Строго одинаковая длина верхней строки таймлайна и нижнего ряда карточек
- * - Закон близости (связь через расстояние):
- *   * Левая станция: дорожки + звук + визуализатор (внутренний gap: 6px, прижаты влево)
- *   * Центральная станция: транспорт (строго по центру таймлайна на 50% ширины)
- *   * Правая станция: утилиты + полный экран (внутренний gap: 6px, прижаты вправо)
- *   * Воздушные промежутки между станциями дают интерфейсу дышать и разделяют функционал
+ * Modular control bar view for the "Capsule" style:
+ * - Floating timeline bar in a separate card
+ * - Detached time display in a standalone floating button island
+ * - Strictly equal width for the top timeline row and bottom card row
+ * - Law of proximity (grouping by spacing):
+ *   * Left station: tracks + volume + visualizer (inner gap: 6px, aligned left)
+ *   * Center station: transport (strictly centered on timeline at 50% width)
+ *   * Right station: utilities + fullscreen (inner gap: 6px, aligned right)
+ *   * Airy gaps between stations let the UI breathe and separate functions
  */
 export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
   controlsPillRef,
@@ -69,7 +69,7 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
     >
       {renderTrackPopovers()}
 
-      {/* Верхняя строка: парящий таймлайн и отдельная карточка-кнопка времени */}
+      {/* Top row: floating timeline and standalone time button card */}
       <div className="controls-timeline-wrap">
         {timePosition === "timeline_left" && (
           <button
@@ -130,16 +130,16 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
         )}
       </div>
 
-      {/* Нижний ряд: 3 станции на сетке (1fr auto 1fr) с идеальным выравниванием по краям таймлайна */}
+      {/* Bottom row: 3 stations on grid (1fr auto 1fr) aligned to timeline edges */}
       <div className="controls-islands-row">
-        {/* Левая станция: независимые парящие островки звука и дорожек (прижаты к левому краю) */}
+        {/* Left station: independent floating volume and track islands (aligned left) */}
         <div className="controls-group controls-group--left">
-          {/* Островок 1: Аудиодорожки и субтитры */}
+          {/* Island 1: Audio tracks and subtitles */}
           <div className="controls-island controls-island--tracks">
             {renderTrackButtons()}
           </div>
 
-          {/* Островок 2: Звук (громкость) */}
+          {/* Island 2: Sound (volume) */}
           <div className="controls-island controls-island--volume">
             {renderVolumeSlider()}
             {timePosition === "volume_right" && (
@@ -152,7 +152,7 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
             )}
           </div>
 
-          {/* Островок 3: Аудиовизуализатор (только если включён и режим тулбара) */}
+          {/* Island 3: Audio visualizer (only when enabled and in toolbar mode) */}
           {visualizerConfig.enabled && visualizerConfig.placement === "toolbar" && (
             <div className="controls-island controls-island--visualizer">
               <AudioVisualizer placement="toolbar" />
@@ -160,12 +160,12 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
           )}
         </div>
 
-        {/* Центральная станция: Транспортные кнопки управления (строго по центру таймлайна) */}
+        {/* Center station: Transport control buttons (strictly centered on timeline) */}
         <div className="controls-island controls-island--transport">
           {renderTransportButtons()}
         </div>
 
-        {/* Правая станция: служебные утилиты и полный экран (прижаты к правому краю) */}
+        {/* Right station: utility actions and fullscreen (aligned right) */}
         <div className="controls-group controls-group--right">
           {renderUtilityIslands ? (
             renderUtilityIslands(toolbarRightTimeNode)

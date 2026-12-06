@@ -9,15 +9,15 @@ import {
 } from "./morphIconPrimitives";
 
 export interface ExportCheckMorphIconProps {
-  /** Флаг успешного завершения экспорта (true = зелёная галочка Check). */
+  /** Export completion flag (true = green Check mark). */
   exported: boolean;
-  /** Вариант исходной иконки: `"image"` для PNG или `"download"` для JSON. */
+  /** Initial icon variant: `"image"` for PNG or `"download"` for JSON. */
   variant: "image" | "download";
-  /** Размер SVG-иконки в пикселях (по умолчанию 16). */
+  /** SVG icon size in pixels (default 16). */
   size?: number;
-  /** Толщина обводки контура (по умолчанию 2.35). */
+  /** Contour stroke width (default 2.35). */
   strokeWidth?: number;
-  /** Цвет состояния подтверждения (по умолчанию var(--success-text)). */
+  /** Confirmation state color (default var(--success-text)). */
   exportedColor?: string;
 }
 
@@ -34,8 +34,8 @@ const POP_SPRING: Transition = {
 };
 
 /**
- * Анимированная морф-иконка экспорта (`Image` / `Download` <-> `Check`):
- * при успешном сохранении файла плавно перетекает в зелёную галочку с пружинным импульсом.
+ * Animated export morph icon (`Image` / `Download` <-> `Check`):
+ * on successful file save, smoothly morphs into a green checkmark with a spring pulse.
  */
 export const ExportCheckMorphIcon: React.FC<ExportCheckMorphIconProps> = React.memo(
   ({
@@ -74,7 +74,7 @@ export const ExportCheckMorphIcon: React.FC<ExportCheckMorphIconProps> = React.m
         }}
         transition={popTransition}
       >
-        {/* Исходная иконка до завершения экспорта */}
+        {/* Initial icon before export completes */}
         <m.g
           initial={false}
           animate={{
@@ -99,7 +99,7 @@ export const ExportCheckMorphIcon: React.FC<ExportCheckMorphIconProps> = React.m
           )}
         </m.g>
 
-        {/* Галочка подтверждения экспорта */}
+        {/* Export confirmation checkmark */}
         <m.path
           d="M 5 12.8 L 9.8 17.6 L 19.2 7.2"
           initial={false}

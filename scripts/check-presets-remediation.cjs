@@ -63,10 +63,10 @@ async function checkPresets() {
     dict: {settings: {presets: {toastDeleted: () => '', toastRenamed: () => ''}}},
     editingName: 'Renamed', setEditingId() {},
   };
-  await handler('const handleDelete =', '// Кастомный диалог подтверждения', bindings)(first);
+  await handler('const handleDelete =', '// Custom confirmation dialog', bindings)(first);
   assert.deepEqual((await preload.loadPreloadedUserPresets()).map(p => p.id), ['B'], 'Deleted preset must stay deleted after reopen');
   bindings.userPresets = current;
-  await handler('const handleSaveRename =', '// Нативный импорт пресета', bindings)('B');
+  await handler('const handleSaveRename =', '// Native preset import', bindings)('B');
   assert.equal((await preload.loadPreloadedUserPresets())[0].name, 'Renamed', 'Reopen must retain rename');
   await presets.saveUserPresets([...await preload.loadPreloadedUserPresets(), {id: 'C', name: 'New'}]);
   assert.deepEqual(saved.map(p => p.id), ['B', 'C'], 'Later save must not resurrect deleted preset');
@@ -85,8 +85,8 @@ async function checkPresets() {
 
 function checkEscape() {
   for (const [file, marker, ref] of [
-    ['src/components/modals/SettingsModal.tsx', '// Навигация стрелками', 'modalRef'],
-    ['src/components/settings/SettingsPanel.tsx', '// Навигация клавишами', 'panelRef'],
+    ['src/components/modals/SettingsModal.tsx', '// Arrow-key navigation', 'modalRef'],
+    ['src/components/settings/SettingsPanel.tsx', '// Keyboard navigation', 'panelRef'],
   ]) {
     const source = fs.readFileSync(file, 'utf8');
     const start = source.indexOf('const handleKeyDown =', source.indexOf(marker));
@@ -95,7 +95,7 @@ function checkEscape() {
     let nested = true;
     const bindings = { [ref]: {current: {querySelector: () => nested ? {} : null}}, isRecordingHotkey: false, handleClose: () => {closed++;} };
     const parent = new Function(...Object.keys(bindings), compile(callback) + '; return handleKeyDown;')(...Object.values(bindings));
-    const nestedStart = componentSource.indexOf('const onKeyDown =', componentSource.indexOf('// Escape закрывает диалог'));
+    const nestedStart = componentSource.indexOf('const onKeyDown =', componentSource.indexOf('// Escape closes the dialog'));
     const nestedCode = componentSource.slice(nestedStart, componentSource.indexOf('\n    };', nestedStart) + 7);
     let cancelled = 0;
     const child = new Function('cancelDelete', compile(nestedCode) + '; return onKeyDown;')(() => {nested = false; cancelled++;});

@@ -1,4 +1,4 @@
-/* ─── Окно обновления и всплывающий тост обновления (UpdateModal / UpdateToast) ─── */
+/* ─── Update modal and update toast notification (UpdateModal / UpdateToast) ─── */
 html[data-interface-theme="glass"] .modal-overlay.update-modal-overlay {
   background: rgba(0, 0, 0, 0.34);
 }

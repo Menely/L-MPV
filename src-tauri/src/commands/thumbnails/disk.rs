@@ -17,9 +17,9 @@ enum Job {
         key: String,
         bytes: Arc<[u8]>,
     },
-    /// Обновление mtime прочитанного кадра (LRU) вне пути запроса.
+    /// Update mtime of a read frame (LRU) off the request path.
     Touch { epoch: u64, path: PathBuf },
-    /// Файл раскадровки целиком (атомарная замена).
+    /// Complete storyboard file (atomic replacement).
     File {
         epoch: u64,
         root: PathBuf,
@@ -100,8 +100,8 @@ impl DiskWriter {
         });
     }
 
-    /// Раскадровка пишется один раз за файл, поэтому ждём место в очереди,
-    /// а не теряем результат фонового прохода.
+    /// Storyboard is written once per file, so wait for queue space
+    /// rather than dropping the background pass result.
     pub fn store_file(&self, root: PathBuf, path: PathBuf, bytes: Arc<[u8]>) {
         let _ = self.sender.send(Job::File {
             epoch: crate::app_cache::epoch(),

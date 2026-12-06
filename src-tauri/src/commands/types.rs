@@ -1,7 +1,7 @@
-//! Общие типы данных, состояние плеера и утилиты портативных путей.
+//! Shared data types, player state, and portable path utilities.
 //!
-//! Все структуры реэкспортируются через `commands/mod.rs` и доступны
-//! другим модулям бэкенда по прежнему пути `commands::*`.
+//! All structs are re-exported through `commands/mod.rs` and remain accessible
+//! to other backend modules via the `commands::*` path.
 
 use crate::ambient::AmbientSettings;
 use crate::audio_filter::{audio_filter_chain, AudioNormalizeMode};
@@ -19,14 +19,14 @@ struct SettingsFileGuard {
     _process_guard: std::sync::MutexGuard<'static, ()>,
 }
 
-/// Вспомогательная функция десериализации для полей `bool` с дефолтом `true`.
+/// Deserialization helper for `bool` fields defaulting to `true`.
 pub fn default_true() -> bool {
     true
 }
 
-// ─── Конфигурация и персистенция ──────────────────────────
+// ─── Configuration & Persistence ──────────────────────────
 
-/// Настройки пользовательского интерфейса, сохраняемые в config/settings.json.
+/// User interface settings persisted in config/settings.json.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct UiSettings {
     #[serde(default)]
@@ -115,7 +115,7 @@ pub struct UiSettings {
     pub heatmap_config: Option<serde_json::Value>,
 }
 
-/// Конфигурация приложения, сохраняемая в config/settings.json.
+/// Application configuration persisted in config/settings.json.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(default)]
 pub struct AppSettings {
@@ -125,101 +125,101 @@ pub struct AppSettings {
     pub allow_multi_instance: bool,
     #[serde(default)]
     pub ambient: AmbientSettings,
-    /// Флаг автоматического поиска и подхвата внешних аудиодорожек и субтитров.
+    /// Flag to auto-search and load external audio and subtitle tracks.
     #[serde(default)]
     pub auto_load_tracks: bool,
-    /// Флаг автоматического переключения звука на внешнюю аудиодорожку при её обнаружении (по умолчанию выключен).
+    /// Flag to auto-switch audio to an external track when detected (disabled by default).
     #[serde(default)]
     pub auto_select_external_audio: bool,
-    /// Флаг динамического смещения субтитров выше интерфейса при его активности (по умолчанию выключен).
+    /// Flag to dynamically shift subtitles above the UI when controls are visible (disabled by default).
     #[serde(default)]
     pub subtitles_avoid_ui: bool,
-    /// Действие по окончании видео: true - включать следующее видео, false - ничего не делать.
+    /// Action on video end: true — play next video, false — do nothing.
     #[serde(default = "default_true")]
     pub play_next_on_end: bool,
-    /// Счётчик запусков приложения для периодической фоновой проверки обновлений.
+    /// Application launch counter for periodic background update checks.
     #[serde(default)]
     pub launch_count: u64,
-    /// Номер запуска, до которого проверка обновлений отложена пользователем (при "Отложить" +15).
+    /// Launch number until which update checks are snoozed by the user ("Remind later" +15).
     #[serde(default)]
     pub postponed_until_launch: u64,
-    /// Последняя зафиксированная версия приложения для сброса счётчиков при обновлении.
+    /// Last recorded application version for resetting counters upon update.
     #[serde(default)]
     pub last_version: String,
-    /// Визуальные настройки интерфейса (шрифт, тема, масштабирование, цвета и т.д.).
+    /// Visual UI settings (font, theme, scale, colors, etc.).
     #[serde(default)]
     pub ui: UiSettings,
 
-    // ─── Настройки оптимизации видео- и аудиотракта ───
+    // ─── Video & Audio Pipeline Optimization Settings ───
 
-    /// Пиковый лимитер аудио (lavfi alimiter) — защита от перегруза при громкости 101–150%.
-    /// `None` = включён по умолчанию.
+    /// Audio peak limiter (lavfi alimiter) — prevents clipping at 101-150% volume.
+    /// `None` = enabled by default.
     #[serde(default)]
     pub audio_limiter_enabled: Option<bool>,
 
-    /// Алгоритм тонемаппинга HDR: `"auto"` / `"bt.2446a"` / `"spline"` / `"bt.2390"`.
-    /// `None` = дефолт mpv (`"auto"`).
+    /// HDR tone-mapping algorithm: `"auto"` / `"bt.2446a"` / `"spline"` / `"bt.2390"`.
+    /// `None` = mpv default (`"auto"`).
     #[serde(default)]
     pub tone_mapping: Option<String>,
 
-    /// Сила восстановления контраста HDR (0.0 = выкл, 1.0 = 100%, 0.5 = 50%).
-    /// `None` = дефолт mpv (0.0 = отключено).
+    /// HDR contrast recovery strength (0.0 = off, 1.0 = 100%, 0.5 = 50%).
+    /// `None` = mpv default (0.0 = disabled).
     #[serde(default)]
     pub hdr_contrast_recovery: Option<f64>,
 
-    /// Глубина дизеринга: `"auto"` / `"8"` / `"10"` / `"0"` (выкл).
-    /// `None` = дефолт mpv (`"auto"`).
+    /// Dithering bit depth: `"auto"` / `"8"` / `"10"` / `"0"` (off).
+    /// `None` = mpv default (`"auto"`).
     #[serde(default)]
     pub dither_depth: Option<String>,
 
-    /// Включён ли GPU-шейдер дебандинга (opt-in, по умолчанию выкл).
-    /// `None` = выключён.
+    /// Whether the GPU debanding shader is enabled (opt-in, disabled by default).
+    /// `None` = disabled.
     #[serde(default)]
     pub deband_enabled: Option<bool>,
 
-    /// Пресет дебандинга: `"light"` / `"balanced"` / `"strong"`.
-    /// `None` = `"balanced"` (сбалансированный).
+    /// Debanding preset: `"light"` / `"balanced"` / `"strong"`.
+    /// `None` = `"balanced"`.
     #[serde(default)]
     pub deband_preset: Option<String>,
 
-    /// Фикс проглатывания звука (связка audio-stream-silence + audio-wait-open).
-    /// `None` = включён по умолчанию.
+    /// Audio dropout fix (combined audio-stream-silence + audio-wait-open).
+    /// `None` = enabled by default.
     #[serde(default)]
     pub audio_latency_fix: Option<bool>,
 
-    // ─── Деинтерлейсинг, декодирование, нормализация, буфер ───
+    // ─── Deinterlacing, Decoding, Normalization, Buffer ───
 
-    /// Режим деинтерлейсинга: `"no"` (выкл) / `"auto"` / `"yadif"` / `"yadif2x"`.
-    /// `None` = дефолт mpv (`"auto"`).
+    /// Deinterlacing mode: `"no"` (off) / `"auto"` / `"yadif"` / `"yadif2x"`.
+    /// `None` = mpv default (`"auto"`).
     #[serde(default)]
     pub deinterlace_mode: Option<String>,
 
-    /// Аппаратное декодирование: `"auto-safe"` / `"auto-copy"` / `"no"`.
+    /// Hardware decoding: `"auto-safe"` / `"auto-copy"` / `"no"`.
     /// `None` = `"auto-safe"`.
     #[serde(default)]
     pub hwdec_mode: Option<String>,
 
-    /// Нормализация громкости: `"no"` / `"dynaudnorm"` / `"loudnorm"` / `"ebu128"`.
+    /// Loudness normalization: `"no"` / `"dynaudnorm"` / `"loudnorm"` / `"ebu128"`.
     /// `None` = `"no"`.
     #[serde(default)]
     pub audio_normalize: Option<String>,
 
-    /// Размер буфера демаксера: `"50"` / `"150"` / `"500"` / `"1024"` (МБ).
-    /// `None` = `"64"` (текущий захардкоженный дефолт).
+    /// Demuxer buffer size: `"50"` / `"150"` / `"500"` / `"1024"` (MB).
+    /// `None` = `"64"` (current hardcoded default).
     #[serde(default)]
     pub demuxer_cache_mb: Option<String>,
 
-    /// Приоритет процесса для Windows: `"normal"` / `"abovenormal"` / `"high"`.
-    /// `None` = `"abovenormal"` (повышенный для предотвращения микрофризов и дропов кадров).
+    /// Windows process priority: `"normal"` / `"abovenormal"` / `"high"`.
+    /// `None` = `"abovenormal"` (elevated to prevent micro-stutters and frame drops).
     #[serde(default)]
     pub process_priority: Option<String>,
 
-    /// Режим сохранения логов: `"portable"` (в папке плеера), `"appdata"` (в системной папке пользователя), `"custom"` (пользовательский каталог).
-    /// `None` = `"portable"` по умолчанию.
+    /// Log storage mode: `"portable"` (next to exe), `"appdata"` (user local AppData), `"custom"` (user-chosen directory).
+    /// `None` = `"portable"` by default.
     #[serde(default)]
     pub logging_directory_mode: Option<String>,
 
-    /// Пользовательский абсолютный путь к каталогу логов (при `logging_directory_mode == "custom"`).
+    /// Custom absolute path to logs directory (when `logging_directory_mode == "custom"`).
     #[serde(default)]
     pub logging_custom_path: Option<String>,
 }
@@ -238,7 +238,7 @@ impl Default for AppSettings {
             postponed_until_launch: 0,
             last_version: String::new(),
             ui: UiSettings::default(),
-            // Новые поля оптимизации — None гарантирует чтение старых settings.json без ошибок.
+            // New optimization fields — None guarantees reading legacy settings.json without errors.
             audio_limiter_enabled: None,
             tone_mapping: None,
             hdr_contrast_recovery: None,
@@ -291,12 +291,12 @@ impl AppSettings {
                 if let Ok(settings) = serde_json::from_str::<AppSettings>(&content) {
                     let mut normalized = settings;
                     normalized.ambient = normalized.ambient.normalized();
-                    // Существующие пользователи L-MPV обновляются со старых версий,
-                    // где язык был исключительно русским: сохраняем "ru".
+                    // Existing L-MPV users upgrading from older versions where
+                    // the language was exclusively Russian: preserve "ru".
                     if normalized.ui.language.is_none() {
                         normalized.ui.language = Some("ru".to_string());
                     }
-                    // В старых версиях окно настроек всегда было классическим модальным:
+                    // In older versions, the settings window was always a classic modal:
                     if normalized.ui.settings_style.is_none() {
                         normalized.ui.settings_style = Some("modal".to_string());
                     }
@@ -445,13 +445,13 @@ impl AppSettings {
         Self::load_result(&dir)
     }
 
-    /// Загрузка настроек из локальной портативной папки config/settings.json.
+    /// Loads settings from the local portable config/settings.json file.
     pub fn load_portable() -> Self {
         Self::load_portable_result().unwrap_or_default()
     }
 }
 
-/// Ограничивает количество резервных копий одного файла до `limit`.
+/// Limits the number of backup copies per file to `limit`.
 fn prune_backups(backups_dir: &Path, file_name: &str, limit: usize) {
     if let Ok(entries) = std::fs::read_dir(backups_dir) {
         let prefix = format!("{}.", file_name);
@@ -481,7 +481,7 @@ fn prune_backups(backups_dir: &Path, file_name: &str, limit: usize) {
     }
 }
 
-/// Очищает устаревшие временные файлы атомарной записи (.tmp) в указанном каталоге.
+/// Cleans up stale atomic-write temporary files (.tmp) in the given directory.
 pub fn clean_stale_temp_files(dir: &Path) {
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten() {
@@ -502,7 +502,7 @@ pub fn clean_stale_temp_files(dir: &Path) {
     }
 }
 
-/// Атомарная замена файла через системные вызовы Windows (MoveFileExW) или rename.
+/// Atomic file replacement via Windows API (`MoveFileExW`) or `rename`.
 pub fn replace_file_atomic(temp_path: &Path, target_path: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -561,14 +561,14 @@ pub fn replace_file_atomic(temp_path: &Path, target_path: &Path) -> Result<(), S
 static ATOMIC_TEMP_COUNTER: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
-/// Атомарная запись данных в файл с предварительной записью во временный файл
-/// в том же каталоге и атомарной заменой (MoveFileExW на Windows / rename на Unix).
+/// Atomically writes data to a file by first writing to a temp file
+/// in the same directory and atomically replacing (`MoveFileExW` on Windows / `rename` on Unix).
 ///
-/// Предотвращает повреждение JSON и порчу пользовательских файлов настроек
-/// и пресетов при сбое питания или падении процесса.
+/// Prevents JSON corruption and damage to user settings and preset files
+/// on power loss or process crash.
 ///
-/// Если `create_backup` равен true и целевой файл существует, создаётся
-/// резервная копия в `config/backups/<имя_файла>.<метка_времени>.bak` (хранятся до 10 последних копий).
+/// If `create_backup` is true and the target file exists, creates a backup
+/// in `config/backups/<filename>.<timestamp>.bak` (retaining up to 10 recent copies).
 pub fn write_atomic(target_path: &Path, data: &[u8], create_backup: bool) -> Result<(), String> {
     let parent = target_path
         .parent()
@@ -578,7 +578,7 @@ pub fn write_atomic(target_path: &Path, data: &[u8], create_backup: bool) -> Res
     std::fs::create_dir_all(parent)
         .map_err(|e| format!("Не удалось создать каталог {}: {}", parent.display(), e))?;
 
-    // Создание резервной копии перед перезаписью
+    // Create backup before overwriting
     if create_backup && target_path.exists() {
         if let Ok(app_dir) = get_app_dir() {
             let backups_dir = app_dir.join("config").join("backups");
@@ -594,7 +594,7 @@ pub fn write_atomic(target_path: &Path, data: &[u8], create_backup: bool) -> Res
                 let backup_path = backups_dir.join(format!("{}.{}.bak", file_name, timestamp));
                 let _ = std::fs::copy(target_path, backup_path);
 
-                // Ограничиваем количество резервных копий до 10 для каждого имени файла
+                // Cap backups at 10 per filename
                 prune_backups(&backups_dir, file_name, 10);
             }
         }
@@ -618,8 +618,8 @@ pub fn write_atomic(target_path: &Path, data: &[u8], create_backup: bool) -> Res
             .map_err(|e| format!("Ошибка записи во временный файл {}: {}", temp_path.display(), e))?;
         file.sync_all()
             .map_err(|e| format!("Ошибка синхронизации временного файла {}: {}", temp_path.display(), e))?;
-        // Закрываем дескриптор файла до системного вызова MoveFileExW,
-        // чтобы избежать ошибок совместного доступа к файлу в Windows.
+        // Close the file handle before calling MoveFileExW
+        // to avoid Windows file sharing violations.
         drop(file);
         replace_file_atomic(&temp_path, target_path)
     })();
@@ -631,230 +631,230 @@ pub fn write_atomic(target_path: &Path, data: &[u8], create_backup: bool) -> Res
     write_res
 }
 
-// ─── Состояние плеера ─────────────────────────────────────
+// ─── Player State ─────────────────────────────────────────
 
-/// Состояние плеера, передаваемое через Tauri State.
+/// Player state managed via Tauri State.
 pub struct PlayerState {
     pub(crate) ebu128: super::ebu128::Ebu128,
     /// Only the first CLI file is held until the visible frontend is ready.
     pub startup_playback: Mutex<Option<String>>,
-    /// Главный контекст mpv.
+    /// Main mpv context.
     pub mpv: Arc<MpvManager>,
-    /// Контроллер подсветки полос (Ambient Light).
+    /// Bar backlight controller (Ambient Light).
     pub ambient_controller:
         Arc<crate::ambient::AmbientController>,
-    /// Флаг открытия окна MediaInfo при холодном старте приложения (CLI-флаг --mediainfo).
+    /// Flag to open the MediaInfo window on cold app launch (CLI flag --mediainfo).
     pub startup_open_mediainfo:
         std::sync::atomic::AtomicBool,
-    /// Менеджер захвата аудио и вычисления частотного спектра для визуализатора.
+    /// Audio capture and spectrum computation manager for the visualizer.
     pub audio_capture:
         Arc<crate::audio_capture::AudioCaptureManager>,
 }
 
-// ─── Структуры IPC-ответов ────────────────────────────────
+// ─── IPC Response Structures ──────────────────────────────
 
-/// Информация о текущем медиафайле.
+/// Information about the currently playing media file.
 #[derive(Serialize, Clone)]
 pub struct MediaInfo {
-    /// Путь или URL к файлу.
+    /// File path or URL.
     pub path: String,
-    /// Длительность в секундах.
+    /// Duration in seconds.
     pub duration: f64,
-    /// Текущая позиция воспроизведения в секундах.
+    /// Current playback position in seconds.
     pub position: f64,
-    /// Текущий номер кадра.
+    /// Current frame number.
     pub frame: i64,
-    /// Общее количество кадров.
+    /// Total frame count.
     pub frame_count: i64,
-    /// Частота кадров (FPS).
+    /// Frame rate (FPS).
     pub fps: f64,
-    /// Фактическая ширина видеовыхода после фильтров и коррекции пропорций.
+    /// Actual video output width after filters and aspect correction.
     pub width: i64,
-    /// Фактическая высота видеовыхода после фильтров и коррекции пропорций.
+    /// Actual video output height after filters and aspect correction.
     pub height: i64,
-    /// Есть ли видеодорожка в списке дорожек (`None` — список ещё не заполнен).
+    /// Whether a video track exists in the track list (`None` — list not yet populated).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_track: Option<bool>,
-    /// Выбрана ли видеодорожка.
+    /// Whether a video track is selected.
     pub has_video: bool,
-    /// Сконфигурирован ли видеовыход и готовы ли его размеры.
+    /// Whether video output is configured and its dimensions are ready.
     pub video_ready: bool,
-    /// Видеокодек.
+    /// Video codec.
     pub video_codec: String,
-    /// Аудиокодек.
+    /// Audio codec.
     pub audio_codec: String,
-    /// Состояние паузы.
+    /// Pause state.
     pub paused: bool,
-    /// Текущая скорость воспроизведения.
+    /// Current playback speed.
     pub speed: f64,
-    /// Текущая громкость (0-100).
+    /// Current volume (0-100).
     pub volume: f64,
-    /// Размер файла в байтах.
+    /// File size in bytes.
     pub file_size: f64,
-    /// Каналы аудио (например, "stereo", "5.1").
+    /// Audio channels (e.g., "stereo", "5.1").
     pub audio_channels: String,
-    /// Аудио битрейт.
+    /// Audio bitrate.
     pub audio_bitrate: f64,
-    /// Видео битрейт.
+    /// Video bitrate.
     pub video_bitrate: f64,
-    /// Общий битрейт файла.
+    /// Overall file bitrate.
     pub total_bitrate: f64,
-    /// Информация о HDR (если применимо).
+    /// HDR metadata (if applicable).
     pub hdr_info: String,
-    /// Количество пропущенных кадров (dropped).
+    /// Number of dropped frames.
     pub dropped_frames: i64,
-    /// Цветовое пространство видеопотока (например, "BT.709", "BT.2020", "DCI-P3").
+    /// Video stream color space (e.g., "BT.709", "BT.2020", "DCI-P3").
     #[serde(default)]
     pub color_space: String,
-    /// Глубина цвета / разрядность видеопотока (например, "10-bit", "8-bit", "12-bit").
+    /// Video stream color bit depth (e.g., "10-bit", "8-bit", "12-bit").
     #[serde(default)]
     pub bit_depth: String,
-    /// Исходный формат пикселей (например, "yuv420p10le", "nv12").
+    /// Source pixel format (e.g., "yuv420p10le", "nv12").
     #[serde(default)]
     pub pixel_format: String,
 }
 
-/// Динамическое состояние воспроизведения для легкого регулярного поллинга.
+/// Dynamic playback state for lightweight regular polling.
 #[derive(Serialize, Clone)]
 pub struct PlaybackState {
-    /// Текущая позиция воспроизведения в секундах.
+    /// Current playback position in seconds.
     pub position: f64,
-    /// Полная длительность текущего медиафайла в секундах.
+    /// Total duration of the current media file in seconds.
     pub duration: f64,
-    /// Текущий номер кадра.
+    /// Current frame number.
     pub frame: i64,
-    /// Состояние паузы.
+    /// Pause state.
     pub paused: bool,
-    /// Текущая скорость воспроизведения.
+    /// Current playback speed.
     pub speed: f64,
-    /// Текущая громкость (0-100).
+    /// Current volume (0-100).
     pub volume: f64,
-    /// Мгновенный битрейт аудио.
+    /// Instantaneous audio bitrate.
     pub audio_bitrate: f64,
-    /// Мгновенный битрейт видео.
+    /// Instantaneous video bitrate.
     pub video_bitrate: f64,
-    /// Количество пропущенных кадров.
+    /// Number of dropped frames.
     pub dropped_frames: i64,
-    /// Позиция байт в стриме
+    /// Stream byte position.
     pub stream_pos: f64,
-    /// Путь к текущему медиафайлу
+    /// Path to the current media file.
     pub path: String,
-    /// Фактическая ширина видеовыхода после фильтров и коррекции пропорций.
+    /// Actual video output width after filters and aspect correction.
     pub video_width: i64,
-    /// Фактическая высота видеовыхода после фильтров и коррекции пропорций.
+    /// Actual video output height after filters and aspect correction.
     pub video_height: i64,
-    /// Есть ли видеодорожка в списке дорожек (`None` — список ещё не заполнен).
+    /// Whether a video track exists in the track list (`None` — list not yet populated).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_track: Option<bool>,
-    /// Выбрана ли видеодорожка.
+    /// Whether a video track is selected.
     pub has_video: bool,
-    /// Сконфигурирован ли видеовыход и готовы ли его размеры.
+    /// Whether video output is configured and its dimensions are ready.
     pub video_ready: bool,
-    /// Текущая активная аудиодорожка.
+    /// Currently active audio track.
     pub current_aid: String,
-    /// Текущая активная дорожка субтитров.
+    /// Currently active subtitle track.
     pub current_sid: String,
-    /// Текущая активная видеодорожка.
+    /// Currently active video track.
     pub current_vid: String,
-    /// Общее количество обнаруженных дорожек в контейнере/плеере.
+    /// Total number of detected tracks in the container/player.
     pub track_count: i64,
-    /// Флаг достижения конца файла (EOF).
+    /// End-of-file (EOF) reached flag.
     pub eof_reached: bool,
 }
 
-/// Информация о дорожке (аудио, субтитры, видео).
+    /// Information about a track (audio, subtitles, video).
 #[derive(Serialize, Clone)]
 #[allow(dead_code)]
 pub struct TrackInfo {
-    /// Идентификатор дорожки.
+    /// Track ID.
     pub id: i64,
-    /// Тип дорожки: "audio", "sub", "video".
+    /// Track type: "audio", "sub", "video".
     #[serde(rename = "type")]
     pub track_type: String,
-    /// Название дорожки.
+    /// Track title.
     pub title: String,
-    /// Язык дорожки.
+    /// Track language.
     pub lang: String,
-    /// Активна ли дорожка в данный момент.
+    /// Whether the track is currently active.
     pub selected: bool,
-    /// Кодек дорожки.
+    /// Track codec.
     pub codec: String,
-    /// Является ли дорожка внешним файлом.
+    /// Whether the track is an external file.
     pub external: bool,
-    /// Путь к внешнему файлу.
+    /// Path to the external file.
     pub external_filename: String,
-    /// Индекс потока в FFmpeg (-1 если недоступен).
+    /// Stream index in FFmpeg (-1 if unavailable).
     pub ff_index: i64,
 }
 
-/// Информация о главе.
+/// Chapter information.
 #[derive(Serialize, Clone)]
 #[allow(dead_code)]
 pub struct ChapterInfo {
-    /// Индекс главы.
+    /// Chapter index.
     pub index: i64,
-    /// Название главы.
+    /// Chapter title.
     pub title: String,
-    /// Время начала главы в секундах.
+    /// Chapter start time in seconds.
     pub time: f64,
 }
 
-/// Строка субтитров с временными метками для интерактивного поиска и технического анализа.
+/// Subtitle cue line with timestamps for interactive search and technical inspection.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct SubtitleLineInfo {
-    /// Порядковый номер строки (1-based).
+    /// Line ordinal number (1-based).
     pub index: usize,
-    /// Время начала реплики в секундах.
+    /// Cue start time in seconds.
     pub start: f64,
-    /// Время окончания реплики в секундах.
+    /// Cue end time in seconds.
     pub end: f64,
-    /// Очищенный текст реплики.
+    /// Cleaned cue text.
     pub text: String,
-    /// Исходный сырой текст с тегами разметки (ASS/SRT).
+    /// Original raw text with markup tags (ASS/SRT).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw: Option<String>,
-    /// Название стиля субтитров (например, "Default", "Signs", "Dialogue").
+    /// Subtitle style name (e.g., "Default", "Signs", "Dialogue").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<String>,
-    /// Имя персонажа или актёра озвучки/реплики.
+    /// Character or actor name for the cue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor: Option<String>,
-    /// Номер слоя наложения (Z-слой в ASS/SSA).
+    /// Overlay layer number (Z-layer in ASS/SSA).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer: Option<i32>,
-    /// Гарнитура шрифта (например, "Arial", "Trebuchet MS").
+    /// Font family (e.g., "Arial", "Trebuchet MS").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_name: Option<String>,
-    /// Размер шрифта в пикселях/пунктах.
+    /// Font size in pixels/points.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_size: Option<f64>,
-    /// Основной цвет текста в формате "#RRGGBB".
+    /// Primary text color in "#RRGGBB" format.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
-    /// Позиционирование или выравнивание реплики (например, "\pos(120,450)" или "an2").
+    /// Cue positioning or alignment (e.g., "\pos(120,450)" or "an2").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<String>,
-    /// Специальный эффект реплики (например, "Karaoke", "Banner").
+    /// Special cue effect (e.g., "Karaoke", "Banner").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect: Option<String>,
 }
 
-/// Элемент плейлиста.
+/// Playlist item.
 #[derive(Serialize, Clone)]
 pub struct PlaylistItem {
-    /// Индекс в плейлисте.
+    /// Index in playlist.
     pub index: i64,
-    /// Путь к файлу или URL.
+    /// File path or URL.
     pub filename: String,
-    /// Имя файла для отображения.
+    /// Display filename.
     pub title: String,
-    /// Является ли текущим элементом.
+    /// Whether this is the currently active item.
     pub current: bool,
 }
 
-// ─── Утилиты портативных путей ────────────────────────────
+// ─── Portable Path Utilities ──────────────────────────────
 
-/// Получение абсолютного пути к базовой портативной директории приложения (каталог рядом с исполняемым файлом).
+/// Returns the absolute path to the base portable application directory (next to the executable).
 pub fn get_app_dir() -> Result<std::path::PathBuf, String> {
     std::env::current_exe()
         .map_err(|e| {
@@ -872,7 +872,7 @@ pub fn get_app_dir() -> Result<std::path::PathBuf, String> {
         })
 }
 
-/// Получение абсолютного пути к портативной папке config/ рядом с исполняемым файлом.
+/// Returns the absolute path to the portable config/ directory next to the executable.
 pub fn get_config_dir() -> Result<std::path::PathBuf, String> {
     let dir = get_app_dir()?.join("config");
     if !dir.exists() {
@@ -881,7 +881,7 @@ pub fn get_config_dir() -> Result<std::path::PathBuf, String> {
     Ok(dir)
 }
 
-/// Получение абсолютного пути к портативной папке data/ рядом с исполняемым файлом.
+/// Returns the absolute path to the portable data/ directory next to the executable.
 pub fn get_data_dir() -> Result<std::path::PathBuf, String> {
     let dir = get_app_dir()?.join("data");
     if !dir.exists() {
@@ -890,14 +890,14 @@ pub fn get_data_dir() -> Result<std::path::PathBuf, String> {
     Ok(dir)
 }
 
-// ─── Вспомогательные функции ──────────────────────────────
+// ─── Helper Functions ─────────────────────────────────────
 
-/// Функция экранирования путей для команд mpv.
+/// Escapes paths for mpv commands.
 pub fn escape_mpv_path(path: &str) -> String {
     path.replace('\\', "/").replace('"', "\\\"")
 }
 
-/// Проверка поддерживаемых расширений видеофайлов.
+/// Checks supported video file extensions.
 pub fn is_video_extension(ext: &str) -> bool {
     matches!(
         ext.to_lowercase().as_str(),
@@ -917,7 +917,7 @@ pub fn is_video_extension(ext: &str) -> bool {
     )
 }
 
-/// Проверка поддерживаемых расширений аудиофайлов.
+/// Checks supported audio file extensions.
 pub fn is_audio_extension(ext: &str) -> bool {
     matches!(
         ext.to_lowercase().as_str(),
@@ -939,7 +939,7 @@ pub fn is_audio_extension(ext: &str) -> bool {
     )
 }
 
-/// Проверка поддерживаемых расширений субтитров.
+/// Checks supported subtitle file extensions.
 pub fn is_subtitle_extension(ext: &str) -> bool {
     matches!(
         ext.to_lowercase().as_str(),
@@ -948,9 +948,9 @@ pub fn is_subtitle_extension(ext: &str) -> bool {
     )
 }
 
-/// Функция естественного сравнения строк (Natural Sort).
-/// Корректно упорядочивает числа внутри названий файлов (например, "Серия 2" идет перед "Серия 10")
-/// и не учитывает регистр символов Unicode.
+/// Natural string comparison (Natural Sort).
+/// Orders embedded numbers naturally (e.g., "Episode 2" before "Episode 10")
+/// and is Unicode case-insensitive.
 pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     let mut a_chars = a.chars().peekable();
     let mut b_chars = b.chars().peekable();
@@ -1206,8 +1206,8 @@ mod settings_tests {
 
     #[test]
     fn test_video_audio_settings_backward_compatibility() {
-        // Проверяем, что старый settings.json без новых полей читается без ошибок,
-        // а новые поля инициализируются как None.
+        // Verify that legacy settings.json without new fields deserializes cleanly,
+        // with new fields initialized to None.
         let root = test_dir("settings-legacy-audio-video");
         let config = root.join("config");
         std::fs::create_dir_all(&config).unwrap();
@@ -1235,7 +1235,7 @@ mod settings_tests {
 
     #[test]
     fn test_video_audio_settings_round_trip() {
-        // Проверяем сохранение и чтение всех новых полей оптимизации.
+        // Verify saving and reading all new optimization fields.
         let root = test_dir("settings-audio-video-roundtrip");
         let config = root.join("config");
         std::fs::create_dir_all(&config).unwrap();

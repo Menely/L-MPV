@@ -9,22 +9,22 @@ import { hasActionablePath } from "./formatDiagnostics";
 export type DiagnosticStatus = "ok" | "warn" | "bad";
 
 export interface DiagnosticRowProps {
-  /** Уникальная иконка компонента в начале строки. */
+  /** Unique component icon at row start. */
   icon: ReactNode;
-  /** Короткое название параметра (выводится в одну строку). */
+  /** Short parameter name (rendered on a single line). */
   label: string;
-  /** Семантический статус для цветовой индикации иконки и значения. */
+  /** Semantic status for icon and value color coding. */
   status?: DiagnosticStatus;
-  /** Основное содержимое значения и бейджей. */
+  /** Main content for value and badges. */
   children: ReactNode;
-  /** Полный путь к файлу или каталогу компонента. */
+  /** Full path to component file or directory. */
   path?: string;
-  /** Флаг доступности кнопки открытия каталога в Проводнике. */
+  /** Flag enabling the "open directory in Explorer" button. */
   allowOpenFolder?: boolean;
 }
 
 /**
- * Строка системной диагностики без дублирующего точечного индикатора.
+ * System diagnostic row without a duplicate dot indicator.
  */
 export function DiagnosticRow({
   icon,

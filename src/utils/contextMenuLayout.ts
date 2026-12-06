@@ -1,27 +1,26 @@
 /**
- * Схема хранения пользовательской раскладки ПКМ-меню.
+ * Storage schema for the custom right-click menu layout.
  *
- * Раскладка — упорядоченный массив записей LayoutEntry,
- * где каждая запись — либо пункт меню, либо разделитель.
- * Сохраняется в localStorage под ключом STORAGE_KEY.
+ * The layout is an ordered array of LayoutEntry items,
+ * where each entry is either a menu item or a divider.
+ * Persisted in localStorage under STORAGE_KEY.
  */
 
 import { invoke } from "@tauri-apps/api/core";
 import { type MenuItemId, isMenuItemId } from "./contextMenuRegistry";
 
-/** Запись раскладки меню: пункт или разделитель. */
+/** Menu layout entry: item or divider. */
 export type LayoutEntry =
   | { type: "item"; id: MenuItemId }
   | { type: "divider" };
 
 const STORAGE_KEY = "l-mpv-context-menu-layout";
 
-/** Событие, диспатчится при изменении раскладки меню. */
+/** Event dispatched when the menu layout changes. */
 export const LAYOUT_CHANGED_EVENT = "l-mpv-context-menu-layout-changed";
 
 /**
- * Раскладка по умолчанию, полностью совпадающая
- * с прежним хардкоженным menuItems в ContextMenu.tsx.
+ * Default layout matching the legacy hardcoded menuItems in ContextMenu.tsx.
  */
 export const DEFAULT_LAYOUT: LayoutEntry[] = [
   { type: "item", id: "open_file" },
@@ -39,12 +38,11 @@ export const DEFAULT_LAYOUT: LayoutEntry[] = [
   { type: "item", id: "settings" },
 ];
 
-/** Кэш раскладки в памяти для мгновенного синхронного доступа. */
+/** In-memory layout cache for instant synchronous access. */
 let cachedLayout: LayoutEntry[] | null = null;
 
 /**
- * Валидирует сохранённую раскладку: отфильтровывает
- * устаревшие или некорректные записи.
+ * Validates the saved layout by filtering out obsolete or invalid entries.
  */
 function validateLayout(raw: unknown): LayoutEntry[] {
   if (!Array.isArray(raw)) return [...DEFAULT_LAYOUT];
@@ -61,7 +59,7 @@ function validateLayout(raw: unknown): LayoutEntry[] {
   return valid.some((e) => e.type === "item") ? valid : [...DEFAULT_LAYOUT];
 }
 
-/** Загружает сохранённую раскладку из портативного файла или кэша. */
+/** Loads the saved layout from portable file or cache. */
 export function getSavedLayout(): LayoutEntry[] {
   if (cachedLayout) return [...cachedLayout];
 
@@ -72,7 +70,7 @@ export function getSavedLayout(): LayoutEntry[] {
       return [...cachedLayout];
     }
   } catch {
-    // Игнорируем ошибку чтения локального кэша
+    // Ignore local cache read error
   }
 
   cachedLayout = [...DEFAULT_LAYOUT];
@@ -80,8 +78,8 @@ export function getSavedLayout(): LayoutEntry[] {
 }
 
 /**
- * Инициализирует и синхронизирует раскладку из портативного
- * файла config/context_menu.json на диске.
+ * Initializes and synchronizes the layout from portable
+ * config/context_menu.json on disk.
  */
 export async function initLayoutFromBackend(): Promise<LayoutEntry[]> {
   try {
@@ -106,24 +104,24 @@ export async function initLayoutFromBackend(): Promise<LayoutEntry[]> {
   return getSavedLayout();
 }
 
-/** Автоматический фоновый запрос чтения раскладки из портативной папки config/. */
+/** Automatic background request to read layout from the portable config/ folder. */
 if (typeof window !== "undefined") {
   initLayoutFromBackend().catch(() => {});
 }
 
 /**
- * Сохраняет раскладку в портативный файл config/context_menu.json
- * и диспатчит событие обновления интерфейса.
+ * Saves the layout to the portable config/context_menu.json file
+ * and dispatches the UI update event.
  */
 export function saveLayout(layout: LayoutEntry[]): void {
   cachedLayout = [...layout];
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
   } catch {
-    // Игнорируем ошибку локального кэша
+    // Ignore local cache error
   }
 
-  // Физическое сохранение в портативную директорию плеера
+  // Persist directly to the portable player directory
   invoke("save_context_menu_layout", {
     layoutJson: JSON.stringify(layout, null, 2),
   }).catch((err) => {
@@ -133,7 +131,7 @@ export function saveLayout(layout: LayoutEntry[]): void {
   window.dispatchEvent(new Event(LAYOUT_CHANGED_EVENT));
 }
 
-/** Сбрасывает раскладку на дефолтную и сохраняет в портативный файл. */
+/** Resets the layout to default and saves to the portable file. */
 export function resetLayout(): LayoutEntry[] {
   const layout = [...DEFAULT_LAYOUT];
   saveLayout(layout);

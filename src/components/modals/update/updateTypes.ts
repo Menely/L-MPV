@@ -1,5 +1,5 @@
 /**
- * Данные об обновлении, возвращаемые из Tauri IPC.
+ * Update metadata returned from Tauri IPC.
  */
 export interface UpdateInfo {
   current_version: string;
@@ -13,7 +13,7 @@ export interface UpdateInfo {
 }
 
 /**
- * Прогресс скачивания обновления из события Rust.
+ * Update download progress from a Rust event.
  */
 export interface UpdateProgress {
   downloaded: number;
@@ -22,14 +22,14 @@ export interface UpdateProgress {
 }
 
 /**
- * Удаляет префикс v/V у строки версии.
+ * Strips leading v/V prefix from a version string.
  */
 export function normalizeVersion(version: string): string {
   return version.replace(/^[vV]/, "");
 }
 
 /**
- * Сравнение двух semver-строк: возвращает 1 если v1 > v2, -1 если v1 < v2, 0 если равны.
+ * Compares two semver strings: returns 1 if v1 > v2, -1 if v1 < v2, 0 if equal.
  */
 export function compareVersions(v1: string, v2: string): number {
   const parse = (s: string) =>
@@ -49,7 +49,7 @@ export function compareVersions(v1: string, v2: string): number {
 }
 
 /**
- * Форматирование байтов в читаемый вид (Б / КБ / МБ / ГБ).
+ * Formats byte count into a human-readable string (B / KB / MB / GB).
  */
 export function formatBytes(bytes: number, locale: string = "ru"): string {
   if (bytes <= 0) return locale === "en" ? "0 B" : "0 Б";

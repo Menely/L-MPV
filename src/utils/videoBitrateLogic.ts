@@ -1,42 +1,42 @@
 import type { MediaInfo, PlaybackState } from "../contexts/PlayerStateContext";
 
 /**
- * Длительность одной корзины мгновенного битрейта видео в секундах (500 мс).
+ * Duration of a single instantaneous video bitrate bucket in seconds (500 ms).
  */
 export const VIDEO_BITRATE_BIN_SEC = 0.5;
 
 /**
- * Порог скачка позиции воспроизведения (в секундах), определяющий перемотку (seek).
+ * Playback position jump threshold (in seconds) indicating a seek.
  */
 const SEEK_JUMP_THRESHOLD_SEC = 1.5;
 
 /**
- * Порог скачка в полусекундных корзинах (> 1.5 с = 3 корзины), определяющий перемотку.
+ * Jump threshold in half-second buckets (> 1.5s = 3 buckets) indicating a seek.
  */
 const SEEK_JUMP_THRESHOLD_BINS = 3;
 
 /**
- * Ответ Tauri-команды `get_live_video_bitrate`.
+ * Response payload of the `get_live_video_bitrate` Tauri command.
  */
 export interface LiveVideoBitrateResponse {
-  /** Битрейт текущей полусекундной корзины в бит/с. */
+  /** Bitrate of the current half-second bucket in bps. */
   bitrate_bps: number;
-  /** Хронологическая история битрейта в бит/с вплоть до текущей корзины. */
+  /** Chronological bitrate history in bps up to the current bucket. */
   history_bps: number[];
-  /** Индекс текущей полусекундной корзины (`floor(position / 0.5)`). */
+  /** Index of the current half-second bucket (`floor(position / 0.5)`). */
   bin_index: number;
-  /** Длительность одной корзины в секундах (`0.5`). */
+  /** Duration of a single bucket in seconds (`0.5`). */
   bin_duration_sec: number;
-  /** Признак достоверной готовности расчёта по пакетам. */
+  /** Whether packet-based calculation is reliably ready. */
   ready: boolean;
 }
 
 /**
- * Безопасное определение наличия активного видеопотока в медиафайле.
+ * Safely detects whether the media file has an active video stream.
  *
- * @param live Текущее состояние воспроизведения libmpv.
- * @param media Метаданные файла.
- * @returns true, если медиафайл содержит видеодорожку.
+ * @param live Current libmpv playback state.
+ * @param media Media file metadata.
+ * @returns true if the media file contains a video track.
  */
 export function checkHasVideoTrack(
   live: PlaybackState | null,
@@ -52,10 +52,10 @@ export function checkHasVideoTrack(
 }
 
 /**
- * Извлечение целочисленного 1-базового номера активной видеодорожки из состояния `mpv`.
+ * Extracts the 1-based integer index of the active video track from `mpv` state.
  *
- * @param live Динамическое состояние воспроизведения (`current_vid`).
- * @returns Номер активной видеодорожки (`>= 1`).
+ * @param live Dynamic playback state (`current_vid`).
+ * @returns Active video track number (`>= 1`).
  */
 export function resolveActiveVideoTrackId(live: PlaybackState | null): number {
   const raw = live?.current_vid?.trim();
@@ -67,12 +67,12 @@ export function resolveActiveVideoTrackId(live: PlaybackState | null): number {
 }
 
 /**
- * Определение актуальной временной позиции кадра на экране в секундах.
+ * Resolves the effective timestamp of the frame on screen in seconds.
  *
- * @param explicitPosition Явно переданная позиция из прогресса плеера.
- * @param live Динамическое состояние воспроизведения.
- * @param media Метаданные медиафайла.
- * @returns Неотрицательная позиция в секундах.
+ * @param explicitPosition Explicitly passed position from player progress.
+ * @param live Dynamic playback state.
+ * @param media Media file metadata.
+ * @returns Non-negative position in seconds.
  */
 export function resolveEffectivePosition(
   explicitPosition: number | undefined,
@@ -104,10 +104,10 @@ export function resolveEffectivePosition(
 }
 
 /**
- * Преобразование позиции времени (в секундах) в индекс полусекундной корзины битрейта.
+ * Converts a timestamp (in seconds) into a half-second bitrate bucket index.
  *
- * @param positionSec Позиция воспроизведения в секундах.
- * @returns Неотрицательный целочисленный индекс корзины.
+ * @param positionSec Playback position in seconds.
+ * @returns Non-negative integer bucket index.
  */
 export function positionToBitrateBin(positionSec: number): number {
   if (!Number.isFinite(positionSec) || positionSec <= 0) {
@@ -117,10 +117,10 @@ export function positionToBitrateBin(positionSec: number): number {
 }
 
 /**
- * Вычисление канонической временной точки (в секундах) для полусекундной корзины.
+ * Computes the canonical timestamp (in seconds) for a half-second bucket.
  *
- * @param binIndex Индекс полусекундной корзины.
- * @returns Позиция начала корзины в секундах.
+ * @param binIndex Half-second bucket index.
+ * @returns Bucket start position in seconds.
  */
 export function binToSamplePosition(binIndex: number): number {
   if (!Number.isFinite(binIndex) || binIndex <= 0) {
@@ -130,11 +130,11 @@ export function binToSamplePosition(binIndex: number): number {
 }
 
 /**
- * Проверка, произошёл ли скачок позиции воспроизведения в секундах.
+ * Checks whether a playback position jump occurred in seconds.
  *
- * @param prevPositionSec Предыдущая зафиксированная позиция в секундах.
- * @param nextPositionSec Новая позиция в секундах.
- * @returns true, если зафиксирована перемотка.
+ * @param prevPositionSec Previously recorded position in seconds.
+ * @param nextPositionSec New position in seconds.
+ * @returns true if a seek was detected.
  */
 export function isSeekJump(
   prevPositionSec: number | null,
@@ -148,11 +148,11 @@ export function isSeekJump(
 }
 
 /**
- * Проверка, произошёл ли скачок индекса полусекундной корзины (перемотка вперёд или назад).
+ * Checks whether a half-second bucket index jump occurred (forward or backward seek).
  *
- * @param prevBin Предыдущий индекс корзины.
- * @param nextBin Новый индекс корзины.
- * @returns true, если переход между корзинами является перемоткой.
+ * @param prevBin Previous bucket index.
+ * @param nextBin New bucket index.
+ * @returns true if the transition between buckets is a seek.
  */
 export function isSeekBinJump(
   prevBin: number | null,
@@ -166,11 +166,11 @@ export function isSeekBinJump(
 }
 
 /**
- * Нормализация массива точек истории битрейта для компонента `BitrateSparkline`.
+ * Normalizes the bitrate history array for the `BitrateSparkline` component.
  *
- * @param historyBps Исходный массив значений битрейта в бит/с.
- * @param limit Максимальное число точек графика.
- * @returns Подготовленный массив положительных целых значений (минимум 2 точки при наличии данных).
+ * @param historyBps Raw array of bitrate values in bps.
+ * @param limit Maximum number of chart points.
+ * @returns Prepared array of positive integers (at least 2 points when data is available).
  */
 export function normalizeSparklineHistory(
   historyBps: readonly number[],
@@ -193,13 +193,13 @@ export function normalizeSparklineHistory(
 }
 
 /**
- * Резервное вычисление битрейта (для потоковых URL или при недоступности пакетного анализатора)
- * без инерционного EMA-сглаживания.
+ * Fallback bitrate calculation (for streaming URLs or when packet analyzer is unavailable)
+ * without inertial EMA smoothing.
  *
- * @param live Динамическое состояние libmpv.
- * @param media Метаданные медиафайла.
- * @param lastValidBitrate Последнее подтверждённое значение текущей позиции.
- * @returns Оценка битрейта в бит/с.
+ * @param live Dynamic libmpv state.
+ * @param media Media file metadata.
+ * @param lastValidBitrate Last confirmed value for the current position.
+ * @returns Estimated bitrate in bps.
  */
 export function resolveFallbackBitrate(
   live: PlaybackState | null,

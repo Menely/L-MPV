@@ -1,16 +1,16 @@
 /**
- * Компонент кинематографичной тепловой карты таймлайна (Activity Heatmap Strip).
+ * Cinematic timeline Activity Heatmap Strip component.
  *
- * Представляет собой контекстный сателлитный HUD-слой, парящий над
- * нижней пилюлей управления плеера или встроенный в таймлайн.
- * Отображает физический акустический рельеф звука (RMS/Peak dBFS) или битрейт видео.
+ * Acts as a contextual satellite HUD layer floating above
+ * the bottom control bar pill or embedded in the timeline.
+ * Displays physical acoustic relief (RMS/Peak dBFS) or video bitrate.
  *
- * Архитектурные особенности:
- * - Единая очередь фонового анализа с дедупликацией in-flight запросов.
- * - Учет активной встроенной или внешней аудиодорожки при извлечении метрик.
- * - Привязка Canvas через React callback ref с изолированным ResizeObserver.
- * - Защита от гонок и отмена устаревших задач через Generation ID.
- * - Честное отображение статусов: "Анализ...", "Видеопоток отсутствует", "Метрика недоступна".
+ * Architectural highlights:
+ * - Single background analysis queue with in-flight request deduplication.
+ * - Accounts for the active embedded or external audio track when extracting metrics.
+ * - Canvas binding via React callback ref with isolated ResizeObserver.
+ * - Race protection and stale task cancellation via Generation ID.
+ * - Honest status display: "Analyzing...", "No video stream", "Metric unavailable".
  */
 
 import React, { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from "react";
@@ -60,7 +60,7 @@ export {
 };
 
 /**
- * Вычисление нормализованной относительной координаты курсора (0..1) внутри контейнера полосы.
+ * Computes normalized relative cursor coordinate (0..1) inside the strip container.
  */
 function calcPointerRatio(clientX: number, container: HTMLDivElement | null): number | null {
   if (!container) return null;
@@ -70,15 +70,15 @@ function calcPointerRatio(clientX: number, container: HTMLDivElement | null): nu
 }
 
 export interface WaveformActivityStripProps {
-  /** Внешний флаг наведения на таймлайн или перемотки */
+  /** External flag for timeline hover or seeking */
   isTimelineHovered?: boolean;
-  /** Колбэк изменения наведения непосредственно на тепловую карту */
+  /** Callback when hovering directly over the heatmap strip */
   onHoverChange?: (hovered: boolean) => void;
-  /** Положение активного аудио-визуализатора */
+  /** Position of the active audio visualizer */
   visualizerPlacement?: string;
-  /** Принудительное переопределение положения полосы */
+  /** Forced override for strip placement */
   placementOverride?: HeatmapPlacement;
-  /** Дополнительный CSS-класс */
+  /** Optional extra CSS class */
   className?: string;
 }
 
@@ -128,15 +128,15 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
 
   const mediaPath = mediaInfo?.path;
 
-  // Определение активной аудиодорожки (встроенной или внешней)
+  // Determine the active audio track (embedded or external)
   const activeAudioTrack = useMemo(() => {
     if (!tracks || tracks.length === 0) return undefined;
     const audioTracks = tracks.filter((t) => t.type === "audio");
     return audioTracks.find((t) => t.selected) || audioTracks[0];
   }, [tracks]);
 
-  // Индекс активной дорожки строго внутри её собственного контейнера (0-based: 0, 1, 2...)
-  // для точного соответствия спецификатору аудиопотока FFmpeg (-map 0:a:X без смешивания внешних и встроенных дорожек)
+  // Active track index strictly within its own container (0-based: 0, 1, 2...)
+  // to match FFmpeg stream specifier (-map 0:a:X without mixing external and embedded tracks)
   const activeAudioTrackIdx = useMemo(() => {
     if (!tracks || tracks.length === 0 || !activeAudioTrack) return 0;
     const sameSourceAudioTracks = tracks.filter(
@@ -159,7 +159,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     return undefined;
   }, [activeAudioTrack]);
 
-  // Точный хронометраж для перемотки и отображения в HUD-тултипе (без погрешности округления)
+  // Exact timing for seeking and HUD tooltip display (without rounding drift)
   const exactDuration =
     Number.isFinite(mediaInfo?.duration) && (mediaInfo?.duration || 0) > 0
       ? mediaInfo!.duration
@@ -167,13 +167,13 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
       ? duration
       : 0;
 
-  // Стабильная длительность видео (округляется до десятых долей секунды с порогом >= 0.1с для предотвращения
-  // циклического перезапуска запросов анализа из-за миллисекундных тиков таймлайна и зависания на коротких сэмплах)
+  // Stable video duration (rounded to tenths of a second with >= 0.1s threshold to prevent
+  // cyclic analysis restarts from millisecond timeline ticks and hangs on short samples)
   const stableDurationHint =
     exactDuration > 0 ? Math.max(0.1, Math.round(exactDuration * 10) / 10) : 0;
   const timelineDuration = exactDuration > 0 ? exactDuration : (heatmapResponse?.duration_sec || 0);
 
-  // Сброс состояния наведения при выключении тепловой карты на лету или размонтировании
+  // Reset hover state when heatmap is toggled off on the fly or unmounted
   useEffect(() => {
     if (!heatmapConfig.enabled && isSelfHovered) {
       setHoverRatio(null);
@@ -188,7 +188,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     };
   }, []);
 
-  // 1. Слушатель обновлений настроек плеера, конфигурации и очистки кэша тепловой карты
+  // 1. Listener for player settings updates, configuration, and heatmap cache clear
   useEffect(() => {
     const handleSettingsChange = (e?: Event) => {
       const custom = e as CustomEvent<HeatmapConfig> | undefined;
@@ -202,7 +202,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
       setIsVisualizerAbove(cfg.enabled && cfg.placement === "above_timeline");
     };
 
-    // Первичная синхронизация высоты в CSS-токен
+    // Initial height sync to CSS token
     document.documentElement.style.setProperty(
       "--heatmap-strip-height",
       `${heatmapConfig.height || 34}px`
@@ -222,7 +222,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     };
   }, [heatmapConfig.height]);
 
-  // 2. Управляемая загрузка профиля данных с защитой от поздних ответов и гонок отмены
+  // 2. Managed data profile loading guarded against late responses and cancellation races
   useEffect(() => {
     if (!mediaPath || !heatmapConfig.enabled) {
       setHeatmapResponse(null);
@@ -234,7 +234,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     }
 
     if (stableDurationHint <= 0 && heatmapConfig.dataSource === "audio") {
-      // Хронометраж медиафайла еще не получен от плеера — ожидаем готовности
+      // Media duration not yet received from player — wait until ready
       setLoadingStatus("loading");
       return;
     }
@@ -246,7 +246,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     const requestedTrackIdx = isAudioMode ? activeAudioTrackIdx : undefined;
     const requestedExtPath = isAudioMode ? externalTrackPath : undefined;
 
-    // Мгновенный сброс предыдущего профиля при смене файла / источника / дорожки
+    // Immediately reset previous profile when file / source / track changes
     setHeatmapResponse(null);
     setSamples(null);
     setLoadingStatus("loading");
@@ -266,7 +266,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
           ((data?.track_idx ?? 0) === (requestedTrackIdx ?? 0) &&
             (data?.external_track_path ?? undefined) === requestedExtPath);
 
-        // Защита от позднего ответа после смены файла, режима или аудиодорожки
+        // Guard against late response after changing file, mode, or audio track
         if (
           data &&
           data.media_path === requestedPath &&
@@ -311,19 +311,19 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     retryCount,
   ]);
 
-  // Гарантированная остановка фонового процесса FFmpeg при размонтировании полосы
+  // Guaranteed stop of background FFmpeg process when strip unmounts
   useEffect(() => {
     return () => {
       invoke("cancel_media_heatmap_analysis").catch(() => {});
     };
   }, []);
 
-  // Определение расположения: над таймлайном (внутри панели) или над всей панелью
+  // Determine placement: above timeline (inside bar) or above entire bar
   const effectivePlacement: HeatmapPlacement =
     placementOverride || heatmapConfig.placement || "above_controls";
   const isAboveTimeline = effectivePlacement === "above_timeline";
 
-  // Плавное удержание видимости с задержкой 400мс при переходе курсора между таймлайном и парящей картой
+  // Smooth visibility hold with 400ms delay when moving cursor between timeline and floating card
   useEffect(() => {
     if (isTimelineHovered || isSelfHovered || isTimelineScrubbing) {
       if (hideTimerRef.current) {
@@ -351,7 +351,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
 
   const isRussian = locale === "ru";
 
-  // Контекстные аналитические метрики для парящего информационного бейджа
+  // Contextual analytics metrics for the floating info badge
   const hoverMetrics: HeatmapHoverMetrics | null = useMemo(() => {
     if (hoverRatio === null) return null;
     return resolveHeatmapHoverMetrics({
@@ -365,7 +365,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     });
   }, [hoverRatio, timelineDuration, heatmapResponse, samples, heatmapConfig.dataSource, mediaInfo, isRussian]);
 
-  // Стабильные ссылки на текущие параметры для предотвращения пересоздания подписок
+  // Stable refs to current parameters to avoid recreating subscriptions
   const positionRef = useRef(position);
   positionRef.current = position;
   const durationRef = useRef(timelineDuration);
@@ -386,7 +386,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
   isVisibleRef.current = isVisible;
   const scrubStateRef = useRef<TimelineScrubState>(timelineScrubSync.getSnapshot());
 
-  // 3. Высокопроизводительная отрисовка на Canvas с пропуском скрытых кадров
+  // 3. High-performance Canvas rendering skipping hidden frames
   const renderFrame = useCallback(() => {
     if (!isVisibleRef.current) return;
     const canvas = canvasRef.current;
@@ -437,7 +437,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
   const scheduleRenderRef = useRef(scheduleRender);
   scheduleRenderRef.current = scheduleRender;
 
-  // 4. React Callback Ref для жизненного цикла Canvas и надежной привязки ResizeObserver
+  // 4. React Callback Ref for Canvas lifecycle and reliable ResizeObserver binding
   const setCanvasRef = useCallback((canvas: HTMLCanvasElement | null) => {
     if (resizeObserverRef.current) {
       resizeObserverRef.current.disconnect();
@@ -464,7 +464,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     scheduleRenderRef.current();
   }, []);
 
-  // Слушатель смены темы оформления плеера
+  // Listener for player theme changes
   useEffect(() => {
     const handleThemeChange = () => {
       if (canvasRef.current) {
@@ -487,7 +487,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     };
   }, []);
 
-  // 5. Синхронная подписка на перетаскивание таймлайна (обновление в том же кадре без задержек и ререндеров)
+  // 5. Synchronous subscription to timeline scrubbing (same-frame update without lag or re-renders)
   useEffect(() => {
     const syncScrubState = (next: TimelineScrubState) => {
       scrubStateRef.current = next;
@@ -509,7 +509,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     return timelineScrubSync.subscribe(syncScrubState);
   }, [renderFrame, scheduleRender]);
 
-  // 6. Отрисовка при изменении позиции, наведения или настроек внешнего вида (включая режим паузы)
+  // 6. Redraw on position, hover, or appearance setting changes (including while paused)
   useEffect(() => {
     if (!scrubStateRef.current.active && scrubStateRef.current.committed) {
       timelineScrubSync.acknowledgeCommit();
@@ -529,7 +529,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
     scheduleRender,
   ]);
 
-  // 6. Интерактивные обработчики мыши
+  // 6. Interactive mouse handlers
   const handlePointerEnter = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsSelfHovered(true);
     onHoverChange?.(true);
@@ -613,7 +613,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
         className="waveform-activity-strip__canvas"
       />
 
-      {/* Честный индикатор фонового анализа */}
+      {/* Honest background analysis indicator */}
       {loadingStatus === "loading" && isVisible && (
         <div className="waveform-activity-strip__status">
           <span className="waveform-activity-strip__spinner" />
@@ -621,7 +621,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
         </div>
       )}
 
-      {/* Честный индикатор недоступности метрики с кнопкой повтора */}
+      {/* Honest metric-unavailable indicator with retry button */}
       {loadingStatus === "error" && isVisible && (
         <div className="waveform-activity-strip__status">
           <span>{localizedErrorMessage}</span>
@@ -637,7 +637,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
         </div>
       )}
 
-      {/* Информативный парящий HUD-бейдж над курсором */}
+      {/* Informative floating HUD badge above cursor */}
       {hoverMetrics && hoverRatio !== null && (
         <div
           className="waveform-activity-strip__badge"

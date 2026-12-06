@@ -1,6 +1,6 @@
-/* ─── Футуристичный Glass HUD ─────────────────────────────────── */
+/* ─── Futuristic Glass HUD ───────────────────────────────────── */
 
-/* 1. Парящий стеклянный баннер уведомлений в левом верхнем углу */
+/* 1. Floating glass notification banner in the top-left corner */
 .glass-hud-pill {
   position: fixed;
   top: calc(var(--titlebar-height, 30px) + 10px);
@@ -25,7 +25,7 @@
   transition: border-radius var(--t-spring) var(--ease-spring-smooth);
 }
 
-/* Адаптация под стили панели управления (Классический / Модерн / Капсула) */
+/* Adaptation for control bar styles (Classic / Modern / Capsule) */
 .glass-hud-pill--docked {
   background: var(--bg-glass, var(--bg-pill));
   border-color: var(--border);
@@ -128,7 +128,7 @@ html[data-glow="off"] .glass-hud__icon--error {
   max-width: min(520px, calc(100vw - 120px));
 }
 
-/* Многострочный режим для длинных отчётов / статистики (например, AI Upscaling) */
+/* Multi-line mode for long reports / statistics (e.g., AI Upscaling) */
 .glass-hud-pill--multiline {
   border-radius: var(--radius-controls, 16px);
   padding: 12px 18px;
@@ -145,7 +145,7 @@ html[data-glow="off"] .glass-hud__icon--error {
   font-variant-numeric: tabular-nums;
 }
 
-/* Состояние ошибки */
+/* Error state */
 .glass-hud-pill--error {
   border-color: rgba(239, 68, 68, 0.45);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(239, 68, 68, 0.35);

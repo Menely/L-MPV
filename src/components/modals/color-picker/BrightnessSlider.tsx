@@ -9,7 +9,7 @@ interface BrightnessSliderProps {
 }
 
 /**
- * Ползунок регулировки яркости (Lightness) с цветовым градиентом спектра и процентным индикатором.
+ * Brightness (Lightness) slider with spectral color gradient and percentage indicator.
  */
 export const BrightnessSlider: React.FC<BrightnessSliderProps> = ({
   lightness,

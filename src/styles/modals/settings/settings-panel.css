@@ -43,7 +43,7 @@
               border-radius var(--t-spring) var(--ease-spring-smooth);
 }
 
-/* ─── Карточки опций в панели настроек ─── */
+/* ─── Option Cards in Settings Panel ─── */
 .option-card {
   position: relative;
   background: var(--surface-card);
@@ -182,7 +182,7 @@
   height: 0 !important;
 }
 
-/* ─── Шапка навигации боковой панели: чистая компоновка без темной тени при скролле ─── */
+/* ─── Side Panel Navigation Header: clean layout without dark scroll shadow ─── */
 .settings-side-panel__nav {
   position: relative;
   z-index: 2;
@@ -277,7 +277,7 @@ body.settings-open .player-controls-wrapper--docked {
   flex-shrink: 0;
 }
 
-/* ─── Адаптация боковой панели настроек под стиль «Капсула» ─── */
+/* ─── Side Settings Panel Adaptation for "Capsule" Style ─── */
 .settings-side-panel--capsule {
   --settings-panel-left-inset: 12px;
   --settings-panel-top-inset: 12px;

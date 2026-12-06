@@ -1,24 +1,24 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 
 export interface PulseOrigin {
-  /** Позиция волны в % ширины шкалы (0-100). */
+  /** Wave position in % of track width (0-100). */
   pct: number;
-  /** Уникальный ключ: гарантирует рестарт анимации при повторных кликах. */
+  /** Unique key: guarantees animation restart on repeated clicks. */
   key: number;
 }
 
 export interface UseNeonPulse {
   pulse: PulseOrigin | null;
-  /** Запустить волну от указанной позиции (0-100%). */
+  /** Trigger wave from the specified position (0-100%). */
   firePulse: (pct: number) => void;
-  /** Убрать волну (вызывается из onAnimationEnd). */
+  /** Clear wave (called from onAnimationEnd). */
   dismissPulse: () => void;
 }
 
 /**
- * Хук для управления состоянием Neon Pulse Wave на таймлайне.
- * Использует Date.now() как ключ для гарантированного рестарта
- * CSS-анимации при повторных кликах в одну и ту же точку.
+ * Hook for managing Neon Pulse Wave state on the timeline.
+ * Uses Date.now() as key to guarantee CSS animation restart
+ * on repeated clicks at the exact same position.
  */
 export function useNeonPulse(): UseNeonPulse {
   const [pulse, setPulse] = useState<PulseOrigin | null>(null);
@@ -35,7 +35,7 @@ export function useNeonPulse(): UseNeonPulse {
     (pct: number) => {
       clearTimer();
       setPulse({ pct, key: Date.now() });
-      // Страховка: без CSS-анимации onAnimationEnd не выстрелит и кольцо залипнет.
+      // Safety fallback: without CSS animation, onAnimationEnd won't fire and the ring would stick.
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         setPulse(null);

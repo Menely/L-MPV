@@ -24,7 +24,7 @@
   [data-scroll-fade] { mask-image: none; }
 }
 
-/* Контекстное меню и окно MediaInfo не используют градиентные маски затемнения при прокрутке */
+/* Context menus and MediaInfo windows do not use gradient scroll-fade masks */
 .context-menu,
 .context-menu__group,
 .context-menu__submenu,

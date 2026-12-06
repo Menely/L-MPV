@@ -1,26 +1,26 @@
 import "../../../styles/modals/settings/settings-control-buttons.css";
 
 export interface SecondsInputProps {
-  /** Имя поля ввода для доступности и идентификации */
+  /** Input field name for accessibility and identification */
   name: string;
-  /** Локализованная подпись действия для screen reader */
+  /** Localized action label for screen readers */
   label: string;
-  /** Суффикс единицы измерения («с» / «s») */
+  /** Unit suffix (e.g. "s" or localized) */
   unit: string;
-  /** Текущее значение в секундах */
+  /** Current value in seconds */
   value: number;
-  /** Доступность ввода (по умолчанию true) */
+  /** Whether input is enabled (default true) */
   enabled?: boolean;
-  /** Максимально допустимое количество секунд */
+  /** Maximum allowed seconds */
   maximum: number;
-  /** Значение по умолчанию при потере фокуса с пустым или нулевым вводом */
+  /** Default value on blur when input is empty or zero */
   fallback: number;
-  /** Обработчик изменения значения */
+  /** Value change handler */
   onChange: (value: number) => void;
 }
 
 /**
- * Компактный числовой ввод интервала в секундах для настроек видимости кнопок и горячих клавиш.
+ * Compact numeric interval input in seconds for button visibility and hotkey settings.
  */
 export function SecondsInput({
   name,

@@ -1,29 +1,29 @@
-//! Модуль системной интеграции L-MPV с операционной системой Windows.
+//! Windows OS system integration module for L-MPV.
 //!
-//! Отвечает за:
-//! - Регистрацию и удаление файловых ассоциаций (ProgID, OpenWith, Default Programs) в реестре Windows.
-//! - Добавление и удаление пункта контекстного меню Проводника Windows («Открыть в L-MPV MediaInfo»).
-//! - Получение системного акцентного цвета Windows (DWM ColorizationColor).
-//! - Переход в системные настройки сопоставления приложений по умолчанию Windows 10/11.
-//! - Оповещение оболочки Windows Shell (SHChangeNotify) для немедленного обновления кэша иконок и меню.
+//! Responsible for:
+//! - Registering and removing file associations (ProgID, OpenWith, Default Programs) in the Windows registry.
+//! - Adding and removing the Windows Explorer context menu item ("Open in L-MPV MediaInfo").
+//! - Retrieving the Windows system accent color (DWM ColorizationColor).
+//! - Opening Windows 10/11 system Default Apps settings.
+//! - Notifying Windows Shell (SHChangeNotify) for immediate icon and menu cache refresh.
 
 use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use crate::commands::PlayerState;
 
-/// Список поддерживаемых видеоформатов для сопоставления в Проводнике.
+/// List of supported video formats for Explorer association.
 pub const VIDEO_EXTENSIONS: &[&str] = &[
     ".mp4", ".mkv", ".avi", ".mov", ".webm", ".ts", ".m4v", ".flv", ".wmv", ".3gp",
     ".mpeg", ".mpg", ".yuv",
 ];
 
-/// Список поддерживаемых аудиоформатов для сопоставления в Проводнике.
+/// List of supported audio formats for Explorer association.
 pub const AUDIO_EXTENSIONS: &[&str] = &[
     ".mp3", ".flac", ".wav", ".aac", ".ogg", ".m4a", ".opus", ".wma",
 ];
 
-/// Оповещение оболочки Windows Shell об обновлении ассоциаций файлов и кэша иконок.
+/// Notifies Windows Shell about updated file associations and icon cache.
 #[cfg(target_os = "windows")]
 fn notify_shell_associations_changed() {
     unsafe {
@@ -36,7 +36,7 @@ fn notify_shell_associations_changed() {
     }
 }
 
-/// Получение акцентного цвета Windows из настроек DWM реестра.
+/// Retrieves the Windows accent color from DWM registry settings.
 #[tauri::command]
 pub fn get_windows_accent_color() -> Result<String, String> {
     #[cfg(windows)]
@@ -57,7 +57,7 @@ pub fn get_windows_accent_color() -> Result<String, String> {
     Ok("#7fc7ff".to_string())
 }
 
-/// Регистрация ассоциаций файлов в Windows (Portable и установленная версия).
+/// Registers file associations in Windows (Portable and installed versions).
 #[tauri::command]
 pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>, String> {
     let is_ru = locale.as_deref().unwrap_or("ru").starts_with("ru");
@@ -98,7 +98,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             .map(|p| format!("\"{p}\",0"))
             .unwrap_or_else(|| format!("\"{exe_path_str}\",0"));
 
-        // 1. Создаем ProgID для видео
+        // 1. Create ProgID for video
         match classes.create_subkey(video_prog_id) {
             Ok((prog_key, _)) => {
                 let video_desc = if is_ru { "Видеофайл L-MPV" } else { "L-MPV Video File" };
@@ -125,7 +125,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             }
         }
 
-        // 2. Создаем ProgID для аудио
+        // 2. Create ProgID for audio
         match classes.create_subkey(audio_prog_id) {
             Ok((prog_key, _)) => {
                 let audio_desc = if is_ru { "Аудиофайл L-MPV" } else { "L-MPV Audio File" };
@@ -151,7 +151,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             }
         }
 
-        // 3. Регистрация Capabilities для системных настроек Windows 10/11
+        // 3. Register Capabilities for Windows 10/11 system settings
         if let Ok((software, _)) = hkcu.create_subkey("Software") {
             if let Ok((lmpv_key, _)) = software.create_subkey("L-MPV") {
                 if let Ok((cap_key, _)) = lmpv_key.create_subkey("Capabilities") {
@@ -182,7 +182,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             }
         }
 
-        // 4. Привязка видеоформатов
+        // 4. Bind video formats
         for &ext in VIDEO_EXTENSIONS {
             match classes.create_subkey(ext) {
                 Ok((ext_key, _)) => {
@@ -206,7 +206,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             }
         }
 
-        // 5. Привязка аудиоформатов
+        // 5. Bind audio formats
         for &ext in AUDIO_EXTENSIONS {
             match classes.create_subkey(ext) {
                 Ok((ext_key, _)) => {
@@ -230,7 +230,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             }
         }
 
-        // 6. Регистрация пункта в контекстном меню Windows Explorer
+        // 6. Register item in the Windows Explorer context menu
         if let Ok((shell_key, _)) = classes.create_subkey("*\\shell\\LMPV.MediaInfo") {
             let _ = shell_key.set_value("", &"L-MPV MediaInfo");
             let _ = shell_key.set_value("Icon", &menu_icon_spec);
@@ -244,7 +244,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             });
         }
 
-        // 7. Оповещение Windows Shell об обновлении ассоциаций и иконок
+        // 7. Notify Windows Shell about updated associations and icons
         notify_shell_associations_changed();
         logs.push(if is_ru {
             "[OK] Кэш иконок Windows Explorer обновлен".to_string()
@@ -270,7 +270,7 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
     Ok(logs)
 }
 
-/// Удаление ассоциаций файлов в Windows (очистка реестра).
+/// Removes file associations in Windows (registry cleanup).
 #[tauri::command]
 pub fn unregister_file_associations(locale: Option<String>) -> Result<Vec<String>, String> {
     let is_ru = locale.as_deref().unwrap_or("ru").starts_with("ru");
@@ -329,7 +329,7 @@ pub fn unregister_file_associations(locale: Option<String>) -> Result<Vec<String
             });
         }
 
-        // Оповещение оболочки Windows
+        // Notify Windows Shell
         notify_shell_associations_changed();
         logs.push(if is_ru {
             "[OK] Кэш иконок Windows Explorer обновлен".to_string()
@@ -355,7 +355,7 @@ pub fn unregister_file_associations(locale: Option<String>) -> Result<Vec<String
     Ok(logs)
 }
 
-/// Проверка наличия пункта «Открыть в L-MPV MediaInfo» в контекстном меню Windows Explorer.
+/// Checks whether the "Open in L-MPV MediaInfo" item is present in the Windows Explorer context menu.
 #[tauri::command]
 pub fn is_explorer_context_menu_registered() -> Result<bool, String> {
     #[cfg(target_os = "windows")]
@@ -373,7 +373,7 @@ pub fn is_explorer_context_menu_registered() -> Result<bool, String> {
     Ok(false)
 }
 
-/// Регистрация пункта «Открыть в L-MPV MediaInfo» в контекстном меню Windows Explorer.
+/// Registers the "Open in L-MPV MediaInfo" item in the Windows Explorer context menu.
 #[tauri::command]
 pub fn register_explorer_context_menu(locale: Option<String>) -> Result<Vec<String>, String> {
     let is_ru = locale.as_deref().unwrap_or("ru").starts_with("ru");
@@ -470,7 +470,7 @@ pub fn register_explorer_context_menu(locale: Option<String>) -> Result<Vec<Stri
     Ok(logs)
 }
 
-/// Удаление пункта «Открыть в L-MPV MediaInfo» из контекстного меню Windows Explorer.
+/// Removes the "Open in L-MPV MediaInfo" item from the Windows Explorer context menu.
 #[tauri::command]
 pub fn unregister_explorer_context_menu(locale: Option<String>) -> Result<Vec<String>, String> {
     let is_ru = locale.as_deref().unwrap_or("ru").starts_with("ru");
@@ -510,7 +510,7 @@ pub fn unregister_explorer_context_menu(locale: Option<String>) -> Result<Vec<St
     Ok(logs)
 }
 
-/// Открытие окна системных настроек Windows "Приложения по умолчанию".
+/// Opens the Windows "Default Apps" system settings window.
 #[tauri::command]
 pub fn open_default_apps_settings() -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -533,95 +533,95 @@ pub fn open_default_apps_settings() -> Result<(), String> {
     Ok(())
 }
 
-/// Структурированные диагностические данные обо всех компонентах системы, плеера и ОС.
+/// Structured diagnostic data about all system, player, and OS components.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SystemDiagnosticsInfo {
-    /// Версия приложения L-MPV (например, "2.7.2")
+    /// L-MPV application version (e.g., "2.7.2")
     pub app_version: String,
-    /// Архитектура сборки ("x86_64")
+    /// Build architecture ("x86_64")
     pub app_arch: String,
-    /// Каталог расположения исполняемого файла
+    /// Directory where the executable is located
     pub app_exe_dir: String,
-    /// Признак работы в портативном режиме
+    /// Whether running in portable mode
     pub is_portable: bool,
 
-    /// Версия библиотеки libmpv-2.dll
+    /// libmpv-2.dll library version
     pub libmpv_version: String,
-    /// Доступность библиотеки libmpv-2.dll на диске
+    /// Whether libmpv-2.dll is available on disk
     pub libmpv_available: bool,
-    /// Наличие скомпилированного видеофильтра vf_animejanai в libmpv
+    /// Whether the compiled vf_animejanai video filter is present in libmpv
     pub libmpv_has_animejanai: bool,
-    /// Путь к файлу libmpv-2.dll
+    /// Path to libmpv-2.dll
     pub libmpv_path: String,
 
-    /// Версия бинарного файла FFmpeg
+    /// FFmpeg binary version
     pub ffmpeg_version: String,
-    /// Доступность утилиты ffmpeg.exe на диске или в PATH
+    /// Whether ffmpeg.exe is available on disk or in PATH
     pub ffmpeg_available: bool,
-    /// Путь к файлу ffmpeg.exe
+    /// Path to ffmpeg.exe
     pub ffmpeg_path: String,
 
-    /// Версия библиотеки MediaInfo
+    /// MediaInfo library version
     pub mediainfo_version: String,
-    /// Доступность библиотеки mediainfo.dll
+    /// Whether mediainfo.dll is available
     pub mediainfo_available: bool,
-    /// Путь к файлу mediainfo.dll
+    /// Path to mediainfo.dll
     pub mediainfo_path: String,
 
-    /// Доступность библиотеки-моста aji.dll
+    /// Whether bridge library aji.dll is available
     pub aji_available: bool,
-    /// Доступность TensorRT-плагина aji_trt.dll
+    /// Whether TensorRT plugin aji_trt.dll is available
     pub aji_trt_available: bool,
-    /// Доступность DirectML-плагина aji_dml.dll
+    /// Whether DirectML plugin aji_dml.dll is available
     pub aji_dml_available: bool,
-    /// Доступность рантайма TensorRT (nvinfer_11.dll или trtexec.exe)
+    /// Whether TensorRT runtime (nvinfer_11.dll or trtexec.exe) is available
     pub tensorrt_available: bool,
-    /// Доступность рантайма DirectML (DirectML.dll или onnxruntime.dll)
+    /// Whether DirectML runtime (DirectML.dll or onnxruntime.dll) is available
     pub directml_available: bool,
-    /// Количество доступных ONNX-моделей в models/onnx
+    /// Number of available ONNX models in models/onnx
     pub models_count: usize,
-    /// Количество скомпилированных TensorRT .engine файлов
+    /// Number of compiled TensorRT .engine files
     pub compiled_engines_count: usize,
 
-    /// Наименование графического процессора (GPU)
+    /// GPU name
     pub gpu_name: String,
-    /// Производитель видеокарты (NVIDIA, AMD, Intel и т.д.)
+    /// GPU vendor (NVIDIA, AMD, Intel, etc.)
     pub gpu_vendor: String,
-    /// Объём выделенной видеопамяти VRAM в мегабайтах
+    /// Dedicated VRAM size in megabytes
     pub gpu_vram_mb: u64,
-    /// Вычислительная архитектура SM (например, "sm120", "sm89", "sm86")
+    /// Compute SM architecture (e.g., "sm120", "sm89", "sm86")
     pub gpu_sm_arch: String,
-    /// Рекомендуемый бэкенд инференса ("TensorRT" или "DirectML")
+    /// Recommended inference backend ("TensorRT" or "DirectML")
     pub gpu_recommended_backend: String,
-    /// Поддержка аппаратного ускорения TensorRT
+    /// TensorRT hardware acceleration support
     pub gpu_supports_tensorrt: bool,
 
-    /// Статус регистрации контекстного меню в Проводнике
+    /// Explorer context menu registration status
     pub context_menu_registered: bool,
-    /// Наименование операционной системы
+    /// Operating system name
     pub os_name: String,
-    /// Версия WebView2 Runtime (критично для Tauri)
+    /// WebView2 Runtime version (critical for Tauri)
     #[serde(default)]
     pub webview2_version: String,
-    /// Сборка Windows (например, "22631")
+    /// Windows build number (e.g., "22631")
     #[serde(default)]
     pub os_build: String,
-    /// Свободно / всего на диске плеера, МБ
+    /// Free / total space on the player's drive, MB
     #[serde(default)]
     pub disk_free_mb: u64,
     #[serde(default)]
     pub disk_total_mb: u64,
-    /// Шрифты: встроенных / пользовательских
+    /// Fonts: bundled / user-installed
     #[serde(default)]
     pub fonts_builtin: usize,
     #[serde(default)]
     pub fonts_custom: usize,
-    /// Доступность каталога плеера на запись
+    /// Whether the player directory is writable
     #[serde(default)]
     pub exe_dir_writable: bool,
 }
 
-/// Поиск пути к библиотеке libmpv по стандартным расположениям.
+/// Searches standard locations for the libmpv library path.
 fn find_libmpv_dll(root: &Path) -> Option<PathBuf> {
     let candidates = [
         root.join("libmpv-2.dll"),
@@ -637,7 +637,7 @@ fn find_libmpv_dll(root: &Path) -> Option<PathBuf> {
 
 static HAS_ANIMEJANAI_FILTER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
-/// Проверка наличия бинарного маркера vf_animejanai в библиотеке libmpv-2.dll.
+/// Checks for the vf_animejanai binary marker in libmpv-2.dll.
 fn check_libmpv_has_animejanai(dll_path: Option<&Path>) -> bool {
     *HAS_ANIMEJANAI_FILTER.get_or_init(|| {
         if let Some(path) = dll_path {
@@ -673,7 +673,7 @@ fn check_libmpv_has_animejanai(dll_path: Option<&Path>) -> bool {
     })
 }
 
-/// Сбор диагностической информации о библиотеке libmpv.
+/// Collects diagnostic information about libmpv.
 fn collect_libmpv_diagnostics(
     root: &Path,
     mpv: &crate::mpv_manager::MpvManager,
@@ -697,7 +697,7 @@ fn collect_libmpv_diagnostics(
     (libmpv_available, libmpv_version, libmpv_has_animejanai, libmpv_path)
 }
 
-/// Сбор сведений о компонентах инференса, плагинах и ONNX-моделях.
+/// Collects details about inference components, plugins, and ONNX models.
 fn collect_inference_diagnostics() -> (bool, bool, bool, bool, bool, usize, usize) {
     let inf_dir = crate::upscale::get_inference_dir();
     let aji_available = inf_dir.join("aji.dll").is_file();
@@ -746,7 +746,7 @@ fn collect_inference_diagnostics() -> (bool, bool, bool, bool, bool, usize, usiz
     )
 }
 
-/// Сбор диагностической информации об утилите FFmpeg.
+/// Collects diagnostic information about the FFmpeg utility.
 fn get_ffmpeg_diagnostics(root: &Path) -> (bool, String, String) {
     let candidates = [
         root.join("ffmpeg.exe"),
@@ -800,7 +800,7 @@ fn get_ffmpeg_diagnostics(root: &Path) -> (bool, String, String) {
     }
 }
 
-/// Команда получения полной системной диагностики плеера, компонентов и окружения.
+/// Command to retrieve full system diagnostics for the player, components, and environment.
 #[tauri::command]
 pub async fn get_system_diagnostics(
     state: State<'_, PlayerState>,
@@ -895,7 +895,7 @@ fn collect_system_diagnostics(
     })
 }
 
-/// Имя ОС и номер сборки из реестра (без новых зависимостей).
+/// OS name and build number from the registry (without extra dependencies).
 fn collect_os_diagnostics() -> (String, String) {
     #[cfg(windows)]
     {
@@ -915,13 +915,13 @@ fn collect_os_diagnostics() -> (String, String) {
     ("Windows (x86_64)".to_string(), String::new())
 }
 
-/// Версия WebView2 Runtime из реестра EdgeUpdate.
+/// WebView2 Runtime version from the EdgeUpdate registry.
 fn collect_webview2_version() -> String {
     #[cfg(windows)]
     {
         use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
         use winreg::RegKey;
-        // Клиентские ключи WebView2 регистрируются в обоих кустах.
+        // WebView2 client keys are registered in both hives.
         for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
             let hk = RegKey::predef(root);
             if let Ok(clients) = hk.open_subkey("SOFTWARE\\Microsoft\\EdgeUpdate\\Clients") {
@@ -940,7 +940,7 @@ fn collect_webview2_version() -> String {
                 }
             }
         }
-        // Fallback: установленный Edge содержит совместимый рантайм.
+        // Fallback: installed Edge contains a compatible runtime.
         let hk = RegKey::predef(HKEY_CURRENT_USER);
         if let Ok(blink) = hk.open_subkey("SOFTWARE\\Microsoft\\Edge\\BLBeacon") {
             if let Ok(ver) = blink.get_value::<String, _>("version") {
@@ -950,11 +950,11 @@ fn collect_webview2_version() -> String {
             }
         }
     }
-    // Локализация — на фронте (пустая строка -> "—"), чтобы не шить русский в API.
+    // Localization is on the frontend (empty string -> "—") so Russian is not hardcoded in the API.
     "unknown".to_string()
 }
 
-/// Свободное / полное место на томе каталога плеера, МБ.
+/// Free / total space on the player directory's volume, MB.
 fn collect_disk_diagnostics(root: &Path) -> (u64, u64) {
     #[cfg(windows)]
     {
@@ -964,7 +964,7 @@ fn collect_disk_diagnostics(root: &Path) -> (u64, u64) {
         let mut avail: u64 = 0;
         let mut total: u64 = 0;
         let mut free: u64 = 0;
-        // SAFETY: указатели на локальные u64, wide жив до конца вызова.
+        // SAFETY: pointers to local u64, wide stays alive until the call completes.
         let ok = unsafe {
             GetDiskFreeSpaceExW(
                 windows::core::PCWSTR(wide.as_ptr()),
@@ -980,7 +980,7 @@ fn collect_disk_diagnostics(root: &Path) -> (u64, u64) {
     (0, 0)
 }
 
-/// Подсчёт встроенных и пользовательских шрифтов рядом с exe.
+/// Counts bundled and user fonts next to the exe.
 fn collect_fonts_diagnostics(root: &Path) -> (usize, usize) {
     const BUILTIN: [&str; 5] = [
         "Inter-Variable.ttf",
@@ -1029,7 +1029,7 @@ fn check_dir_writable(root: &Path) -> bool {
     }
 }
 
-/// Открыть произвольный путь плеера в Проводнике (только внутри каталога приложения).
+/// Opens an arbitrary player path in Explorer (only inside the application directory).
 #[tauri::command]
 pub fn open_path_in_explorer(path: String) -> Result<(), String> {
     let root = crate::upscale::get_app_root_dir();
@@ -1039,7 +1039,7 @@ pub fn open_path_in_explorer(path: String) -> Result<(), String> {
     } else {
         root.join(target)
     };
-    // Защита: не выходим за пределы каталога плеера и системных путей.
+    // Guard: do not escape outside the player directory and system paths.
     let canonical_root = root.canonicalize().unwrap_or(root.clone());
     let canonical_target = resolved.canonicalize().unwrap_or(resolved.clone());
     if !canonical_target.starts_with(&canonical_root) {

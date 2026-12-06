@@ -1,47 +1,47 @@
-//! Типы данных для локальной аналитики использования плеера L-MPV.
+//! Data types for local L-MPV player usage analytics.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Дневной срез статистики для построения графиков активности по дням.
+/// Daily statistics slice for building daily activity charts.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct DailyAnalytics {
-    /// Время воспроизведения видео в секундах.
+    /// Video playback time in seconds.
     pub video_sec: f64,
-    /// Время воспроизведения аудио в секундах.
+    /// Audio playback time in seconds.
     pub audio_sec: f64,
-    /// Время с активным AI-апскейлом в секундах.
+    /// Active AI upscaling time in seconds.
     pub upscale_sec: f64,
-    /// Число открытых файлов за день.
+    /// Number of files opened on this day.
     pub files_opened: u64,
-    /// Число запусков плеера за день.
+    /// Number of player launches on this day.
     pub launches: u64,
 }
 
-/// Статистика конкретного медиафайла для таблицы наиболее просматриваемого контента.
+/// Per-media-file statistics for the top watched content table.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct MediaConsumptionItem {
-    /// Нормализованный ключ пути (в нижнем регистре для дедупликации).
+    /// Normalized lowercase path key for deduplication.
     pub key: String,
-    /// Имя файла без директории для отображения в таблице.
+    /// Filename without directory for table display.
     pub title: String,
-    /// Контейнер/расширение (`MKV`, `MP4`, `FLAC` и т.д.).
+    /// Container/extension (`MKV`, `MP4`, `FLAC`, etc.).
     pub format: String,
-    /// Категория разрешения (`4K UHD`, `1080p`, `Аудио` и т.д.).
+    /// Resolution category (`4K UHD`, `1080p`, `Audio`, etc.).
     pub resolution: String,
-    /// Число открытий файла.
+    /// Number of times the file was opened.
     pub plays: u64,
-    /// Суммарное время воспроизведения в секундах.
+    /// Total playback time in seconds.
     pub watch_sec: f64,
-    /// Использовался ли AI-апскейл при просмотре.
+    /// Whether AI upscaling was used during playback.
     pub used_upscale: bool,
-    /// Время последнего обновления (Unix seconds).
+    /// Last update timestamp (Unix seconds).
     pub last_played_at: u64,
 }
 
-/// Основное персистентное хранилище аналитики в `config/analytics.json`.
+/// Primary persistent analytics store in `config/analytics.json`.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(default)]
 pub struct AnalyticsStore {
@@ -110,7 +110,7 @@ impl Default for AnalyticsStore {
     }
 }
 
-/// Элемент суточного графика для фронтенда.
+/// Daily chart entry for the frontend.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DailyActivityPoint {
     pub date: String,
@@ -121,7 +121,7 @@ pub struct DailyActivityPoint {
     pub launches: u64,
 }
 
-/// Универсальная строка распределения для диаграмм и таблиц.
+/// Universal distribution row for charts and tables.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct AnalyticsBreakdownRow {
     pub key: String,
@@ -130,7 +130,7 @@ pub struct AnalyticsBreakdownRow {
     pub share_pct: f64,
 }
 
-/// Готовая агрегированная сводка аналитики для рендера графиков, диаграмм и таблиц.
+/// Aggregated analytics summary ready for rendering charts, donuts, and tables.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct AnalyticsSummary {
     pub enabled: bool,

@@ -1,6 +1,6 @@
-/* ─── Всплывающее окно информации о файле (клавиша I): базовый вид ───
-   Используется стилями «Модерн» и «Классический» (монолитное окно).
-   Стиль «Капсула» переопределяет оформление в media-info-overlay-capsule.css. */
+/* ─── File Info Popup Window (I key): base view ────────────────────────
+   Used by "Modern" and "Classic" styles (monolithic window).
+   "Capsule" style overrides appearance in media-info-overlay-capsule.css. */
 .media-info-overlay {
   position: fixed;
   bottom: var(--bottom-overlays-bottom, 94px);
@@ -41,9 +41,9 @@
   height: 0;
 }
 
-/* ─── Анимация без сдвига translateY (исключает замыливание шрифтов) ─── */
+/* ─── Animation without translateY shift (prevents font blurring) ────── */
 
-/* ─── Шапка окна в монолитном режиме ─────────────────────────────── */
+/* ─── Window header in monolithic mode ───────────────────────────────── */
 .media-info__header {
   display: flex;
   justify-content: space-between;
@@ -54,7 +54,7 @@
   flex-shrink: 0;
 }
 
-/* Контейнер секций информации */
+/* Info sections container */
 .media-info__body {
   display: flex;
   flex-direction: column;
@@ -85,7 +85,7 @@
   flex: 0 0 auto;
 }
 
-/* ─── Вкладки оверлея (Сводка, Рендеринг, Дорожки) ────────────────── */
+/* ─── Overlay tabs (Summary, Rendering, Tracks) ─────────────────────── */
 .media-info__tabs {
   display: inline-flex;
   align-items: center;
@@ -188,7 +188,7 @@
   outline-offset: -2px;
 }
 
-/* ─── Секция данных (общие данные, видео, аудио) ─────────────────── */
+/* ─── Data section (general info, video, audio) ──────────────────────── */
 .media-info__section {
   display: flex;
   flex-direction: column;
@@ -202,7 +202,7 @@
   padding-bottom: 0;
 }
 
-/* ─── Строка данных: название параметра и значение ────────────────── */
+/* ─── Data row: parameter name and value ─────────────────────────────── */
 .media-info__row {
   display: flex;
   justify-content: space-between;
@@ -255,7 +255,7 @@
   font-weight: 600;
 }
 
-/* ─── Обертка битрейта с графиком Sparkline ──────────────────────── */
+/* ─── Bitrate wrapper with Sparkline chart ───────────────────────────── */
 .media-info__bitrate-wrap {
   display: flex;
   align-items: center;
@@ -271,7 +271,7 @@
   opacity: 0.9;
 }
 
-/* ─── Заголовки секций во вкладках 2 и 3 ─────────────────────────── */
+/* ─── Section headers in tabs 2 and 3 ───────────────────────────────── */
 .media-info__section-header {
   display: flex;
   align-items: center;
@@ -299,7 +299,7 @@
   font-style: italic;
 }
 
-/* ─── Списки потоков (Аудио, Субтитры, Главы) ─────────────────────── */
+/* ─── Stream lists (Audio, Subtitles, Chapters) ──────────────────────── */
 .media-info__stream-list {
   display: flex;
   flex-direction: column;
@@ -402,7 +402,7 @@
   flex-shrink: 0;
 }
 
-/* ─── Бейджи характеристик дорожек ───────────────────────────────── */
+/* ─── Track feature badges ────────────────────────────────────────────── */
 .media-info__badge-lang {
   font-size: var(--fs-3xs, 9px);
   font-weight: 700;
@@ -433,7 +433,7 @@
   text-transform: uppercase;
 }
 
-/* ─── Блок текущей главы ─────────────────────────────────────────── */
+/* ─── Current chapter block ──────────────────────────────────────────── */
 .media-info__chapters-wrapper {
   display: flex;
   flex-direction: column;

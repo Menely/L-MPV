@@ -1,10 +1,10 @@
 /**
- * Клиентский модуль кэширования, дедупликации запросов и предзагрузки профилей тепловой карты (Activity Heatmap).
+ * Client module for caching, request deduplication, and preloading of Activity Heatmap profiles.
  *
- * Отвечает исключительно за инфраструктурный слой данных:
- * - Сессионный LRU-кэш ответов в оперативной памяти (WaveformMemoryCache);
- * - Дедупликацию параллельных in-flight запросов к Tauri-команде `get_media_heatmap_data`;
- * - Защиту эпохи кэша (`cacheEpoch`) от гонок записи при очистке дискового кэша.
+ * Handles solely the data infrastructure layer:
+ * - In-memory session LRU cache of responses (WaveformMemoryCache);
+ * - Deduplication of parallel in-flight requests to Tauri command `get_media_heatmap_data`;
+ * - Cache epoch guard (`cacheEpoch`) against write races when clearing disk cache.
  */
 
 import { invoke } from "@tauri-apps/api/core";
@@ -19,7 +19,7 @@ import { WaveformMemoryCache } from "./waveformPalette";
 export const WAVEFORM_STORAGE_KEY = "l-mpv-waveform-enabled";
 
 /**
- * Глобальный LRU-кэш сессии для хранения полных структур ответов тепловых карт.
+ * Global session LRU cache storing full heatmap response structs.
  */
 const waveformMemoryCache = new WaveformMemoryCache<HeatmapDataResponse>(128, 32 * 1024 * 1024, response => {
   const payload = response.metrics.payload;
@@ -30,31 +30,31 @@ const waveformMemoryCache = new WaveformMemoryCache<HeatmapDataResponse>(128, 32
 });
 
 /**
- * Реестр активных in-flight промисов для объединения одинаковых запросов к бэкенду.
+ * Registry of active in-flight promises to coalesce identical backend requests.
  */
 const inFlightRequests = new Map<string, Promise<HeatmapDataResponse | null>>();
 
 /**
- * Счётчик эпохи оперативного кэша для предотвращения записи результатов устаревших запросов после очистки.
+ * In-memory cache epoch counter to prevent writing results from stale requests after clearing.
  */
 let cacheEpoch = 0;
 
 /**
- * Проверка включения тепловой карты в локальном хранилище настроек.
+ * Checks whether the heatmap is enabled in local settings storage.
  */
 export function isWaveformEnabled(): boolean {
   return getHeatmapConfig().enabled;
 }
 
 /**
- * Сохранение состояния активности тепловой карты.
+ * Persists heatmap enabled state.
  */
 export function setWaveformEnabled(enabled: boolean): void {
   saveHeatmapConfig({ enabled });
 }
 
 /**
- * Фоновая предзагрузка профиля (Preload) с дедупликацией и проверкой активности функции.
+ * Background profile preload with deduplication and feature-active check.
  */
 export async function preloadWaveform(
   path: string,
@@ -68,7 +68,7 @@ export async function preloadWaveform(
     return null;
   }
 
-  // Если тепловая карта отключена в настройках, не запускаем фоновый процесс FFmpeg
+  // If heatmap is disabled in settings, do not launch background FFmpeg process
   if (!isWaveformEnabled()) {
     return null;
   }
@@ -126,7 +126,7 @@ export async function preloadWaveform(
 }
 
 /**
- * Полная очистка оперативного и дискового кэша профилей активности.
+ * Full clear of in-memory and disk activity profile caches.
  */
 export async function clearAllWaveformCaches(): Promise<number> {
   cacheEpoch += 1;

@@ -74,7 +74,7 @@ export async function resetAnalyticsData(): Promise<void> {
 
 const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-/** Возвращает кешированный `Intl.NumberFormat` без повторной аллокации на каждый рендер. */
+/** Returns a cached `Intl.NumberFormat` without reallocating on every render. */
 export function formatAnalyticsNumber(value: number, locale: string): string {
   const safe = Number.isFinite(value) ? value : 0;
   let fmt = NUMBER_FORMATTERS.get(locale);
@@ -86,7 +86,7 @@ export function formatAnalyticsNumber(value: number, locale: string): string {
 }
 
 /**
- * Компактное человекочитаемое форматирование длительности (`14 ч 32 м`, `45 м`, `38 с`).
+ * Compact human-readable duration formatting (`14 h 32 m`, `45 m`, `38 s`).
  */
 export function formatAnalyticsDuration(totalSeconds: number, locale: string): string {
   const sec = Number.isFinite(totalSeconds) ? Math.max(0, Math.round(totalSeconds)) : 0;
@@ -105,7 +105,7 @@ export function formatAnalyticsDuration(totalSeconds: number, locale: string): s
     : (isRu ? `${hours} ч` : `${hours}h`);
 }
 
-/** Форматирует дату `YYYY-MM-DD` в короткую подпись (`03.12` или `Dec 03`). */
+/** Formats date `YYYY-MM-DD` into a short label (`03.12` or `Dec 03`). */
 export function formatShortDate(ymd: string, locale: string): string {
   const parts = ymd.split("-");
   if (parts.length !== 3) return ymd;
@@ -120,7 +120,7 @@ export function formatShortDate(ymd: string, locale: string): string {
   return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-/** Приводит длинные сырые строки видеокодеков (`H.264 / AVC / MPEG-4 ...`) к короткому виду. */
+/** Normalizes verbose raw video codec strings (`H.264 / AVC / MPEG-4 ...`) into a short label. */
 export function formatVideoCodecLabel(rawKey: string): string {
   const lower = rawKey.trim().toLowerCase();
   if (!lower) return "—";
@@ -142,7 +142,7 @@ export function formatVideoCodecLabel(rawKey: string): string {
   return rawKey.split("/")[0].trim() || rawKey;
 }
 
-/** Группирует и объединяет строки распределения по отображаемому имени с пересчётом долей. */
+/** Groups and merges distribution rows by display name, recalculating shares. */
 export function mergeBreakdownRows(
   rows: AnalyticsBreakdownRow[],
   labelMapper?: (key: string) => string,
@@ -210,7 +210,7 @@ const LANG_NAMES_EN: Record<string, string> = {
   BEL: "Belarusian",
 };
 
-/** Форматирует код языка дорожки (`JPN` -> `Японский · JPN`, `UND` -> `Без тега`). */
+/** Formats a track language code (`JPN` -> `Japanese · JPN`, `UND` -> `Untagged`). */
 export function formatLanguageLabel(code: string, locale: string): string {
   const upper = code.trim().toUpperCase();
   if (!upper || upper === "UND") {

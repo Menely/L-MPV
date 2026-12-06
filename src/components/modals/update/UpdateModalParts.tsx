@@ -21,7 +21,7 @@ interface UpdateActionButtonsProps {
 }
 
 /**
- * Кнопки действий в футере окна обновлений.
+ * Footer action buttons in the update modal.
  */
 export const UpdateActionButtons: React.FC<UpdateActionButtonsProps> = React.memo(({
   isUpgrade,
@@ -142,7 +142,7 @@ interface DownloadProgressProps {
 }
 
 /**
- * Прогресс скачивания обновления с анимацией и байтовой шкалой.
+ * Update download progress with animation and byte scale.
  */
 export const DownloadProgressBar: React.FC<DownloadProgressProps> = React.memo(({
   progress,

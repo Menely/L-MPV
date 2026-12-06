@@ -17,7 +17,7 @@ import {
   subscribePlayerTheme,
 } from "./preferences";
 
-/** Ползунок силы размытия стекла для темы Liquid Glass. */
+/** Glass blur intensity slider for the Liquid Glass theme. */
 export function GlassBlurSetting() {
   const { dict } = useTranslation();
   const labels = dict.settings.appearance;
@@ -50,7 +50,7 @@ export function GlassBlurSetting() {
   );
 }
 
-/** Ползунок степени оптического преломления (0–10) для темы Liquid Glass. */
+/** Optical refraction level slider (0–10) for the Liquid Glass theme. */
 export function GlassRefractionSetting() {
   const { dict } = useTranslation();
   const labels = dict.settings.appearance;
@@ -85,7 +85,7 @@ export function GlassRefractionSetting() {
   );
 }
 
-/** Ползунок степени хроматической дисперсии (0–10) для темы Liquid Glass. */
+/** Chromatic dispersion level slider (0–10) for the Liquid Glass theme. */
 export function GlassDispersionSetting() {
   const { dict } = useTranslation();
   const labels = dict.settings.appearance;

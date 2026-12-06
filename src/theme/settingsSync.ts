@@ -3,11 +3,11 @@ import { getFavoriteModel, setFavoriteModel } from "../utils/favoriteModel";
 import { EXPLORER_FILTER_KEY, savedExplorerFilter } from "../utils/explorerPanel";
 import { parseNavigationPin, readNavigationPin, saveNavigationPin, NAVIGATION_PIN_EVENT } from "../utils/navigationPanelPin";
 /**
- * Модуль двусторонней синхронизации визуальных настроек L-MPV с портативным файлом config/settings.json.
- * 
- * Обеспечивает персистентность пользовательского оформления (тема, шрифт, цвета, масштаб,
- * скругления, прозрачность, горячие клавиши и ширина плейлиста) независимо от состояния
- * локального кэша WebView2 и при переносе портативной папки плеера.
+ * Two-way synchronization module for L-MPV visual settings with portable config/settings.json.
+ *
+ * Ensures persistence of user styling (theme, font, colors, scale,
+ * border radius, opacity, hotkeys, and playlist width) regardless of WebView2
+ * local cache state and when moving the portable player folder.
  */
 
 import { invoke } from "@tauri-apps/api/core";
@@ -237,7 +237,7 @@ function queueUiSettingsSnapshot(snapshot: UiSettings): void {
 }
 
 /**
- * Сбор всех активных визуальных настроек приложения из localStorage и системных утилит.
+ * Collect all active visual settings from localStorage and system utilities.
  */
 export function collectCurrentUiSettings(): UiSettings {
   const uiRadius = getSavedUiRadius();
@@ -334,8 +334,8 @@ export function collectCurrentUiSettings(): UiSettings {
 }
 
 /**
- * Асинхронное сохранение параметров интерфейса в config/settings.json с дебаунсом.
- * Предотвращает частые дисковые операции при плавном перемещении ползунков.
+ * Debounced asynchronous persistence of UI settings to config/settings.json.
+ * Prevents frequent disk writes while dragging sliders smoothly.
  */
 export function syncUiSettingsToDisk(delayMs = 400): void {
   if (!isApplyingHydration) markUiSyncPending();
@@ -357,13 +357,13 @@ export function syncUiSettingsToDisk(delayMs = 400): void {
 }
 
 /**
- * Применение параметров оформления ко всем DOM-элементам плеера.
+ * Apply visual styling parameters across all DOM elements of the player.
  */
 export function applyAllVisualSettings(): void {
-  // Анимации — единый источник правды (класс + data-атрибут + localStorage)
+  // Animations — single source of truth (class + data attribute + localStorage)
   applyAnimationsFlagToDom();
 
-  // Тема оформления окна и оттенок Liquid Glass (применяем сразу до первого рендера React)
+  // Window theme and Liquid Glass tint (applied immediately before first React render)
   applyPlayerTheme(getSavedPlayerTheme());
   const root = document.documentElement;
   if (getPlayerTheme() === "glass") {
@@ -378,22 +378,22 @@ export function applyAllVisualSettings(): void {
     root.style.removeProperty("--glass-tint-rgb");
   }
 
-  // Радиусы
+  // Border radii
   const curRadius = getSavedUiRadius();
   applyUiRadius(curRadius.level, curRadius.value);
 
-  // Масштабирование
+  // Scaling
   const curScale = getSavedUiScale();
   applyUiScale(curScale.mode, curScale.value);
 
-  // Прозрачность (Glassmorphism)
+  // Opacity (Glassmorphism)
   applyUiOpacity(getSavedUiOpacity());
 
-  // Шрифт
+  // Font
   applyUiFont(getSavedUiFont());
   initActiveCustomFont().catch(() => {});
 
-  // Акцентный цвет
+  // Accent color
   const savedAccent = localStorage.getItem("l-mpv-accent-color") || "#7fc7ff";
   if (savedAccent === "windows") {
     invoke<string>("get_windows_accent_color")
@@ -591,9 +591,9 @@ function scheduleHydrationRetry(): void {
 }
 
 /**
- * Гидратация визуальных настроек из config/settings.json при холодном запуске приложения.
- * Если в файле конфигурации уже сохранены параметры, они восстанавливаются в localStorage
- * и немедленно активируются в DOM.
+ * Hydrates visual settings from config/settings.json on cold application startup.
+ * If parameters are already saved in the config file, restores them to localStorage
+ * and activates them in the DOM immediately.
  */
 export async function hydrateUiSettingsFromDisk(): Promise<void> {
   if (isHydrating) return;
@@ -676,8 +676,8 @@ export async function hydrateUiSettingsFromDisk(): Promise<void> {
 }
 
 /**
- * Немедленный сброс параметров интерфейса на диск без ожидания дебаунса.
- * Гарантирует сохранение настроек и кастомных горячих клавиш перед выгрузкой окна.
+ * Immediately flushes UI parameters to disk without waiting for debounce.
+ * Guarantees saving settings and custom hotkeys before window unload.
  */
 export function flushUiSettingsNow(): void {
   if (isHydrating || hydrationBlocked) {
@@ -692,8 +692,8 @@ export function flushUiSettingsNow(): void {
 }
 
 /**
- * Инициализация автоматической синхронизации параметров интерфейса с диском.
- * Отслеживает пользовательские события изменения темы, цвета, масштаба и т.д.
+ * Initializes automatic UI parameter synchronization with disk.
+ * Listens for user events changing theme, color, scale, etc.
  */
 export function initUiSettingsAutoSync(): () => void {
   const handleSettingsChanged = () => {

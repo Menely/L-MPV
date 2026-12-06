@@ -1,5 +1,5 @@
 /**
- * Все поддерживаемые идентификаторы кнопок правого блока утилит панели управления.
+ * All supported button identifiers for the right utility block of the control bar.
  */
 export const ALL_UTILITY_BUTTON_IDS = [
   "speed",
@@ -16,8 +16,8 @@ export const ALL_UTILITY_BUTTON_IDS = [
 export type UtilityButtonId = (typeof ALL_UTILITY_BUTTON_IDS)[number];
 
 /**
- * Стандартная раскладка правого блока утилит по карточкам (островкам):
- * Карточка 1 — основные утилиты, Карточка 2 — кнопка полноэкранного режима.
+ * Default layout of the right utility block across cards (islands):
+ * Card 1 — main utilities, Card 2 — fullscreen toggle button.
  */
 export const DEFAULT_UTILITY_CARDS: UtilityButtonId[][] = [
   [
@@ -40,24 +40,24 @@ const VALID_ID_SET = new Set<string>(ALL_UTILITY_BUTTON_IDS);
 const MAX_CARDS_COUNT = ALL_UTILITY_BUTTON_IDS.length;
 
 /**
- * Проверяет, является ли строка допустимым идентификатором кнопки утилит.
+ * Checks whether the string is a valid utility button identifier.
  */
 export function isUtilityButtonId(value: unknown): value is UtilityButtonId {
   return typeof value === "string" && VALID_ID_SET.has(value);
 }
 
 /**
- * Создаёт глубокую копию стандартной раскладки карточек.
+ * Creates a deep copy of the default card layout.
  */
 export function cloneDefaultUtilityCards(): UtilityButtonId[][] {
   return DEFAULT_UTILITY_CARDS.map((card) => [...card]);
 }
 
 /**
- * Нормализует пользовательскую раскладку карточек:
- * - удаляет неизвестные ID и дубликаты;
- * - докладывает недостающие кнопки, чтобы ни одна кнопка не потерялась;
- * - по умолчанию убирает пустые карточки (либо сохраняет их в режиме конструктора).
+ * Normalizes a user card layout:
+ * - removes unknown IDs and duplicates;
+ * - appends missing buttons so no button is lost;
+ * - removes empty cards by default (or preserves them in builder mode).
  */
 export function normalizeUtilityCards(
   raw: unknown,
@@ -103,7 +103,7 @@ export function normalizeUtilityCards(
 }
 
 /**
- * Читает сохранённую раскладку карточек утилит из localStorage.
+ * Reads the saved utility card layout from localStorage.
  */
 export function getSavedUtilityCards(allowEmptyCards = false): UtilityButtonId[][] {
   try {
@@ -119,7 +119,7 @@ export function getSavedUtilityCards(allowEmptyCards = false): UtilityButtonId[]
 }
 
 /**
- * Сохраняет раскладку карточек утилит в localStorage и уведомляет интерфейс.
+ * Saves the utility card layout to localStorage and notifies the UI.
  */
 export function saveUtilityCards(
   cards: unknown,
@@ -140,14 +140,14 @@ export function saveUtilityCards(
 }
 
 /**
- * Сбрасывает раскладку карточек утилит к заводскому состоянию.
+ * Resets the utility card layout to factory defaults.
  */
 export function resetUtilityCards(): UtilityButtonId[][] {
   return saveUtilityCards(cloneDefaultUtilityCards());
 }
 
 /**
- * Проверяет, совпадает ли текущая раскладка карточек со стандартной.
+ * Checks whether the current card layout matches the default.
  */
 export function isDefaultUtilityCards(cards: UtilityButtonId[][]): boolean {
   if (cards.length !== DEFAULT_UTILITY_CARDS.length) {

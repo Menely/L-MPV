@@ -8,7 +8,7 @@ interface PresetsRowProps {
 }
 
 /**
- * Ряд быстрых сбалансированных сватчей палитры для моментального старта калибровки.
+ * Row of balanced quick palette swatches for instant calibration start.
  */
 export const PresetsRow: React.FC<PresetsRowProps> = ({
   currentHex,

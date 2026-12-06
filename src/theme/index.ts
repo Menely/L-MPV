@@ -1,5 +1,5 @@
 /**
- * Единая точка входа подсистемы тем, палитр, токенов и оформления L-MPV.
+ * Unified entry point for the L-MPV themes, palettes, tokens, and styling subsystem.
  */
 export * from "./palettes";
 export * from "./colorMath";

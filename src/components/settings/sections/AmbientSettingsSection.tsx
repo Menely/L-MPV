@@ -1,7 +1,7 @@
 /**
  * @file AmbientSettingsSection.tsx
- * @description Модульная секция настроек подсветки чёрных полос (Ambient / AmbiLight)
- * во вкладке «Внешний вид».
+ * @description Modular settings section for black-bar ambient lighting (Ambient / AmbiLight)
+ * in the "Appearance" tab.
  */
 
 import React, { memo } from "react";
@@ -18,21 +18,21 @@ import { optionCardStyle } from "../components/optionCardStyles";
 import { AmbientTuneRow } from "../appearance/ambientPrimitives";
 
 export interface AmbientSettingsSectionProps {
-  /** Флаг раскрытия секции аккордеона */
+  /** Accordion section expansion flag */
   isOpen: boolean;
-  /** Обработчик переключения аккордеона */
+  /** Accordion toggle handler */
   onToggle?: () => void;
   sectionId?: string;
   onToggleSection?: (id: string) => void;
-  /** Текущие настройки подсветки */
+  /** Current ambient lighting settings */
   ambientSettings: AmbientSettings;
-  /** Обновление настроек с мгновенным предпросмотром или сохранением на диск */
+  /** Updates settings with instant preview or saves to disk */
   updateAmbient: (updates: Partial<AmbientSettings>, immediateSave?: boolean) => void;
 }
 
 /**
- * Секция управления режимами подсветки полос (Выключено / Ambient / AmbiLight)
- * и кинематографичными параметрами затухания.
+ * Section for managing black-bar lighting modes (Off / Ambient / AmbiLight)
+ * and cinematic falloff parameters.
  */
 export const AmbientSettingsSection = memo(function AmbientSettingsSection({
   isOpen,
@@ -61,7 +61,7 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
       title={dict.settings.appearance.ambientSection}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
-        {/* Переключатель режимов: Выкл, Ambient, AmbiLight */}
+        {/* Mode switcher: Off, Ambient, AmbiLight */}
         <div
           className="radius-segmented theme-card"
           style={{
@@ -114,7 +114,7 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
           })}
         </div>
 
-        {/* Радиус аппаратного размытия (для Ambient и AmbiLight) */}
+        {/* Hardware blur radius (for Ambient and AmbiLight) */}
         {(ambientSettings.mode === "blur" || ambientSettings.mode === "ambilight") && (
           <div
             className="option-card"
@@ -167,7 +167,7 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
           </div>
         )}
 
-        {/* Дополнительные параметры плавного затухания AmbiLight */}
+        {/* Additional smooth falloff parameters for AmbiLight */}
         {ambientSettings.mode === "ambilight" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <AmbientTuneRow
@@ -199,7 +199,7 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
               onReset={() => updateAmbient({ debanding: DEFAULT_AMBIENT_SETTINGS.debanding }, true)}
             />
 
-            {/* Активные направления подсветки полос */}
+            {/* Active bar lighting directions */}
             <div className="option-card" style={{ ...optionCardStyle, flexDirection: "column", gap: 8, padding: "10px 14px" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span style={{ fontSize: "var(--fs-sm)", fontWeight: 600, color: "var(--text-primary)" }}>
@@ -243,7 +243,7 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
               </div>
             </div>
 
-            {/* Комфортный режим для HDR */}
+            {/* Comfortable mode for HDR */}
             <label
               className="option-card"
               style={{

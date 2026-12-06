@@ -1,9 +1,9 @@
-//! Менеджер управления жизненным циклом фоновых задач анализа тепловой карты.
+//! Lifecycle manager for background Activity Heatmap analysis tasks.
 //!
-//! Гарантирует отсутствие зависших (зомби) процессов `ffmpeg` / `ffprobe` при быстром
-//! переключении медиафайлов или режимов тепловой карты.
-//! При запуске каждого нового анализа предыдущий процесс немедленно прерывается (`kill()`),
-//! а счетчик поколений (`generation_id`) атомарно инкрементируется.
+//! Guarantees no hung (zombie) `ffmpeg` / `ffprobe` processes during rapid
+//! switching of media files or heatmap modes.
+//! On each new analysis start, the previous process is immediately killed (`kill()`)
+//! and the generation counter (`generation_id`) is atomically incremented.
 
 use crate::commands::background_io::{self, ReadWindow, CHECK_INTERVAL};
 use crate::mpv_manager::MpvManager;
@@ -14,12 +14,12 @@ use std::time::Instant;
 use tokio::process::Child;
 use tokio::sync::Mutex;
 
-/// Глобальное состояние управления фоновыми процессами построения тепловой карты.
+/// Global state manager for background heatmap generation processes.
 #[derive(Clone)]
 pub struct HeatmapTaskManager {
-    /// Атомарный идентификатор поколения текущего активного запроса.
+    /// Atomic generation ID of the currently active request.
     generation_id: Arc<AtomicU64>,
-    /// Защищенный мьютексом дескриптор активного дочернего процесса FFmpeg и его поколения.
+    /// Mutex-protected handle to the active FFmpeg child process and its generation.
     active_child: Arc<Mutex<Option<(u64, Child)>>>,
     read_access: Arc<StdMutex<ReadAccess>>,
 }
@@ -39,7 +39,7 @@ impl Default for HeatmapTaskManager {
 }
 
 impl HeatmapTaskManager {
-    /// Создание нового экземпляра менеджера задач тепловой карты.
+    /// Creates a new heatmap task manager instance.
     pub fn new() -> Self {
         Self {
             generation_id: Arc::new(AtomicU64::new(0)),
@@ -48,7 +48,7 @@ impl HeatmapTaskManager {
         }
     }
 
-    /// Начало нового запроса анализа: увеличивает счетчик поколения и убивает предыдущий процесс.
+    /// Starts a new analysis request: increments the generation counter and kills the previous process.
     pub async fn start_request(&self) -> u64 {
         let mut guard = self.active_child.lock().await;
         let next_gen = self.generation_id.fetch_add(1, Ordering::SeqCst) + 1;
@@ -59,7 +59,7 @@ impl HeatmapTaskManager {
         next_gen
     }
 
-    /// Принудительная отмена текущего активного анализа (при закрытии файла или выключении карты).
+    /// Forcefully cancels the currently active analysis (on file close or disabling the heatmap).
     pub async fn abort_current(&self) {
         let mut guard = self.active_child.lock().await;
         self.generation_id.fetch_add(1, Ordering::SeqCst);
@@ -69,8 +69,8 @@ impl HeatmapTaskManager {
         }
     }
 
-    /// Регистрация запущенного дочернего процесса FFmpeg за указанным поколением.
-    /// Если поколение уже устарело к моменту регистрации, процесс немедленно завершается.
+    /// Registers a spawned FFmpeg child process under the given generation.
+    /// If the generation is already stale at registration time, the process is killed immediately.
     pub async fn set_active_child(&self, mut child: Child, expected_gen: u64) -> bool {
         let mut guard = self.active_child.lock().await;
         let current = self.generation_id.load(Ordering::SeqCst);
@@ -87,7 +87,7 @@ impl HeatmapTaskManager {
         true
     }
 
-    /// Проверка актуальности поколения запроса (не был ли он вытеснен новым запросом).
+    /// Checks whether the request generation is still current (not superseded by a newer request).
     pub fn is_generation_current(&self, expected_gen: u64) -> bool {
         self.generation_id.load(Ordering::SeqCst) == expected_gen
     }
@@ -152,7 +152,7 @@ impl HeatmapTaskManager {
         }
     }
 
-    /// Очистка дескриптора после завершения процесса (только если он принадлежит указанному поколению).
+    /// Clears the process handle after exit (only if it belongs to the specified generation).
     pub async fn clear_active_child(&self, expected_gen: u64) {
         let mut guard = self.active_child.lock().await;
         if let Some((active_gen, _)) = guard.as_ref() {
@@ -166,9 +166,9 @@ impl HeatmapTaskManager {
         }
     }
 
-    /// Дождаться завершения дочернего процесса указанного поколения и проверить его код возврата.
-    /// Возвращает `Ok(())`, если процесс завершился успешно (`status.success()`),
-    /// либо ошибку, если процесс упал или поколение устарело.
+    /// Waits for the child process of the given generation to finish and checks its exit status.
+    /// Returns `Ok(())` if the process exited successfully (`status.success()`),
+    /// or an error if the process failed or the generation became stale.
     pub async fn finish_active_child(&self, expected_gen: u64) -> Result<(), String> {
         let child_opt = {
             let mut guard = self.active_child.lock().await;

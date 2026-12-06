@@ -10,8 +10,8 @@ interface UseMediaInfoSearchNavOptions {
 }
 
 /**
- * Хук навигации по совпадениям поиска в отчёте MediaInfo:
- * переход вперёд/назад (кнопки и Enter / Shift+Enter) и прокрутка к активной строке.
+ * Hook for navigating search matches in the MediaInfo report:
+ * step forward/backward (buttons and Enter / Shift+Enter) and scroll to the active row.
  */
 export function useMediaInfoSearchNav({
   searchQuery,
@@ -22,12 +22,12 @@ export function useMediaInfoSearchNav({
 }: UseMediaInfoSearchNavOptions) {
   const [activeMatchIndex, setActiveMatchIndex] = useState<number>(0);
 
-  // Сброс индекса при изменении поискового запроса или фильтра категории
+  // Reset index when search query or category filter changes
   useEffect(() => {
     setActiveMatchIndex(0);
   }, [searchQuery, activeCategory]);
 
-  // Безопасное ограничение индекса при пересчёте совпадений (например, при смене языка отчёта)
+  // Safely clamp index when matches are recalculated (e.g. when report language changes)
   useEffect(() => {
     if (matchCount === 0) {
       setActiveMatchIndex(0);
@@ -54,7 +54,7 @@ export function useMediaInfoSearchNav({
     [matchCount, jumpMatch]
   );
 
-  // Подсветка и плавная прокрутка к текущему активному совпадению
+  // Highlight and smoothly scroll to the currently active match
   useEffect(() => {
     const container = bodyRef.current;
     if (!container) return;

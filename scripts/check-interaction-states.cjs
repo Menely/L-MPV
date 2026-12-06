@@ -15,8 +15,8 @@ for(const [file,selector] of [
   [mi,'.mediainfo-standalone--capsule .mediainfo-standalone__control-btn--active:hover'],
   [mi,'.mediainfo-standalone--capsule .mediainfo-standalone__action-btn--active:hover:not(:disabled)'],
   [mi,'.mediainfo-standalone--capsule .mediainfo-tab-chip--active:hover:not(:disabled)'],
-// Выбранный таб при наведении держит акцентную вуаль (эталон selected):
-// hover поверх selected — всегда усиление вуали, никогда нейтральный фон.
+// Selected tab keeps the accent veil on hover (selection baseline):
+// hover over selected always intensifies the veil, never a neutral backdrop.
 ])assert.equal(declaration(file,selector,'background').value,'var(--surface-accent-hover)');
 const components='src/styles/primitives/components.css';
 assert.ok(!rules(components).some(r=>r.selector==='.glass-section:hover'||r.selector.includes('.glass-section:has(:focus-visible)')));
@@ -42,8 +42,8 @@ for(const file of allCssFiles) {
   css.walkRules(r=>{
     if(!/--active|--selected\b|--current|--applied|:checked/.test(r.selector))return;
     if(/recording/i.test(r.selector))return;
-    // Чекбокс — исключение: его рамка совпадает с цветом заливки
-    // (контур сливается с акцентной заливкой, отдельная рамка не нужна).
+    // Checkbox exception: its border matches its fill color
+    // (outline blends with the accent fill, so no separate frame is needed).
     if(/ui-checkbox/.test(r.selector))return;
     r.walkDecls('border',d=>assert.doesNotMatch(d.value,/var\(--accent\)/,`${file}: ${r.selector} hardcodes the accent frame`));
     r.walkDecls('border-color',d=>assert.doesNotMatch(d.value,/var\(--accent\)/,`${file}: ${r.selector} hardcodes the accent frame`));

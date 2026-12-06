@@ -3,20 +3,20 @@ import { Loader2 } from "lucide-react";
 import { SettingsIcon } from "./SettingsIcon";
 
 interface SectionHeaderProps {
-  /** Иконка слева (цвет акцента проставляется внутри) */
+  /** Icon on the left (accent color is applied inside) */
   icon?: React.ReactNode;
-  /** Заголовок */
+  /** Title */
   title: React.ReactNode;
-  /** Правая часть: бейдж значения, счётчик, кнопки */
+  /** Right side: value badge, counter, buttons */
   right?: React.ReactNode;
-  /** Серая строка описания под заголовком */
+  /** Gray description line beneath the title */
   desc?: React.ReactNode;
 }
 
 /**
- * Единый заголовок секции настроек: иконка + титул слева,
- * значение/действия справа, опциональное описание снизу.
- * Заменяет десятки ручных инлайн-шапок с плавающими кеглями.
+ * Unified settings section header: icon + title on the left,
+ * value/actions on the right, optional description below.
+ * Replaces dozens of manual inline headers with drifting font sizes.
  */
 export function SectionHeader({ icon, title, right, desc }: SectionHeaderProps) {
   return (
@@ -80,21 +80,21 @@ export function SectionHeader({ icon, title, right, desc }: SectionHeaderProps) 
 }
 
 interface EmptyStateProps {
-  /** Иконка (или спиннер в режиме loading) */
+  /** Icon (or spinner in loading mode) */
   icon?: React.ReactNode;
-  /** Заголовок */
+  /** Title */
   title: React.ReactNode;
-  /** Описание */
+  /** Description */
   desc?: React.ReactNode;
-  /** Кнопка действия (CTA) */
+  /** Call-to-action button */
   action?: React.ReactNode;
-  /** Режим загрузки: пульсирующий спиннер вместо иконки */
+  /** Loading mode: pulsing spinner instead of icon */
   loading?: boolean;
 }
 
 /**
- * Единое пустое состояние: иконка + титул + описание + опциональный CTA.
- * Заменяет разрозненные инлайн-заглушки и CSS-дубликаты.
+ * Unified empty state: icon + title + description + optional CTA.
+ * Replaces scattered inline placeholders and duplicate CSS.
  */
 export function EmptyState({ icon, title, desc, action, loading = false }: EmptyStateProps) {
   return (

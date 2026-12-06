@@ -28,7 +28,7 @@ const POP_SPRING: Transition = {
 };
 
 const UPDATE_MORPH_PATHS = {
-  /** Верхняя дуга RefreshCw (2 сегмента C) <-> Дуга спиннера загрузки <-> Галочка Check <-> Верх круга ArrowUpCircle. */
+  /** Upper RefreshCw arc (2 C segments) <-> Loading spinner arc <-> Check mark <-> Top of ArrowUpCircle. */
   topArcIdle:
     "M 3.40 10.20 C 4.10 5.60 8.20 3.00 13.00 3.20 C 16.50 3.35 19.20 5.40 20.50 8.50",
   topArcChecking:
@@ -38,7 +38,7 @@ const UPDATE_MORPH_PATHS = {
   topArcUpdate:
     "M 3.00 12.00 C 3.00 7.03 7.03 3.00 12.00 3.00 C 16.97 3.00 21.00 7.03 21.00 12.00",
 
-  /** Нижняя дуга RefreshCw (2 сегмента C) <-> Хвост спиннера загрузки <-> Сливается в галочку Check <-> Низ круга ArrowUpCircle. */
+  /** Lower RefreshCw arc (2 C segments) <-> Loading spinner tail <-> Merges into Check mark <-> Bottom of ArrowUpCircle. */
   bottomArcIdle:
     "M 20.60 13.80 C 19.90 18.40 15.80 21.00 11.00 20.80 C 7.50 20.65 4.80 18.60 3.50 15.50",
   bottomArcChecking:
@@ -48,13 +48,13 @@ const UPDATE_MORPH_PATHS = {
   bottomArcUpdate:
     "M 21.00 12.00 C 21.00 16.97 16.97 21.00 12.00 21.00 C 7.03 21.00 3.00 16.97 3.00 12.00",
 
-  /** Верхний наконечник стрелки (3 вершины) <-> Складывается в обод при спиннере/галочке <-> Остриё стрелки вверх при найденном обновлении. */
+  /** Upper arrowhead (3 vertices) <-> Folds into ring during spinner/check <-> Up-arrow tip when update is found. */
   head1Idle: "M 15.80 8.50 L 20.50 8.50 L 20.50 3.80",
   head1Checking: "M 20.80 11.20 L 20.80 12.00 L 20.80 12.80",
   head1Check: "M 8.50 16.60 L 9.80 17.90 L 11.50 16.00",
   head1Update: "M 8.50 12.00 L 12.00 8.50 L 15.50 12.00",
 
-  /** Нижний наконечник стрелки (3 вершины) <-> Складывается при спиннере/галочке <-> Ствол стрелки вверх при найденном обновлении. */
+  /** Lower arrowhead (3 vertices) <-> Folds during spinner/check <-> Up-arrow shaft when update is found. */
   head2Idle: "M 8.20 15.50 L 3.50 15.50 L 3.50 20.20",
   head2Checking: "M 8.40 20.00 L 8.40 20.00 L 8.40 20.00",
   head2Check: "M 9.80 17.90 L 9.80 17.90 L 9.80 17.90",
@@ -62,11 +62,11 @@ const UPDATE_MORPH_PATHS = {
 } as const;
 
 /**
- * Единый слот проверки обновлений в футере настроек с бесшовным 4-фазным векторным морфингом:
- * 1. `idle` (круговые стрелки RefreshCw) -> `checking` (наконечники складываются в вращающееся кольцо загрузки).
- * 2. `checking` -> `upToDate` (кольцо плавно тормозит и перетекает в зелёную галочку Check)
- *    либо `updateFound` (кольцо замыкается вокруг стрелки вверх ArrowUpCircle).
- * 3. `upToDate` -> `idle` (по истечении таймера галочка Check плавно разворачивается обратно в круговые стрелки RefreshCw).
+ * Unified update-check slot in the settings footer with seamless 4-phase vector morphing:
+ * 1. `idle` (RefreshCw circular arrows) -> `checking` (arrowheads fold into a spinning loading ring).
+ * 2. `checking` -> `upToDate` (ring smoothly brakes and morphs into a green Check mark)
+ *    or `updateFound` (ring closes around an upward ArrowUpCircle).
+ * 3. `upToDate` -> `idle` (after timer expires, Check mark smoothly unfolds back into RefreshCw arrows).
  */
 export const SettingsUpdateAction: React.FC<SettingsUpdateActionProps> = React.memo(({
   checking,

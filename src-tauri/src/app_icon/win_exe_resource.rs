@@ -1,10 +1,10 @@
-//! Безопасное обновление иконки исполняемого файла `l-mpv.exe` в Проводнике Windows.
+//! Safe executable icon updating for `l-mpv.exe` in Windows Explorer.
 //!
-//! Модуль обновляет PE-ресурсы `RT_ICON` (#1..#6) и `RT_GROUP_ICON` (#32512)
-//! в исполняемом файле `l-mpv.exe` на диске и оповещает Windows Explorer (`SHChangeNotify`).
-//! Если ОС или антивирус блокируют переименование работающего `l-mpv.exe`,
-//! пропатченная копия сохраняется как отложенный `.pending.exe` и атомарно
-//! применяется сразу после завершения процесса при выходе из плеера.
+//! Updates PE resources `RT_ICON` (#1..#6) and `RT_GROUP_ICON` (#32512)
+//! inside `l-mpv.exe` on disk and notifies Windows Explorer (`SHChangeNotify`).
+//! If the OS or antivirus blocks renaming the running `l-mpv.exe`,
+//! the patched copy is saved as a deferred `.pending.exe` and atomically
+//! applied right after the process exits on player close.
 
 #[cfg(target_os = "windows")]
 mod windows_impl {
@@ -64,7 +64,7 @@ mod windows_impl {
         .map_err(|e| format!("{e}"))
     }
 
-    /// Возвращает рабочий каталог для временных файлов иконки exe (`data/cache` или папку exe).
+    /// Returns the working directory for temporary exe icon files (`data/cache` or exe folder).
     fn resolve_staging_dir(exe_path: &Path) -> Result<PathBuf, String> {
         let parent = exe_path
             .parent()
@@ -93,7 +93,7 @@ mod windows_impl {
         )
     }
 
-    /// Вычисляет отпечаток текущего файла на диске (`<variant>|<size>|<mtime>`).
+    /// Computes the fingerprint of the current file on disk (`<variant>|<size>|<mtime>`).
     fn build_applied_state_value(exe_path: &Path, variant_id: &str) -> Option<String> {
         let meta = fs::metadata(exe_path).ok()?;
         let secs = meta
@@ -111,7 +111,7 @@ mod windows_impl {
         }
     }
 
-    /// Оповещает Windows Shell и Проводник об обновлении иконки файла и каталога.
+    /// Notifies Windows Shell and Explorer about file and directory icon updates.
     fn notify_explorer_exe_icon_changed(exe_path: &Path) {
         let wide_exe = to_wide_path(exe_path);
         unsafe {
@@ -134,7 +134,7 @@ mod windows_impl {
         }
     }
 
-    /// Записывает 6 кадров и заголовок `#32512` в открытый дескриптор ресурсов PE.
+    /// Writes 6 frames and the `#32512` header into an open PE resource handle.
     fn write_icon_resources(
         handle: HANDLE,
         frames: &[super::super::presets::EncodedIconFrame],
@@ -167,7 +167,7 @@ mod windows_impl {
         .map_err(|e| format!("Ошибка UpdateResourceW RT_GROUP_ICON #32512: {e}"))
     }
 
-    /// Применяет 6 PNG-кадров и заголовок `#32512` к указанному файлу `.exe` через Win32 API.
+    /// Applies 6 PNG frames and the `#32512` header to the specified `.exe` file via Win32 API.
     pub fn patch_pe_icon_resources(target_exe: &Path, variant_id: &str) -> Result<(), String> {
         let frames = render_icon_frames_png(variant_id)?;
         let grp_dir = build_grp_icon_dir(&frames);
@@ -185,7 +185,7 @@ mod windows_impl {
             .map_err(|e| format!("EndUpdateResourceW не выполнен: {e}"))
     }
 
-    /// Пытается освободить путь `exe_path`, переименовав запущенный образ в кэш или рядом.
+    /// Attempts to free `exe_path` by renaming the running image into cache or alongside it.
     fn try_detach_running_exe(
         exe_path: &Path,
         parent: &Path,
@@ -219,7 +219,7 @@ mod windows_impl {
         Err(last_err)
     }
 
-    /// Атомарно заменяет иконку `l-mpv.exe` на диске или готовит отложенную замену при выходе.
+    /// Atomically replaces the `l-mpv.exe` icon on disk or prepares a deferred swap on exit.
     fn apply_exe_icon_blocking(exe_path: &Path, variant_id: &str) -> Result<(), String> {
         if !exe_path.is_file() {
             return Err("Исполняемый файл не найден на диске".to_string());
@@ -232,7 +232,7 @@ mod windows_impl {
         let staging_dir = resolve_staging_dir(exe_path)?;
         let (pending_exe, pending_var, state_file) = pending_paths(&staging_dir, &file_name);
 
-        // Если в этой сессии процесс уже перенесён на .old, обновляем exe прямо на месте
+        // If the running process was already moved to .old in this session, update exe in place
         if EXE_DETACHED_FROM_DISK.load(Ordering::SeqCst)
             && patch_pe_icon_resources(exe_path, variant_id).is_ok()
         {
@@ -272,8 +272,8 @@ mod windows_impl {
                 Ok(())
             }
             Err(detach_err) => {
-                // Файл удерживается системой пока процесс активен: сохраняем готовую копию
-                // для автоматической замены сразу после закрытия плеера.
+                // File is held by the system while the process is active: save a ready copy
+                // for automatic replacement right after the player closes.
                 let _ = fs::remove_file(&pending_exe);
                 if move_file_replace(&tmp_path, &pending_exe).is_ok() {
                     let _ = fs::write(&pending_var, variant_id);
@@ -292,7 +292,7 @@ mod windows_impl {
         }
     }
 
-    /// Планирует асинхронное обновление иконки `l-mpv.exe` на диске с отбрасыванием устаревших кликов.
+    /// Schedules an asynchronous icon update for `l-mpv.exe` on disk, dropping stale clicks.
     pub fn schedule_exe_icon_update(variant_id: &'static str) {
         let Ok(exe_path) = std::env::current_exe() else {
             return;
@@ -331,7 +331,7 @@ mod windows_impl {
             .ok();
     }
 
-    /// Проверяет маркер состояния exe при старте и синхронизирует иконку файла при расхождении.
+    /// Checks the exe state marker at startup and syncs the file icon on mismatch.
     pub fn ensure_exe_icon_matches_saved(variant_id: &'static str) {
         let Ok(exe_path) = std::env::current_exe() else {
             return;
@@ -362,8 +362,8 @@ mod windows_impl {
         schedule_exe_icon_update(variant_id);
     }
 
-    /// Если при работе плеера не удалось заменить `.exe` на лету, запускает скрытый
-    /// helper-скрипт, который завершит замену файла сразу после выхода процесса.
+    /// If `.exe` could not be replaced on the fly while the player was running, launches a hidden
+    /// helper script that finishes replacing the file right after the process exits.
     pub fn apply_pending_exe_icon_on_exit() {
         if EXIT_APPLY_DISPATCHED.swap(true, Ordering::SeqCst) {
             return;
@@ -454,7 +454,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
             .spawn();
     }
 
-    /// Удаляет оставшиеся от прошлых запусков временные файлы `*.icon.*.tmp`, `*.icon.*.old` и `*.icon.apply.ps1`.
+    /// Removes leftover temporary files `*.icon.*.tmp`, `*.icon.*.old`, and `*.icon.apply.ps1` from previous runs.
     pub fn cleanup_stale_exe_icon_backups() {
         let Ok(exe_path) = std::env::current_exe() else {
             return;

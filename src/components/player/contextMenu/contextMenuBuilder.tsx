@@ -59,7 +59,7 @@ export interface MenuItem {
   shortcut?: string;
   action?: () => void;
   active?: boolean;
-  /** Визуальный тип индикатора при active=true: "dot" (радио-точка) или "check" (галочка). */
+  /** Visual indicator type when active=true: "dot" (radio dot) or "check" (checkmark). */
   indicator?: "dot" | "check";
   disabled?: boolean;
   title?: string;
@@ -76,7 +76,7 @@ export interface MenuItem {
   externalTooltip?: string;
 }
 
-/** Список переключаемых кнопок нижней панели управления. */
+/** List of toggleable bottom control bar buttons. */
 export const CONTROL_BUTTON_ITEMS = [
   { id: "seekButtons", defaultChecked: true },
   { id: "repeat", defaultChecked: true },
@@ -92,7 +92,7 @@ export const CONTROL_BUTTON_ITEMS = [
   { id: "speed", defaultChecked: false },
 ] as const;
 
-/** Статические узлы иконок для предотвращения лишних пересозданий VNode при рендере. */
+/** Static icon nodes to avoid unnecessary VNode recreations during render. */
 export const STATIC_ICONS = {
   openFile: <FolderOpen size={16} />,
   openFileSub: <FolderOpen size={16} />,
@@ -150,7 +150,7 @@ export interface ContextMenuBuilderParams {
   visibleButtons: Record<string, boolean>;
   hotkeys: Record<string, string[]>;
 
-  // Колбэки
+  // Callbacks
   onOpenFile?: (filePath?: string) => void;
   onShowChapters: () => void;
   onShowSubtitlesSearch?: () => void;
@@ -189,7 +189,7 @@ export interface ContextMenuBuilderParams {
 }
 
 /**
- * Нормализация разделителей: удаление краевых и подряд идущих дубликатов.
+ * Divider normalization: removes leading/trailing and consecutive duplicate dividers.
  */
 function normalizeMenuItems(rawItems: MenuItem[]): MenuItem[] {
   const normalized: MenuItem[] = [];
@@ -208,7 +208,7 @@ function normalizeMenuItems(rawItems: MenuItem[]): MenuItem[] {
 }
 
 /**
- * Чистая фабрика сборки пунктов контекстного меню из пользовательской раскладки.
+ * Pure factory for building context menu items from the user's layout.
  */
 export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuItem[] {
   const {

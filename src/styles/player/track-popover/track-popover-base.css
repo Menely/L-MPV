@@ -1,6 +1,6 @@
-/* ─── Окно выбора дорожек: базовый вид (цельное окно) ────────────
-   Используется стилями «Модерн» и «Классический». Стиль «Капсула»
-   переопределяет оформление в track-popover-capsule.css. */
+/* ─── Track Selection Popover: base view (monolithic window) ───────
+   Used by "Modern" and "Classic" styles. "Capsule" style
+   overrides appearance in track-popover-capsule.css. */
 .track-popover {
   position: absolute;
   bottom: calc(100% + 14px);
@@ -17,8 +17,8 @@
   text-rendering: optimizeLegibility;
 }
 
-/* Монолитный стиль (для стилей «Модерн» и «Классический»):
-   прозрачность следует глобальной настройке плеера (--ui-opacity через --bg-glass) */
+/* Monolithic style (for "Modern" and "Classic" styles):
+   opacity follows global player setting (--ui-opacity via --bg-glass) */
 .track-popover:not(.track-popover--capsule) {
   gap: 0;
   padding: 6px;
@@ -31,11 +31,11 @@
   overflow: hidden;
 }
 
-/* Стили для .track-popover--speed вынесены в speed-control.css */
+/* Styles for .track-popover--speed live in speed-control.css */
 
 /* MotionSurface owns the short rise/fade; positioning transforms stay in CSS. */
 
-/* ─── Шапка: название, счётчик и кнопки действий ─────────────── */
+/* ─── Header: title, counter, and action buttons ───────────────── */
 .track-popover__header {
   display: flex;
   align-items: center;
@@ -79,7 +79,7 @@
   gap: 2px;
 }
 
-/* ─── Иконочная кнопка в шапке (поиск субтитров) ─────────────── */
+/* ─── Icon button in header (subtitles search) ────────────────── */
 .track-popover__icon-btn {
   display: inline-flex;
   align-items: center;
@@ -118,14 +118,14 @@
   cursor: wait;
 }
 
-/* ─── Блок отключения субтитров ──────────────────────────────── */
+/* ─── Disable subtitles block ─────────────────────────────────── */
 .track-popover__disable-sub-card {
   padding: 0 0 4px 0;
   margin-bottom: 4px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* ─── Список дорожек ─────────────────────────────────────────── */
+/* ─── Track list ──────────────────────────────────────────────── */
 .track-popover__list {
   display: flex;
   flex-direction: column;
@@ -146,7 +146,7 @@
   height: 0;
 }
 
-/* ─── Строка списка: кнопка дорожки + кнопка скачивания ──────── */
+/* ─── List row: track button + download button ────────────────── */
 .track-popover__row {
   display: flex;
   align-items: stretch;
@@ -180,13 +180,13 @@
               color var(--t-fast) var(--ease-smooth);
 }
 
-/* При наведении — подсветка var(--bg-hover), как в контекстном меню и плейлисте */
+/* On hover — var(--bg-hover) highlight, matching context menu and playlist */
 .track-popover__item:hover {
   background: var(--hover-veil-float) !important;
   color: var(--text-primary) !important;
 }
 
-/* Во время активного скачивания роль фоновой плашки полностью берёт на себя жидкая заливка */
+/* During active download, the liquid fill completely takes over the background role */
 .track-popover__item--liquid,
 .track-popover__item--liquid:hover,
 .track-popover__item--active.track-popover__item--liquid,
@@ -194,7 +194,7 @@
   background: transparent !important;
 }
 
-/* Выбранная дорожка обозначается радио-точкой справа и акцентным цветом названия */
+/* Selected track is marked by a radio dot on the right and accent title color */
 .track-popover__item--active {
   background: transparent !important;
   color: var(--accent-text) !important;
@@ -234,7 +234,7 @@
   flex: 0 1 auto;
 }
 
-/* Компактный бейдж-иконка для внешних подключенных дорожек (аудио/субтитры) */
+/* Compact icon badge for external loaded tracks (audio/subtitles) */
 .track-badge-ext {
   display: inline-flex;
   align-items: center;
@@ -272,7 +272,7 @@
   border-color: var(--selection-frame);
 }
 
-/* Контейнер индикатора активного выбора справа от названия */
+/* Container for active selection indicator to the right of title */
 .track-popover__item-check {
   position: relative;
   z-index: 2;
@@ -284,7 +284,7 @@
   flex-shrink: 0;
 }
 
-/* Радио-точка активного выбора справа (как в контекстном меню) */
+/* Active selection radio dot on the right (matching context menu) */
 .track-radio-dot {
   width: 7px;
   height: 7px;
@@ -298,11 +298,11 @@
   flex-shrink: 0;
 }
 
-/* ─── Кнопка скачивания дорожки (всегда видна) ───────────────────────────
-   Единый дизайн для всех стилей (Модерн / Классический / Капсула):
-   «голая» иконка без карточки и рамки — она вторична по отношению
-   к самой дорожке, но всегда доступна. Выделение — только цветом
-   и акцентной вуалью при наведении. */
+/* ─── Track download button (always visible) ──────────────────────────────
+   Unified design across all styles (Modern / Classic / Capsule):
+   bare icon without card or border — it is secondary to the
+   track itself, yet always accessible. Highlighted only by color
+   and accent veil on hover. */
 .track-download-btn {
   position: relative;
   display: inline-flex;
@@ -347,7 +347,7 @@
   cursor: default;
 }
 
-/* Состояние активного выкачивания: чистые проценты и отмена при наведении */
+/* Active download state: clean percentage and cancel on hover */
 .track-download-btn__percent-wrap {
   position: absolute;
   inset: 0;
@@ -422,9 +422,9 @@
   }
 }
 
-/* ─── Бесшовная жидкая лента прогресса выкачивания дорожки и компиляции моделей ───
-   Вся заливка, плавные округлые волны, внутренний световой поток и блеск мениска
-   рендерятся в едином SVG-контуре без стыков и перегородок. */
+/* ─── Seamless liquid progress bar for track downloads and model compilation ───
+   The entire fill, smooth rounded waves, inner light stream, and meniscus sheen
+   are rendered in a single SVG contour without seams or partitions. */
 .track-liquid-fill {
   --track-liquid-opacity: 0.18;
   position: absolute;

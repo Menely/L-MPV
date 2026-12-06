@@ -18,8 +18,8 @@ const RING_PALETTE = [
 ];
 
 /**
- * Компактная карточка с интерактивной кольцевой диаграммой (переиспользует `CacheUsageRing`)
- * и легендой распределений для вкладки «Система».
+ * Compact card with an interactive donut chart (reusing `CacheUsageRing`)
+ * and distribution legend for the "System" tab.
  */
 export const AnalyticsDonutCard = memo(function AnalyticsDonutCard({
   title,

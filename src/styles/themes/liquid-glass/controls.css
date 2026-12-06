@@ -1,4 +1,4 @@
-/* ─── Базовый белый текст и контраст иконок поверх стекла (акценты при наведении и активности наследуются от L-MPV) ─── */
+/* ─── Base white text and icon contrast over glass (hover and active accents inherit from L-MPV) ─── */
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn,
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn__label,
 html[data-interface-theme="glass"] .player-controls-wrapper .volume-slider__value,
@@ -16,7 +16,7 @@ html[data-interface-theme="glass"] .player-controls-wrapper .waveform-activity-s
   color: #ffffff;
 }
 
-/* Акцентные цвета для кнопок управления при наведении и в активном состоянии (как в теме L-MPV) */
+/* Accent colors for control buttons on hover and active state (matching L-MPV theme) */
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn:hover,
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn:hover .control-btn__label,
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn--active,
@@ -36,7 +36,7 @@ html[data-interface-theme="glass"] .player-controls-wrapper .timeline__segment-g
   background: rgba(255, 255, 255, 0.45);
 }
 
-/* Полное удаление неонового свечения у кружка таймлайна в Liquid Glass */
+/* Complete removal of neon glow on the timeline thumb in Liquid Glass */
 html[data-interface-theme="glass"] .timeline__thumb {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.50) !important;
 }
@@ -104,7 +104,7 @@ html[data-interface-theme="glass"] .player-controls-wrapper .controls-overflow__
   color: #ffffff;
 }
 
-/* Карточка предпросмотра таймлайна: форма полностью как в L-MPV, нижняя плашка и бейдж на Liquid Glass */
+/* Timeline preview card: shape matches L-MPV, bottom bar and badge adapted for Liquid Glass */
 html[data-interface-theme="glass"] .player-controls-wrapper .timeline-preview-card--with-frame .timeline-preview-card__frame {
   background: transparent;
 }
@@ -124,7 +124,7 @@ html[data-interface-theme="glass"] .player-controls-wrapper .timeline-preview-ca
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
 }
 
-/* Полностью прозрачный аудио-визуализатор во всех видах панели и без белой подсветки вокруг */
+/* Fully transparent audio visualizer across all bar styles with no white halo around it */
 html[data-interface-theme="glass"] .player-controls-wrapper .audio-visualizer--toolbar,
 html[data-interface-theme="glass"] .player-controls-wrapper .audio-visualizer--toolbar:hover,
 html[data-interface-theme="glass"] .player-controls-wrapper .audio-visualizer--toolbar:active,

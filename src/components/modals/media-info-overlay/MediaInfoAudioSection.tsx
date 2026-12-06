@@ -4,20 +4,20 @@ import { useTranslation } from "../../../i18n/LanguageContext";
 import { getIntlLocale } from "../../../i18n";
 
 /**
- * Пропсы секции сведений об аудиопотоке.
+ * Props for the audio stream details section.
  */
 export interface MediaInfoAudioSectionProps {
-  /** Данные о текущем воспроизводимом медиафайле. */
+  /** Metadata for the currently playing media file. */
   mediaInfo: MediaInfo | null;
-  /** Актуальный битрейт аудиопотока в бит/с. */
+  /** Current audio stream bitrate in bps. */
   audioBitrate: number;
-  /** Текущий уровень громкости (в процентах). */
+  /** Current volume level (percentage). */
   currentVolume: number;
 }
 
 /**
- * Модульная секция параметров звукового потока (кодек, каналы, битрейт, громкость).
- * В стиле «Капсула» оформляется как самостоятельная парящая карточка.
+ * Modular audio stream parameters section (codec, channels, bitrate, volume).
+ * In "Capsule" style, rendered as a standalone floating card.
  */
 export const MediaInfoAudioSection: React.FC<MediaInfoAudioSectionProps> = ({
   mediaInfo,

@@ -20,9 +20,9 @@ import { usePlayerState } from "../../../contexts/PlayerStateContext";
 import type { Locale } from "../../../i18n/types";
 import { isVolumeIndicatorEnabled, setVolumeIndicatorEnabled, isVolumeOsdEnabled, setVolumeOsdEnabled } from "../../../utils/volumeFeedback";
 
-/* ── Допустимые значения настроек видео/аудио ───────────────
-   Держатся здесь, а не внутри разметки: и кнопки, и сравнение
-   со значением по умолчанию, и подсказки берутся из одного места. */
+/* ── Allowed values for video/audio settings ──────────────────
+   Kept here rather than inside markup: buttons, default-value
+   comparisons, and hints all read from a single source. */
 const DEINTERLACE_OPTIONS = ["no", "auto", "yadif", "yadif2x"] as const;
 
 const HWDEC_OPTIONS = ["auto-safe", "auto-copy", "no"] as const;
@@ -115,7 +115,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     strong: isRu ? "Сильный" : "Strong",
   }), [isRu]);
 
-  // ── Состояние настроек оптимизации видео/аудио ──
+  // ── Video/audio optimization settings state ──
   const [volumeOsd, setVolumeOsdState] = useState(isVolumeOsdEnabled);
   const [audioLimiter, setAudioLimiter] = useState(true);
   const [audioSettingsPending, setAudioSettingsPending] = useState(true);
@@ -141,7 +141,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     };
   }, []);
 
-  // Загрузка сохранённых настроек при открытии панели
+  // Load saved settings when panel opens
   useEffect(() => {
     invoke<{
       audio_limiter_enabled: boolean;
@@ -161,20 +161,19 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         setDeinterlaceMode(s.deinterlace_mode);
         setHwdecMode(s.hwdec_mode);
         setAudioNormalize(s.audio_normalize);
-        // settings.json хранит буфер строкой; нечисловое значение игнорируем.
+        // settings.json stores buffer as a string; ignore non-numeric values.
         const parsed = Number.parseInt(s.demuxer_cache_mb, 10);
         setDemuxerCacheMb(Number.isFinite(parsed) && parsed> 0 ? parsed : 64);
       })
       .catch(() => {
-        // Бэкенд недоступен — оставляем дефолты
+        // Backend unavailable — keep defaults
       })
       .finally(() => setAudioSettingsPending(false));
   }, []);
 
-  // ── Применение настроек видео/аудио с откатом состояния ──
-  // Общий помощник: оптимистично обновляем локальное состояние, при
-  // ошибке IPC возвращаем прежнее значение — иначе переключатель
-  // расходился бы с реальным состоянием mpv.
+  // ── Apply video/audio settings with state rollback ──
+  // Shared helper: optimistically update local state; on IPC error
+  // restore the previous value so the toggle never diverges from mpv's actual state.
   const runSetting = useCallback(
     async (label: string, apply: () => Promise<unknown>, revert: () => void) => {
       try {
@@ -277,7 +276,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
   return (
     <div className="modal__section settings-stack">
 
-      {/* ── 0. Язык интерфейса ── */}
+      {/* ── 0. Interface Language ── */}
       <AccordionSection
         isOpen={openSections["gen_language"] === true}
         sectionId="gen_language"
@@ -372,7 +371,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         </div>
       </AccordionSection>
 
-      {/* ── 1. Скриншоты и медиатека ── */}
+      {/* ── 1. Screenshots & Media Library ── */}
       <AccordionSection
         isOpen={openSections["gen_screenshots"] === true}
         sectionId="gen_screenshots"
@@ -453,7 +452,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         </div>
       </AccordionSection>
 
-      {/* ── 2. Воспроизведение и окна ── */}
+      {/* ── 2. Playback & Windows ── */}
       <AccordionSection
         isOpen={openSections["gen_playback"] === true}
         sectionId="gen_playback"
@@ -463,7 +462,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         >
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
           
-          {/* 1.1 Поведение по окончании видео (Сегментный селектор) */}
+          {/* 1.1 End-of-video behavior (Segmented selector) */}
           <div style={cardStyle} className="theme-card">
             <SectionHeader
               icon={<Film size={14} />}
@@ -518,7 +517,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             </div>
           </div>
 
-          {/* 1.2 Режим нескольких окон (Multi-instance) */}
+          {/* 1.2 Multi-instance mode */}
           <div style={cardStyle} className="theme-card">
             <label className="option-row">
               <input
@@ -554,7 +553,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             </label>
           </div>
 
-          {/* 1.3 Скрытие интерфейса в полноэкранном режиме */}
+          {/* 1.3 Hide UI in fullscreen mode */}
           <div style={cardStyle} className="theme-card">
             <label className="option-row">
               <input
@@ -603,7 +602,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         </div>
       </AccordionSection>
 
-      {/* ── 3. Аудиодорожки и субтитры ── */}
+      {/* ── 3. Audio Tracks & Subtitles ── */}
       <AccordionSection
         isOpen={openSections["gen_tracks"] === true}
         sectionId="gen_tracks"
@@ -613,7 +612,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         >
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
           
-          {/* 2.1 Автоматический подхват внешних дорожек */}
+          {/* 2.1 Auto-load external tracks */}
           <div style={cardStyle} className="theme-card">
             <label className="option-row">
               <input
@@ -650,7 +649,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
               </div>
             </label>
 
-            {/* Вложенная опция: авто-переключение на подхваченную дорожку */}
+            {/* Nested option: auto-switch to loaded track */}
             {autoLoadTracks && (
               <div
                 style={{
@@ -696,7 +695,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             )}
           </div>
 
-          {/* 2.2 Хотлоад дорожек перетаскиванием (Drag & Drop) */}
+          {/* 2.2 Drag & Drop track hotload */}
           <div style={cardStyle} className="theme-card">
             <label className="option-row">
               <input
@@ -725,7 +724,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             </label>
           </div>
 
-          {/* 2.3 Названия дорожек на панели управления */}
+          {/* 2.3 Track titles on control bar */}
           <div style={cardStyle} className="theme-card">
             <label className="option-row">
               <input
@@ -754,7 +753,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             </label>
           </div>
 
-          {/* 2.4 Привязка субтитров к интерфейсу */}
+          {/* 2.4 Bind subtitles to UI */}
           <div style={cardStyle} className="theme-card">
             <label className="option-row">
               <input
@@ -790,7 +789,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             </label>
           </div>
 
-          {/* 2.5 Папка для извлечения аудио и субтитров */}
+          {/* 2.5 Audio and subtitle extraction folder */}
           <div style={cardStyle} className="theme-card">
             <label className="option-row">
               <input
@@ -827,7 +826,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         </div>
       </AccordionSection>
 
-      {/* ── 4. Настройки видео и звука ── */}
+      {/* ── 4. Video & Audio Settings ── */}
       <AccordionSection
         isOpen={openSections["gen_video_audio"] === true}
         sectionId="gen_video_audio"
@@ -836,7 +835,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         title={dict.settings.general.videoAudioSection}
         >
         <div className="option-tiles-grid">
-          {/* 4.1 Обработка кадра */}
+          {/* 4.1 Frame processing */}
           <OptionCard
             icon={<Tv2 size={15} />}
             title={dict.settings.general.tileFrameTitle}
@@ -873,7 +872,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             />
           </OptionCard>
 
-          {/* 4.2 Аудиотракт */}
+          {/* 4.2 Audio pipeline */}
           <OptionCard
             icon={<Volume2 size={15} />}
             title={dict.settings.general.tileAudioTitle}
@@ -931,7 +930,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             </div>
           </OptionCard>
 
-          {/* 4.3 Устранение артефактов (дебандинг) */}
+          {/* 4.3 Artifact removal (debanding) */}
           <OptionCard
             icon={<Sparkles size={15} />}
             title={dict.settings.general.tileHdrTitle}
@@ -964,7 +963,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             )}
           </OptionCard>
 
-          {/* 4.4 Буфер демаксера */}
+          {/* 4.4 Demuxer buffer */}
           <OptionCard
             icon={<HardDrive size={15} />}
             title={dict.settings.general.tileBufferTitle}
@@ -987,7 +986,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
         </div>
       </AccordionSection>
 
-      {/* ── 5. Настройка контекстного меню (ПКМ) ── */}
+      {/* ── 5. Context Menu Customization (RMB) ── */}
       <AccordionSection
         isOpen={openSections["gen_context_menu"] === true}
         sectionId="gen_context_menu"

@@ -77,14 +77,13 @@ for(const theme of Object.values(colors.PLAYER_THEMES)) {
       assert.equal(own,levels[depth],`${theme.id}: CSS depth does not match semantic depth`);
       assert.equal(child,levels[Math.min(4,depth+1)]);
       assert.ok(refLum(resolve('--surface-card-hover'))>refLum(own),'A card must not darken on hover');
-      // Вуаль selected полупрозрачна: браузер блендит её с подложкой,
-      // поэтому сравниваем именно сбленденный цвет (blend over base),
-      // а не сырой rgba. Для глухих тонов blend возвращает их как есть.
+      // Selected veil is semi-transparent: the browser blends it over the backdrop,
+      // so compare the blended color rather than raw rgba. Opaque tones pass through unchanged.
       assert.ok(refLum(blend(resolve('--surface-card-selected'),own))>refLum(own),'A selected card must not darken');
       assert.ok(refLum(resolve('--surface-level-3-hover'))>refLum(child),'Child control must not darken on hover');
       assert.ok(refLum(blend(resolve('--surface-accent-subtle'),child))>refLum(child),'Child control must not darken on selection');
     }
-    // Текст проверяем и на реально отрендеренных вуалях (сбленденных с подложкой).
+    // Verify text contrast over actually rendered veils (blended with backdrop).
     const backgrounds=[rgb(theme.tokens.bgSurface),glass,...levels,...selected,...hovered,
       blend(properties.get('--surface-card-selected'),levels[1]),
       blend(properties.get('--surface-accent-subtle'),levels[2])];

@@ -235,9 +235,9 @@ const DroppableUtilityCard = memo(function DroppableUtilityCard({
 });
 
 /**
- * Интерактивный конструктор порядка и карточек иконок правого блока панели управления.
- * В стиле «Капсула» позволяет группировать иконки в отдельные карточки-островки,
- * в стилях «Модерн» и «Классический» отображает единую ленту иконок, как в интерфейсе плеера.
+ * Interactive builder for the order and island cards of icons in the right section of the control bar.
+ * In "Capsule" style, allows grouping icons into separate island cards;
+ * in "Modern" and "Classic" styles, displays a single unified icon strip matching the player UI.
  */
 export const ControlButtonsPreviewCard: React.FC<ControlButtonsPreviewCardProps> = ({
   visibleButtons,
@@ -383,7 +383,7 @@ export const ControlButtonsPreviewCard: React.FC<ControlButtonsPreviewCardProps>
       }
     }
 
-    // Вне границ карточек ищем ближайший слот среди иконок (не контейнеров)
+    // Outside card bounds, find the nearest slot among icons (not containers)
     let closestItem: { id: string; distance: number } | null = null;
     for (const container of droppableContainers) {
       if (container.disabled) continue;
@@ -457,7 +457,7 @@ export const ControlButtonsPreviewCard: React.FC<ControlButtonsPreviewCardProps>
       if (sourceCardIndex < 0 || targetCardIndex < 0) return;
 
       if (!isCapsule) {
-        // В режимах Модерн / Классический перемещение по плоской ленте без отдельных карточек
+        // In Modern / Classic modes, move along a flat strip without separate cards
         if (!isUtilityButtonId(overId)) return;
         const flatVisible = current.flatMap((c) => c.items).filter((id) => isBtnVisible(id));
         const oldFlatIndex = flatVisible.indexOf(activeId);
@@ -490,7 +490,7 @@ export const ControlButtonsPreviewCard: React.FC<ControlButtonsPreviewCardProps>
         return;
       }
 
-      // В режиме «Капсула»: внутри одной карточки или перенос в другую карточку
+      // In "Capsule" mode: reorder within one card or move into another card
       if (sourceCardIndex === targetCardIndex) {
         if (!isUtilityButtonId(overId)) return;
         const card = current[sourceCardIndex];

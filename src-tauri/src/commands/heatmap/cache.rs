@@ -1,33 +1,33 @@
-//! Инфраструктурный модуль дискового кэширования профилей тепловой карты.
+//! Infrastructure module for disk caching of Activity Heatmap profiles.
 //!
-//! Отвечает за:
-//! - Вычисление детерминированного BLAKE3-хэша файла, дорожки и режима (`calculate_file_cache_key`);
-//! - Разрешение путей к файлам кэша в `data/cache/waveforms/`;
-//! - Атомарную запись через уникальные временные файлы `.tmp` с защитой поколений (`save_cache_atomically`);
-//! - Автоматическую LRU-ротацию кэша по лимиту 500 файлов / 150 МБ (`prune_waveform_cache`).
+//! Responsible for:
+//! - Computing deterministic BLAKE3 hash of file, track, and mode (`calculate_file_cache_key`);
+//! - Resolving cache file paths in `data/cache/waveforms/`;
+//! - Atomic writing via unique `.tmp` files with generation guards (`save_cache_atomically`);
+//! - Automatic LRU cache pruning at 500 files / 150 MB limits (`prune_waveform_cache`).
 
 use super::manager::HeatmapTaskManager;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
-/// Количество интервалов аудиопрофиля; видеопрофиль использует секундный шаг.
+/// Number of intervals for audio profile; video profile uses a per-second step.
 pub const WAVEFORM_SAMPLES_COUNT: usize = 2048;
 
-/// Версия формата кэша для автоматической инвалидации устаревших или неполных профилей.
+/// Cache format version for automatic invalidation of stale or incomplete profiles.
 const AUDIO_CACHE_VERSION: &str = "v9-audio-detail";
 const VIDEO_CACHE_VERSION: &str = "v8-video-duration";
 
-/// Максимальное количество файлов в дисковом кэше тепловых карт.
+/// Maximum number of files in the heatmap disk cache.
 const MAX_WAVEFORM_CACHE_FILES: usize = 500;
 
-/// Максимальный суммарный объём дискового кэша тепловых карт (150 МБ).
+/// Maximum total size of the heatmap disk cache (150 MB).
 const MAX_WAVEFORM_CACHE_BYTES: u64 = 150 * 1024 * 1024;
 
-/// Атомарный счётчик для генерации уникальных имён временных файлов кэша.
+/// Atomic counter for generating unique temporary cache filenames.
 static TMP_FILE_NONCE: AtomicU64 = AtomicU64::new(0);
 
-/// Вычисление уникального BLAKE3-хэша для файла на основе пути, размера, времени изменения, дорожки и режима.
+/// Computes a unique BLAKE3 hash for a file from its path, size, mtime, track, and mode.
 pub fn calculate_file_cache_key(
     path: &Path,
     mode: &str,
@@ -89,7 +89,7 @@ pub fn calculate_file_cache_key(
     Ok(hasher.finalize().to_hex().to_string())
 }
 
-/// Получение пути к файлу кэша тепловой карты.
+/// Resolves the path to a heatmap cache file.
 pub fn resolve_waveform_cache_path(cache_key: &str, mode: &str) -> Result<PathBuf, String> {
     profile_cache_path(
         &crate::app_cache::root()?.join("waveforms"),
@@ -147,7 +147,7 @@ pub async fn clear_profile_cache(root: &Path) -> Result<usize, String> {
     Ok(removed)
 }
 
-/// Атомарная запись данных кэша на диск с проверкой актуальности поколения и ротацией.
+/// Atomically writes cache data to disk with generation check and pruning.
 pub async fn save_cache_atomically(
     cache_file: &Path,
     content: &str,
@@ -166,7 +166,7 @@ pub async fn save_cache_atomically(
         .await
         .map_err(|e| format!("Ошибка записи временного кэша: {}", e))?;
 
-    // Повторная проверка поколения перед финальным переименованием (защита от гонки с очисткой/отменой)
+    // Re-check generation before final rename (race guard against clear/cancel)
     if !task_manager.is_generation_current(expected_gen) {
         let _ = tokio::fs::remove_file(&tmp_path).await;
         return Ok(());
@@ -184,7 +184,7 @@ pub async fn save_cache_atomically(
     Ok(())
 }
 
-/// Ротация дискового кэша тепловых карт по лимиту количества файлов (200) и объёму (50 МБ).
+/// Prunes the heatmap disk cache by file count (200) and total size (50 MB) limits.
 pub async fn prune_waveform_cache(waveforms_dir: &Path) {
     let Ok(mut entries) = tokio::fs::read_dir(waveforms_dir).await else {
         return;
@@ -204,7 +204,7 @@ pub async fn prune_waveform_cache(waveforms_dir: &Path) {
 
         let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
         if ext == "tmp" {
-            // Удаление осиротевших временных файлов старше 60 секунд
+            // Remove orphaned temporary files older than 60 seconds
             let mtime = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
             if now.duration_since(mtime).unwrap_or_default().as_secs() > 60 {
                 let _ = tokio::fs::remove_file(&path).await;
@@ -225,7 +225,7 @@ pub async fn prune_waveform_cache(waveforms_dir: &Path) {
         }
     }
 
-    // Сортируем от самых свежих к самым старым
+    // Sort from newest to oldest
     json_files.sort_by_key(|a| std::cmp::Reverse(a.1));
 
     let mut accumulated_bytes: u64 = 0;

@@ -1,4 +1,4 @@
-/* ─── Глобальный сброс ───────────────────────────────── */
+/* ─── Global Reset ─────────────────────────────────────── */
 *,
 *::before,
 *::after {
@@ -7,10 +7,10 @@
   box-sizing: border-box;
 }
 
-/* Наследование шрифта для интерактивных элементов: без этого Chromium
-   отрисовывает текст в <button>/<input>/<select> системным шрифтом
-   (Segoe UI) вместо Inter — расхождение метрик, «мыло» и микро-сдвиги
-   при смене состояний. Размеры заданы в rem и не меняются. */
+/* Font inheritance for interactive elements: without this, Chromium
+   renders text in <button>/<input>/<select> using the system font
+   (Segoe UI) instead of Inter — causing metric mismatches, blurriness, and micro-shifts
+   across state changes. Sizes are defined in rem and remain fixed. */
 button,
 input,
 select,
@@ -18,7 +18,7 @@ textarea {
   font: inherit;
 }
 
-/* Отключение стрелок спиннера у числовых полей ввода */
+/* Hide spinner arrows on numeric input fields */
 .no-spin-input::-webkit-outer-spin-button,
 .no-spin-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -29,7 +29,7 @@ textarea {
   appearance: textfield;
 }
 
-/* ─── Единый минималистичный скроллбар приложения ───── */
+/* ─── Unified Minimalist App Scrollbar ────────────────── */
 
 *::-webkit-scrollbar,
 ::-webkit-scrollbar {
@@ -93,7 +93,7 @@ textarea {
   -webkit-appearance: none !important;
 }
 
-/* ─── Стабильный желоб скроллбара (ликвидация дёрганья интерфейса) ── */
+/* ─── Stable Scrollbar Gutter (prevents UI jitter) ────── */
 :where(
   .modal__body,
   .settings-panel__body,
@@ -141,7 +141,7 @@ body, #root {
   font-size: var(--fs-base);
 }
 
-/* ─── Контейнер приложения ───────────────────────────── */
+/* ─── Application Container ────────────────────────────── */
 .app-container {
   width: 100%;
   height: 100%;
@@ -153,7 +153,7 @@ body, #root {
   zoom: var(--ui-scale);
 }
 
-/* Класс idle — скрывает UI после бездействия мыши с кинематографичным мягким микро-сдвигом */
+/* Idle class — hides UI after mouse inactivity with a cinematic soft micro-shift */
 .app-container--idle .titlebar,
 .app-container--hide-controls .titlebar {
   opacity: 0;
@@ -176,7 +176,7 @@ body, #root {
   cursor: none;
 }
 
-/* OSD отображения кадров и статистики в левом верхнем углу */
+/* Frame and statistics OSD in the top-left corner */
 .frame-osd {
   position: fixed;
   top: calc(var(--titlebar-height, 30px) + 10px);
@@ -230,7 +230,7 @@ body, #root {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7), 0 0 16px var(--accent-glass);
 }
 
-/* Состояние ошибки (User-Facing error notification) */
+/* Error state (User-Facing error notification) */
 .frame-osd--error {
   border: 1px solid rgba(239, 68, 68, 0.45);
   border-left: 4px solid #ef4444;
@@ -239,7 +239,7 @@ body, #root {
   color: #fef2f2;
 }
 
-/* ─── Всплывающая плашка времени на таймлайне (Zero-Blur DirectWrite ClearType) ─── */
+/* ─── Timeline Hover Time Tooltip (Zero-Blur DirectWrite ClearType) ─── */
 .timeline-preview-card {
   position: absolute;
   bottom: calc(100% + 10px);
@@ -249,7 +249,7 @@ body, #root {
   align-items: center;
   justify-content: center;
   text-align: center;
-  /* Глубокая монолитная подложка без backdrop-filter для сохранения кристальной четкости DirectWrite ClearType на 96 DPI */
+  /* Deep solid backdrop without backdrop-filter to preserve crisp DirectWrite ClearType at 96 DPI */
   background: var(--bg-modal-solid, #11141c);
   border: 1px solid var(--border-pill);
   border-radius: var(--radius-controls, 14px);
@@ -277,7 +277,7 @@ body, #root {
   gap: 3px;
 }
 
-/* Смещение карточки превью выше парящей звуковой карты (зазор 8px над тепловой картой) */
+/* Offset preview card above floating audio heatmap (8px gap above heatmap) */
 .timeline:has(.waveform-activity-strip--visible) .timeline-preview-card,
 .player-controls:has(.waveform-activity-strip--visible) .timeline-preview-card {
   bottom: calc(100% + var(--heatmap-strip-height, 34px) + 18px);
@@ -313,10 +313,10 @@ body, #root {
   text-rendering: optimizeLegibility;
 }
 
-/* ─── Отключение анимаций при выключении в настройках ──
-   Единственный kill-switch. Глушит transition/animation полностью (а не до
-   0.001ms — иначе transitionend всё равно фаерится и JS-таймеры закрытия
-   отрабатывают по обрезанной анимации с миганием). */
+/* ─── Disable animations when turned off in settings ───
+   Single kill-switch. Silences transition/animation completely (rather than
+   0.001ms — otherwise transitionend still fires and JS close timers
+   run on a clipped animation causing flicker). */
 html.no-animations *,
 html.no-animations *::before,
 html.no-animations *::after {
@@ -325,7 +325,7 @@ html.no-animations *::after {
   scroll-behavior: auto !important;
 }
 
-/* Grid-раскрытие аккордеона/коллапсов тоже мгновенно, без 240ms езды. */
+/* Grid-based accordion/collapse expansion is also instant, without a 240ms slide. */
 html.no-animations .settings-accordion__collapse,
 html.no-animations .collapse-fold,
 html.no-animations .settings-tab-panel {
@@ -362,8 +362,8 @@ html.no-animations .control-btn--play::before {
   display: none !important;
 }
 
-/* Уважение к системной настройке снижения движения (Windows: Параметры → Специальные возможности).
-   Портативно: только CSS, никаких внешних записей. */
+/* Respect system reduced-motion setting (Windows: Settings → Accessibility).
+   Portable: CSS-only, no external writes. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -374,7 +374,7 @@ html.no-animations .control-btn--play::before {
   }
 }
 
-/* ─── Scroll-Driven Animation: Динамическая тень шапки при скролле (Chromium 115+) ─── */
+/* ─── Scroll-Driven Animation: Dynamic header shadow on scroll (Chromium 115+) ─── */
 @keyframes headerScrollElevation {
   from {
     box-shadow: 0 0 0 rgba(0, 0, 0, 0);

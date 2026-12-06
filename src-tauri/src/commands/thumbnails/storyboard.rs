@@ -1,15 +1,15 @@
-//! Фоновая раскадровка: маленькие кадры по ключевым кадрам на всю длину видео.
+//! Background storyboard: small keyframe thumbnails spanning the full video length.
 //!
-//! Строится сразу после открытия файла тем же приватным декодером, что и живые
-//! миниатюры, но только когда он свободен: живой запрос всегда важнее. Порядок
-//! «от грубого к точному» (0, ½, ¼, ¾ …) делает полосу полезной через пару
-//! секунд, а кадры рядом с курсором догенерируются в первую очередь. Каждый кадр
-//! — один seek по ключевому кадру; между кадрами пауза не короче времени самого
-//! декодирования, поэтому диск и GPU заняты не больше половины времени.
-//! Ключевой кадр K, найденный для цели T, — ближайший перед T, значит, между K и
-//! T других ключевых кадров нет: кадры с целью в [K, T] берутся без декодирования.
-//! На длинных GOP это убирает большую часть чтения с диска.
-//! Готовая раскадровка пишется одним файлом в папку кеша кадров этого видео.
+//! Built right after opening a file using the same private decoder as live
+//! thumbnails, but only when idle: a live request always takes priority.
+//! Coarse-to-fine order (0, 1/2, 1/4, 3/4 ...) makes the strip useful within a couple
+//! of seconds, while frames near the cursor are prioritized first. Each frame
+//! is one keyframe seek; pause between frames is at least as long as the decoding
+//! time itself, so disk and GPU are busy at most half the time.
+//! Keyframe K found for target T is the nearest keyframe before T, meaning there
+//! are no other keyframes between K and T: frames with targets in [K, T] can be
+//! reused without decoding. On long GOPs this eliminates most disk reads.
+//! The finished storyboard is written as a single file in this video's frame cache folder.
 use super::cache::valid_jpeg;
 use std::{
     path::{Path, PathBuf},
@@ -17,13 +17,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Размер кадра раскадровки (карточка превью — 240 CSS px).
+/// Storyboard frame size (preview card is 240 CSS px).
 pub(super) const TILE: (u32, u32) = (240, 135);
 const MAX_TILES: usize = 300;
 const MIN_INTERVAL: f64 = 2.0;
-/// Пауза после открытия файла: не мешать загрузке и старту воспроизведения.
+/// Pause after opening a file to avoid interfering with loading and playback start.
 pub(super) const START_DELAY: Duration = Duration::from_millis(1500);
-/// Сколько после живого запроса раскадровка не трогает декодер.
+/// Duration after a live request during which storyboard leaves the decoder untouched.
 pub(super) const LIVE_QUIET: Duration = Duration::from_millis(250);
 const FOCUS_TTL: Duration = Duration::from_secs(3);
 const FOCUS_RADIUS: usize = 12;
@@ -41,8 +41,8 @@ enum Slot {
 #[derive(Clone)]
 pub(super) struct Tile {
     pub time: f64,
-    /// Цель seek, для которой получен этот ключевой кадр: [time, target]
-    /// гарантированно не содержит других ключевых кадров.
+    /// Seek target for which this keyframe was obtained: [time, target]
+    /// is guaranteed to contain no other keyframes.
     target: f64,
     pub bytes: Arc<[u8]>,
     pub seq: u32,
@@ -56,10 +56,10 @@ pub(super) enum Status {
 }
 
 pub(super) struct Board {
-    /// Путь и дорожка, как их видит фронтенд (для проверки запросов).
+    /// Path and track as seen by the frontend (for request validation).
     pub raw_path: String,
     pub vid: String,
-    /// Файл, источник и преобразования; смена любого — новая раскадровка.
+    /// File, source, and transforms; changing any requires a new storyboard.
     pub key: String,
     pub file: PathBuf,
     pub cache_root: PathBuf,
@@ -77,7 +77,7 @@ pub(super) struct Board {
     pub persisted: bool,
 }
 
-/// Число кадров и интервал между ними для длительности видео.
+/// Frame count and interval between frames for a given video duration.
 pub(super) fn layout(duration: f64) -> (usize, f64) {
     if !duration.is_finite() || duration <= 0.0 {
         return (0, MIN_INTERVAL);
@@ -86,7 +86,7 @@ pub(super) fn layout(duration: f64) -> (usize, f64) {
     (count, duration / count as f64)
 }
 
-/// Порядок «от грубого к точному»: обращение битов индекса (ван дер Корпут).
+/// Coarse-to-fine order: bit-reversal of index (van der Corput sequence).
 fn coarse_to_fine(count: usize) -> Vec<usize> {
     if count == 0 {
         return Vec::new();
@@ -150,7 +150,7 @@ impl Board {
         self.tiles.len()
     }
 
-    /// Позиция, по которой ищется ключевой кадр для кадра `index`.
+    /// Position at which to seek the keyframe for frame `index`.
     pub fn target(&self, index: usize) -> f64 {
         ((index as f64 + 0.5) * self.interval).min((self.duration - 0.001).max(0.0))
     }
@@ -163,9 +163,8 @@ impl Board {
         self.focus = Some((index, Instant::now()));
     }
 
-    /// Следующий кадр, который нужно декодировать: сначала около курсора,
-    /// затем по порядку. Кадры внутри уже доказанных интервалов ключевых кадров
-    /// заполняются сразу, без декодирования.
+    /// Next frame to decode: first near the cursor, then in sequence.
+    /// Frames inside already-proven keyframe intervals are filled immediately without decoding.
     pub fn next(&mut self) -> Option<usize> {
         loop {
             let index = self.candidate()?;
@@ -213,14 +212,14 @@ impl Board {
         None
     }
 
-    /// Сохраняет декодированный кадр: ключевой кадр `time` для цели `target(index)`.
+    /// Saves a decoded frame: keyframe `time` for target `target(index)`.
     pub fn store(&mut self, index: usize, time: f64, bytes: Arc<[u8]>) {
         let target = if index < self.count() {
             self.target(index)
         } else {
             time
         };
-        // Ключевой кадр не может оказаться после цели; иначе интервал не доказан.
+        // Keyframe cannot be after the target; otherwise the interval is unproven.
         self.store_proven(index, time, target.max(time), bytes);
     }
 
@@ -238,8 +237,8 @@ impl Board {
         self.slots[index] = Slot::Done;
     }
 
-    /// Ошибка кадра (не отмена): кадр пропускается. Слишком много ошибок —
-    /// файл не подходит для раскадровки, проход прекращается.
+    /// Frame error (non-cancellation): skip frame. Too many errors —
+    /// file is unsuitable for storyboard, pass stops.
     pub fn fail(&mut self, index: usize) {
         if self.slots.get(index) == Some(&Slot::Missing) {
             self.slots[index] = Slot::Failed;
@@ -268,7 +267,7 @@ impl Board {
             .filter(move |(_, tile)| tile.seq > since)
     }
 
-    /// Готовая раскадровка стоит записи на диск, если почти все кадры получены.
+    /// A finished storyboard is worth persisting to disk if almost all frames succeeded.
     pub fn worth_persisting(&self) -> bool {
         self.status == Status::Done
             && !self.persisted
@@ -311,7 +310,7 @@ impl Board {
         out
     }
 
-    /// Загружает готовую раскадровку с диска. Любое несоответствие — `false`.
+    /// Loads a finished storyboard from disk. Any mismatch returns `false`.
     pub fn restore(&mut self, bytes: &[u8]) -> bool {
         let mut reader = Reader { bytes, at: 0 };
         let valid = (|| {
@@ -344,7 +343,7 @@ impl Board {
         };
         for (index, tile) in tiles.into_iter().enumerate() {
             match tile {
-                // Интервалы с диска не нужны: раскадровка уже готова.
+                // Intervals from disk are unnecessary: storyboard is already complete.
                 Some((time, bytes)) => self.store_proven(index, time, time, bytes),
                 None => self.slots[index] = Slot::Failed,
             }
@@ -376,7 +375,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Имя файла раскадровки в папке кеша кадров видео.
+/// Storyboard filename inside the video's frame cache folder.
 pub(super) fn file_name(dir: &Path, key: &str) -> PathBuf {
     let mut hash = blake3::Hasher::new();
     hash.update(b"lmpv-storyboard-v1");
@@ -389,12 +388,12 @@ pub(super) fn file_name(dir: &Path, key: &str) -> PathBuf {
     ))
 }
 
-/// Ответ фронтенду: заголовок и кадры, появившиеся после `since`.
+/// Response to frontend: header and frames produced after `since`.
 ///
-/// Формат (little-endian): u32 статус (0 — нет раскадровки, 1 — строится,
-/// 2 — готова, 3 — ошибка), u32 число кадров, f64 интервал, u32 последний
-/// номер, u32 число записей; затем записи: u32 индекс, f64 время ключевого
-/// кадра, u32 длина, JPEG.
+/// Format (little-endian): u32 status (0 — none, 1 — building,
+/// 2 — ready, 3 — error), u32 frame count, f64 interval, u32 last
+/// sequence number, u32 entry count; then entries: u32 index, f64 keyframe
+/// time, u32 length, JPEG bytes.
 pub(super) fn wire(board: Option<&Board>, since: u32) -> Vec<u8> {
     let Some(board) = board else {
         let mut out = Vec::with_capacity(24);
@@ -464,7 +463,7 @@ mod tests {
         }
         let order = coarse_to_fine(300);
         assert_eq!(order[0], 0);
-        // Первые восемь кадров уже покрывают всю полосу примерно равномерно.
+        // The first eight frames already cover the entire strip roughly evenly.
         let mut first: Vec<_> = order[..8].to_vec();
         first.sort_unstable();
         assert!(first.windows(2).all(|pair| pair[1] - pair[0] <= 50));
@@ -475,7 +474,7 @@ mod tests {
         let mut board = board(600.0);
         board.focus(401.0);
         assert_eq!(board.next(), Some(200));
-        // Отменённый кадр остаётся Missing и будет выдан снова.
+        // Cancelled frame remains Missing and will be requested again.
         assert_eq!(board.next(), Some(200));
         board.store(200, 400.0, jpeg(1));
         assert_eq!(board.next(), Some(201));

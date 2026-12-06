@@ -1,8 +1,8 @@
-//! Структуры данных дорожек, сжатия и макета контейнера Matroska.
+//! Data structures for tracks, compression, and Matroska container layout.
 //!
-//! Определяет модели метаданных для представления структуры дорожек субтитров,
-//! цепочек алгоритмов сжатия `ContentEncodings` (zlib, Header Stripping),
-//! а также сырых реплик `RawCue` и точек индексации `CueLocation`.
+//! Defines metadata models representing subtitle track structure,
+//! `ContentEncodings` compression chains (zlib, Header Stripping),
+//! as well as raw cues `RawCue` and index points `CueLocation`.
 
 use std::io::Read;
 use flate2::read::ZlibDecoder;
@@ -12,28 +12,28 @@ pub const MAX_DECODED_TRACK_BYTES: usize = 32 * 1024 * 1024;
 pub(super) const MAX_CODEC_PRIVATE_BYTES: usize = 16 * 1024 * 1024;
 pub(super) const MAX_TRACK_CUES: usize = 100_000;
 
-/// Алгоритм сжатия содержимого дорожки (элемент ContentCompression).
+/// Track content compression algorithm (ContentCompression element).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContentCompression {
-    /// Сжатие zlib/deflate (ContentCompAlgo = 0).
+    /// zlib/deflate compression (ContentCompAlgo = 0).
     Zlib,
-    /// Удаление общего заголовка (ContentCompAlgo = 3).
+    /// Header stripping (ContentCompAlgo = 3).
     HeaderStripping(Vec<u8>),
-    /// Неподдерживаемый алгоритм (bzlib, lzo1x или шифрование).
+    /// Unsupported algorithm (bzlib, lzo1x, or encryption).
     Unsupported(u64),
 }
 
-/// Параметры кодирования/сжатия содержимого дорожки.
+/// Track content encoding/compression parameters.
 #[derive(Debug, Clone)]
 pub struct ContentEncoding {
-    /// Применяемый алгоритм сжатия данных.
+    /// Applied data compression algorithm.
     pub compression: ContentCompression,
-    /// Битовая маска области применения (бит 1 — кадры данных, бит 2 — CodecPrivate).
+    /// Scope bitmask (bit 1 — data frames, bit 2 — CodecPrivate).
     pub scope: u64,
 }
 
 impl ContentEncoding {
-    /// Применяет декодирование к переданному срезу байтов.
+    /// Applies decoding to the passed byte slice.
     pub fn decode(&self, data: Vec<u8>) -> Result<Vec<u8>, String> {
         self.decode_with_limit(data, MAX_DECODED_BLOCK_BYTES)
     }
@@ -69,55 +69,55 @@ impl ContentEncoding {
     }
 }
 
-/// Сведения о дорожке субтитров, считанные из заголовка `Tracks`.
+/// Subtitle track metadata read from the `Tracks` header.
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleTrack {
-    /// Номер дорожки внутри контейнера (TrackNumber).
+    /// Track number inside container (TrackNumber).
     pub track_number: u64,
-    /// Идентификатор кодека (например, `S_TEXT/ASS`, `S_TEXT/UTF8`).
+    /// Codec ID (e.g., `S_TEXT/ASS`, `S_TEXT/UTF8`).
     pub codec_id: String,
-    /// Название дорожки из тега Name.
+    /// Track title from the Name tag.
     pub name: String,
-    /// Языковой код дорожки (например, `rus`, `eng`, `jpn`).
+    /// Track language code (e.g., `rus`, `eng`, `jpn`).
     pub language: String,
-    /// Заголовок стилей и конфигурация кодека (CodecPrivate).
+    /// Style header and codec configuration (CodecPrivate).
     pub codec_private: Vec<u8>,
-    /// Цепочка алгоритмов декодирования содержимого (ContentEncodings).
+    /// Chain of content decoding algorithms (ContentEncodings).
     pub encodings: Vec<ContentEncoding>,
 }
 
 impl SubtitleTrack {
-    /// Проверяет, является ли дорожка графической (PGS/VobSub/DVB) без текстового слоя.
+    /// Checks whether the track is image-based (PGS/VobSub/DVB) without a text layer.
     #[inline]
     pub fn is_bitmap(&self) -> bool {
         let c = self.codec_id.to_uppercase();
         c.contains("PGS") || c.contains("VOBSUB") || c.contains("DVB")
     }
 
-    /// Проверяет, использует ли дорожка формат разметки ASS или SSA.
+    /// Checks whether the track uses ASS or SSA markup format.
     #[inline]
     pub fn is_ass(&self) -> bool {
         let c = self.codec_id.to_uppercase();
         c.contains("ASS") || c.contains("SSA")
     }
 
-    /// Проверяет, является ли дорожка WebVTT внутри контейнера WebM (`D_WEBVTT/...`).
+    /// Checks whether the track is WebVTT inside a WebM container (`D_WEBVTT/...`).
     #[inline]
     pub fn is_webm_webvtt(&self) -> bool {
         self.codec_id.to_ascii_uppercase().starts_with("D_WEBVTT/")
     }
 
-    /// Декодирует полезную нагрузку одного кадра данных субтитров.
+    /// Decodes the payload of a single subtitle data frame.
     pub fn decode_frame(&self, data: Vec<u8>) -> Result<Vec<u8>, String> {
         self.apply_encodings(data, 1)
     }
 
-    /// Декодирует полезную нагрузку заголовка `CodecPrivate` (стили ASS).
+    /// Decodes the `CodecPrivate` header payload (ASS styles).
     pub fn decoded_codec_private(&self) -> Result<Vec<u8>, String> {
         self.apply_encodings(self.codec_private.clone(), 2)
     }
 
-    /// Последовательно применяет цепочку кодирований в обратном порядке.
+    /// Sequentially applies the encoding chain in reverse order.
     fn apply_encodings(
         &self,
         mut data: Vec<u8>,
@@ -134,14 +134,14 @@ impl SubtitleTrack {
     }
 }
 
-/// Сырая реплика субтитров, считанная из блока Matroska.
+/// Raw subtitle cue read from a Matroska block.
 #[derive(Debug, Clone)]
 pub struct RawCue {
-    /// Абсолютное время начала показа в тиках TimestampScale.
+    /// Absolute presentation start time in TimestampScale ticks.
     pub start_ticks: i64,
-    /// Длительность показа в тиках TimestampScale (0 — не указана).
+    /// Display duration in TimestampScale ticks (0 — unspecified).
     pub duration_ticks: u64,
-    /// Полезная нагрузка блока данных (текст реплики).
+    /// Data block payload (cue text).
     pub payload: Vec<u8>,
 }
 
@@ -164,43 +164,43 @@ impl CueBuffer {
     pub fn into_vec(self) -> Vec<RawCue> { self.cues }
 }
 
-/// Позиция субтитрового блока в файле согласно индексу `Cues`.
+/// Subtitle block location in the file per the `Cues` index.
 #[derive(Debug, Clone, Copy)]
 pub struct CueLocation {
-    /// Абсолютное смещение кластера в файле.
+    /// Absolute cluster offset in the file.
     pub cluster_pos: u64,
-    /// Смещение блока внутри кластера (`None` — требует сканирования кластера).
+    /// Block offset within the cluster (`None` — requires cluster scan).
     pub relative_pos: Option<u64>,
 }
 
-/// Топология ключевых разделов сегмента Matroska.
+/// Topology of key Matroska Segment sections.
 #[derive(Debug, Default)]
 pub struct SegmentLayout {
-    /// Абсолютное начало данных Segment (база относительных смещений).
+    /// Absolute start of Segment data (base for relative offsets).
     pub segment_data_start: u64,
-    /// Масштаб меток времени в наносекундах (по умолчанию 1 000 000 нс = 1 мс).
+    /// Timestamp scale in nanoseconds (default 1,000,000 ns = 1 ms).
     pub timestamp_scale_ns: u64,
-    /// Обнаруженные текстовые дорожки субтитров.
+    /// Discovered text subtitle tracks.
     pub sub_tracks: Vec<SubtitleTrack>,
-    /// Позиция первого медиа-кластера.
+    /// Position of the first media cluster.
     pub first_cluster_pos: Option<u64>,
-    /// Абсолютная позиция таблицы индексов Cues.
+    /// Absolute position of the Cues index table.
     pub cues_pos: Option<u64>,
-    /// Абсолютная позиция секции Tracks.
+    /// Absolute position of the Tracks section.
     pub tracks_pos: Option<u64>,
-    /// Абсолютная позиция секции Info.
+    /// Absolute position of the Info section.
     pub info_pos: Option<u64>,
-    /// Позиция второго цепочечного SeekHead (если присутствует).
+    /// Position of the second chained SeekHead (if present).
     pub chained_seek_head_pos: Option<u64>,
 }
 
-/// Запрос на поиск и извлечение целевой дорожки субтитров.
+/// Query to locate and extract a target subtitle track.
 pub struct MatroskaTrackQuery<'a> {
-    /// Порядковый номер среди встроенных дорожек субтитров (0-based).
+    /// Ordinal index among embedded subtitle tracks (0-based).
     pub embedded_index: usize,
-    /// Название дорожки, полученное из плеера mpv.
+    /// Track title obtained from mpv.
     pub title: &'a str,
-    /// Языковой код дорожки, полученный из плеера mpv.
+    /// Track language code obtained from mpv.
     pub lang: &'a str,
 }
 

@@ -1,35 +1,34 @@
-//! Восстановление и сборка полноценных документов субтитров (ASS/SSA, SRT).
+//! Reconstruction and assembly of complete subtitle documents (ASS/SSA, SRT).
 //!
-//! Преобразует сырые реплики `RawCue` контейнера Matroska в стандартизированные
-//! документы формата ASS или SRT с последующим синтаксическим разбором
-//! в структуры `SubtitleLineInfo`.
+//! Converts raw `RawCue` entries from a Matroska container into standardized
+//! ASS or SRT documents, followed by parsing into `SubtitleLineInfo` structs.
 
 use super::types::{RawCue, SubtitleTrack};
 use crate::commands::subtitles::{parse_ass, parse_srt_or_vtt};
 use crate::commands::types::SubtitleLineInfo;
 
-/// Вспомогательная структура для реплики с рассчитанным физическим таймингом в секундах.
+/// Helper struct for a cue with computed physical timing in seconds.
 #[derive(Debug, Clone)]
 pub struct TimedCue {
-    /// Время старта реплики в секундах.
+    /// Cue start time in seconds.
     pub start: f64,
-    /// Время окончания реплики в секундах.
+    /// Cue end time in seconds.
     pub end: f64,
-    /// Строковое содержимое полезной нагрузки.
+    /// String payload content.
     pub payload: String,
 }
 
-/// Построитель текстовых документов субтитров из блоков Matroska.
+/// Builder of text subtitle documents from Matroska blocks.
 pub struct SubtitleDocumentBuilder<'a> {
     track: &'a SubtitleTrack,
     tick_seconds: f64,
 }
 
 impl<'a> SubtitleDocumentBuilder<'a> {
-    /// Длительность показа реплики по умолчанию (2.5 с), если контейнер её не указал.
+    /// Default cue display duration (2.5 s) when the container omits it.
     pub const DEFAULT_DURATION_SEC: f64 = 2.5;
 
-    /// Создаёт экземпляр построителя документов.
+    /// Creates a new document builder instance.
     pub fn new(track: &'a SubtitleTrack, timestamp_scale_ns: u64) -> Self {
         Self {
             track,
@@ -37,7 +36,7 @@ impl<'a> SubtitleDocumentBuilder<'a> {
         }
     }
 
-    /// Собирает документ и выполняет синтаксический разбор в список `SubtitleLineInfo`.
+    /// Assembles the document and parses it into a `SubtitleLineInfo` list.
     pub fn build(
         &self,
         mut raw: Vec<RawCue>,
@@ -52,7 +51,7 @@ impl<'a> SubtitleDocumentBuilder<'a> {
         Ok(lines)
     }
 
-    /// Преобразует тики таймкодов в секунды с расчётом длительностей.
+    /// Converts timecode ticks into seconds and computes durations.
     fn compute_timings(&self, raw: Vec<RawCue>) -> Vec<TimedCue> {
         let starts: Vec<f64> = raw
             .iter()
@@ -85,7 +84,7 @@ impl<'a> SubtitleDocumentBuilder<'a> {
             .collect()
     }
 
-    /// Восстанавливает документ ASS: заголовок стилей `CodecPrivate` + строки `Dialogue`.
+    /// Reconstructs an ASS document: `CodecPrivate` style header + `Dialogue` lines.
     fn build_ass(&self, cues: &[TimedCue]) -> Result<String, String> {
         let private = self.track.decoded_codec_private()?;
         let header = String::from_utf8_lossy(&private).into_owned();
@@ -99,9 +98,9 @@ impl<'a> SubtitleDocumentBuilder<'a> {
             );
         }
 
-        // Извлекаем ReadOrder, Layer и остаток полезной нагрузки.
-        // Защита от повреждённых файлов: если ReadOrder отсутствует или не число,
-        // реплика НЕ теряется, а индексируется по естественному порядку (i as i64).
+        // Extract ReadOrder, Layer, and remaining payload.
+        // Guard against corrupted files: if ReadOrder is missing or non-numeric,
+        // the cue is NOT dropped — it is indexed by natural order (i as i64).
         let mut ordered: Vec<(i64, &TimedCue, &str, &str)> = cues
             .iter()
             .enumerate()
@@ -114,20 +113,20 @@ impl<'a> SubtitleDocumentBuilder<'a> {
                         return (order, cue, layer.trim(), rest);
                     }
                 }
-                // Резервный разбор для нестандартной разметки
+                // Fallback parse for non-standard markup
                 (i as i64, cue, "0", cue.payload.as_str())
             })
             .collect();
 
-        // Сортировка по порядку воспроизведения (ReadOrder)
+        // Sort by playback order (ReadOrder)
         ordered.sort_by_key(|(order, cue, _, _)| {
             (*order, ((cue.start * 1000.0).round() as i64).max(0))
         });
 
         for (_, cue, layer, rest) in ordered {
             let normalized_text = rest.replace("\r\n", "\\N").replace('\n', "\\N");
-            // Проверяем, содержит ли строка параметры стиля/актера (минимум 6 запятых для 7 полей).
-            // Если параметров нет (голый текст), дополняем дефолтными полями ASS.
+            // Check whether the line contains style/actor fields (at least 6 commas for 7 fields).
+            // If fields are absent (bare text), prepend default ASS fields.
             let comma_count = normalized_text.chars().filter(|&c| c == ',').count();
             let ass_fields = if comma_count >= 6 {
                 normalized_text
@@ -147,15 +146,15 @@ impl<'a> SubtitleDocumentBuilder<'a> {
         Ok(doc)
     }
 
-    /// Собирает документ формата SRT для дорожек UTF-8 / WebVTT.
+    /// Assembles an SRT format document for UTF-8 / WebVTT tracks.
     fn build_srt(cues: &[TimedCue], is_webm_webvtt: bool) -> String {
         let mut doc = String::with_capacity(cues.len() * 80);
         for (i, cue) in cues.iter().enumerate() {
             let normalized = cue.payload.replace("\r\n", "\n").replace('\r', "\n");
             let mut raw_lines: Vec<&str> = normalized.split('\n').map(str::trim_end).collect();
             if is_webm_webvtt && raw_lines.len() >= 3 {
-                // В спецификации WebM `D_WEBVTT/...` первые две строки блока содержат
-                // идентификатор реплики и настройки позиционирования (например, `align:start`).
+                // In the WebM `D_WEBVTT/...` spec, the first two lines of the block contain
+                // the cue identifier and positioning settings (e.g., `align:start`).
                 let settings_line = raw_lines[1].trim();
                 let looks_like_settings = settings_line.is_empty()
                     || settings_line.contains("align:")
@@ -186,7 +185,7 @@ impl<'a> SubtitleDocumentBuilder<'a> {
         doc
     }
 
-    /// Форматирует время в стандарте ASS: `h:mm:ss.cc` (сотые доли секунды).
+    /// Formats time in ASS standard: `h:mm:ss.cc` (centiseconds).
     #[inline]
     pub fn format_ass_time(seconds: f64) -> String {
         let total_cs = if seconds.is_finite() && seconds >= 0.0 {
@@ -203,7 +202,7 @@ impl<'a> SubtitleDocumentBuilder<'a> {
         )
     }
 
-    /// Форматирует время в стандарте SRT: `hh:mm:ss,mmm` (миллисекунды).
+    /// Formats time in SRT standard: `hh:mm:ss,mmm` (milliseconds).
     #[inline]
     pub fn format_srt_time(seconds: f64) -> String {
         let total_ms = if seconds.is_finite() && seconds >= 0.0 {

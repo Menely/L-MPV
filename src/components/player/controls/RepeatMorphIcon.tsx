@@ -11,11 +11,11 @@ import {
 } from "../../common/morphIconPrimitives";
 
 export interface RepeatMorphIconProps {
-  /** Режим повтора: `0` — выключен, `1` — повтор одного файла, `2` — повтор всего плейлиста. */
+  /** Repeat mode: `0` — off, `1` — repeat single file, `2` — repeat entire playlist. */
   mode: 0 | 1 | 2;
-  /** Размер SVG-иконки в пикселях (по умолчанию 18). */
+  /** SVG icon size in pixels (default 18). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -38,10 +38,10 @@ const REPEAT_CYCLE_PATHS = [
 ] as const;
 
 /**
- * Анимированная иконка режима повтора (`Off -> Repeat One -> Repeat All`):
- * - При каждом переключении симметричные стрелки цикла плавно проворачиваются на 180°.
- * - Для `mode === 1` в центре проявляется упругая цифра `1`.
- * - Для `mode === 2` в центре появляется аккуратная точка индикации повтора всего списка.
+ * Animated repeat mode icon (`Off -> Repeat One -> Repeat All`):
+ * - On each toggle, symmetric cycle arrows smoothly rotate 180°.
+ * - For `mode === 1`, an elastic digit `1` appears in the center.
+ * - For `mode === 2`, a neat center dot appears indicating full-list repeat.
  */
 export const RepeatMorphIcon: React.FC<RepeatMorphIconProps> = React.memo(({
   mode,
@@ -55,7 +55,7 @@ export const RepeatMorphIcon: React.FC<RepeatMorphIconProps> = React.memo(({
 
   return (
     <MorphStrokeSvg size={size} strokeWidth={2.05} className={className}>
-      {/* Симметричные стрелки цикла */}
+      {/* Symmetric cycle arrows */}
       <m.g
         initial={false}
         animate={{
@@ -70,7 +70,7 @@ export const RepeatMorphIcon: React.FC<RepeatMorphIconProps> = React.memo(({
         ))}
       </m.g>
 
-      {/* Цифра "1" для режима повтора одного файла */}
+      {/* Digit "1" for repeat-one mode */}
       <m.g
         initial={false}
         animate={{
@@ -84,7 +84,7 @@ export const RepeatMorphIcon: React.FC<RepeatMorphIconProps> = React.memo(({
         <path d="M10.6 15.2h3.1" />
       </m.g>
 
-      {/* Центральный индикатор для режима повтора всего плейлиста */}
+      {/* Center dot indicator for repeat-all playlist mode */}
       <m.circle
         cx={12}
         cy={12}

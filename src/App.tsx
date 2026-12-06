@@ -121,7 +121,7 @@ function App() {
   const [showUpdateToast, setShowUpdateToast] = useState(false);
   const appUpdater = useAppUpdater();
 
-  // Когда фоновая загрузка завершилась, показываем тост готовности в правом углу
+  // When background download finishes, show the ready toast in the top-right corner
   useEffect(() => {
     if (appUpdater.phase === "ready" && !showUpdateModal) {
       setShowUpdateToast(true);
@@ -258,11 +258,11 @@ function App() {
       applyAccentColor(savedAccent);
     }
 
-    // При каждом запуске плеера апскейлинг всегда гарантированно отключен по умолчанию
+    // Upscaling is guaranteed to be disabled by default on every player launch
     localStorage.setItem("l-mpv-upscale-mode", "off");
 
-    // Фоновая проверка обновлений (показываем ненавязчивое уведомление в правом углу).
-    // Отложена на 1с после старта плеера.
+    // Background update check (shows a subtle notification in the top-right corner).
+    // Deferred by 1s after player startup.
     const updateCheckTimer = window.setTimeout(() => {
       invoke<UpdateInfo | null>("check_launch_and_update")
         .then((info) => {
@@ -278,7 +278,7 @@ function App() {
     return () => window.clearTimeout(updateCheckTimer);
   }, []);
 
-  // Синхронизация настройки автоскрытия панели и привязки субтитров к интерфейсу
+  // Sync panel auto-hide setting and subtitle anchoring to the UI
   useEffect(() => {
     invoke<boolean>("get_subtitles_avoid_ui")
       .then((val) => {
@@ -295,7 +295,7 @@ function App() {
     return () => window.removeEventListener("l-mpv-settings-changed", handleSettingsChange);
   }, []);
 
-  // Отслеживание положения курсора (верхний край экрана в полноэкранном режиме)
+  // Track cursor position (top edge of the screen in fullscreen mode)
   useEffect(() => {
     if (!hideControlsInUpperHalf) {
       setIsCursorInUpperHalf(false);
@@ -303,19 +303,19 @@ function App() {
     }
 
     const handleMouseMove = (e: MouseEvent) => {
-      // Проверяем, наведен ли курсор на блок кнопок управления окном в правом верхнем углу (крестик, развернуть, свернуть)
-      // Расширенная буферная зона (320px от правого края), чтобы интерфейс не исчезал при подведении мыши левее кнопок
+      // Check whether the cursor is over the top-right window control buttons (close, maximize, minimize)
+      // Extended buffer zone (320px from right edge) so the UI does not hide while approaching the buttons
       const target = e.target as HTMLElement | null;
       const isOverWindowControls = Boolean(target?.closest(".titlebar__controls"));
       const isWindowControlsArea = e.clientX>= window.innerWidth - 320;
 
-      // Если курсор находится над крестиком, кнопками окна или на подходе к ним — ни в коем случае не скрываем интерфейс
+      // If cursor is over close/window buttons or approaching them — never hide the UI
       if (isOverWindowControls || isWindowControlsArea) {
         setIsCursorInUpperHalf(false);
         return;
       }
 
-      // Скрывать только если включен полноэкранный режим и курсор поднят к самому верху (зона шапки / верхние 65px)
+      // Hide only when fullscreen is active and cursor is raised to the very top (titlebar zone / top 65px)
       const isTopArea = isFullscreen && e.clientY <= 65;
       setIsCursorInUpperHalf(isTopArea);
     };
@@ -427,7 +427,7 @@ function App() {
     };
   }, []);
 
-  // Синхронизация пути воспроизводимого файла с открытым независимым окном MediaInfo и сохранение в недавние
+  // Sync active file path with open standalone MediaInfo window and save to recent files
   useEffect(() => {
     if (mediaInfo?.path) {
       emit("load-mediainfo-path", mediaInfo.path).catch(() => {});
@@ -474,7 +474,7 @@ function App() {
     }
   }, []);
 
-  // ─── Автоматическая подгонка окна под размер и пропорции видео ───
+  // ─── Automatic window sizing to match video dimensions and aspect ratio ───
   const resizeWindowForVideo = useCallback(async (w: number, h: number) => {
     try {
       const appWindow = getCurrentWindow();
@@ -489,7 +489,7 @@ function App() {
           let targetWidth = w / scaleFactor;
           let targetHeight = h / scaleFactor;
           
-          // Ограничиваем сверху (чтобы окно не вылезало за экран и не было огромным)
+          // Clamp upper bound so window does not exceed screen bounds or become huge
           const MAX_COMFORTABLE_WIDTH = 1280;
           const MAX_COMFORTABLE_HEIGHT = 720;
 
@@ -502,7 +502,7 @@ function App() {
             targetHeight = targetHeight * ratio;
           }
           
-          // Ограничиваем снизу для сохранения читаемости UI и пропорций
+          // Clamp lower bound to keep UI readable and aspect ratio intact
           const MIN_WIDTH = 560;
           const MIN_HEIGHT = 180;
           
@@ -512,7 +512,7 @@ function App() {
             targetHeight = targetHeight * ratio;
           }
           
-          // Четные физические размеры исключают субпиксельные 1px полосы рассинхронизации DirectX swapchain
+          // Even physical dimensions prevent 1px subpixel DirectX swapchain desync lines
           let physWidth = Math.round(targetWidth * scaleFactor);
           if (physWidth % 2 !== 0) physWidth += 1;
           let physHeight = Math.round(physWidth / videoAspect);
@@ -532,7 +532,7 @@ function App() {
     return false;
   }, [revealWindow]);
 
-  // Хранилище параметров последнего спозиционированного видеофайла
+  // Storage for parameters of the last positioned video file
   const lastSizedVideoRef = useRef<{
     path: string;
     width: number;
@@ -555,11 +555,11 @@ function App() {
         };
         void resizeWindowForVideo(mediaInfo.width, mediaInfo.height);
       } else {
-        // Окно уже спозиционировано под текущее видео — сохраняем выбор пользователя и гарантируем видимость
+        // Window is already positioned for the current video — preserve user's choice and ensure visibility
         revealWindow();
       }
     } else if (mediaInfo?.path && mediaInfo.video_track === false) {
-      // Аудиофайл или файл без видеоряда: список дорожек уже известен и видео в нём точно нет.
+      // Audio file or file without video stream: track list is known and contains no video.
       revealWindow();
     }
   }, [
@@ -574,7 +574,7 @@ function App() {
 
   useAutoUpscale(mediaInfo?.path);
 
-  // Защитный таймер безопасности (на случай долгого ответа декодера или ошибок)
+  // Safety fallback timer (in case of slow decoder response or errors)
   useEffect(() => {
     let timer: number | null = null;
     
@@ -594,9 +594,9 @@ function App() {
     };
   }, [revealWindow]);
 
-  // ─── Показ окна после первого кадра при пустом запуске ────
-  // Бэкенд в этом случае окно не показывает (иначе вспышка прозрачного окна).
-  // Если ожидается медиафайл — ничего не делаем, окно покажет существующий flow.
+  // ─── Show window after first frame on empty launch ────
+  // Backend does not show the window in this case (prevents transparent window flash).
+  // If a media file is expected — do nothing, the existing flow shows the window.
   useEffect(() => {
     let cancelled = false;
     invoke<boolean>("is_standalone_mode")
@@ -606,7 +606,7 @@ function App() {
       })
       .then((pending) => {
         if (cancelled || pending !== false) return;
-        // Два кадра: коммит DOM уже есть, даём браузеру отрисовать его до show().
+        // Two frames: DOM commit is done, let the browser paint before show().
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
             if (!cancelled) revealWindow();
@@ -619,7 +619,7 @@ function App() {
     };
   }, [revealWindow]);
 
-  // ─── Отображение OSD кадра в левом верхнем углу ────
+  // ─── Top-left frame OSD display ────
   const triggerFrameOsd = useCallback(async () => {
     try {
       await new Promise(r => setTimeout(r, 60));
@@ -987,7 +987,7 @@ function App() {
           const slot = parseInt(localStorage.getItem("l-mpv-upscale-slot") || "1001", 10);
           const selectedModel = localStorage.getItem("l-mpv-upscale-selected-model") || "";
 
-          // Если OSD со статистикой уже открыто, повторное нажатие хоткея скрывает его (toggle)
+          // If stats OSD is already open, pressing the hotkey again hides it (toggle)
           const currentOsd = getOsdText();
           if (currentOsd && currentOsd.startsWith("✨ 4K AI Upscaling")) {
             clearOsd();
@@ -1112,7 +1112,7 @@ function App() {
             const slot = targetModel.slot;
             const backend = localStorage.getItem("l-mpv-upscale-backend") || "DirectML";
 
-            // При выборе любой модели по хоткею гарантированно активируем режим "ai"
+            // Selecting any model via hotkey always activates "ai" mode
             await invoke("switch_upscale_network_hotkey", { slot, backend });
             localStorage.setItem("l-mpv-upscale-mode", "ai");
             localStorage.setItem("l-mpv-upscale-slot", String(slot));
@@ -1149,7 +1149,7 @@ function App() {
       let singleClickAction: string | null = null;
       let doubleClickAction: string | null = null;
 
-      // Поиск действий, относящихся исключительно к контексту видео-полотна
+      // Look up actions bound exclusively to the video canvas context
       for (const actionId of VIDEO_MOUSE_ACTIONS) {
         const codes = curHotkeys[actionId] || [];
         if (codes.includes("MouseLeft")) {
@@ -1160,7 +1160,7 @@ function App() {
         }
       }
 
-      // Гарантированные безопасные дефолты при клике по видео
+      // Guaranteed safe defaults when clicking on video
       if (!singleClickAction) {
         singleClickAction = "togglePause";
       }
@@ -1198,8 +1198,8 @@ function App() {
         return;
       }
 
-      // Если контекстное меню уже открыто или только что закрыто,
-      // повторное нажатие ПКМ должно закрыть меню и не открывать его заново.
+      // If context menu is already open or just closed,
+      // another right-click should close it without reopening.
       if (contextMenuRef.current || (Date.now() - lastContextMenuCloseTimeRef.current < 250)) {
         closeContextMenu();
         return;
@@ -1257,7 +1257,7 @@ function App() {
     return () => window.removeEventListener("l-mpv-settings-changed", updateHotkeys);
   }, []);
 
-  // ─── Горячие клавиши ──────────────────────────────
+  // ─── Hotkeys ───────────────────────────────────────
   useEffect(() => {
     const handleKeyDown = async (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null;
@@ -1272,7 +1272,7 @@ function App() {
         || isSlider;
       if (isEditing) return;
 
-      // Если сфокусирована интерактивная кнопка, отдаём Space и Enter её локальному обработчику
+      // If an interactive button is focused, let its local handler process Space and Enter
       const isButton = target instanceof HTMLButtonElement
         || target?.getAttribute("role") === "button";
       if (isButton && (e.code === "Space" || e.code === "Enter" || e.key === " " || e.key === "Enter")) {
@@ -1316,7 +1316,7 @@ function App() {
     };
   }, [executeAction]);
 
-  // ─── Открытие файла / подключение внешней дорожки ─────────
+  // ─── Open file / attach external track ───────────────────
   const handleDroppedFile = useCallback(async (file: string) => {
     const curHasMedia = latestRef.current.hasMedia;
     const hotloadEnabled = localStorage.getItem('l-mpv-hotload-enabled') === 'true';
@@ -1374,7 +1374,7 @@ function App() {
       <FileDragPreview onFileDrop={handleDroppedFile} />
       <Titlebar title="L-MPV" mediaTitle={mediaTitle} />
 
-      {/* Футуристичный стеклянный Glass HUD: парящие уведомления и центральный Flash-глиф Play/Pause */}
+      {/* Futuristic Glass HUD: floating notifications and centered Flash Play/Pause glyph */}
       <GlassHud
         osdText={osdText}
         osdIcon={osdIcon}
@@ -1456,7 +1456,7 @@ function App() {
         />
       )}
 
-      {/* Всплывающий оверлей быстрой перемотки в стиле YouTube */}
+      {/* Pop-up YouTube-style fast seek indicator overlay */}
       <SeekIndicator />
       <VolumeIndicator />
 

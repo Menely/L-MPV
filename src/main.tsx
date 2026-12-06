@@ -24,7 +24,7 @@ const StandaloneMediaInfoWindow = React.lazy(() =>
   import("./components/modals/StandaloneMediaInfoWindow").then(module => ({ default: module.StandaloneMediaInfoWindow }))
 );
 
-// Безопасное определение текущего окна Tauri (главное окно плеера или отдельное окно MediaInfo)
+// Safe detection of the current Tauri window (main player window or standalone MediaInfo window)
 const checkIsMediaInfoWindow = (): boolean => {
   if (typeof window !== "undefined") {
     if (
@@ -50,7 +50,7 @@ if (typeof document !== "undefined") {
   } else {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
-    // Сбрасываем апскейлинг по умолчанию (выключен при каждом запуске плеера)
+    // Reset upscaling by default (disabled on every player launch)
     localStorage.setItem("l-mpv-upscale-mode", "off");
   }
 
@@ -88,8 +88,8 @@ if (typeof document !== "undefined") {
     void hydrateUiSettingsFromDisk();
     cleanupUiSync = initUiSettingsAutoSync();
   } else {
-    // В автономном окне MediaInfo синхронизируем визуальные настройки с диска,
-    // чтобы сразу отобразить активную тему плеера даже при прямом запуске из Проводника
+    // In the standalone MediaInfo window, sync visual settings from disk
+    // to immediately display the active player theme even when launched directly from Explorer
     void hydrateUiSettingsFromDisk();
   }
 
@@ -106,7 +106,7 @@ if (typeof document !== "undefined") {
   };
 }
 
-// Глобальный перехватчик ошибок React во избежание белого экрана
+// Global React error boundary to prevent a blank white screen
 class GlobalErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { hasError: boolean; error: Error | null }

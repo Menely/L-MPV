@@ -36,7 +36,7 @@ interface ActiveVisualizerProps extends AudioVisualizerProps {
 }
 
 /**
- * Заполняет переиспользуемый буфер спектра усиленными значениями без создания нового массива.
+ * Fills a reusable spectrum buffer with amplified values without allocating a new array.
  */
 function scaleSpectrumInPlace(
   rawSpectrum: number[],
@@ -55,8 +55,8 @@ function scaleSpectrumInPlace(
 }
 
 /**
- * Внутренний компонент рендеринга активного визуализатора на Canvas.
- * Монтируется только когда визуализатор включён и соответствует размещению.
+ * Inner component rendering the active visualizer on Canvas.
+ * Mounted only when the visualizer is enabled and matches placement.
  */
 const ActiveVisualizer: React.FC<ActiveVisualizerProps> = React.memo(({
   placement,
@@ -79,10 +79,10 @@ const ActiveVisualizer: React.FC<ActiveVisualizerProps> = React.memo(({
   const isPaused = !hasMedia || (mediaInfo?.paused ?? true) || duration <= 0;
   const rawVolume = mediaInfo?.volume ?? 100;
   const speed = mediaInfo?.speed ?? 1.0;
-  // Визуализатор управляется собственным флагом config.enabled и не отключается ОС-настройкой prefers-reduced-motion
+  // Visualizer is controlled by its own config.enabled flag and is not disabled by OS prefers-reduced-motion
   const shouldBeActive = controlsVisible && !isPaused && !isIdle && isCanvasVisible;
 
-  // Управление аппаратным захватом звука через WASAPI
+  // Hardware audio capture control via WASAPI
   useEffect(() => {
     let disposed = false;
     invoke("set_visualizer_active", { active: shouldBeActive }).catch((err) => {
@@ -103,7 +103,7 @@ const ActiveVisualizer: React.FC<ActiveVisualizerProps> = React.memo(({
 
   const animStateRef = useRef<VisualizerAnimState>(createInitialAnimState());
 
-  // Сброс буферов интерполяции при смене режима, чтобы значения одного режима (например, px) не исказили другой
+  // Reset interpolation buffers on mode switch so one mode's values (e.g., px) don't distort another
   useEffect(() => {
     const st = animStateRef.current;
     st.bars.fill(0);
@@ -112,7 +112,7 @@ const ActiveVisualizer: React.FC<ActiveVisualizerProps> = React.memo(({
     st.particles.length = 0;
   }, [config.mode]);
 
-  // Refs для стабильного rAF-цикла: эффект не пересоздаётся при паузе/громкости
+  // Refs for a stable rAF loop: effect is not recreated on pause/volume changes
   const liveRef = useRef({
     isPaused,
     rawVolume,
@@ -338,9 +338,9 @@ const ActiveVisualizer: React.FC<ActiveVisualizerProps> = React.memo(({
 ActiveVisualizer.displayName = "ActiveVisualizer";
 
 /**
- * Высокопроизводительный компонент-контроллер аудио-визуализатора.
- * Если визуализатор выключен или не соответствует размещению,
- * возвращает null без создания слушателей, Canvas и IPC-запросов.
+ * High-performance audio visualizer controller component.
+ * If the visualizer is disabled or does not match placement,
+ * returns null without creating listeners, Canvas, or IPC calls.
  */
 export const AudioVisualizer = React.memo(({
   placement,

@@ -3,11 +3,11 @@ import type { Locale } from "../i18n/types";
 import { getEffectiveLocale } from "../i18n";
 
 /**
- * Режимы отображения времени воспроизведения видео в плеере L-MPV:
- * - "elapsed_total": Прошедшее время / Общая длительность (Стандарт)
- * - "elapsed_remaining": Прошедшее время / Оставшееся время с минусом
- * - "remaining_only": Только оставшееся время до конца видео
- * - "finish_time": Расчетное время завершения фильма по системным часам
+ * Video playback time display modes in L-MPV:
+ * - "elapsed_total": Elapsed time / Total duration (Default)
+ * - "elapsed_remaining": Elapsed time / Remaining time with minus sign
+ * - "remaining_only": Remaining time until end of video only
+ * - "finish_time": Estimated finish time by system clock
  */
 export type TimeFormatMode = "elapsed_total" | "elapsed_remaining" | "remaining_only" | "finish_time";
 
@@ -49,7 +49,7 @@ export const TIME_FORMAT_OPTIONS: TimeFormatOption[] = [
 ];
 
 /**
- * Чтение сохранённого формата времени из localStorage с валидацией.
+ * Reads the saved time format from localStorage with validation.
  */
 export function getSavedTimeFormat(): TimeFormatMode {
   try {
@@ -69,7 +69,7 @@ export function getSavedTimeFormat(): TimeFormatMode {
 }
 
 /**
- * Сохранение выбранного формата времени в localStorage и глобальная синхронизация.
+ * Saves the selected time format to localStorage with global synchronization.
  */
 export function saveTimeFormat(format: TimeFormatMode): void {
   try {
@@ -81,7 +81,7 @@ export function saveTimeFormat(format: TimeFormatMode): void {
 }
 
 /**
- * Получение следующего формата времени для циклического переключения по клику.
+ * Gets the next time format for cyclic switching on click.
  */
 export function getNextTimeFormat(current: TimeFormatMode): TimeFormatMode {
   const modes: TimeFormatMode[] = [
@@ -96,7 +96,7 @@ export function getNextTimeFormat(current: TimeFormatMode): TimeFormatMode {
 }
 
 /**
- * Форматирование строкового представления времени на основе текущей позиции, длительности и режима.
+ * Formats a time string based on current position, duration, and display mode.
  */
 export function formatTimeByMode(
   position: number,

@@ -1,15 +1,15 @@
 import { thumbnailTransformRevision } from "./timelineThumbnailCache";
 
 /**
- * Кеш минипревью глав в оперативной памяти браузера.
- * Автоматически отзывает ObjectURL при смене медиаисточника, дорожки или трансформаций.
+ * In-memory browser cache for chapter mini-previews.
+ * Automatically revokes ObjectURLs when media source, track, or transforms change.
  */
 class ChapterThumbnailMemoryCache {
   private readonly entries = new Map<number, string>();
   private currentSource = "";
 
   /**
-   * Возвращает сохранённый ObjectURL кадра для указанного источника и миллисекунды главы.
+   * Returns the saved ObjectURL of the frame for the given source and chapter millisecond.
    */
   public get(source: string, timeMs: number): string | undefined {
     if (this.currentSource !== source) {
@@ -19,7 +19,7 @@ class ChapterThumbnailMemoryCache {
   }
 
   /**
-   * Возвращает снимок всех закешированных URL для указанного источника.
+   * Returns a snapshot of all cached URLs for the specified source.
    */
   public getAll(source: string): Map<number, string> | null {
     if (this.currentSource !== source) {
@@ -29,7 +29,7 @@ class ChapterThumbnailMemoryCache {
   }
 
   /**
-   * Сохраняет ObjectURL кадра главы в кеш текущего источника.
+   * Stores the chapter frame ObjectURL in the cache for the current source.
    */
   public set(source: string, timeMs: number, url: string): void {
     if (this.currentSource !== source) {
@@ -44,7 +44,7 @@ class ChapterThumbnailMemoryCache {
   }
 
   /**
-   * Полностью очищает кеш и освобождает все выделенные ObjectURL.
+   * Clears the entire cache and revokes all allocated ObjectURLs.
    */
   public clearAll(): void {
     for (const url of this.entries.values()) {
@@ -58,21 +58,21 @@ class ChapterThumbnailMemoryCache {
 export const chapterThumbnailCache = new ChapterThumbnailMemoryCache();
 
 /**
- * Нормализует таймкод главы в неотрицательное число секунд.
+ * Normalizes a chapter timestamp to a non-negative number of seconds.
  */
 export function normalizeChapterTime(seconds: number): number {
   return Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
 }
 
 /**
- * Вычисляет ключ времени главы с миллисекундной точностью для сопоставления с бэкендом.
+ * Computes a millisecond-precision chapter time key for matching with the backend.
  */
 export function chapterTimeKeyMs(seconds: number): number {
   return Math.round(normalizeChapterTime(seconds) * 1000);
 }
 
 /**
- * Формирует строковый идентификатор источника с учётом текущей ревизии трансформаций.
+ * Builds a string source identifier incorporating the current transform revision.
  */
 export function buildChapterThumbnailSource(
   path: string,

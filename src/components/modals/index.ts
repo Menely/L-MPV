@@ -1,5 +1,5 @@
 // ─── L-MPV · Modal windows ────────────────────────────────────────────
-// Все модальные и отдельные окна приложения.
+// All application modal and standalone windows.
 export { SettingsModal } from "./SettingsModal";
 export type { AmbientSettings } from "./SettingsModal";
 export { MediaInfoModal } from "./MediaInfoModal";

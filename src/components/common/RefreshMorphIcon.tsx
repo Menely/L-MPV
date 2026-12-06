@@ -11,17 +11,17 @@ import {
 } from "./morphIconPrimitives";
 
 export interface RefreshMorphIconProps {
-  /** Выполняется ли фоновое обновление/анализ прямо сейчас. */
+  /** Whether a background refresh/analysis is currently running. */
   spinning?: boolean;
-  /** Счётчик кликов для гарантированного запуска полного оборота 360° даже при мгновенном обновлении. */
+  /** Click counter to guarantee a full 360° rotation even on instant refreshes. */
   triggerKey?: number;
-  /** Размер SVG-иконки в пикселях (по умолчанию 16). */
+  /** SVG icon size in pixels (default 16). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
-  /** Дополнительные инлайн-стили SVG-элемента. */
+  /** Optional inline styles for the SVG element. */
   style?: React.CSSProperties;
-  /** Толщина обводки (по умолчанию 2.15). */
+  /** Stroke width (default 2.15). */
   strokeWidth?: number;
 }
 
@@ -41,9 +41,9 @@ const shouldCountTrigger = (prev: number, next: number) =>
   next > 0 && next !== prev;
 
 /**
- * Анимированная иконка обновления / пересканирования (`RefreshCw`):
- * - При одиночном клике совершает один плавный соосный оборот на 360°.
- * - При `spinning === true` непрерывно вращается через CSS-класс и мгновенно останавливается при сбросе.
+ * Animated refresh / rescan icon (`RefreshCw`):
+ * - On a single click, performs one smooth coaxial 360° rotation.
+ * - When `spinning === true`, rotates continuously via CSS class and stops immediately on reset.
  */
 export const RefreshMorphIcon: React.FC<RefreshMorphIconProps> = React.memo(({
   spinning = false,

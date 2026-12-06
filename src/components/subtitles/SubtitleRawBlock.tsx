@@ -1,7 +1,7 @@
 /**
- * Блок исходной разметки (Raw ASS/SRT) в техническом режиме (всегда открыт).
- * Включает: заголовок, переключатель формата [Ht] / [Ae], кнопку копирования
- * и полноформатный блок исходного кода в <pre>.
+ * Raw markup block (Raw ASS/SRT) in technical mode (always expanded).
+ * Includes: header, format toggle [Ht] / [Ae], copy button,
+ * and full raw code block inside <pre>.
  */
 
 import {
@@ -25,15 +25,15 @@ import type {
 
 interface SubtitleRawBlockProps {
   line: SubtitleLine;
-  /** Внешний формат (из хранилища модалки); если не передан — локальный. */
+  /** External format (from modal storage); falls back to local state if omitted. */
   rawFormat?: SubtitleRawFormat;
   onToggleRawFormat?: (fmt: SubtitleRawFormat) => void;
 }
 
 /**
- * Мемоизированный блок исходного кода реплики в режиме инспектора.
- * Всегда отображается в развернутом виде без избыточных текстовых заголовков.
- * Кнопки переключения формата и копирования встроены в правый верхний угол.
+ * Memoized raw cue markup block in inspector mode.
+ * Always rendered expanded without redundant text headers.
+ * Format toggle and copy buttons are embedded in the top-right corner.
  */
 export const SubtitleRawBlock = memo(function SubtitleRawBlock({
   line,
@@ -112,7 +112,7 @@ export const SubtitleRawBlock = memo(function SubtitleRawBlock({
         minHeight: 26,
       }}
       >
-      {/* Кнопки переключения формата и копирования в правом верхнем углу блока */}
+      {/* Format toggle and copy buttons in top-right corner of block */}
       <div
         style={{
           position: "absolute",
@@ -124,7 +124,7 @@ export const SubtitleRawBlock = memo(function SubtitleRawBlock({
           zIndex: "var(--z-in-raised)",
         }}
         >
-        {/* Переключатель формата: [Ht] (HTML/SRT) / [Ae] (Aegisub/ASS) */}
+        {/* Format switcher: [Ht] (HTML/SRT) / [Ae] (Aegisub/ASS) */}
         <div
           style={{
             display: "inline-flex",
@@ -169,7 +169,7 @@ export const SubtitleRawBlock = memo(function SubtitleRawBlock({
           ))}
         </div>
 
-        {/* Кнопка копирования */}
+        {/* Copy button */}
         <button
           type="button"
           onClick={handleCopy}
@@ -201,7 +201,7 @@ export const SubtitleRawBlock = memo(function SubtitleRawBlock({
         </button>
       </div>
 
-      {/* Поле кода с исходной разметкой */}
+      {/* Code field with raw markup */}
       <pre
         style={{
           margin: "var(--space-0)",

@@ -1,8 +1,8 @@
 /**
  * @file AmbilightRenderer.ts
- * @description Модуль высокопроизводительного рендеринга маски затухания
- * света (AmbiLight) с переиспользованием буфера ImageData и кэшированием
- * предрасчитанной LUT-таблицы кривой спада.
+ * @description High-performance rendering module for the AmbiLight
+ * falloff mask with ImageData buffer reuse and cached
+ * precomputed falloff curve LUT.
  */
 
 import type { AmbientLayout, AmbientSettings } from "../../../utils/ambientSettingsUtils";
@@ -18,8 +18,8 @@ import {
 } from "./falloffMath";
 
 /**
- * Состояние кэша рендерера маски затухания AmbiLight.
- * Исключает лишние аллокации памяти при 60fps перетаскивании ползунков.
+ * Cache state for the AmbiLight falloff mask renderer.
+ * Eliminates redundant memory allocations during 60fps slider dragging.
  */
 export class AmbilightShadowRenderer {
   private cachedImageData: ImageData | null = null;
@@ -30,7 +30,7 @@ export class AmbilightShadowRenderer {
   private cachedHdrDim: boolean | null = null;
 
   /**
-   * Возвращает или переиспользует буфер ImageData под требуемые размеры холста.
+   * Returns or reuses an ImageData buffer sized for the target canvas dimensions.
    */
   private acquireImageData(
     ctx: CanvasRenderingContext2D,
@@ -54,8 +54,8 @@ export class AmbilightShadowRenderer {
   }
 
   /**
-   * Возвращает закэшированную LUT-таблицу кривой затухания или перестраивает её
-   * только при изменении параметра fade либо режима HDR Dimming.
+   * Returns the cached falloff curve LUT, rebuilding it only when
+   * the fade parameter or HDR Dimming mode changes.
    */
   private getTransmittanceLut(fade: number, applyHdrDim: boolean): Float32Array {
     if (
@@ -74,7 +74,7 @@ export class AmbilightShadowRenderer {
   }
 
   /**
-   * Отрисовывает маску затухания AmbiLight на переданный 2D-контекст Canvas.
+   * Renders the AmbiLight falloff mask onto the provided 2D Canvas context.
    */
   public render(
     ctx: CanvasRenderingContext2D,
@@ -143,7 +143,7 @@ export class AmbilightShadowRenderer {
       const dyBottom = py > y2 ? py - y2 : 0;
       const dy = dyTop + dyBottom;
 
-      // Быстрый пропуск строк, полностью лежащих внутри области видео
+      // Fast-skip rows lying entirely inside the video region
       if (dy === 0 && ml === 0 && mr === 0) {
         continue;
       }
@@ -161,7 +161,7 @@ export class AmbilightShadowRenderer {
       const rowOffset = iy * targetW * 4;
 
       for (let ix = 0; ix < targetW; ix++) {
-        // Быстрый перескок горизонтального участка внутри видеокадра
+        // Fast-skip horizontal span inside the video frame
         if (dy === 0 && ix >= videoStartIx && ix <= videoEndIx) {
           ix = videoEndIx;
           continue;
@@ -185,7 +185,7 @@ export class AmbilightShadowRenderer {
 
         let uy = uyBase;
 
-        // Деликатное угловое смягчение на внешнем крае при 2-сторонних полосах
+        // Delicate corner softening at the outer edge for 2-sided bars
         if (onlyVerticalBars && dy > 0) {
           const nx = Math.abs(px - centerX) / halfVw;
           if (nx > 0.55) {
@@ -216,7 +216,7 @@ export class AmbilightShadowRenderer {
         if (d >= 1) {
           transmittance = lut[lutMaxIdx];
         } else {
-          // Линейная интерполяция по предрасчитанной LUT-таблице
+          // Linear interpolation over the precomputed LUT table
           const fIdx = d * lutMaxIdx;
           const i0 = Math.floor(fIdx);
           const i1 = i0 < lutMaxIdx ? i0 + 1 : lutMaxIdx;
@@ -246,7 +246,7 @@ export class AmbilightShadowRenderer {
   }
 
   /**
-   * Освобождает закэшированные буферы при размонтировании компонента.
+   * Releases cached buffers on component unmount.
    */
   public dispose(): void {
     this.cachedImageData = null;
@@ -263,7 +263,7 @@ function heightOrFallback(height: number): number {
 }
 
 /**
- * Удобная обёртка для разовой отрисовки маски затухания без сохранения экземпляра.
+ * Convenient wrapper for one-off falloff mask rendering without retaining an instance.
  */
 export function renderAmbilightShadowMask(
   ctx: CanvasRenderingContext2D,

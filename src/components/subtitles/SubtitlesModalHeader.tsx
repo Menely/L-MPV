@@ -22,9 +22,9 @@ interface SubtitlesModalHeaderProps {
 const ACTION_BTN_SIZE_STYLE = { width: 28, height: 28 } as const;
 
 /**
- * Шапка окна поиска по субтитрам:
- * - В стиле «Капсула» (isCapsule): 3 независимых парящих островка (иконка, переключатель, кнопки).
- * - В стилях «Модерн» и «Классический»: монолитная интегрированная шапка внутри единого окна.
+ * Header for the subtitles search modal:
+ * - In "Capsule" style (isCapsule): 3 independent floating islands (icon, mode switcher, buttons).
+ * - In "Modern" and "Classic" styles: monolithic integrated header inside a single window.
  */
 export function SubtitlesModalHeader({
   viewMode,

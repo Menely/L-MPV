@@ -1,11 +1,11 @@
-/* ─── Окно плейлиста: стиль «Капсула» (островной дизайн) ────────────
-   Корневой контейнер и скролл-список абсолютно прозрачны.
-   Парят исключительно независимые карточки-островки:
-   [ Плейлист  1/10 ]       [ Обновить  ✕ ]
-   [ 🔍 Поиск видео...                   ]
-   [ 1 ▶ Название видео 1                ]
-   [ 2 🎬 Название видео 2                ]
-   [ 3 🎬 Название видео 3                ] */
+/* ─── Playlist Window: "Capsule" style (island design) ───────────────
+   Root container and scroll list are completely transparent.
+   Only independent island cards float:
+   [ Playlist  1/10 ]       [ Refresh    ✕ ]
+   [ 🔍 Search videos...                   ]
+   [ 1 ▶ Video title 1                     ]
+   [ 2 🎬 Video title 2                    ]
+   [ 3 🎬 Video title 3                    ] */
 
 .playlist-drawer.playlist-drawer--capsule {
   --navigation-action-size: 28px;
@@ -31,7 +31,7 @@
   .playlist-drawer.playlist-drawer--capsule { --navigation-action-size: 24px; }
 }
 
-/* Шапка плейлиста в капсульном стиле: прозрачная строка между островками */
+/* Playlist header in Capsule style: transparent row between islands */
 .playlist-drawer--capsule :is(.playlist-drawer__header-left, .playlist-drawer__header-actions,
   .playlist-drawer__search, .explorer-panel__toolbar, .explorer-panel__entries) {
   backdrop-filter: blur(16px);
@@ -51,7 +51,7 @@
   gap: 12px !important;
 }
 
-/* Островок 1: Название («Плейлист» и счётчик) */
+/* Island 1: Title ("Playlist" and counter) */
 .playlist-drawer--capsule .playlist-drawer__header-left {
   background: var(--bg-glass);
   border: 1px solid var(--border-pill);
@@ -75,7 +75,7 @@
   line-height: 1.2;
 }
 
-/* Островок 2: Действия («Обновить» и «Закрыть») */
+/* Island 2: Actions ("Refresh" and "Close") */
 .playlist-drawer--capsule .playlist-drawer__header-actions {
   justify-self: end;
   width: max-content;
@@ -101,7 +101,7 @@
   border-radius: max(0px, calc(var(--radius-controls, 16px) - 5px));
 }
 
-/* Островок 3: Строка поиска */
+/* Island 3: Search bar */
 .playlist-drawer--capsule .playlist-drawer__search {
   position: relative;
   z-index: 2;
@@ -159,9 +159,9 @@
   border-radius: var(--radius-control) !important;
 }
 
-/* ─── Скролл-контейнер списка файлов ───────────────────────────
-   Единый монолитный островок (как в окне поиска субтитров).
-   Устраняет рябь и визуальный шум от сотен повторяющихся рамок и теней */
+/* ─── File list scroll container ──────────────────────────────────
+   Single monolithic island (like in the subtitles search window).
+   Eliminates visual noise and flicker from hundreds of repeated borders and shadows */
 .playlist-drawer--capsule .playlist-drawer__list-surface {
   position: relative;
   min-height: 0;
@@ -194,7 +194,7 @@
   border-radius: inherit;
 }
 
-/* Деликатный парящий скроллбар: отступы трека сверху и снизу исключают вылезание за скругления */
+/* Delicate floating scrollbar: top and bottom track margins prevent overflow past rounded corners */
 .playlist-drawer--capsule .playlist-drawer__content::-webkit-scrollbar {
   display: block !important;
   width: 5px !important;
@@ -222,11 +222,11 @@
   height: 0 !important;
 }
 
-/* ─── Строка файла внутри монолитного списка плейлиста ─────────
-   Чистая, спокойная строка без индивидуальных рамок и теней:
-   - Фон прозрачный
-   - Наведение: мягкая подложка var(--bg-hover)
-   - Активный трек: деликатная акцентная плашка + неоновый номер */
+/* ─── File row inside monolithic playlist list ────────────────────
+   Clean, calm row without individual borders or shadows:
+   - Transparent background
+   - Hover: soft var(--bg-hover) backdrop
+   - Active track: delicate accent badge + neon number */
 .playlist-drawer--capsule .playlist-item {
   background: transparent !important;
   border: 1px solid transparent !important;
@@ -245,7 +245,7 @@
               transform var(--t-fast) var(--ease-spring-smooth);
 }
 
-/* При наведении: мягкая подсветка строки */
+/* On hover: soft row highlight */
 .playlist-drawer--capsule .playlist-item:hover {
   background: var(--hover-veil-float) !important;
   border-color: transparent !important;
@@ -257,9 +257,9 @@
   transform: scale(0.99);
 }
 
-/* Выбранный воспроизводимый файл:
-   - Без сплошной цветной плашки и рамки (строка остается чистой)
-   - Выделение строго за счет яркого номера файла в неоновом кружке */
+/* Selected playing file:
+   - No solid colored badge or border (row stays clean)
+   - Highlighted strictly via bright file number inside neon circle */
 .playlist-drawer--capsule .playlist-item--current {
   background: transparent !important;
   border: 1px solid transparent !important;
@@ -290,7 +290,7 @@
   font-weight: 600;
 }
 
-/* Островок при пустом результате поиска (без паразитной вложенной рамки) */
+/* Empty search result island (without stray nested border) */
 .playlist-drawer--capsule .empty-state {
   background: transparent !important;
   border: none !important;
@@ -300,7 +300,7 @@
   text-align: center;
 }
 
-/* Настройка ручки изменения размера для островного контейнера */
+/* Resize handle tuning for island container */
 .playlist-drawer--capsule .playlist-drawer__resize-handle {
   left: -8px;
   width: 12px;

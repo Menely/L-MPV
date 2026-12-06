@@ -20,10 +20,10 @@ const DISPERSION_KEY = "l-mpv-liquid-glass-dispersion";
 const TINT_KEY = "l-mpv-liquid-glass-tint";
 
 export const DEFAULT_GLASS_BLUR = 90;
-/** Стандартная степень преломления (1.0× в шейдере, соответствует эталону Portable-L-MPV). */
+/** Default refraction level (1.0x in shader, matching the Portable-L-MPV reference). */
 export const DEFAULT_GLASS_REFRACTION = 5;
 export const MAX_GLASS_REFRACTION = 10;
-/** Стандартная степень хроматической дисперсии (1.0× в шейдере). */
+/** Default chromatic dispersion level (1.0x in shader). */
 export const DEFAULT_GLASS_DISPERSION = 5;
 export const MAX_GLASS_DISPERSION = 10;
 export const DEFAULT_GLASS_TINT: GlassTintId = "transparent";
@@ -40,14 +40,14 @@ export function saveGlassBlur(value: number) {
   window.dispatchEvent(new Event("l-mpv-settings-changed"));
 }
 
-/** Возвращает текущую степень преломления Liquid Glass (0..10, по умолчанию 5). */
+/** Returns the current Liquid Glass refraction level (0..10, defaults to 5). */
 export function getGlassRefraction(): number {
   const saved = localStorage.getItem(REFRACTION_KEY);
   if (saved === null || !Number.isFinite(Number(saved))) return DEFAULT_GLASS_REFRACTION;
   return Math.min(MAX_GLASS_REFRACTION, Math.max(0, Math.round(Number(saved))));
 }
 
-/** Сохраняет степень преломления Liquid Glass (0..10) и уведомляет конвейер шейдера. */
+/** Saves the Liquid Glass refraction level (0..10) and notifies the shader pipeline. */
 export function saveGlassRefraction(value: number) {
   if (!Number.isFinite(value)) return;
   localStorage.setItem(
@@ -57,14 +57,14 @@ export function saveGlassRefraction(value: number) {
   window.dispatchEvent(new Event("l-mpv-settings-changed"));
 }
 
-/** Возвращает текущую степень хроматической дисперсии Liquid Glass (0..10, по умолчанию 5). */
+/** Returns the current Liquid Glass chromatic dispersion level (0..10, defaults to 5). */
 export function getGlassDispersion(): number {
   const saved = localStorage.getItem(DISPERSION_KEY);
   if (saved === null || !Number.isFinite(Number(saved))) return DEFAULT_GLASS_DISPERSION;
   return Math.min(MAX_GLASS_DISPERSION, Math.max(0, Math.round(Number(saved))));
 }
 
-/** Сохраняет степень хроматической дисперсии Liquid Glass (0..10) и уведомляет конвейер шейдера. */
+/** Saves the Liquid Glass chromatic dispersion level (0..10) and notifies the shader pipeline. */
 export function saveGlassDispersion(value: number) {
   if (!Number.isFinite(value)) return;
   localStorage.setItem(

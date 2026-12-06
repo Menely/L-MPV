@@ -90,7 +90,7 @@ export const DEFAULT_VISUALIZER_CONFIG: VisualizerConfig = {
 const VISUALIZER_STORAGE_KEY = "l-mpv-visualizer-settings";
 
 /**
- * Чтение конфигурации аудио-визуализатора из localStorage с дефолтными значениями.
+ * Reads audio visualizer configuration from localStorage with default values.
  */
 export function getVisualizerConfig(): VisualizerConfig {
   try {
@@ -109,7 +109,7 @@ export function getVisualizerConfig(): VisualizerConfig {
 }
 
 /**
- * Сохранение конфигурации аудио-визуализатора и оповещение UI-подписчиков.
+ * Saves audio visualizer configuration and notifies UI subscribers.
  */
 export function saveVisualizerConfig(config: VisualizerConfig): void {
   try {
@@ -127,7 +127,7 @@ export function saveVisualizerConfig(config: VisualizerConfig): void {
 }
 
 /**
- * Создание начального состояния буферов анимации аудио-визуализатора.
+ * Creates initial animation buffer state for the audio visualizer.
  */
 export function createInitialAnimState(): VisualizerAnimState {
   return {

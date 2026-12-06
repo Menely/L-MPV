@@ -4,19 +4,19 @@ import type { MediaInfoOverlayTab } from "./mediaInfoOverlayUtils";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 /**
- * Пропсы панели переключения вкладок всплывающего окна MediaInfo.
+ * Props for the MediaInfo popup tab switcher bar.
  */
 export interface MediaInfoTabsProps {
-  /** Активная вкладка. */
+  /** Active tab. */
   activeTab: MediaInfoOverlayTab;
-  /** Обработчик переключения вкладки. */
+  /** Tab switch handler. */
   onTabChange: (tab: MediaInfoOverlayTab) => void;
 }
 
 /**
- * Модульный компонент навигации по вкладкам окна медиаинформации (клавиша I).
- * В стиле «Капсула» оформляется как самостоятельный парящий островок с чипами.
- * В стилях «Модерн» и «Классика» располагается монолитной полосой под шапкой.
+ * Modular tab navigation component for the media info overlay (I key).
+ * In "Capsule" style, rendered as a standalone floating island with chips.
+ * In "Modern" and "Classic" styles, rendered as a monolithic bar below the header.
  */
 export const MediaInfoTabs: React.FC<MediaInfoTabsProps> = ({
   activeTab,
@@ -34,7 +34,7 @@ export const MediaInfoTabs: React.FC<MediaInfoTabsProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     e.stopPropagation();
     const now = Date.now();
-    // Порог 180мс исключает хаотичный перескок вкладок при непрерывной прокрутке колеса
+    // 180ms threshold prevents erratic tab skipping during continuous wheel scrolling
     if (now - lastWheelTimeRef.current < 180) {
       return;
     }

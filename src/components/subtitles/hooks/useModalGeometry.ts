@@ -14,10 +14,10 @@ import {
 } from "../subtitleTypes";
 
 /**
- * Геометрия окна субтитров: ширина (ресайз левой границы) и горизонтальное
- * смещение (drag за шапку) с персистентностью в localStorage.
- * Включает авто-адаптацию геометрии под технический режим (расширение окна).
- * Гарантированно снимает window-слушатели и курсор при размонтировании.
+ * Subtitle window geometry: width (left-edge resize) and horizontal
+ * offset (header drag) persisted in localStorage.
+ * Includes auto-adaptation of geometry for technical mode (widening the window).
+ * Guaranteed to clean up window listeners and cursor on unmount.
  */
 export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
   const [modalWidth, setModalWidth] = useState<number>(() => {
@@ -40,13 +40,13 @@ export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
   const offsetXRef = useRef(offsetX);
   offsetXRef.current = offsetX;
 
-  // Активные обработчики drag/resize для гарантированной очистки при размонтировании.
+  // Active drag/resize handlers for guaranteed cleanup on unmount.
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const autoAdaptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
-      // Прерываем незавершённый drag/resize: иначе window-слушатели и курсор "залипнут".
+      // Abort unfinished drag/resize: otherwise window listeners and cursor will get stuck.
       dragCleanupRef.current?.();
       dragCleanupRef.current = null;
       if (autoAdaptTimerRef.current) {
@@ -57,9 +57,9 @@ export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
   }, []);
 
   /**
-   * Адаптация геометрии окна под выбранный режим отображения.
-   * При переключении на технический режим гарантирует достаточную ширину окна
-   * для комфортного чтения расширенных метаданных, стилей и сырого кода.
+   * Adapts window geometry to the selected display mode.
+   * When switching to technical mode, ensures sufficient window width
+   * for comfortable reading of extended metadata, styles, and raw code.
    */
   const adaptWidthForMode = useCallback((targetMode: SubtitleViewMode) => {
     viewModeRef.current = targetMode;
@@ -100,7 +100,7 @@ export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
   }, []);
 
   /**
-   * Перетаскивание левой границы (изменение ширины окна влево/вправо).
+   * Left edge dragging (resizing window width left/right).
    */
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -172,7 +172,7 @@ export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
   }, []);
 
   /**
-   * Сброс ширины по двойному клику на ручку ресайза (с учётом текущего режима).
+   * Reset width on double-click of resize handle (respecting current mode).
    */
   const handleResetWidth = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -190,10 +190,10 @@ export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
   }, []);
 
   /**
-   * Перетаскивание всего окна за шапку по горизонтали (сдвиг вбок).
+   * Horizontal dragging of the entire window by its header (sideways shift).
    */
   const handleDragHeaderStart = useCallback((e: React.MouseEvent) => {
-    // Реагируем только на клик левой кнопкой мыши и только по самой шапке, а не по кнопкам
+    // React only to left mouse button clicks and only on the header itself, not its buttons
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest("button") || target.closest("input")) return;
@@ -211,7 +211,7 @@ export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
     let rafId: number | null = null;
 
     const onMouseMove = (moveEvent: MouseEvent) => {
-      // Смещение мыши вправо уменьшает отступ right, смещение влево увеличивает отступ
+      // Moving mouse right decreases right offset; moving left increases right offset
       const deltaX = (startMouseX - moveEvent.clientX) / zoom;
       const maxOffset = window.innerWidth / zoom - modalWidthRef.current - 14;
       const clampedOffset = Math.max(
@@ -260,7 +260,7 @@ export function useModalGeometry(initialViewMode: SubtitleViewMode = "normal") {
   }, []);
 
   /**
-   * Сброс позиции вбок по двойному клику на шапку.
+   * Reset horizontal position on double-click of header.
    */
   const handleResetPosition = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;

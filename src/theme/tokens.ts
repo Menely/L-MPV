@@ -1,11 +1,11 @@
 /**
- * Модуль управления параметрами внешнего вида интерфейса L-MPV.
+ * Appearance and UI parameter management module for L-MPV.
  *
- * Предоставляет функции и токены для настройки уровня скругления (Border Radius),
- * масштабирования интерфейса (UI Scale) и прозрачности (UI Opacity).
+ * Provides functions and tokens for configuring border radius,
+ * UI scale, and UI opacity.
  */
 
-// ─── Скругления интерфейса (Border Radius) ───────────────────────────────────
+// ─── UI Border Radius ───────────────────────────────────────────────────────
 
 export type UiRadiusLevel = "none" | "minimal" | "default" | "smooth" | "pill" | "custom";
 
@@ -29,7 +29,7 @@ export interface UiRadiusPreset {
 }
 
 /**
- * Расчет гармоничных пропорций CSS-токенов скругления по радиусу панели управления.
+ * Compute harmonious CSS border-radius token proportions from the control bar radius.
  */
 export function calculateRadiusTokens(controlsRadius: number): UiRadiusTokens {
   const r = Math.max(0, Math.min(48, Math.round(controlsRadius)));
@@ -48,7 +48,7 @@ export function calculateRadiusTokens(controlsRadius: number): UiRadiusTokens {
 }
 
 /**
- * Наборы дизайн-токенов скругления для каждого уровня.
+ * Design-token border-radius presets for each level.
  */
 export const UI_RADIUS_PRESETS: Record<Exclude<UiRadiusLevel, "custom">, UiRadiusPreset> = {
   none: {
@@ -97,7 +97,7 @@ export const UI_RADIUS_STORAGE_KEY = "l-mpv-ui-radius";
 export const UI_RADIUS_VALUE_STORAGE_KEY = "l-mpv-ui-radius-value";
 
 /**
- * Получить текущий сохранённый уровень и числовое значение скругления.
+ * Get the currently saved border-radius level and numeric value.
  */
 export function getSavedUiRadius(): { level: UiRadiusLevel; value: number } {
   try {
@@ -123,7 +123,7 @@ export function getSavedUiRadius(): { level: UiRadiusLevel; value: number } {
 }
 
 /**
- * Применить уровень скругления к корневому документу приложения.
+ * Apply the border-radius level to the root application document.
  */
 export function applyUiRadius(level: UiRadiusLevel, customValue?: number): void {
   const root = document.documentElement;
@@ -144,7 +144,7 @@ export function applyUiRadius(level: UiRadiusLevel, customValue?: number): void 
 }
 
 /**
- * Сохранить и мгновенно применить уровень скругления.
+ * Save and immediately apply the border-radius level.
  */
 export function saveUiRadius(level: UiRadiusLevel, customValue?: number): void {
   const value =
@@ -167,7 +167,7 @@ export function saveUiRadius(level: UiRadiusLevel, customValue?: number): void {
   window.dispatchEvent(new Event("l-mpv-settings-changed"));
 }
 
-// ─── Размеры и масштаб интерфейса (UI Scale) ─────────────────────────────────
+// ─── UI Scale ───────────────────────────────────────────────────────────────
 
 export type UiScaleMode =
   | "auto"
@@ -183,7 +183,7 @@ export interface UiScalePreset {
   label: string;
   badge: string;
   desc: string;
-  value: number | null; // null означает адаптивное авто-масштабирование
+  value: number | null; // null means adaptive auto-scaling
 }
 
 export const UI_SCALE_PRESETS: UiScalePreset[] = [
@@ -235,7 +235,7 @@ export const UI_SCALE_MODE_STORAGE_KEY = "l-mpv-ui-scale-mode";
 export const UI_SCALE_VALUE_STORAGE_KEY = "l-mpv-ui-scale-value";
 
 /**
- * Получить текущие настройки масштабирования интерфейса.
+ * Get current UI scaling settings.
  */
 export function getSavedUiScale(): { mode: UiScaleMode; value: number } {
   try {
@@ -251,7 +251,7 @@ export function getSavedUiScale(): { mode: UiScaleMode; value: number } {
 }
 
 /**
- * Применить масштаб к корневому элементу DOM.
+ * Apply scale to the root DOM element.
  */
 export function applyUiScale(mode: UiScaleMode, customValue?: number): void {
   const root = document.documentElement;
@@ -271,7 +271,7 @@ export function applyUiScale(mode: UiScaleMode, customValue?: number): void {
 }
 
 /**
- * Сохранить и мгновенно применить масштаб интерфейса.
+ * Save and immediately apply UI scale.
  */
 export function saveUiScale(mode: UiScaleMode, value?: number): void {
   const scale =
@@ -291,8 +291,8 @@ export function saveUiScale(mode: UiScaleMode, value?: number): void {
 }
 
 /**
- * Получить актуальный коэффициент масштабирования интерфейса из CSS-переменной --ui-scale.
- * Возвращает 1.0, если переменная не задана или среда не браузерная.
+ * Get the active UI scale factor from the --ui-scale CSS variable.
+ * Returns 1.0 if unset or outside a browser environment.
  */
 export function getActiveUiScale(): number {
   if (typeof window === "undefined" || typeof document === "undefined") return 1.0;
@@ -303,13 +303,13 @@ export function getActiveUiScale(): number {
   return Number.isFinite(zoom) && zoom > 0 ? zoom : 1.0;
 }
 
-// ─── Прозрачность интерфейса (UI Opacity) ────────────────────────────────────
+// ─── UI Opacity ─────────────────────────────────────────────────────────────
 
 export const UI_OPACITY_STORAGE_KEY = "l-mpv-ui-opacity";
 export const DEFAULT_UI_OPACITY = 0.88;
 
 /**
- * Получить сохранённое значение прозрачности интерфейса (по умолчанию 0.88).
+ * Get the saved UI opacity value (defaults to 0.88).
  */
 export function getSavedUiOpacity(): number {
   try {
@@ -327,16 +327,16 @@ export function getSavedUiOpacity(): number {
 }
 
 /**
- * Применить значение прозрачности интерфейса к CSS-переменной --ui-opacity.
- * Также адаптивно масштабирует плотность теней (--shadow-alpha), предотвращая
- * просвечивание темной тени сквозь прозрачные плашки.
+ * Apply the UI opacity value to the --ui-opacity CSS variable.
+ * Also adaptively scales shadow density (--shadow-alpha) to prevent
+ * dark shadows from bleeding through translucent surfaces.
  */
 export function applyUiOpacity(opacity: number): void {
   const clamped = Math.max(0.1, Math.min(1.0, Number(opacity.toFixed(2))));
   const root = document.documentElement;
   root.style.setProperty("--ui-opacity", clamped.toString());
 
-  // Обновляем инлайн фоны с новой прозрачностью для активной темы плеера
+  // Update inline backgrounds with the new opacity for the active player theme
   const computed = getComputedStyle(root);
   const themeGlassRgb = (root.style.getPropertyValue("--bg-glass-rgb") || computed.getPropertyValue("--bg-glass-rgb")).trim() || "18, 22, 32";
   const themePillRgb = (root.style.getPropertyValue("--bg-pill-rgb") || computed.getPropertyValue("--bg-pill-rgb")).trim() || "14, 18, 26";
@@ -345,10 +345,10 @@ export function applyUiOpacity(opacity: number): void {
   const elevatedRgb = (root.style.getPropertyValue("--bg-elevated-rgb") || computed.getPropertyValue("--bg-elevated-rgb")).trim() || themeGlassRgb;
   root.style.setProperty("--bg-elevated", `rgba(${elevatedRgb}, ${clamped})`);
 
-  // Масштабируем альфу теней пропорционально прозрачности интерфейса:
-  // При ui-opacity = 1.0 -> мягкая естественная тень (0.35 / 0.18)
-  // При ui-opacity = 0.5 -> деликатная приглушенная тень (0.18 / 0.09)
-  // При ui-opacity = 0.1 -> ультра-воздушная тень (0.04 / 0.02)
+  // Scale shadow alpha proportionally to UI opacity:
+  // At ui-opacity = 1.0 -> soft natural shadow (0.35 / 0.18)
+  // At ui-opacity = 0.5 -> delicate muted shadow (0.18 / 0.09)
+  // At ui-opacity = 0.1 -> ultra-airy shadow (0.04 / 0.02)
   const shadowAlpha = (clamped * 0.35).toFixed(2);
   const shadowAmbientAlpha = (clamped * 0.18).toFixed(2);
   root.style.setProperty("--shadow-alpha", shadowAlpha);
@@ -356,7 +356,7 @@ export function applyUiOpacity(opacity: number): void {
 }
 
 /**
- * Сохранить и мгновенно применить прозрачность интерфейса.
+ * Save and immediately apply UI opacity.
  */
 export function saveUiOpacity(opacity: number): void {
   const clamped = Math.max(0.1, Math.min(1.0, Number(opacity.toFixed(2))));
@@ -373,7 +373,7 @@ export function saveUiOpacity(opacity: number): void {
 
 
 
-// ─── Шрифтовая экосистема интерфейса (UI Font) ───────────────────────────────
+// ─── UI Font ecosystem ──────────────────────────────────────────────────────
 
 import { invoke } from "@tauri-apps/api/core";
 
@@ -438,12 +438,12 @@ export const UI_FONT_PRESETS: UiFontPreset[] = [
 export const UI_FONT_STORAGE_KEY = "l-mpv-ui-font";
 export const UI_FONT_FAMILY_STORAGE_KEY = "l-mpv-ui-font-family";
 
-/** Кэш уже загруженных и зарегистрированных в DOM семейств шрифтов. */
+/** Cache of font families already loaded and registered in the DOM. */
 const registeredFamilies = new Set<string>();
 const pendingFontLoads = new Map<string, Promise<boolean>>();
 
 /**
- * Динамическая регистрация пользовательского шрифта в браузере через W3C FontFace API.
+ * Dynamically registers a custom font in the browser via the W3C FontFace API.
  */
 export async function registerCustomFont(font: {
   family: string;
@@ -491,7 +491,7 @@ export async function registerCustomFont(font: {
 }
 
 /**
- * Инициализация активного пользовательского шрифта при холодном старте приложения.
+ * Initializes the active custom font on cold application startup.
  */
 export async function initActiveCustomFont(): Promise<void> {
   const savedFont = getSavedUiFont();
@@ -516,7 +516,7 @@ export async function initActiveCustomFont(): Promise<void> {
 }
 
 /**
- * Получить сохранённый идентификатор шрифта интерфейса.
+ * Get the saved UI font identifier.
  */
 export function getSavedUiFont(): UiFontId {
   try {
@@ -533,7 +533,7 @@ export function getSavedUiFont(): UiFontId {
 }
 
 /**
- * Применить выбранный шрифт к CSS-переменной --active-font на :root.
+ * Apply the selected font to the --active-font CSS variable on :root.
  */
 export function applyUiFont(fontId: UiFontId, customFamily?: string): void {
   const preset = UI_FONT_PRESETS.find((f) => f.id === fontId);
@@ -554,13 +554,13 @@ export function applyUiFont(fontId: UiFontId, customFamily?: string): void {
     return;
   }
 
-  // Фолбэк на Inter по умолчанию
+  // Fallback to Inter by default
   document.documentElement.style.setProperty("--active-font", "var(--font-inter)");
   document.documentElement.setAttribute("data-ui-font", "inter");
 }
 
 /**
- * Сохранить и мгновенно применить шрифт интерфейса.
+ * Save and immediately apply the UI font.
  */
 export function saveUiFont(fontId: UiFontId, customFamily?: string): void {
   try {
@@ -579,7 +579,7 @@ export function saveUiFont(fontId: UiFontId, customFamily?: string): void {
 }
 
 
-// ─── Стиль окна настроек (Settings Style) ─────────────────────────
+// ─── Settings Window Style (Settings Style) ────────────────────────────────
 
 export type UiSettingsStyle = "modal" | "sidebar";
 const UI_SETTINGS_STYLE_KEY = "l-mpv-ui-settings-style";
@@ -593,7 +593,7 @@ export function getSavedUiSettingsStyle(): UiSettingsStyle {
   } catch (e) {
     console.error("Ошибка чтения стиля окна настроек из localStorage:", e);
   }
-  return "modal"; // Значение по умолчанию
+  return "modal"; // Default value
 }
 
 export function saveUiSettingsStyle(style: UiSettingsStyle): void {

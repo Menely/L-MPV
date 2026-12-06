@@ -9,47 +9,47 @@ import { ModelTensorRtAction } from "./ModelTensorRtAction";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 export interface ModelListItemProps {
-  /** Данные файла модели */
+  /** Model file data */
   model: ModelFileItem;
-  /** Порядковый индекс в списке (0-indexed) */
+  /** Ordinal index in the list (0-indexed) */
   idx: number;
-  /** Выбрана ли модель (сохранено для обратной совместимости пропсов) */
+  /** Whether model is selected (kept for prop backward compatibility) */
   isSelected?: boolean;
-  /** Отмечена ли модель звездочкой как избранная (по умолчанию) */
+  /** Whether model is starred as favorite (default) */
   isFavorite: boolean;
-  /** Переключение звездочки избранной модели */
+  /** Toggle favorite star on the model */
   onToggleFavorite: () => void;
-  /** Скрывать ли детальные имена моделей */
+  /** Whether to hide detailed model names */
   hideModelNames: boolean;
-  /** Текущие привязки горячих клавиш */
+  /** Current hotkey bindings */
   customHotkeys?: Record<string, string[]>;
-  /** Идентификатор действия, для которого сейчас идет запись клавиши */
+  /** Action ID currently recording a key */
   recordingActionId?: string | null;
-  /** Поддерживает ли видеокарта ускорение NVIDIA TensorRT */
+  /** Whether GPU supports NVIDIA TensorRT acceleration */
   supportsTensorrt: boolean;
-  /** Имя модели, которая сейчас компилируется */
+  /** Name of the model currently compiling */
   compilingModel: string | null;
-  /** Прогресс компиляции данной модели */
+  /** Compilation progress for this model */
   compileProgressItem?: UpscaleCompileProgress;
-  /** Обработчик выбора (сохранен для обратной совместимости) */
+  /** Selection handler (kept for backward compatibility) */
   onSelect?: () => void;
-  /** Запуск предкомпиляции под 1080p */
+  /** Trigger 1080p precompilation */
   onPrecompile: () => void;
-  /** Переключение режима записи горячей клавиши */
+  /** Toggle hotkey recording mode */
   onStartRecordKey?: () => void;
-  /** Запись клавиатурной комбинации */
+  /** Record keyboard shortcut */
   onKeyRecord?: (e: React.KeyboardEvent) => void;
-  /** Запись кнопки мыши */
+  /** Record mouse button */
   onMouseRecord?: (e: React.MouseEvent) => void;
 }
 
 /**
- * Карточка отдельной модели нейросетевого апскейлинга в списке:
- * - Поддерживает плавное перетаскивание мышкой за ручку захвата (Grip).
- * - Компактные сгруппированные иконки слева (ручка, номер, звезда) с аккуратными отступами.
- * - Однострочное отображение названия без дублирования.
- * - Карточка статична (клик по карточке отключен, чтобы не путать пользователя мнимым выбором).
- * - Правый блок действий имеет строго фиксированную ширину 136px, исключающую гуляние кнопок.
+ * Card for an individual neural upscaling model in the list:
+ * - Supports smooth drag-and-drop reordering via the Grip handle.
+ * - Compact grouped icons on the left (grip, index, star) with neat spacing.
+ * - Single-line title display without duplication.
+ * - Card is static (card click is disabled to avoid misleading the user with fake selection).
+ * - Right action block has a strictly fixed 136px width so buttons never shift.
  */
 export const ModelListItem: React.FC<ModelListItemProps> = React.memo(({
   model,
@@ -95,9 +95,9 @@ export const ModelListItem: React.FC<ModelListItemProps> = React.memo(({
       className="glass-tile"
       >
       <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-        {/* Компактный блок управляющих иконок (ручка перетаскивания, номер, звезда) */}
+        {/* Compact control icons block (drag grip, index, star) */}
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-          {/* Ручка захвата для перетаскивания мышкой */}
+          {/* Drag grip handle */}
           <div
             {...attributes}
             {...listeners}
@@ -121,7 +121,7 @@ export const ModelListItem: React.FC<ModelListItemProps> = React.memo(({
             <GripVertical size={16} />
           </div>
 
-          {/* Порядковый номер модели (единый нейтральный стиль для всех карточек) */}
+          {/* Model ordinal number (unified neutral style for all cards) */}
           <div
             style={{
               width: 22,
@@ -146,7 +146,7 @@ export const ModelListItem: React.FC<ModelListItemProps> = React.memo(({
             {idx + 1}
           </div>
 
-          {/* Звездочка избранной модели: контур по умолчанию, золотая при выборе */}
+          {/* Favorite model star: outline by default, gold when selected */}
           <button
             type="button"
             onClick={(e) => {
@@ -181,7 +181,7 @@ export const ModelListItem: React.FC<ModelListItemProps> = React.memo(({
           </button>
         </div>
 
-        {/* Название модели (в одну строку, без серого дублирования имени файла) */}
+        {/* Model name (single line, without gray filename duplication) */}
         <div style={{ minWidth: 0, flex: 1 }}>
           <div
             style={{
@@ -200,7 +200,7 @@ export const ModelListItem: React.FC<ModelListItemProps> = React.memo(({
         </div>
       </div>
 
-      {/* Блок унифицированных действий: стабильная фиксированная ширина 148px во всех состояниях */}
+      {/* Unified actions block: stable fixed 148px width across all states */}
       <div
         style={{
           width: 148,

@@ -43,9 +43,9 @@ pub fn cancel_startup_for_other_file(state: &PlayerState, path: &str) -> Result<
     Ok(())
 }
 
-/// true = на старте ожидается медиафайл (окно покажет существующий flow);
-/// false = пустой запуск (окно показывает фронт после первого кадра,
-/// чтобы не было вспышки прозрачного окна).
+/// true = media file expected at startup (window uses existing flow);
+/// false = empty launch (window shows frontend after first frame
+/// to avoid a transparent window flash).
 #[tauri::command]
 pub async fn startup_pending(state: State<'_, PlayerState>) -> Result<bool, String> {
     let pending = state.startup_playback.lock().map_err(|e| e.to_string())?;

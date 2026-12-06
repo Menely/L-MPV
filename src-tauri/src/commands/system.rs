@@ -1,5 +1,5 @@
-//! Системная интеграция: скриншоты, Blur, Windows Taskbar,
-//! полноэкранный режим, обработка фокуса и аудио-визуализатор.
+//! System integration: screenshots, Blur, Windows Taskbar,
+//! fullscreen mode, focus handling, and audio visualizer.
 
 use super::types::{
     escape_mpv_path, get_data_dir, AppSettings,
@@ -11,9 +11,9 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::State;
 
-// ─── Скриншоты ──────────────────────────────────────────
+// ─── Screenshots ─────────────────────────────────────────
 
-/// Сохранение текущего кадра (только видео, без OSD).
+/// Saves the current frame (video only, without OSD).
 #[tauri::command]
 pub fn take_screenshot(
     state: State<'_, PlayerState>,
@@ -28,14 +28,14 @@ pub fn take_screenshot(
     state.mpv.capture_clean_frame("screenshot video")
 }
 
-/// Копирование текущего кадра в буфер обмена Windows.
+/// Copies the current frame to the Windows clipboard.
 #[tauri::command]
 pub async fn copy_frame_to_clipboard(
     state: tauri::State<'_, PlayerState>,
 ) -> Result<(), String> {
     let data_dir = get_data_dir()?;
 
-    // Используем JPG (без компрессии PNG это в 10 раз быстрее)
+    // Use JPG (without PNG compression this is 10x faster)
     let temp_path = data_dir.join("clipboard.jpg");
     let safe_path =
         escape_mpv_path(&temp_path.to_string_lossy());
@@ -47,7 +47,7 @@ pub async fn copy_frame_to_clipboard(
         safe_path
     ))?;
 
-    // Ждем файл (быстрый поллинг, JPG создается мгновенно)
+    // Wait for file (fast polling, JPG is created instantaneously)
     for _ in 0..50 {
         if temp_path.exists() {
             std::thread::sleep(Duration::from_millis(
@@ -114,7 +114,7 @@ pub async fn copy_frame_to_clipboard(
     }
 }
 
-// ─── Подсветка полос (Blur / GPU Blur) ─────────
+// ─── Bar Backlight (Blur / GPU Blur) ─────────────────────
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,7 +137,7 @@ pub fn get_ambient_layout(state: State<'_, PlayerState>) -> Result<AmbientLayout
     let ml = state.mpv.get_property_double("osd-dimensions/ml").unwrap_or(0.0);
     let mr = state.mpv.get_property_double("osd-dimensions/mr").unwrap_or(0.0);
     
-    // Определение HDR: проверка реальной кривой переноса видеопотока (PQ/HLG)
+    // HDR detection: check actual transfer curve of the video stream (PQ/HLG)
     let gamma = state.mpv.get_property_string("video-params/gamma").unwrap_or_default();
     let is_hdr = matches!(
         gamma.trim().to_ascii_lowercase().as_str(),
@@ -149,7 +149,7 @@ pub fn get_ambient_layout(state: State<'_, PlayerState>) -> Result<AmbientLayout
     })
 }
 
-/// Получение текущих настроек подсветки полос (Ambient Light) из оперативной памяти без дискового I/O.
+/// Returns current Ambient Light bar settings from memory without disk I/O.
 #[tauri::command]
 pub fn get_ambient_settings(
     state: State<'_, PlayerState>,
@@ -158,8 +158,8 @@ pub fn get_ambient_settings(
 }
 
 
-/// Мгновенное применение настроек подсветки полос (Blur) на GPU без записи на диск.
-/// Обеспечивает плавный 60fps отклик при перетаскивании ползунков в интерфейсе.
+/// Instantly applies Blur bar lighting settings on GPU without writing to disk.
+/// Provides smooth 60fps response while dragging UI sliders.
 #[tauri::command]
 pub fn apply_ambient_preview(
     state: State<'_, PlayerState>,
@@ -168,13 +168,13 @@ pub fn apply_ambient_preview(
     state.ambient_controller.apply(&settings)
 }
 
-/// Синхронизирует активность GPU-подсветки с текущими отступами полос кадра.
+/// Synchronizes GPU backlight activity with current frame letterbox margins.
 #[tauri::command]
 pub fn sync_ambient_bars(state: State<'_, PlayerState>) -> Result<(), String> {
     state.ambient_controller.sync_for_layout()
 }
 
-/// Установка и сохранение настроек подсветки полос (Blur).
+/// Sets and persists Blur bar lighting settings.
 #[tauri::command]
 pub fn set_ambient_settings(
     state: State<'_, PlayerState>,
@@ -198,7 +198,7 @@ pub fn set_ambient_settings(
     Ok(())
 }
 
-/// Быстрое циклическое переключение режима подсветки полос (Off -> Blur -> Off).
+/// Fast cycling of bar lighting mode (Off -> Blur -> Off).
 #[tauri::command]
 pub fn toggle_ambient_mode(
     state: State<'_, PlayerState>,
@@ -224,7 +224,7 @@ pub fn toggle_ambient_mode(
     Ok(current)
 }
 
-// ─── Интеграция с Taskbar Windows ───────────────────────
+// ─── Windows Taskbar Integration ────────────────────────
 
 static LAST_TASKBAR_UPDATE: Mutex<(i32, bool)> =
     Mutex::new((-1, false));
@@ -250,13 +250,13 @@ pub fn update_taskbar_progress(
         let window = app
             .get_webview_window("main")
             .ok_or("Нет окна")?;
-        // Не обращаемся к ITaskbarList3, пока главное окно скрыто (WS_VISIBLE == 0):
-        // кнопка панели задач ещё не создана и кэширование состояния сломало бы первичную отрисовку.
+        // Do not call ITaskbarList3 while the main window is hidden (WS_VISIBLE == 0):
+        // the taskbar button isn't created yet and caching state would break initial paint.
         if !window.is_visible().unwrap_or(false) {
             return Ok(());
         }
 
-        // Дискретный шаг (0 - 1000, т.е. с точностью до 0.1%)
+        // Discrete step (0 - 1000, i.e. 0.1% precision)
         let discrete_progress = if progress <= 0.001 {
             0
         } else if progress >= 0.999 {
@@ -331,7 +331,7 @@ pub fn update_taskbar_progress(
                                 .is_ok()
                     };
 
-                    // При перезапуске explorer.exe сбрасываем кэш, чтобы пересоздать COM-указатель на следующем шаге.
+                    // When explorer.exe restarts, drop cache so the COM pointer is recreated on the next step.
                     if !ok {
                         *slot = None;
                     }
@@ -342,32 +342,32 @@ pub fn update_taskbar_progress(
     Ok(())
 }
 
-// ─── Полноэкранный режим ────────────────────────────────
+// ─── Fullscreen Mode ─────────────────────────────────────
 
-/// Флаг предотвращения повторного параллельного вызова переключения полноэкранного режима
+/// Flag preventing concurrent re-entry into fullscreen toggle.
 static IS_TRANSITIONING_FS: AtomicBool =
     AtomicBool::new(false);
 
-/// Флаг отслеживания состояния окна до перехода в полноэкранный режим.
+/// Flag tracking window maximized state prior to entering fullscreen.
 static WAS_MAXIMIZED_BEFORE_FS: AtomicBool =
     AtomicBool::new(false);
 
-/// Флаг отслеживания режима "поверх всех окон" до перехода в полноэкранный режим.
+/// Flag tracking "Always on Top" state prior to entering fullscreen.
 static WAS_ALWAYS_ON_TOP_BEFORE_FS: AtomicBool =
     AtomicBool::new(false);
 
-/// Атомарное бесшовное переключение полноэкранного режима без визуальных артефактов.
+/// Atomic seamless fullscreen toggle without visual artifacts.
 ///
-/// На платформе Windows использует системный DWM-клоакинг (DWMWA_CLOAK)
-/// для временного исключения окна из вывода композитора на время смены геометрии (85 мс).
-/// В сочетании с ITaskbarList2::MarkFullscreenWindow и HWND_TOPMOST гарантирует,
-/// что системная панель задач Windows полностью скрывается под окном плеера,
-/// а сам плеер мгновенно и бесшовно разворачивается на полный экран.
+/// On Windows, uses system DWM cloaking (`DWMWA_CLOAK`)
+/// to temporarily hide the window from compositor output during geometry change (85 ms).
+/// Combined with `ITaskbarList2::MarkFullscreenWindow` and `HWND_TOPMOST`, guarantees
+/// the Windows taskbar hides completely beneath the player window while the player
+/// expands seamlessly to fullscreen.
 #[tauri::command]
 pub async fn toggle_fullscreen(
     window: tauri::WebviewWindow,
 ) -> Result<bool, String> {
-    // Защита от параллельных вызовов при многократном нажатии
+    // Guard against parallel calls on rapid key presses
     if IS_TRANSITIONING_FS
         .compare_exchange(
             false,
@@ -419,10 +419,10 @@ pub async fn toggle_fullscreen(
             window.hwnd().ok().map(|h| h.0 as isize);
 
         if let Some(hwnd_val) = hwnd_isize {
-            // Клоакинг окна через Win32 DWM API.
-            // Скрывает окно из композитора DWM на время смены геометрии,
-            // что полностью исключает отрисовку промежуточных кадров
-            // (включая артефакт смещения 50%-окна в левый верхний угол (0, 0)).
+            // Cloak window via Win32 DWM API.
+            // Hides the window from the DWM compositor during geometry changes,
+            // completely eliminating intermediate frame artifacts
+            // (including the 50%-window jump to top-left corner (0, 0)).
             {
                 let hwnd = HWND(hwnd_val as _);
                 let cloak = BOOL(1);
@@ -438,7 +438,7 @@ pub async fn toggle_fullscreen(
             }
 
             if !is_fs {
-                // Запоминаем состояния до перехода в полноэкранный режим
+                // Remember states prior to entering fullscreen
                 let is_max = window
                     .is_maximized()
                     .unwrap_or(false);
@@ -451,8 +451,8 @@ pub async fn toggle_fullscreen(
                     .store(is_ontop, Ordering::SeqCst);
 
                 if is_max {
-                    // Сбрасываем максимизацию, чтобы исключить смещение границ
-                    // и наложение системной панели задач
+                    // Clear maximization to avoid border offsets
+                    // and Windows taskbar overlap
                     let _ = window.unmaximize();
                 }
 
@@ -460,12 +460,12 @@ pub async fn toggle_fullscreen(
                     .set_fullscreen(true)
                     .map_err(|e| e.to_string())?;
             } else {
-                // Выход из полноэкранного режима
+                // Exit fullscreen mode
                 window
                     .set_fullscreen(false)
                     .map_err(|e| e.to_string())?;
 
-                // Восстанавливаем максимизацию, если окно было максимизировано
+                // Restore maximization if the window was previously maximized
                 if WAS_MAXIMIZED_BEFORE_FS
                     .load(Ordering::SeqCst)
                 {
@@ -473,14 +473,14 @@ pub async fn toggle_fullscreen(
                 }
             }
 
-            // Даем асинхронной очереди сообщений Windows, WebView2 и MPV
-            // время перестроить swapchain под новые физические границы (85 мс)
+            // Give Windows' async message queue, WebView2, and MPV
+            // time to rebuild the swapchain for the new physical bounds (85 ms)
             tokio::time::sleep(
                 std::time::Duration::from_millis(85),
             )
             .await;
 
-            // Возвращаем окно в видимую композицию DWM уже в целевом размере
+            // Uncloak window into visible DWM composition at the target size
             {
                 let hwnd = HWND(hwnd_val as _);
                 let uncloak = BOOL(0);
@@ -493,7 +493,7 @@ pub async fn toggle_fullscreen(
                             as u32,
                     );
 
-                    // Уведомляем оболочку Windows (Explorer/Taskbar) о полноэкранном режиме окна
+                    // Notify Windows Shell (Explorer/Taskbar) of window fullscreen state
                     let _ = CoInitializeEx(
                         None,
                         COINIT_MULTITHREADED,
@@ -518,9 +518,9 @@ pub async fn toggle_fullscreen(
                             .load(Ordering::SeqCst);
 
                     if !is_fs {
-                        // В полноэкранном режиме окно ВСЕГДА устанавливается как HWND_TOPMOST,
-                        // чтобы системная панель задач Windows (Shell_TrayWnd) гарантированно
-                        // находилась под окном плеера и физически не могла перекрывать видео.
+                        // In fullscreen mode, ALWAYS set HWND_TOPMOST so the Windows taskbar
+                        // (Shell_TrayWnd) stays strictly beneath the player window and
+                        // cannot physically cover the video.
                         let _ = SetWindowPos(
                             hwnd,
                             HWND_TOPMOST,
@@ -534,8 +534,8 @@ pub async fn toggle_fullscreen(
                                 | SWP_SHOWWINDOW,
                         );
                     } else {
-                        // При выходе из полноэкранного режима возвращаем нормальный Z-order,
-                        // если опция "Поверх всех окон" изначально не была активирована пользователем.
+                        // When exiting fullscreen, restore normal Z-order
+                        // unless "Always on Top" was originally enabled by the user.
                         if !was_ontop {
                             let _ = SetWindowPos(
                                 hwnd,
@@ -568,12 +568,12 @@ pub async fn toggle_fullscreen(
     Ok(new_state)
 }
 
-/// Обработка изменения фокуса окна для динамического управления Z-порядком в полноэкранном режиме.
+/// Handles window focus changes for dynamic Z-order management in fullscreen mode.
 ///
-/// Когда плеер в полноэкранном режиме активен (имеет фокус ввода), он удерживает статус HWND_TOPMOST,
-/// полностью скрывая системную панель задач Windows. При переключении пользователя на другое
-/// приложение (Alt+Tab или потеря фокуса) статус HWND_TOPMOST временно снимается, позволяя сторонним
-/// окнам отображаться поверх плеера. При возврате фокуса плееру статус HWND_TOPMOST немедленно восстанавливается.
+/// When the fullscreen player is active (has input focus), it holds `HWND_TOPMOST`,
+/// completely hiding the Windows taskbar. When the user switches to another
+/// application (Alt+Tab or focus loss), `HWND_TOPMOST` is temporarily cleared so third-party
+/// windows can appear above the player. When focus returns, `HWND_TOPMOST` is restored immediately.
 pub fn handle_window_focus(
     window: &tauri::Window,
     focused: bool,
@@ -591,8 +591,8 @@ pub fn handle_window_focus(
                 let was_ontop =
                     WAS_ALWAYS_ON_TOP_BEFORE_FS
                         .load(Ordering::SeqCst);
-                // Если режим "Поверх всех окон" не был включен принудительно пользователем,
-                // динамически переключаем Z-порядок в зависимости от наличия системного фокуса
+                // Unless "Always on Top" was forcibly enabled by the user,
+                // dynamically toggle Z-order based on system focus presence
                 if !was_ontop {
                     if let Ok(hwnd_obj) = window.hwnd() {
                         let hwnd =
@@ -622,9 +622,9 @@ pub fn handle_window_focus(
     }
 }
 
-// ─── Аудио-визуализатор ─────────────────────────────────
+// ─── Audio Visualizer ───────────────────────────────────
 
-/// Получение текущего спектра частот (32 логарифмические полосы) для аудио-визуализатора.
+/// Returns the current frequency spectrum (32 logarithmic bands) for the audio visualizer.
 #[tauri::command]
 pub fn get_audio_spectrum(
     state: State<'_, PlayerState>,
@@ -632,8 +632,8 @@ pub fn get_audio_spectrum(
     state.audio_capture.get_spectrum()
 }
 
-/// Включение/выключение активного захвата аудио-потока для визуализатора.
-/// При выключении поток переходит в режим сна (0% нагрузки на CPU).
+/// Enables/disables active audio stream capture for the visualizer.
+/// When disabled, the thread enters sleep mode (0% CPU load).
 #[tauri::command]
 pub fn set_visualizer_active(
     state: State<'_, PlayerState>,
@@ -642,20 +642,20 @@ pub fn set_visualizer_active(
     state.audio_capture.set_active(active);
 }
 
-/// Запись диагностического события фронтенда (UI, анимации, визуализатор, ошибки JS)
-/// в общий файл `logs/error.log`.
+/// Writes a frontend diagnostic event (UI, animations, visualizer, JS errors)
+/// into the shared `logs/error.log` file.
 #[tauri::command]
 pub fn report_frontend_log(level: String, context: String, message: String) {
     crate::logging::log_message(&level, &context, &message);
 }
 
-/// Получение актуального статуса подсистемы логирования (путь, режим, права записи, предупреждения).
+/// Returns current logging subsystem status (path, mode, write permissions, warnings).
 #[tauri::command]
 pub fn get_logging_status() -> crate::logging::LoggingStatus {
     crate::logging::get_logging_status()
 }
 
-/// Изменение режима сохранения логов пользователем ("portable" | "appdata" | "custom").
+/// Updates user's log storage mode ("portable" | "appdata" | "custom").
 #[tauri::command]
 pub fn set_logging_config(
     mode: String,
@@ -664,7 +664,7 @@ pub fn set_logging_config(
     crate::logging::set_logging_config(&mode, custom_path.as_deref())
 }
 
-/// Открытие активной папки с логами в Проводнике Windows с выделением файла лога.
+/// Opens the active logs folder in Windows Explorer with the log file highlighted.
 #[tauri::command]
 pub fn open_logs_folder() -> Result<(), String> {
     let status = crate::logging::get_logging_status();

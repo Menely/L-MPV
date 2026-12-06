@@ -1,7 +1,7 @@
 import { memo } from "react";
 
 /**
- * Подсветка совпадений поискового запроса в тексте реплики.
+ * Highlights search query matches inside subtitle cue text.
  */
 export const HighlightedText = memo(function HighlightedText({
   text,
@@ -26,9 +26,9 @@ export const HighlightedText = memo(function HighlightedText({
   return (
     <>
       {parts.map((part, idx) =>
-        // split() с захватывающей группой гарантирует: нечётные индексы — совпадения.
-        // regex.test() здесь использовать нельзя: с флагом /g он stateful (lastIndex),
-        // подсвечивание "мигало" бы через раз.
+        // split() with a capturing group guarantees: odd indices are matches.
+        // regex.test() cannot be used here: with the /g flag it is stateful (lastIndex),
+        // which would make highlighting flicker every other token.
         idx % 2 === 1 ? (
           <mark key={idx} className="sub-search-mark">
             {part}

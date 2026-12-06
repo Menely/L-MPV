@@ -1,10 +1,10 @@
-//! Подсистема динамических расцветок иконки L-MPV.
+//! Dynamic L-MPV app icon colorway subsystem.
 //!
-//! Отвечает за:
-//! - Предоставление 20 расцветок логотипа `assets/app-icon-svg.svg` (10 градиентных и 10 однотонных).
-//! - Обновление системной иконки окон (`WM_SETICON` и `GCLP_HICON`/`GCLP_HICONSM`) для Панели задач и Alt+Tab.
-//! - Обновление `.ico`-значков зарегистрированных видео- и аудиоассоциаций Windows Explorer.
-//! - Атомарное обновление PE-иконки файла `l-mpv.exe` (на лету или при закрытии плеера).
+//! Responsible for:
+//! - Providing 20 colorways of `assets/app-icon-svg.svg` (10 gradient and 10 solid).
+//! - Updating system window icons (`WM_SETICON` and `GCLP_HICON`/`GCLP_HICONSM`) for Taskbar and Alt+Tab.
+//! - Updating `.ico` icons for registered Windows Explorer video and audio file associations.
+//! - Atomically updating the PE icon of `l-mpv.exe` (on the fly or on player exit).
 
 pub mod presets;
 pub mod win_assoc_icon;
@@ -20,7 +20,7 @@ pub use win_window_icon::{apply_window_icon as apply_app_icon_to_window, cleanup
 
 use tauri::{AppHandle, Manager};
 
-/// Применяет выбранную расцветку ко всем открытым окнам приложения (`main`, `mediainfo`).
+/// Applies the selected colorway to all open application windows (`main`, `mediainfo`).
 pub fn apply_app_icon_to_all_windows(app: &AppHandle, variant_id: &str) {
     let normalized = normalize_variant_id(variant_id);
     for label in ["main", "mediainfo"] {
@@ -30,7 +30,7 @@ pub fn apply_app_icon_to_all_windows(app: &AppHandle, variant_id: &str) {
     }
 }
 
-/// Возвращает сохранённый в `config/settings.json` идентификатор расцветки иконки.
+/// Returns the icon colorway identifier saved in `config/settings.json`.
 pub fn get_saved_app_icon_variant() -> &'static str {
     let settings = crate::commands::types::AppSettings::load_portable();
     match settings.ui.app_icon_variant.as_deref() {
@@ -39,7 +39,7 @@ pub fn get_saved_app_icon_variant() -> &'static str {
     }
 }
 
-/// В фоновом потоке синхронизирует `.ico` ассоциаций файлов и состояние `.exe` при запуске плеера.
+/// Synchronizes file-association `.ico` files and `.exe` state on a background thread at startup.
 pub fn sync_icon_assets_on_startup(variant_id: &'static str) {
     std::thread::Builder::new()
         .name("lmpv-icon-startup-sync".to_string())
@@ -50,7 +50,7 @@ pub fn sync_icon_assets_on_startup(variant_id: &'static str) {
         .ok();
 }
 
-/// Повторно применяет сохранённую расцветку ко всем открытым окнам (например, сразу после `ShowWindow`).
+/// Reapplies the saved colorway to all open windows (e.g., right after `ShowWindow`).
 #[tauri::command]
 pub fn sync_window_app_icon(app: AppHandle) -> String {
     let saved = get_saved_app_icon_variant();
@@ -58,20 +58,20 @@ pub fn sync_window_app_icon(app: AppHandle) -> String {
     saved.to_string()
 }
 
-/// IPC-команда смены расцветки иконки приложения (окна, панель задач, ассоциации файлов и `.exe`).
+/// IPC command to change the application icon colorway (windows, taskbar, file associations, and `.exe`).
 #[tauri::command]
 pub fn set_app_icon_variant(app: AppHandle, variant: String) -> Result<String, String> {
     let normalized = normalize_variant_id(&variant);
 
-    // 1. Обновляем системную иконку всех открытых окон (Панель задач Windows + Alt+Tab)
+    // 1. Update the system icon of all open windows (Windows Taskbar + Alt+Tab)
     apply_app_icon_to_all_windows(&app, normalized);
 
-    // 2. Сохраняем выбор в портативный config/settings.json
+    // 2. Save selection to portable config/settings.json
     crate::commands::types::AppSettings::update_portable(|settings| {
         settings.ui.app_icon_variant = Some(normalized.to_string());
     })?;
 
-    // 3. В фоне обновляем .ico ассоциаций видео/аудио файлов и PE-ресурс самого exe на диске
+    // 3. In the background, update video/audio association .ico files and the exe PE resource on disk
     std::thread::Builder::new()
         .name("lmpv-assoc-icon".to_string())
         .spawn(move || {

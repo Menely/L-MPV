@@ -10,15 +10,15 @@ import {
 } from "./morphIconPrimitives";
 
 export interface ChevronMorphIconProps {
-  /** Свёрнута ли секция в данный момент. */
+  /** Whether the section is currently collapsed. */
   collapsed: boolean;
-  /** Режим ориентации в свёрнутом состоянии: `"down-right"` (-90°) или `"down-up"` (180°). */
+  /** Orientation mode when collapsed: `"down-right"` (-90°) or `"down-up"` (180°). */
   mode?: "down-right" | "down-up";
-  /** Размер SVG-иконки в пикселях (по умолчанию 16). */
+  /** SVG icon size in pixels (default 16). */
   size?: number;
-  /** Толщина линий обводки (по умолчанию 2.15). */
+  /** Stroke width (default 2.15). */
   strokeWidth?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -28,8 +28,8 @@ const CHEVRON_TRANSITION: Transition = {
 };
 
 /**
- * Плавный поворотный шеврон для сворачиваемых секций и списков,
- * автоматически учитывающий глобальный флаг `html.no-animations`.
+ * Smooth rotating chevron for collapsible sections and lists,
+ * automatically respecting the global `html.no-animations` flag.
  */
 export const ChevronMorphIcon: React.FC<ChevronMorphIconProps> = React.memo(({
   collapsed,

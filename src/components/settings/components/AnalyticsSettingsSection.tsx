@@ -24,8 +24,8 @@ import { sortMediaByTab } from "../lib/analyticsMedia";
 const PERIOD_OPTIONS = [7, 14, 30] as const;
 
 /**
- * Секция локальной аналитики во вкладке «Система»:
- * KPI-сводка, графики по дням и часам суток, кольцевые диаграммы и таблицы форматов/контента.
+ * Local analytics section in the "System" tab:
+ * KPI summary, daily and hourly charts, donut charts, and format/content tables.
  */
 export function AnalyticsSettingsSection({
   open,
@@ -363,7 +363,7 @@ export function AnalyticsSettingsSection({
       title={labels.sectionTitle}
     >
       <div className="system-analytics">
-        {/* Верхняя панель управления в единую строку */}
+        {/* Top control bar in a single row */}
         <div className="system-analytics__toolbar">
           <div className="system-analytics__toolbar-group">
             <div className="system-analytics-segmented" role="group" aria-label={labels.collectLabel}>

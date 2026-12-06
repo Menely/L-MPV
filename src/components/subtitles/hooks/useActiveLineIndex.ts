@@ -9,19 +9,19 @@ interface UseActiveLineIndexParams {
 }
 
 /**
- * Вычисляет индекс активной реплики субтитров по текущей позиции воспроизведения.
+ * Computes the active subtitle cue index for the current playback position.
  *
- * Принципы детерминированности и стабильности:
- * 1. Приоритет пользователя: явный клик или навигация стрелками (`clickedLineIndex`).
- * 2. Звучащие реплики: если в момент времени `position` звучит одна или несколько реплик:
- *    - Предпочитается реплика, начавшаяся позже (свежая речь).
- *    - При близких таймингах старта (≤ 0.2 с) предпочтение отдаётся реплике с меньшей
- *      длительностью (реплики диалогов короче многосекундных фоновых вывесок/песен).
- *    - Гистерезис: пока текущая звучащая реплика не закончилась, не переключаемся
- *      на старые фоновые дорожки.
- * 3. Паузы между репликами (тишина):
- *    - Список удерживает последнюю прозвучавшую реплику вплоть до начала следующей.
- *    - Исключаются преждевременные скачки вперёд в паузах и осцилляции по Евклидову расстоянию.
+ * Determinism and stability principles:
+ * 1. User priority: explicit click or arrow-key navigation (`clickedLineIndex`).
+ * 2. Active cues: when one or more cues are audible at `position`:
+ *    - Prefer the cue that started later (fresher speech).
+ *    - When start timings are close (<= 0.2 s), prefer the cue with shorter
+ *      duration (dialogue lines are shorter than multi-second signs/lyrics).
+ *    - Hysteresis: as long as the currently active cue has not ended, do not switch
+ *      back to older background tracks.
+ * 3. Pauses between cues (silence):
+ *    - Keep holding the last spoken cue until the next one starts.
+ *    - Prevents premature forward jumps during pauses or Euclidean distance oscillation.
  */
 export function useActiveLineIndex({
   lines,
@@ -34,7 +34,7 @@ export function useActiveLineIndex({
   return useMemo(() => {
     if (lines.length === 0) return -1;
 
-    // Приоритет 1: явный выбор пользователя
+    // Priority 1: explicit user selection
     if (clickedLineIndex !== null) {
       const clicked = timeIndex.get(clickedLineIndex);
       if (clicked) {
@@ -43,22 +43,22 @@ export function useActiveLineIndex({
       }
     }
 
-    // 1. Поиск реплик, звучащих непосредственно в момент времени `position`
+    // 1. Find cues actively audible at `position`
     const activeMatches = timeIndex.active(position);
 
     let chosenIndex = -1;
 
     if (activeMatches.length > 0) {
-      // Сортировка перекрывающихся реплик:
-      // 1) По времени начала (позже начавшиеся имеют высший приоритет)
-      // 2) При близком старте (разница ≤ 0.2с) — более короткие по длительности (диалог важнее вывески)
+      // Sort overlapping cues:
+      // 1) By start time (later-starting cues take higher priority)
+      // 2) For close starts (diff <= 0.2s) — shorter duration wins (dialogue over signs)
       activeMatches.sort((a, b) => {
         const startDiff = b.start - a.start;
         if (Math.abs(startDiff) > 0.2) return startDiff;
         return (a.end - a.start) - (b.end - b.start);
       });
 
-      // Гистерезис: если предыдущая реплика всё ещё звучит и её начало не старше новой — держим её
+      // Hysteresis: if the previous cue is still playing and started no earlier than the new one — keep it
       const prevActive = timeIndex.get(lastActiveIndexRef.current);
       if (
         prevActive &&
@@ -71,14 +71,14 @@ export function useActiveLineIndex({
         chosenIndex = activeMatches[0].index;
       }
     } else {
-      // В моменты тишины между репликами:
-      // Фиксируемся на последней прозвучавшей реплике (не прыгаем вперёд до старта новой)
+      // During silence between cues:
+      // Hold on the last spoken cue (do not jump ahead before the next cue starts)
       const lastSpokenIndex = timeIndex.lastStarted(position);
 
       if (lastSpokenIndex !== -1) {
         chosenIndex = lastSpokenIndex;
       } else {
-        // Позиция до первой реплики в файле
+        // Position is before the first cue in the file
         chosenIndex = lines[0].index;
       }
     }

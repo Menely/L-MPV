@@ -61,8 +61,8 @@ function Glass.new(directory)
         mp.command_native_async({ "change-list", ... }, noop)
     end
 
-    -- Невидимый 0-пиксельный ASS-вызов будит vo=gpu-next сразу после обновления glsl-shader-opts,
-    -- не дожидаясь следующего PTS 24fps-кадра при быстром перемещении превью и анимациях.
+    -- Invisible 0-pixel ASS call wakes vo=gpu-next immediately after updating glsl-shader-opts,
+    -- without waiting for the next 24fps PTS frame during rapid preview moves and animations.
     local function nudge_redraw()
         redraw_toggle = not redraw_toggle
         local data = redraw_toggle
@@ -143,7 +143,7 @@ function Glass.new(directory)
             return supported
         end
 
-        -- Передаём нормализованные границы активного видеокадра [0..1] для гибридной CSS-подложки на полосах
+        -- Pass normalized active video frame bounds [0..1] for the hybrid CSS backdrop on black bars
         local b_left = math_max(0, math_min(1, ml / W))
         local b_top = math_max(0, math_min(1, mt / H))
         local b_right = math_max(0, math_min(1, (W - mr) / W))

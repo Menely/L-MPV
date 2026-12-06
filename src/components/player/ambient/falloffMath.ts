@@ -1,37 +1,37 @@
 /**
  * @file falloffMath.ts
- * @description Математическое ядро расчёта затухания света, перцептивной
- * коррекции (sRGB), угловых переходов и шумового сглаживания бандинга
- * для режима подсветки AmbiLight.
+ * @description Mathematical core for light falloff, perceptual sRGB
+ * correction, corner transitions, and dithering debanding
+ * for AmbiLight screen illumination.
  */
 
 import type { AmbientLayout } from "../../../utils/ambientSettingsUtils";
 
-/** Максимальный размер буфера маски по большей стороне для чёткого билинейного сглаживания. */
+/** Maximum mask buffer dimension on the longer side for crisp bilinear smoothing. */
 export const MAX_MASK_DIMENSION = 960;
 
-/** Размер предрасчитанной таблицы (LUT) кривой затухания света. */
+/** Size of the precomputed light falloff curve LUT. */
 export const FALLOFF_LUT_SIZE = 2048;
 
-/** Обратная гамма для перцептивной калибровки альфа-канала маски в sRGB. */
+/** Inverse gamma for perceptual calibration of the mask alpha channel in sRGB. */
 export const INV_PERCEPTUAL_GAMMA = 1 / 2.2;
 
-/** Порог в пикселях для отсечения субпиксельных погрешностей границ кадра. */
+/** Pixel threshold to filter out subpixel frame boundary rounding errors. */
 export const MIN_BAR_THRESHOLD_PX = 2;
 
-/** Минимальное остаточное пропускание света в sRGB (10% свечения, 90% максимальной черноты). */
+/** Minimum residual light transmission in sRGB (10% glow, 90% max blackness). */
 export const AMBIENT_RESIDUAL_TRANSMITTANCE = 0.10;
 
 /**
- * Ограничение числа заданным интервалом [min, max].
+ * Clamps a numeric value to the specified interval [min, max].
  */
 export function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
 }
 
 /**
- * Гладкая квинтическая интерполяция (C²-непрерывная) на отрезке [0, 1].
- * Нулевые первая и вторая производная на концах исключают полосы Маха.
+ * Smooth quintic interpolation (C2-continuous) on the interval [0, 1].
+ * Zero first and second derivatives at endpoints eliminate Mach bands.
  */
 export function smootherstep(t: number): number {
   const x = clamp(t, 0, 1);
@@ -39,7 +39,7 @@ export function smootherstep(t: number): number {
 }
 
 /**
- * Кубический smoothstep на произвольном отрезке [edge0, edge1].
+ * Cubic smoothstep over an arbitrary interval [edge0, edge1].
  */
 export function smoothstepRange(edge0: number, edge1: number, x: number): number {
   const span = edge1 - edge0;
@@ -51,8 +51,8 @@ export function smoothstepRange(edge0: number, edge1: number, x: number): number
 }
 
 /**
- * Высокочастотный псевдосиний шум (Interleaved Gradient Noise)
- * для подавления 8-битного бандинга без регулярных сеток.
+ * High-frequency pseudo-blue noise (Interleaved Gradient Noise)
+ * to suppress 8-bit banding without regular grid artifacts.
  */
 export function interleavedGradientNoise(x: number, y: number): number {
   const dot = (0.06711056 * x + 0.00583715 * y) % 1;
@@ -61,8 +61,8 @@ export function interleavedGradientNoise(x: number, y: number): number {
 }
 
 /**
- * Вычисляет размеры буфера Canvas в пропорциях текущего видеоокна,
- * обеспечивая физически квадратные тексели и быструю отрисовку.
+ * Computes Canvas buffer dimensions matching the current video window aspect,
+ * ensuring physically square texels and fast rendering.
  */
 export function computeMaskBufferSize(
   layoutWidth: number,
@@ -84,13 +84,13 @@ export function computeMaskBufferSize(
 }
 
 /**
- * Формирует LUT-таблицу коэффициентов пропускания света sRGB [0..1]
- * по нормализованному расстоянию d ∈ [0, 1].
+ * Builds an sRGB light transmission coefficient LUT [0..1]
+ * over normalized distance d in [0, 1].
  */
 export function buildTransmittanceLut(fade: number, applyHdrDim: boolean): Float32Array {
   const lut = new Float32Array(FALLOFF_LUT_SIZE);
   const fadeNorm = clamp(fade / 100, 0, 1);
-  // При fade=100 кривая максимально широкая и воздушная (k=0.85), при fade=0 — сфокусированная (k=5.05)
+  // At fade=100 the curve is maximally wide and airy (k=0.85); at fade=0 it is focused (k=5.05)
   const baseDecay = 0.85 + Math.pow(1 - fadeNorm, 1.35) * 4.2;
   const decayK = applyHdrDim ? baseDecay + 0.9 : baseDecay;
   const minFloor = applyHdrDim
@@ -102,7 +102,7 @@ export function buildTransmittanceLut(fade: number, applyHdrDim: boolean): Float
     const window = 1 - smootherstep(d);
     let perceived = window * Math.exp(-decayK * Math.pow(d, 1.75));
 
-    // Равномерное мягкое приглушение яркости по всей глубине полосы для HDR без тени у края
+    // Uniform soft brightness attenuation across the full bar depth for HDR without edge shadow
     if (applyHdrDim) {
       perceived *= 1 - 0.2 * smootherstep(d);
     }
@@ -117,7 +117,7 @@ export function buildTransmittanceLut(fade: number, applyHdrDim: boolean): Float
 }
 
 /**
- * Вычисляет угловой вес направления подсветки с мягким растушёвыванием диагоналей.
+ * Computes angular weight of the backlight direction with soft diagonal feathering.
  */
 export function computeDirectionWeight(
   dx: number,
@@ -137,14 +137,14 @@ export function computeDirectionWeight(
   if (hOn && vOn) {
     return 1;
   }
-  // Плавный переход по углу вокруг диагонали вместо резкого треугольного среза
+  // Smooth angular transition around the diagonal instead of a sharp triangular cut
   const ratio = dy / (dx + dy);
   const blend = smoothstepRange(0.25, 0.75, ratio);
   return vOn ? blend : 1 - blend;
 }
 
 /**
- * Проверяет наличие видимых чёрных полос вокруг кадра (>= 2 px).
+ * Checks whether visible black bars exist around the frame (>= 2 px).
  */
 export function hasVisibleBars(layout: AmbientLayout | null): boolean {
   if (!layout || layout.w <= 0 || layout.h <= 0) {
@@ -159,8 +159,8 @@ export function hasVisibleBars(layout: AmbientLayout | null): boolean {
 }
 
 /**
- * Сравнивает два геометрических макета на точное равенство параметров,
- * чтобы исключить холостые перерисовки Canvas.
+ * Compares two geometric layouts for exact parameter equality
+ * to prevent redundant Canvas redraws.
  */
 export function areAmbientLayoutsEqual(
   prev: AmbientLayout | null,

@@ -1,20 +1,20 @@
 import React from "react";
 
 export interface PlayingEqualizerBarsProps {
-  /** Флаг активного воспроизведения (true = анимируется, false = пауза). */
+  /** Active playback flag (true = animating, false = paused). */
   playing?: boolean;
-  /** Размер стороны контейнера в пикселях. По умолчанию 14. */
+  /** Container side size in pixels. Default 14. */
   size?: number;
-  /** Дополнительные CSS-классы. */
+  /** Optional extra CSS classes. */
   className?: string;
 }
 
 /**
- * Анимированный индикатор активного воспроизведения из трёх вертикальных столбиков (эквалайзер).
- * Анимация реализована на аппаратном CSS GPU-композиторе (scaleY с привязкой к низу),
- * что гарантирует плавные 60/120/144 fps, независимость от JS-бандла LazyMotion и корректную паузу.
- * Корневой элемент — <i> с жесткой фиксацией flex: 0 0 auto во избежание растягивания
- * селекторами > span в flex-контейнерах списков (проводник, плейлист).
+ * Animated active-playback indicator made of three vertical bars (equalizer).
+ * Animation runs on the hardware CSS GPU compositor (bottom-anchored scaleY),
+ * guaranteeing smooth 60/120/144 fps, independence from the LazyMotion JS bundle, and clean pausing.
+ * Root element is `<i>` with fixed flex: 0 0 auto to avoid stretching
+ * by `> span` selectors in list flex containers (explorer, playlist).
  */
 export const PlayingEqualizerBars: React.FC<PlayingEqualizerBarsProps> = React.memo(({
   playing = true,

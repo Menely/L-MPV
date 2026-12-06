@@ -1,18 +1,18 @@
 /**
- * Утилиты форматирования и конвертации разметки субтитров.
+ * Formatting and markup conversion utilities for subtitles.
  *
- * Содержит конвертеры цветов (HTML ↔ ASS) и преобразователи
- * разметки (HTML/SRT ↔ Aegisub/ASS-теги).
+ * Contains color converters (HTML <-> ASS) and markup converters
+ * (HTML/SRT <-> Aegisub/ASS tags).
  *
- * Намеренно отделено от subtitleTypes.ts, который хранит только
- * типы, интерфейсы и константы.
+ * Intentionally separated from subtitleTypes.ts, which stores only
+ * types, interfaces, and constants.
  */
 
 import type { SubtitleLine } from "./subtitleTypes";
 
 /**
- * Преобразование шестнадцатеричного цвета HTML (#RRGGBB или #RGB)
- * в формат ASS (&HBBGGRR&).
+ * Converts an HTML hex color (#RRGGBB or #RGB)
+ * to ASS format (&HBBGGRR&).
  */
 export function hexToAssColor(hex: string): string {
   let clean = hex.replace("#", "").trim();
@@ -32,8 +32,8 @@ export function hexToAssColor(hex: string): string {
 }
 
 /**
- * Преобразование цвета ASS (&HBBGGRR& или &HAABBGGRR) в
- * шестнадцатеричный HTML (#RRGGBB).
+ * Converts an ASS color (&HBBGGRR& or &HAABBGGRR) to
+ * HTML hex (#RRGGBB).
  */
 export function assColorToHex(ass: string): string {
   const clean = ass
@@ -54,8 +54,8 @@ export function assColorToHex(ass: string): string {
 }
 
 /**
- * Преобразование HTML/SRT разметки в классический формат
- * тегов Aegisub/ASS.
+ * Converts HTML/SRT markup to classic
+ * Aegisub/ASS tag format.
  */
 export function toAegisubMarkup(
   raw: string,
@@ -64,14 +64,14 @@ export function toAegisubMarkup(
   const src = raw || line?.text || "";
   if (!src) return "";
 
-  // Если уже содержит теги ASS или переносы \N
+  // If it already contains ASS tags or \N line breaks
   if (/\{[\\\/][^}]*\}/.test(src) || src.includes("\\N")) {
     return src.replace(/\r?\n/g, "\\N");
   }
 
   let result = src;
 
-  // Конвертация <font ...> в {\fn...\fs...\c...}
+  // Convert <font ...> into {\fn...\fs...\c...}
   result = result.replace(/<font\s+([^>]+)>/gi, (_, attrs) => {
     let fn = "";
     let fs = "";
@@ -103,8 +103,8 @@ export function toAegisubMarkup(
   result = result.replace(/<br\s*\/?>/gi, "\\N");
   result = result.replace(/\r?\n/g, "\\N");
 
-  // Добавление метаданных шрифта/цвета в теги реплики,
-  // если они отсутствуют в теле строки
+  // Prepend font/color metadata into cue tags
+  // if they are missing from the line body
   if (line) {
     let preTags = "";
     if (line.font_name && !result.includes("\\fn")) {
@@ -129,7 +129,7 @@ export function toAegisubMarkup(
 }
 
 /**
- * Преобразование ASS-разметки в HTML/SRT представление.
+ * Converts ASS markup into HTML/SRT representation.
  */
 export function toHtmlMarkup(
   raw: string,
@@ -138,7 +138,7 @@ export function toHtmlMarkup(
   const src = raw || line?.text || "";
   if (!src) return "";
 
-  // Если уже содержит HTML-разметку
+  // If it already contains HTML markup
   if (/<font|<i\b|<b\b/i.test(src)) {
     return src;
   }
@@ -158,7 +158,7 @@ export function toHtmlMarkup(
     .replace(/\{\\u1\}/gi, "<u>")
     .replace(/\{\\u0\}/gi, "</u>");
 
-  // Конвертация блоков {\fn... \fs... \c...}
+  // Convert {\fn... \fs... \c...} blocks
   result = result.replace(/\{([^{}]+)\}/g, (_, content) => {
     let fn = "";
     let fs = "";

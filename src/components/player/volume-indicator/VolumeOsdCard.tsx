@@ -6,7 +6,7 @@ interface VolumeOsdCardProps {
   closing: boolean;
 }
 
-/** Компактный режим отображения громкости в стиле углового Glass HUD. */
+/** Compact volume display mode in corner Glass HUD style. */
 export function VolumeOsdCard({ volume, label, closing }: VolumeOsdCardProps) {
   const isMuted = volume === 0;
   const isBoosted = volume > 100;

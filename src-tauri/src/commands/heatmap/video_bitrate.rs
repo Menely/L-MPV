@@ -1,9 +1,9 @@
-//! Модуль анализа плотности видеопотока (Video Bitrate Heatmap).
+//! Video stream density analysis module (Video Bitrate Heatmap).
 //!
-//! Обеспечивает:
-//! - Быстрое демультиплексирование пакетов видеопотока через `-c copy -f framecrc` без декодирования кадров;
-//! - Надёжный парсинг временной шкалы (`#tb 0:`) и строк пакетов с фоллбэком на DTS при отсутствии PTS;
-//! - Нативный разбор Matroska/WebM с резервным путём FFmpeg и секундным профилем битрейта.
+//! Provides:
+//! - Fast video packet demuxing via `-c copy -f framecrc` without decoding frames;
+//! - Reliable parsing of timeline header (`#tb 0:`) and packet lines with DTS fallback when PTS is absent;
+//! - Native Matroska/WebM parsing with FFmpeg fallback path and per-second bitrate profile.
 
 use super::build_ffmpeg_command;
 use super::manager::HeatmapTaskManager;
@@ -12,7 +12,7 @@ use super::video_profile::{VideoProfile, VideoProfileAccumulator, VIDEO_BIN_SECO
 use std::path::Path;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-/// Парсинг строки заголовка временной шкалы FFmpeg вида `#tb 0: 1/1000`.
+/// Parses an FFmpeg timeline header line like `#tb 0: 1/1000`.
 pub fn parse_framecrc_timebase(line: &str) -> Option<f64> {
     let (num, den) = line.strip_prefix("#tb 0:")?.trim().split_once('/')?;
     let num: f64 = num.trim().parse().ok()?;
@@ -40,7 +40,7 @@ pub fn parse_framecrc_line(line: &str, time_base: f64) -> Option<(f64, f64, u64)
     pts.is_finite().then_some((pts, duration, bytes))
 }
 
-/// Потоковое извлечение профиля битрейта видеопотока через демультиплексирование пакетов `framecrc`.
+/// Streaming extraction of video bitrate profile via `framecrc` packet demuxing.
 pub async fn stream_video_bitrate_heatmap(
     media_path: &Path,
     ffmpeg_bin: &Path,
@@ -162,7 +162,7 @@ pub async fn stream_video_bitrate_heatmap(
         }
     }
 
-    // Проверяем успешный код возврата процесса FFmpeg (но если видеопотока нет, возвращаем NoVideoStream)
+    // Check successful FFmpeg exit code (if no video stream exists, return NoVideoStream)
     let exit_res = task_manager.finish_active_child(generation_id).await;
     if let Err(ref e) = exit_res {
         if e == "TaskCancelled" {
@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn test_framecrc_parser_missing_duration_and_pts_fallback() {
         let time_base = 1.0 / 1000.0;
-        // Пакет, где PTS = N/A (используется DTS = 80) и duration = N/A (используется 0.0)
+        // Packet where PTS = N/A (falls back to DTS = 80) and duration = N/A (falls back to 0.0)
         let line = "0,           80,          N/A,      N/A,    24500, 0xabcdef01";
         let parsed = parse_framecrc_line(line, time_base);
         assert!(parsed.is_some());

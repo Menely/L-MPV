@@ -38,7 +38,7 @@ import {
 } from "../../../utils/contextMenuRegistry";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
-/** Статичный маппинг имени иконки в React-элемент превью. */
+/** Static mapping from icon name to preview React element. */
 export const MENU_ICON_MAP: Record<string, React.ReactNode> = {
   FolderOpen: <FolderOpen size={14} />,
   AudioLines: <AudioLines size={14} />,
@@ -73,8 +73,8 @@ export interface SortableCardProps {
 }
 
 /**
- * Мемоизированная интерактивная карточка пункта или разделителя меню.
- * Поддерживает перетаскивание как за ручку Grip, так и за всю плоскость строки.
+ * Memoized interactive card for a menu item or divider.
+ * Supports dragging both by the Grip handle and across the full row surface.
  */
 export const SortableCard = memo(function SortableCard({
   id,
@@ -193,8 +193,8 @@ export const SortableCard = memo(function SortableCard({
 });
 
 /**
- * Статичная карточка для отображения в DragOverlay во время перетаскивания.
- * Оптимизирована для плавной отрисовки с отключенным перехватом событий указателя.
+ * Static card rendered inside DragOverlay while dragging.
+ * Optimized for smooth rendering with pointer event interception disabled.
  */
 export function OverlayCard({
   entry,

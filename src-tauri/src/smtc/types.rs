@@ -1,29 +1,29 @@
-//! Структуры данных и типы для интеграции с System Media Transport Controls (SMTC).
+//! Data structures and types for System Media Transport Controls (SMTC) integration.
 
 use serde::{Deserialize, Serialize};
 
-/// Метаданные текущего воспроизводимого трека для системного оверлея.
+/// Metadata for the currently playing track shown in the system overlay.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct SmtcTrackPayload {
-    /// Название композиции/видео.
+    /// Track/video title.
     pub title: String,
-    /// Имя исполнителя (опционально).
+    /// Artist name (optional).
     pub artist: Option<String>,
-    /// Название альбома (опционально).
+    /// Album title (optional).
     pub album: Option<String>,
-    /// Длительность в секундах.
+    /// Duration in seconds.
     pub duration_sec: Option<f64>,
-    /// Путь к файлу обложки (URI `file:///...` или абсолютный локальный путь)
+    /// Cover art file path (`file:///...` URI or absolute local path).
     pub cover_url: Option<String>,
-    /// Сырые данные обложки в Base64 Data URL (если требуется извлечь и закэшировать локально).
+    /// Raw cover art bytes as Base64 Data URL (if extraction and local caching are needed).
     pub cover_data_url: Option<String>,
 }
 
-/// Статус воспроизведения для системного оверлея.
+/// Playback status for the system overlay.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SmtcPlaybackPayload {
-    /// Флаг активного воспроизведения (true — играет, false — пауза).
+    /// Active playback flag (true — playing, false — paused).
     pub is_playing: bool,
-    /// Текущая позиция воспроизведения в секундах.
+    /// Current playback position in seconds.
     pub position_sec: Option<f64>,
 }

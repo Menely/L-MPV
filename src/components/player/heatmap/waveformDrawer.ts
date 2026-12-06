@@ -22,7 +22,7 @@ export {
 export type { WaveformThemeColors, WaveformMetrics };
 
 /**
- * Отрисовка стиля: Столбики (Bars).
+ * Style renderer: Bars.
  */
 function renderBars(
   ctx: CanvasRenderingContext2D,
@@ -39,7 +39,7 @@ function renderBars(
   const baseY = getWaveformBaseline(height);
   const maxTopH = Math.max(10, baseY - 3);
 
-  // Линия горизонта
+  // Horizon line
   ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
   ctx.fillRect(0, baseY, width, 1);
 
@@ -55,7 +55,7 @@ function renderBars(
     const drawX = x + (barWidth - drawW) / 2;
     const corner = Math.min(1.0, drawW / 2);
 
-    // Верхний столбец (гарантированная минимальная видимая высота)
+    // Upper bar (guaranteed minimum visible height)
     ctx.fillStyle = barColor;
     ctx.beginPath();
     ctx.roundRect(drawX, baseY - topH, drawW, topH, [corner, corner, 0, 0]);
@@ -64,8 +64,8 @@ function renderBars(
 }
 
 /**
- * Отрисовка стиля: Плавный сплайн-рельеф (Fluid Spline Wave).
- * Оставляет только светящуюся линию с гладким затуханием мягкого света вниз к горизонту.
+ * Style renderer: Fluid Spline Wave.
+ * Leaves only a glowing curve with smooth soft light falloff down toward the horizon.
  */
 function renderSpline(
   ctx: CanvasRenderingContext2D,
@@ -85,7 +85,7 @@ function renderSpline(
   const maxTopH = Math.max(10, baseY - 3);
   const playheadX = currentProgressRatio * width;
 
-  // Опорные точки гребня с гарантированной четкой высотой рельефа
+  // Crest control points with guaranteed crisp relief height
   const points: Array<{ x: number; y: number }> = [];
   for (let i = 0; i < total; i++) {
     const norm = Math.max(isVideo ? 0 : 0.06, samples[i] / 255);
@@ -94,17 +94,17 @@ function renderSpline(
   }
   if (points.length === 1) points.push({ x: width, y: points[0].y });
 
-  // 1. Тонкая линия горизонта
+  // 1. Thin horizon line
   ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
   ctx.fillRect(0, baseY, width, 1);
 
-  // 2. Светящаяся кривая Безье — чистый контур волны без градиента и заливок
+  // 2. Glowing Bezier curve — pure wave contour without gradient or fills
   ctx.save();
   ctx.lineWidth = 1.8;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Сыгранная часть линии (яркая, с неоновым свечением)
+  // Played portion of the line (bright, with neon glow)
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, playheadX, height);
@@ -116,7 +116,7 @@ function renderSpline(
   ctx.stroke();
   ctx.restore();
 
-  // Несыгранная часть линии (сохраняет спектральный цвет с деликатным свечением)
+  // Unplayed portion of the line (keeps spectral color with delicate glow)
   ctx.save();
   ctx.beginPath();
   ctx.rect(playheadX, 0, width - playheadX, height);
@@ -133,7 +133,7 @@ function renderSpline(
 }
 
 /**
- * Отрисовка стиля: Ступенчатые блоки (Digital Blocks / Matrix).
+ * Style renderer: Digital Blocks / Matrix.
  */
 function renderBlocks(
   ctx: CanvasRenderingContext2D,
@@ -172,7 +172,7 @@ function renderBlocks(
 }
 
 /**
- * Универсальный высокопроизводительный рендеринг тепловой карты на Canvas.
+ * Universal high-performance Canvas renderer for the activity heatmap.
  */
 export function renderWaveformToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -194,7 +194,7 @@ export function renderWaveformToCanvas(
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 1;
   const currentProgressRatio = Math.min(1, Math.max(0, position / safeDuration));
 
-  // Отрисовка в соответствии с выбранным стилем
+  // Render according to the selected style
   switch (config.style) {
     case "area":
       renderArea(ctx, width, height, samples, currentProgressRatio, config.palette, colors.accentRgb, config.dataSource === "video_bitrate");
@@ -247,7 +247,7 @@ export function renderWaveformToCanvas(
       break;
   }
 
-  // Световая игла воспроизведения (Playhead Ray)
+  // Playback light needle (Playhead Ray)
   const playheadX = currentProgressRatio * width;
   ctx.save();
   ctx.globalAlpha = 1.0;
@@ -256,7 +256,7 @@ export function renderWaveformToCanvas(
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(Math.max(0, playheadX - 0.75), 1, 1.5, height - 2);
 
-  // Жемчужная светящаяся точка на горизонте
+  // Pearlescent glowing dot on the horizon
   const baseY = getWaveformBaseline(height);
   ctx.beginPath();
   ctx.arc(playheadX, baseY, 2.5, 0, Math.PI * 2);
@@ -264,7 +264,7 @@ export function renderWaveformToCanvas(
   ctx.fill();
   ctx.restore();
 
-  // Отрисовка светового курсора наведения (Hover Spotlight)
+  // Hover spotlight cursor rendering
   if (hoverRatio !== null && hoverRatio >= 0 && hoverRatio <= 1) {
     const hoverX = hoverRatio * width;
     ctx.save();

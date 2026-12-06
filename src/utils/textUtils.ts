@@ -1,15 +1,15 @@
 /**
- * Утилиты форматирования и обработки текстовых строк пользовательского интерфейса.
+ * UI text string formatting and processing utilities.
  */
 
 /**
- * Умная обрезка длинного названия по середине (Middle-Truncation).
- * Сохраняет начало (название/язык) и конец (вариант озвучки/расширение файла),
- * соединяя их типографическим многоточием «…».
+ * Smart middle truncation of a long title.
+ * Preserves the beginning (title/language) and the end (dub/file extension),
+ * joining them with a typographic ellipsis "...".
  *
- * @param text Исходная текстовая строка для обрезки.
- * @param maxLength Максимальная допустимая длина итоговой строки.
- * @returns Обрезанная по середине строка или исходная, если длина не превышает лимит.
+ * @param text Source text string to truncate.
+ * @param maxLength Maximum allowed length of the resulting string.
+ * @returns Middle-truncated string, or original if within limit.
  */
 export function truncateMiddle(text: string, maxLength = 32): string {
   if (!text || text.length <= maxLength) {

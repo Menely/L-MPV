@@ -30,7 +30,7 @@ fn update_resume_file_path(exe_dir: &std::path::Path) -> std::path::PathBuf {
     exe_dir.join("config").join("update_resume.json")
 }
 
-/// Сохраняет активное видео и таймкод перед перезапуском после обновления.
+/// Saves the active video and timestamp before restarting after an update.
 fn save_update_resume_session(
     exe_dir: &std::path::Path,
     session: &UpdateResumeSession,
@@ -44,7 +44,7 @@ fn save_update_resume_session(
     }
 }
 
-/// Одноразово читает и удаляет сохранённую сессию видео после перезапуска обновления.
+/// One-shot read and delete of the saved video session after an update restart.
 pub fn take_update_resume_session(
     exe_dir: &std::path::Path,
 ) -> Option<UpdateResumeSession> {
@@ -92,23 +92,23 @@ struct GitHubRelease {
     assets: Vec<GitHubAsset>,
 }
 
-/// Манифест целостности релиза, публикуемый рядом с бинарниками.
+/// Release integrity manifest published alongside the binaries.
 ///
-/// Чего это даёт: отказ при отсутствии манифеста, отбраковка оборванных и
-/// подменённых файлов, защита от обрыва загрузки, кэша CDN и случайной
-/// порчи файла на диске.
+/// What this provides: failure when the manifest is missing, rejection of truncated or
+/// tampered files, protection against download interruption, CDN cache issues, and accidental
+/// disk file corruption.
 ///
-/// Чего это НЕ даёт: манифест лежит в том же релизе, что и бинарники,
-/// поэтому от атакующего с правом писать в репозиторий он не защищает —
-/// тот перепишет и файлы, и манифест. Против такого сценария нужен
-/// ключ подписи, зашитый в бинарь, а не манифест в релизе.
+/// What this does NOT provide: the manifest sits in the same release as the binaries,
+/// so it does not protect against an attacker with write access to the repository —
+/// they could rewrite both the files and the manifest. That scenario requires
+/// a signing key embedded in the binary, not a manifest in the release.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 struct ChecksumManifest {
     algorithm: String,
     files: std::collections::BTreeMap<String, String>,
 }
 
-/// Имя файла манифеста в релизе GitHub.
+/// Manifest filename in the GitHub release.
 const CHECKSUM_ASSET_NAME: &str = "checksums.json";
 
 fn is_newer_semver(current: &str, latest: &str) -> bool {
@@ -140,16 +140,16 @@ fn is_newer_semver(current: &str, latest: &str) -> bool {
     false
 }
 
-/// Проверяет, является ли файл релиза допустимым компонентом портативного обновления.
+/// Checks whether a release file is a valid portable update component.
 ///
-/// Строго исключает любые инсталляторы (NSIS/MSI, имена с setup, installer, x64, x86, arm64).
-/// Разрешает только прямой бинарник плеера (l-mpv.exe), утилиту ffmpeg.exe
-/// и системные динамические библиотеки (.dll).
+/// Strictly excludes any installers (NSIS/MSI, names containing setup, installer, x64, x86, arm64).
+/// Allows only the main player binary (l-mpv.exe), ffmpeg.exe,
+/// and system dynamic libraries (.dll).
 fn is_portable_update_asset(name: &str) -> bool {
-    // Структурная проверка: имя приходит из ответа GitHub и подставляется
-    // в путь записи, поэтому проверка должна быть структурной, а не только
-    // по белому списку. Отсекаем разделители пути, относительные имена,
-    // служебные префикса и управляющие символы.
+    // Structural validation: the name comes from the GitHub response and is interpolated
+    // into the write path, so validation must be structural rather than only
+    // an allowlist. Reject path separators, relative names,
+    // reserved prefixes, and control characters.
     if name.is_empty()
         || name.contains('/')
         || name.contains('\\')
@@ -163,7 +163,7 @@ fn is_portable_update_asset(name: &str) -> bool {
 
     let lower = name.to_lowercase();
 
-    // Категорически исключаем любые инсталляторы и пакеты развертывания
+    // Strictly exclude any installers and deployment packages
     let is_installer = lower.contains("setup")
         || lower.contains("installer")
         || lower.ends_with(".msi")
@@ -177,12 +177,12 @@ fn is_portable_update_asset(name: &str) -> bool {
         return false;
     }
 
-    // Манифест проверяется отдельно и не является обновляемым компонентом
+    // The manifest is verified separately and is not an updatable component
     if lower == CHECKSUM_ASSET_NAME {
         return false;
     }
 
-    // Разрешаем только целевой исполняемый файл l-mpv.exe, ffmpeg и динамические библиотеки
+    // Allow only the target executable l-mpv.exe, ffmpeg, and dynamic libraries
     lower == "l-mpv.exe"
         || lower == "ffmpeg.exe"
         || (lower.ends_with(".dll") && !lower.contains("setup"))
@@ -193,7 +193,7 @@ use tokio::io::AsyncWriteExt;
 const REPO_API_URL: &str = "https://api.github.com/repos/Menely/L-MPV/releases/latest";
 const REPO_ALL_RELEASES_URL: &str = "https://api.github.com/repos/Menely/L-MPV/releases?per_page=30";
 
-/// Определение рабочей папки приложения (директории исполняемого файла)
+/// Resolves the application working folder (executable directory)
 fn get_app_dir() -> Result<std::path::PathBuf, String> {
     std::env::current_exe()
         .map_err(|e| format!("Не удалось определить путь к exe: {}", e))?
@@ -202,7 +202,7 @@ fn get_app_dir() -> Result<std::path::PathBuf, String> {
         .ok_or_else(|| "Не удалось определить директорию приложения".to_string())
 }
 
-/// Создание настроенного HTTP-клиента для быстрых запросов к API (проверка версий)
+/// Creates a configured HTTP client for fast API requests (version checks)
 fn create_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent("L-MPV-Updater")
@@ -212,7 +212,7 @@ fn create_http_client() -> Result<reqwest::Client, String> {
         .map_err(|e| format!("Не удалось инициализировать HTTP-клиент API: {}", e))
 }
 
-/// Создание HTTP-клиента с расширенным таймаутом для скачивания бинарных файлов (dll/exe)
+/// Creates an HTTP client with an extended timeout for downloading binary files (dll/exe)
 fn create_download_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent("L-MPV-Updater-Download")
@@ -223,7 +223,7 @@ fn create_download_http_client() -> Result<reqwest::Client, String> {
 }
 
 
-/// Преобразование ответа GitHubRelease в модель UpdateInfo приложения L-MPV
+/// Converts a GitHubRelease response into the L-MPV UpdateInfo model
 fn release_to_update_info(release: GitHubRelease, current_version: &str) -> UpdateInfo {
     let latest_version = release.tag_name.clone();
     let portable_assets: Vec<GitHubAsset> = release
@@ -259,7 +259,7 @@ fn release_to_update_info(release: GitHubRelease, current_version: &str) -> Upda
     }
 }
 
-/// Загрузка метаданных последнего релиза из репозитория GitHub
+/// Fetches metadata for the latest release from the GitHub repository
 async fn fetch_latest_github_release(client: &reqwest::Client) -> Result<GitHubRelease, String> {
     let response = client
         .get(REPO_API_URL)
@@ -277,7 +277,7 @@ async fn fetch_latest_github_release(client: &reqwest::Client) -> Result<GitHubR
         .map_err(|e| format!("Ошибка разбора ответа GitHub API: {}", e))
 }
 
-/// Загрузка метаданных конкретного релиза по его тегу (например, "v2.5.0")
+/// Fetches metadata for a specific release by its tag (e.g., "v2.5.0")
 async fn fetch_github_release_by_tag(client: &reqwest::Client, tag: &str) -> Result<GitHubRelease, String> {
     let clean_tag = if tag.starts_with('v') || tag.starts_with('V') {
         tag.to_string()
@@ -301,11 +301,11 @@ async fn fetch_github_release_by_tag(client: &reqwest::Client, tag: &str) -> Res
         .map_err(|e| format!("Ошибка разбора ответа GitHub API: {}", e))
 }
 
-/// Встроенная база эталонных хэшей BLAKE3 для исторических релизов (v2.0.0 .. v2.5.6),
-/// опубликованных до введения обязательного манифеста `checksums.json`.
+/// Built-in database of reference BLAKE3 hashes for historical releases (v2.0.0 .. v2.5.6)
+/// published before the mandatory `checksums.json` manifest was introduced.
 ///
-/// Позволяет безопасно откатываться (downgrade) на прошлые стабильные версии
-/// медиаплеера без ручной модификации старых релизов на серверах GitHub.
+/// Enables safe downgrades to past stable media player versions
+/// without manually modifying old releases on GitHub servers.
 pub fn get_legacy_checksums(tag: &str) -> Option<std::collections::BTreeMap<String, String>> {
     let clean = tag.trim_start_matches(['v', 'V']);
     let entries: &[(&str, &str)] = match clean {
@@ -347,11 +347,11 @@ pub fn get_legacy_checksums(tag: &str) -> Option<std::collections::BTreeMap<Stri
     Some(entries.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect())
 }
 
-/// Загрузка и разбор манифеста целостности релиза.
+/// Loads and parses the release integrity manifest.
 ///
-/// Сначала проверяется наличие файла `checksums.json` в активах релиза.
-/// Если файл отсутствует, проверяется встроенная таблица проверенных хэшей
-/// исторических версий (для отката на прошлые стабильные релизы).
+/// First checks for `checksums.json` in the release assets.
+/// If missing, checks the built-in table of verified hashes
+/// for historical versions (for downgrading to past stable releases).
 async fn fetch_checksum_manifest(
     client: &reqwest::Client,
     release: &GitHubRelease,
@@ -421,7 +421,7 @@ async fn fetch_latest_release_internal() -> Result<UpdateInfo, String> {
     Ok(release_to_update_info(release, current_version))
 }
 
-/// Загрузка списка всех доступных релизов медиаплеера L-MPV с GitHub
+/// Fetches the list of all available L-MPV media player releases from GitHub
 #[tauri::command]
 pub async fn get_available_releases() -> Result<Vec<UpdateInfo>, String> {
     let current_version = env!("CARGO_PKG_VERSION");
@@ -496,8 +496,8 @@ pub async fn check_launch_and_update() -> Result<Option<UpdateInfo>, String> {
 pub async fn check_for_updates() -> Result<UpdateInfo, String> {
     let info = fetch_latest_release_internal().await?;
 
-    // Если обновление обнаружено при явной ручной проверке пользователем,
-    // сбрасываем счетчик откладывания, так как ручной запрос отменяет таймер паузы.
+    // If an update is found during an explicit manual check by the user,
+    // reset the snooze counter because a manual request cancels the pause timer.
     if info.has_update
         && crate::commands::AppSettings::load_portable()
             .postponed_until_launch
@@ -520,7 +520,7 @@ pub async fn check_for_updates() -> Result<UpdateInfo, String> {
     Ok(info)
 }
 
-/// Отложить проверку обновлений на 15 последующих запусков приложения.
+/// Snoozes update checks for the next 15 application launches.
 #[tauri::command]
 pub fn postpone_update() -> Result<(), String> {
     let settings = crate::commands::AppSettings::update_portable(
@@ -536,7 +536,7 @@ pub fn postpone_update() -> Result<(), String> {
     Ok(())
 }
 
-/// Внутренняя функция скачивания и проверки файлов обновления в staging-папку без немедленного закрытия плеера.
+/// Internal helper to download and verify update files into a staging folder without immediately closing the player.
 async fn prepare_and_stage_update(
     app: &tauri::AppHandle,
     tag: Option<String>,
@@ -558,7 +558,7 @@ async fn prepare_and_stage_update(
         return Err("В релизе не найдено файлов для портативного обновления (.exe, .dll)".to_string());
     }
 
-    // Манифест загружается до бинарников: если его нет, не качаем ничего.
+    // Manifest is downloaded before binaries: if it is missing, do not download anything.
     let manifest = fetch_checksum_manifest(&api_client, &release).await?;
 
     let mut seen_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -693,7 +693,7 @@ async fn prepare_and_stage_update(
         }
     }
 
-    // Сбрасываем счётчики запусков и откладываний после успешного скачивания обновления
+    // Reset launch and snooze counters after a successful update download
     if let Err(error) = crate::commands::AppSettings::update_portable(
         |settings| {
             settings.launch_count = 0;
@@ -746,7 +746,7 @@ async fn prepare_and_stage_update(
     })
 }
 
-/// Запускает транзакционный скрипт применения подготовленного обновления.
+/// Launches the transactional script that applies the staged update.
 fn apply_staged_state(
     mut state: StagedUpdateState,
     restart_after: bool,
@@ -787,13 +787,13 @@ fn apply_staged_state(
     Ok(())
 }
 
-/// Фоновое скачивание и подготовка обновления без прерывания просмотра видео.
+/// Background download and preparation of an update without interrupting video playback.
 #[tauri::command]
 pub async fn download_and_stage_update(
     app: tauri::AppHandle,
     tag: Option<String>,
 ) -> Result<String, String> {
-    // Если эта версия уже скачана и готова на диске, сразу возвращаем готовность.
+    // If this version is already downloaded and ready on disk, return readiness immediately.
     if let Ok(guard) = get_staged_update_lock().lock() {
         if let Some(existing) = guard.as_ref() {
             let same_tag = tag
@@ -820,7 +820,7 @@ pub async fn download_and_stage_update(
     Ok(target_version)
 }
 
-/// Возвращает версию уже скачанного и готового к применению обновления (если есть).
+/// Returns the version of an already downloaded and ready-to-apply update (if any).
 #[tauri::command]
 pub fn get_staged_update_version() -> Option<String> {
     get_staged_update_lock()
@@ -834,7 +834,7 @@ pub fn get_staged_update_version() -> Option<String> {
         })
 }
 
-/// Применяет подготовленное обновление с немедленным перезапуском и сохранением текущего видео.
+/// Applies the staged update with an immediate restart and preserves the current video.
 #[tauri::command]
 pub async fn restart_and_apply_update(
     app: tauri::AppHandle,
@@ -847,7 +847,7 @@ pub async fn restart_and_apply_update(
         .take()
         .ok_or_else(|| "Подготовленное обновление не найдено".to_string())?;
 
-    // Сохраняем путь, текущую позицию и статус паузы активного видео для восстановления после рестарта.
+    // Save the path, current position, and pause state of the active video for restoration after restart.
     let current_path = state.mpv.get_property_string("path").unwrap_or_default();
     if !current_path.trim().is_empty() && std::path::Path::new(&current_path).exists() {
         let position = state.mpv.get_property_double("time-pos").unwrap_or(0.0).max(0.0);
@@ -866,7 +866,7 @@ pub async fn restart_and_apply_update(
         }
     }
 
-    // Останавливаем фоновые сервисы (ffmpeg, воркеры битрейта), чтобы не удерживать блокировку обновляемых бинарников.
+    // Stop background services (ffmpeg, bitrate workers) so they do not hold locks on the binaries being updated.
     if let Some(thumbs) = app.try_state::<crate::commands::ThumbnailService>() {
         thumbs.shutdown();
     }
@@ -881,7 +881,7 @@ pub async fn restart_and_apply_update(
     std::process::exit(0);
 }
 
-/// Удаляет устаревшие временные папки `.updates-*`, оставшиеся от аварийно завершённых сеансов.
+/// Removes stale temporary `.updates-*` folders left over from abnormally terminated sessions.
 pub fn prune_stale_staging_dirs(exe_dir: &std::path::Path) {
     let Ok(entries) = std::fs::read_dir(exe_dir) else {
         return;
@@ -912,7 +912,7 @@ pub fn prune_stale_staging_dirs(exe_dir: &std::path::Path) {
     }
 }
 
-/// Применяет подготовленное обновление при обычном закрытии плеера (без перезапуска).
+/// Applies the staged update on normal player exit (without restarting).
 pub fn apply_staged_update_on_exit() -> Result<bool, String> {
     let staged = match get_staged_update_lock().lock() {
         Ok(mut guard) => guard.take(),
@@ -997,9 +997,9 @@ mod tests {
 
     #[test]
     fn отклоняет_обход_пути() {
-        // Имя приходит из ответа GitHub и подставляется в путь записи,
-        // поэтому структурные имена обязаны отсекаться независимо
-        // от белого списка расширений.
+        // The name comes from the GitHub response and is interpolated into the write path,
+        // so structural names must be rejected regardless
+        // of the extension allowlist.
         assert!(!is_portable_update_asset("../evil.dll"));
         assert!(!is_portable_update_asset("../../windows/system32/evil.dll"));
         assert!(!is_portable_update_asset("sub/dir/evil.dll"));
@@ -1025,9 +1025,9 @@ mod tests {
         assert!(!is_newer_semver("2.5.7", "v2.5.6"));
     }
 
-    /// Контрольный вектор: если зависимость blake3 когда-нибудь подменят,
-    /// сверка в автообновлении станет бессмысленной. Пустая строка даёт
-    /// официальный хэш BLAKE3 из спецификации.
+    /// Control vector: if the blake3 dependency is ever tampered with,
+    /// verification in auto-update becomes meaningless. An empty string yields
+    /// the official BLAKE3 hash from the specification.
     #[test]
     fn blake3_даёт_эталонный_хеш_пустого_входа() {
         let hash = blake3::hash(b"").to_hex().to_string();

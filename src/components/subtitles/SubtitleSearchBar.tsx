@@ -1,9 +1,9 @@
 /**
- * Панель поиска по субтитрам.
- * Включает: поле ввода с иконкой, кнопки навигации по совпадениям
- * (ChevronUp / ChevronDown), кнопку сброса запроса, строку метаинфо
- * (кол-во совпадений / всего строк, счётчик позиции) и регуляторы
- * сдвига таймингов (sub-delay ±0.1 с / ±0.5 с с Shift).
+ * Subtitle search bar.
+ * Includes: input with search icon, match navigation buttons
+ * (ChevronUp / ChevronDown), clear query button, metadata row
+ * (match count / total cues, position counter), and timing offset
+ * controls (sub-delay +/-0.1 s / +/-0.5 s with Shift).
  */
 
 import { Search, X, ChevronUp, ChevronDown, Loader2 } from "lucide-react";
@@ -61,7 +61,7 @@ export function SubtitleSearchBar({
         flexShrink: 0,
       }}
       >
-      {/* Строка ввода */}
+      {/* Search input row */}
       <div
         className="sub-search-input-wrapper subtitles-search-card__search-input-wrap"
         style={{ position: "relative", display: "flex", alignItems: "center" }}
@@ -100,7 +100,7 @@ export function SubtitleSearchBar({
           }}
         />
 
-        {/* Кнопки действий поиска: навигация и очистка в едином flex-контейнере */}
+        {/* Search action buttons: navigation and clear inside a unified flex container */}
         {(hasResults || searchQuery) && (
           <div
             className="subtitles-search-card__actions"
@@ -194,7 +194,7 @@ export function SubtitleSearchBar({
         )}
       </div>
 
-      {/* Строка метаинформации */}
+      {/* Metadata row */}
       <div
         style={{
           display: "flex",
@@ -243,7 +243,7 @@ export function SubtitleSearchBar({
             flexShrink: 0,
           }}
           >
-          {/* Регуляторы сдвига таймингов */}
+          {/* Timing offset controls */}
           <div
             style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}
             title={dict.subtitlesSearch.delayTooltip}
@@ -308,7 +308,7 @@ export function SubtitleSearchBar({
             </button>
           </div>
 
-          {/* Индикатор анализа */}
+          {/* Analysis indicator */}
           {isAnalyzing && (
             <div
               style={{

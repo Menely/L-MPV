@@ -1,8 +1,8 @@
-//! Модуль интеграции с подсистемой System Media Transport Controls (SMTC).
+//! Integration module for System Media Transport Controls (SMTC).
 //!
-//! Предоставляет платформенно-независимый фасад:
-//! на Windows используется реализация через Souvlaki/WinRT,
-//! на остальных платформах предоставляется безопасная no-op заглушка.
+//! Provides a platform-independent facade:
+//! on Windows, uses the Souvlaki/WinRT implementation;
+//! on other platforms, provides a safe no-op stub.
 
 pub mod types;
 

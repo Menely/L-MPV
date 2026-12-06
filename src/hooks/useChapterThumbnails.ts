@@ -35,8 +35,8 @@ const RETRY_UNAVAILABLE_LIMIT = 2;
 const RETRY_UNAVAILABLE_DELAY_MS = 250;
 
 /**
- * Поочерёдно подгружает минипревью первого кадра на таймкоде каждой видимой главы
- * с приоритизацией области видимости и кешированием ObjectURL в памяти.
+ * Sequentially loads mini-previews of the first frame at each visible chapter timestamp
+ * with viewport prioritization and in-memory ObjectURL caching.
  */
 export function useChapterThumbnails({
   listRef,

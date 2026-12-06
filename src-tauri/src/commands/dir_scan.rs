@@ -1,28 +1,28 @@
-//! Однократное чтение каталога для горячего пути открытия файла.
+//! Single-pass directory listing for the file-open hot path.
 //!
-//! Раньше `open_file` читал родительскую папку трижды подряд: скан внешних
-//! дорожек, построение плейлиста и повторный вызов из фронтенда. Этот модуль
-//! делает один `read_dir` без лишних stat-сисколлов (тип берётся из
-//! `DirEntry::file_type()`, а не из `is_file()`/`is_dir()`), а потребители
-//! фильтруют уже готовый список в памяти.
+//! Previously `open_file` read the parent folder three times in a row: scanning external
+//! tracks, building the playlist, and a repeat frontend call. This module
+//! performs a single `read_dir` without extra stat syscalls (entry type comes from
+//! `DirEntry::file_type()` rather than `is_file()`/`is_dir()`), and consumers
+//! filter the resulting in-memory list.
 //!
-//! Здесь же живёт счётчик поколений открытий (`OPEN_GENERATION`): фоновые
-//! задачи `open_file` сверяют его перед фазами сборки плейлиста и сброса
-//! `start`, чтобы устаревшая задача не испортила состояние нового открытия.
+//! Also hosts the file-open generation counter (`OPEN_GENERATION`): background
+//! `open_file` tasks check it before playlist-building and `start`-reset phases
+//! so a stale task cannot corrupt the state of a newer open.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 
-// ─── Поколения открытий ────────────────────────────────
+// ─── Open Generations ────────────────────────────────────
 
-/// Монотонный счётчик открытий/обновлений плейлиста.
+/// Monotonic counter for file opens / playlist refreshes.
 ///
-/// Увеличивается при каждом `open_file` и при ручном
-/// `reload_folder_playlist`. Навигация (next/prev/play-index) его НЕ трогает:
-/// фоновая достройка плейлиста исходного открытия остаётся желанной, а сброс
-/// `start` защищён отдельно сверкой значения (см. `open_file_internal`).
+/// Incremented on every `open_file` and manual `reload_folder_playlist`.
+/// Navigation (next/prev/play-index) does NOT touch it:
+/// background completion of the initial open's playlist remains desired,
+/// while resetting `start` is guarded separately (see `open_file_internal`).
 static OPEN_GENERATION: AtomicU64 = AtomicU64::new(0);
 static OPEN_TRANSITION: Mutex<()> = Mutex::new(());
 
@@ -32,43 +32,43 @@ pub fn lock_open_transition() -> Result<MutexGuard<'static, ()>, String> {
     OPEN_TRANSITION.lock().map_err(|e| e.to_string())
 }
 
-/// Зафиксировать новое поколение, вернуть его номер.
+/// Records a new generation and returns its number.
 pub fn next_open_generation() -> u64 {
     OPEN_GENERATION.fetch_add(1, Ordering::SeqCst) + 1
 }
 
-/// Текущий номер поколения без изменения.
+/// Current generation number without mutating it.
 pub fn current_open_generation() -> u64 {
     OPEN_GENERATION.load(Ordering::SeqCst)
 }
 
-// ─── Однократный листинг каталога ──────────────────────
+// ─── Single-Pass Directory Listing ───────────────────────
 
-/// Один элемент каталога, снятый за единственный `read_dir`.
+/// Single directory entry captured in a single `read_dir` pass.
 pub struct DirEntryInfo {
-    /// Полный путь элемента.
+    /// Full entry path.
     pub path: PathBuf,
-    /// Имя файла в исходном регистре (`to_string_lossy`).
+    /// Filename in original case (`to_string_lossy`).
     pub file_name: String,
-    /// Имя файла в нижнем регистре для дешёвых сравнений.
+    /// Lowercase filename for cheap comparisons.
     pub file_name_lower: String,
-    /// Расширение в нижнем регистре (`None`, если нет).
+    /// Lowercase extension (`None` if absent).
     pub extension_lower: Option<String>,
     pub is_file: bool,
     pub is_dir: bool,
 }
 
-/// Результат однократного чтения каталога.
+/// Result of a single-pass directory read.
 pub struct FolderListing {
-    /// Все успешно прочитанные элементы (файлы и подкаталоги).
+    /// All successfully read entries (files and subdirectories).
     pub entries: Vec<DirEntryInfo>,
 }
 
-/// Прочитать каталог за один проход без лишних stat-сисколлов.
+/// Reads a directory in a single pass without redundant stat syscalls.
 ///
-/// Тип элемента берётся из `DirEntry::file_type()` (данные уже есть у ОС),
-/// а не из `Path::is_file()`/`is_dir()`, каждый из которых — отдельный
-/// системный вызов на медленных (HDD, сетевых) носителях.
+/// Entry type is obtained from `DirEntry::file_type()` (metadata already cached by OS),
+/// rather than `Path::is_file()`/`is_dir()`, each of which is a separate
+/// syscall on slow (HDD, network) storage.
 /// Check before each OS directory read; incomplete listings are never cached.
 pub fn list_folder_while(
     dir: &Path,
@@ -113,10 +113,10 @@ pub fn list_folder_while(
     Some(FolderListing { entries })
 }
 
-/// Время модификации каталога одним сисколлом.
+/// Directory modification time in a single syscall.
 ///
-/// Используется для валидации кэша внешних дорожек: пока mtime не изменился,
-/// повторный `read_dir` не нужен.
+/// Used to validate the external tracks cache: as long as mtime hasn't changed,
+/// a repeat `read_dir` is unnecessary.
 pub fn dir_mtime(dir: &Path) -> Option<SystemTime> {
     std::fs::metadata(dir).and_then(|m| m.modified()).ok()
 }

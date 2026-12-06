@@ -1,5 +1,5 @@
 /**
- * Утилиты для управления историей недавно воспроизведённых файлов в L-MPV.
+ * Utilities for managing recently played file history in L-MPV.
  */
 
 export interface RecentFile {
@@ -12,7 +12,7 @@ export const RECENT_FILES_STORAGE_KEY = "l-mpv-recent-files";
 export const MAX_RECENT_FILES = 8;
 
 /**
- * Извлечение читаемого имени файла из абсолютного пути (поддержка Windows и POSIX разделителей).
+ * Extracts a readable filename from an absolute path (supports Windows and POSIX separators).
  */
 export function extractFileNameFromPath(fullPath: string): string {
   if (!fullPath) return "";
@@ -22,7 +22,7 @@ export function extractFileNameFromPath(fullPath: string): string {
 }
 
 /**
- * Получение списка недавно воспроизведённых файлов из localStorage.
+ * Retrieves the list of recently played files from localStorage.
  */
 export function getRecentFiles(): RecentFile[] {
   try {
@@ -42,7 +42,7 @@ export function getRecentFiles(): RecentFile[] {
 }
 
 /**
- * Добавление файла в историю воспроизведения с дедупликацией и перемещением в начало списка.
+ * Adds a file to playback history with deduplication and move-to-front ordering.
  */
 export function addRecentFile(fullPath: string): void {
   if (
@@ -79,7 +79,7 @@ export function addRecentFile(fullPath: string): void {
 }
 
 /**
- * Полная очистка списка недавних файлов.
+ * Clears the entire recent files list.
  */
 export function clearRecentFiles(): void {
   try {

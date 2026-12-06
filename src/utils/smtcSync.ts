@@ -6,12 +6,12 @@ import type {
 } from "../types/metadata";
 
 /**
- * Идентификатор последней сессии синхронизации для защиты от гонок запросов.
+ * Identifier of the latest sync session to guard against request races.
  */
 let lastSyncRequestId = 0;
 
 /**
- * Извлекает метаданные медиафайла через Lofty и передает их в Windows SMTC.
+ * Extracts media file metadata via Lofty and passes it to Windows SMTC.
  */
 export async function syncMediaMetadataToSmtc(
   filePath: string,
@@ -35,7 +35,7 @@ export async function syncMediaMetadataToSmtc(
       return null;
     }
 
-    // Определяем отображаемый заголовок
+    // Determine display title
     const title =
       meta.title?.trim() ||
       fallbackTitle?.trim() ||
@@ -53,7 +53,7 @@ export async function syncMediaMetadataToSmtc(
     return meta;
   } catch (err) {
     if (requestId === lastSyncRequestId) {
-      // При ошибке разбора тегов обновляем SMTC хотя бы с именем файла
+      // On tag parse error, update SMTC with at least the filename
       const fallbackPayload: SmtcTrackPayload = {
         title: fallbackTitle?.trim() || extractFileNameFromPath(filePath),
         duration_sec: duration && duration > 0 ? duration : undefined,
@@ -65,7 +65,7 @@ export async function syncMediaMetadataToSmtc(
 }
 
 /**
- * Синхронизирует текущее состояние воспроизведения (Play/Pause/Seek) с Windows SMTC.
+ * Synchronizes current playback state (Play/Pause/Seek) with Windows SMTC.
  */
 export async function syncPlaybackStateToSmtc(
   isPlaying: boolean,
@@ -78,23 +78,23 @@ export async function syncPlaybackStateToSmtc(
     };
     await invoke("update_smtc_playback", { payload });
   } catch {
-    // Игнорируем ошибки при отсутствии активного окна или фоновом режиме
+    // Ignore errors when no window is active or in background mode
   }
 }
 
 /**
- * Очищает системный оверлей SMTC при остановке воспроизведения или закрытии файла.
+ * Clears the system SMTC overlay when stopping playback or closing a file.
  */
 export async function clearSmtc(): Promise<void> {
   try {
     await invoke("clear_smtc");
   } catch {
-    // Игнорируем ошибки
+    // Ignore errors
   }
 }
 
 /**
- * Вспомогательная функция для извлечения имени файла из пути без расширения.
+ * Helper to extract the filename without extension from a path.
  */
 function extractFileNameFromPath(path: string): string {
   const normalized = path.replace(/\\/g, "/");

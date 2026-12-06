@@ -10,7 +10,7 @@ export interface CacheSlice {
 }
 
 /**
- * Интерактивное кольцо кэша с эффектом выдвижения сегмента (Arc Pop-out) при наведении.
+ * Interactive cache donut chart with segment pop-out effect on hover.
  */
 export function CacheUsageRing({
   slices,
@@ -47,7 +47,7 @@ export function CacheUsageRing({
           <circle cx="88" cy="88" r="75" className="system-cache-ring__empty" />
         )}
 
-        {/* Обычный режим (Modern / Classic) */}
+        {/* Standard mode (Modern / Classic) */}
         {(() => {
           const count = positive.length;
           const minPct = count > 1 ? Math.min(1.2, 25 / count) : 0;
@@ -82,7 +82,7 @@ export function CacheUsageRing({
           });
         })()}
 
-        {/* Капсульный режим (Capsule) */}
+        {/* Capsule mode */}
         {capsule.map((segment) => {
           const slice = positive[segment.index];
           if (!slice) return null;

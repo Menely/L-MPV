@@ -35,7 +35,7 @@ export const THEME_ITEMS = [
   { id: "plasma" as const, label: "Cosmic Plasma", desc: "Fuchsia & Blue" },
 ];
 
-/** Градиент-индикатор палитры для кнопок выбора темы. */
+/** Gradient palette indicator for theme selection buttons. */
 export const THEME_SWATCH: Record<VisualizerTheme, string> = {
   accent: "var(--accent)",
   pastel: "linear-gradient(135deg, #c4b5fd 0%, #6ee7b7 55%, #fbcfe8 100%)",

@@ -1,4 +1,4 @@
-/* ─── Обертка панели управления (Floating Pill Full-Width) ── */
+/* ─── Control Bar Wrapper (Floating Pill Full-Width) ─────── */
 .player-controls-wrapper {
   position: absolute;
   bottom: 12px;
@@ -14,7 +14,7 @@
               transform var(--t-panel) var(--ease-decelerate);
 }
 
-/* ─── Таблетка управления ─────────────────────────────── */
+/* ─── Control Pill ────────────────────────────────────── */
 .player-controls {
   position: relative;
   background: var(--bg-pill);
@@ -32,7 +32,7 @@
   box-shadow: var(--shadow-pill-hover);
 }
 
-/* ─── Строка таймлайна со временем (справа, слева или на всю ширину) ── */
+/* ─── Timeline Row with Time (right, left, or full width) ── */
 .timeline-row {
   display: flex;
   align-items: flex-end;
@@ -69,7 +69,7 @@
   align-items: center;
 }
 
-/* ─── Плавающий бейдж со временем над центром таймлайна ── */
+/* ─── Floating Time Badge Above Timeline Center ────────── */
 .timeline-floating-time {
   position: absolute;
   top: -26px;
@@ -114,7 +114,7 @@
   outline-offset: 2px;
 }
 
-/* ─── Таймлайн ───────────────────────────────────────── */
+/* ─── Timeline ────────────────────────────────────────── */
 .timeline {
   position: relative;
   width: 100%;
@@ -135,17 +135,17 @@
   transition: height var(--t-fast) var(--ease-smooth);
 }
 
-/* При отсутствии глав увеличивается вся дорожка таймлайна целиком */
+/* Without chapters, the entire timeline track expands */
 .timeline:not(.timeline--has-chapters):hover .timeline__track,
 .timeline:not(.timeline--has-chapters).timeline--dragging .timeline__track,
 .timeline:not(.timeline--has-chapters):focus-visible .timeline__track {
   height: 8px;
 }
 
-/* Глобальный focus-visible (components.css) рисует 2px рамку вокруг всего
-   таймлайна: клик мышью по tabIndex-элементу в Chromium считается
-   :focus-visible, и рамка залипала поверх видео. Индикатор фокуса уже
-   продублирован ростом дорожки (.timeline__track) выше. */
+/* Global focus-visible (components.css) draws a 2px border around the entire
+   timeline: clicking a tabIndex element in Chromium counts as
+   :focus-visible, leaving a stuck border over the video. Focus is already
+   indicated by expanding the track (.timeline__track) above. */
 .timeline:focus-visible {
   outline: none !important;
 }
@@ -165,7 +165,7 @@
   transition: height var(--t-fast) var(--ease-smooth);
 }
 
-/* При наличии глав увеличивается только сегмент активной главы под курсором */
+/* With chapters, only the active chapter segment under the cursor expands */
 .timeline--has-chapters .timeline__segment {
   height: 5px;
 }
@@ -228,7 +228,7 @@
   pointer-events: none;
 }
 
-/* Колея-лунка под бегунком: углублённый карман в дорожке при зажатии */
+/* Recessed well under thumb: sunken groove in track while pressed */
 .timeline__thumb::before {
   content: "";
   position: absolute;
@@ -247,13 +247,13 @@
               opacity var(--t-fast) var(--ease-smooth);
 }
 
-/* Ховер: бегунок приподнимается над панелью (парящий объём) */
+/* Hover: thumb lifts above the bar (floating volume) */
 .timeline:hover .timeline__thumb,
 .timeline:focus-visible .timeline__thumb {
   transform: translate(-50%, -50%) scale(1.15);
 }
 
-/* Зажатие и перетаскивание: физическое погружение внутрь колеи (Recessed Well) */
+/* Press and drag: physical sink into the recessed well */
 .timeline--dragging .timeline__thumb,
 .timeline__thumb--dragging {
   transform: translate(-50%, -50%) scale(0.90) !important;
@@ -278,10 +278,10 @@
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
-/* ─── Neon Pulse Wave: радиальная волна от точки клика ─── */
+/* ─── Neon Pulse Wave: radial wave from click point ─────── */
 /*
- * Только transform + opacity — обрабатываются GPU compositor без reflow (60 fps).
- * Фиксированный размер 36px, начальный scale(0.28) ≈ 10px зрительно.
+ * Only transform + opacity — handled by GPU compositor without reflow (60 fps).
+ * Fixed 36px size, initial scale(0.28) ≈ 10px visually.
  */
 .timeline__pulse {
   position: absolute;
@@ -309,13 +309,13 @@
   }
 }
 
-/* Отключаем волну при data-glow="off" */
+/* Disable wave when data-glow="off" */
 html[data-glow="off"] .timeline__pulse {
   display: none;
 }
 
-/* Без анимаций onAnimationEnd не выстрелит — волну не показываем,
-   иначе кольцо залипает поверх кнопок. */
+/* Without animations onAnimationEnd won't fire — hide the wave,
+   otherwise the ring gets stuck over buttons. */
 html.no-animations .timeline__pulse {
   display: none;
 }
@@ -325,7 +325,7 @@ html.no-animations .timeline__pulse {
 }
 
 
-/* ─── Кнопки управления (Grid с математическим центрированием) ── */
+/* ─── Control Buttons (Mathematically centered Grid) ────── */
 .controls-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -400,7 +400,7 @@ html.no-animations .timeline__pulse {
   transition: color var(--t-fast) var(--ease-smooth);
 }
 
-/* В полноэкранном режиме увеличиваем ограничение на названия дорожек */
+/* In fullscreen mode, increase max-width limit for track names */
 .player-controls--fullscreen .control-btn--with-label,
 .player-controls-wrapper--fullscreen .control-btn--with-label {
   max-width: 340px !important;
@@ -468,7 +468,7 @@ html.no-animations .timeline__pulse {
   transition: transform var(--t-fast) var(--ease-smooth);
 }
 
-/* Кнопка Play / Pause с интерактивным живым шейпом */
+/* Play / Pause button with interactive live morphing shape */
 .control-btn--play {
   position: relative;
   width: 38px;
@@ -520,7 +520,7 @@ html.no-animations .timeline__pulse {
   transition: transform var(--t-fast) var(--ease-smooth);
 }
 
-/* Иконка громкости и полноэкранного режима с живым векторным морфингом */
+/* Volume and fullscreen icons with live vector morphing */
 .volume-slider #btn-volume svg {
   width: 19px;
   height: 19px;
@@ -558,7 +558,7 @@ html.no-animations .timeline__pulse {
   filter: var(--active-icon-glow, none);
 }
 
-/* ─── Текстовые метки (время, кадры) ─────────────────── */
+/* ─── Text Labels (time, frames) ───────────────────────── */
 .time-display {
   font-size: var(--fs-sm, 0.78rem);
   color: var(--accent-text);
@@ -574,7 +574,7 @@ html.no-animations .timeline__pulse {
   line-height: 1;
   cursor: pointer;
   user-select: none;
-  /* Стандартная типографика без искусственных теней */
+  /* Standard typography without artificial shadows */
   transition: background var(--t-fast) var(--ease-standard),
               color var(--t-fast) var(--ease-standard),
               transform var(--t-fast) var(--ease-standard);
@@ -616,7 +616,7 @@ html.no-animations .timeline__pulse {
   padding: 0 2px;
 }
 
-/* ─── Слайдер громкости ──────────────────────────────── */
+/* ─── Volume Slider ───────────────────────────────────── */
 .volume-slider {
   display: flex;
   align-items: center;
@@ -647,7 +647,7 @@ html.no-animations .timeline__pulse {
   overflow: hidden;
   box-sizing: border-box;
   transform: translateX(-6px);
-  /* max-width вместо width + без margin-анимации: меньше layout-thrash, соседи не прыгают */
+  /* max-width instead of width + no margin animation: less layout-thrash, neighbors don't jump */
   transition: max-width var(--t-spring) var(--ease-spring-smooth),
               opacity var(--t-base) var(--ease-smooth),
               transform var(--t-spring) var(--ease-spring-smooth),
@@ -683,21 +683,21 @@ html.no-animations .timeline__pulse {
   margin-left: 6px;
 }
 
-/* Громкость едет на премиальном слайдере: трек/тамб/переходы берёт
-   из .ui-premium-slider, здесь только посадка в компактный контейнер */
+/* Volume uses the premium slider: track/thumb/transitions come from
+   .ui-premium-slider, only compact container seating is set here */
 .volume-slider__input {
   min-width: 0;
   padding: 0;
 }
 
-/* Видимое кольцо фокуса для клавиатурной навигации */
+/* Visible focus ring for keyboard navigation */
 .volume-slider__input:focus-visible {
   outline: 2px solid var(--focus-ring) !important;
   outline-offset: 2px !important;
   border-radius: var(--radius-xs, 4px);
 }
 
-/* ─── Полное отключение свечения при режиме Off ── */
+/* ─── Fully disable glow when set to Off ── */
 [data-glow="off"] .control-btn svg,
 [data-glow="off"] .control-btn:hover svg,
 [data-glow="off"] .control-btn--play svg,
@@ -724,9 +724,9 @@ html[data-glow="off"] .timeline__thumb {
   box-shadow: none !important;
 }
 
-/* ─── Адаптивность Панели Управления (Container Queries) ─── */
+/* ─── Control Bar Responsiveness (Container Queries) ──── */
 
-/* 1. Плавное компактное сужение при ширине <= 1040px */
+/* 1. Smooth compact narrowing at width <= 1040px */
 @container controls (max-width: 1040px) {
   .control-btn__label {
     max-width: 80px;
@@ -740,7 +740,7 @@ html[data-glow="off"] .timeline__thumb {
   }
 }
 
-/* 2. Скрытие текстовых подписей дорожек при ширине <= 920px (визуализатор остаётся активным) */
+/* 2. Hide track text labels at width <= 920px (visualizer stays active) */
 @container controls (max-width: 920px) {
   .control-btn__label {
     display: none !important;
@@ -762,7 +762,7 @@ html[data-glow="off"] .timeline__thumb {
   }
 }
 
-/* 3. Скрытие визуализатора и низкоприоритетных кнопок при ширине <= 780px */
+/* 3. Hide visualizer and low-priority buttons at width <= 780px */
 @container controls (max-width: 780px) {
   .audio-visualizer--toolbar {
     display: none !important;
@@ -779,7 +779,7 @@ html[data-glow="off"] .timeline__thumb {
   }
 }
 
-/* 4. Скрытие среднеприоритетных кнопок и компактный слайдер при ширине <= 580px */
+/* 4. Hide medium-priority buttons and compact slider at width <= 580px */
 @container controls (max-width: 580px) {
   .player-controls {
     padding: var(--space-2) 10px 8px;
@@ -804,7 +804,7 @@ html[data-glow="off"] .timeline__thumb {
   }
 }
 
-/* 5. Мобильный / ультракомпактный режим при ширине <= 460px */
+/* 5. Mobile / ultra-compact mode at width <= 460px */
 @container controls (max-width: 460px) {
   .player-controls {
     padding: var(--space-2) 8px 7px;
@@ -850,7 +850,7 @@ html[data-glow="off"] .timeline__thumb {
   }
 }
 
-/* 6. Экстремально узкое окно при ширине <= 340px */
+/* 6. Extremely narrow window at width <= 340px */
 @container controls (max-width: 340px) {
   .time-display {
     display: none !important;
@@ -860,7 +860,7 @@ html[data-glow="off"] .timeline__thumb {
   }
 }
 
-/* ─── Минималистичный оверлей перемотки (Seek Indicator) ── */
+/* ─── Minimalist Seek Overlay (Seek Indicator) ── */
 .seek-indicator {
   position: absolute;
   top: 50%;
@@ -975,7 +975,7 @@ html[data-glow="off"] .timeline__thumb {
   }
 }
 
-/* ─── Звуковая тепловая карта (Waveform Activity Strip) ──────── */
+/* ─── Audio Heatmap (Waveform Activity Strip) ───────────────── */
 .waveform-activity-strip {
   width: 100%;
   background: transparent;
@@ -996,7 +996,7 @@ html[data-glow="off"] .timeline__thumb {
   pointer-events: auto;
 }
 
-/* 1. Режим: «Над панелью» (above_controls) — парящий HUD строго по ширине таймлайна над пилюлей */
+/* 1. Mode: "Above bar" (above_controls) — floating HUD strictly matching timeline width above the pill */
 .player-controls-wrapper {
   --heatmap-controls-gap: 2px;
   --heatmap-timeline-gap: 2px;
@@ -1038,7 +1038,7 @@ html[data-glow="off"] .timeline__thumb {
   --heatmap-visualizer-offset: calc(var(--visualizer-height, 22px) + var(--space-1));
 }
 
-/* 2. Режим: «Над таймлайном» (above_timeline) — внутри панели прямо над таймлайном */
+/* 2. Mode: "Above timeline" (above_timeline) — inside the bar directly above the timeline */
 .waveform-activity-strip--above-timeline {
   position: relative;
   width: 100%;
@@ -1072,7 +1072,7 @@ html[data-glow="off"] .timeline__thumb {
   bottom: calc(100% + var(--heatmap-strip-height, 34px) + var(--heatmap-controls-gap) + 8px);
 }
 
-/* Парящий информационный бейдж над тепловой картой при наведении (Zero-Blur DirectWrite ClearType) */
+/* Floating info badge above the heatmap on hover (Zero-Blur DirectWrite ClearType) */
 .waveform-activity-strip__badge {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -1124,7 +1124,7 @@ html[data-glow="off"] .timeline__thumb {
   font-variant-numeric: tabular-nums;
 }
 
-/* Индикатор статуса анализа / ошибки тепловой карты */
+/* Heatmap analysis / error status indicator */
 .waveform-activity-strip__status {
   position: absolute;
   top: 50%;

@@ -1,4 +1,4 @@
-/* ─── Анимации появления и исчезновения только через прозрачность (fade-only) ─── */
+/* ─── Fade-only entry and exit animations (opacity only) ─── */
 @keyframes liquidGlassFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -68,7 +68,7 @@ html[data-interface-theme="glass"] .preset-toast {
   animation: liquidGlassFadeIn 0.25s var(--ease-out);
 }
 
-/* OSD-уведомления и громкость в Liquid Glass: чистая увеличенная иконка без квадратной подложки */
+/* OSD notifications and volume in Liquid Glass: clean enlarged icon without square backdrop */
 html[data-interface-theme="glass"] .glass-hud-pill {
   padding: 9px 18px 9px 14px;
 }
@@ -97,7 +97,7 @@ html[data-interface-theme="glass"] .volume-feedback-osd__icon--accent {
   filter: none;
 }
 
-/* ─── Верхняя панель (.titlebar): в Liquid Glass тёмный скрам заменяется размытием GLSL чуть ниже заголовка ─── */
+/* ─── Titlebar (.titlebar): in Liquid Glass dark scrim is replaced by GLSL blur just below the header ─── */
 html[data-interface-theme="glass"] .titlebar::before {
   height: 50px;
 }
@@ -120,7 +120,7 @@ html[data-interface-theme="glass"] .time-display--titlebar:hover {
   color: var(--accent-text);
 }
 
-/* Превью карточек выбора стиля в настройках при теме Liquid Glass */
+/* Style selector preview cards in settings under Liquid Glass theme */
 .player-appearance--glass .visual-bar-preview__progress {
   background: var(--accent, #ffffff);
 }

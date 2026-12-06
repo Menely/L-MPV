@@ -1,9 +1,9 @@
-//! Модуль управления шрифтами интерфейса L-MPV.
+//! UI font management module for L-MPV.
 //!
-//! Обеспечивает автоматическую распаковку встроенных вариативных шрифтов,
-//! открытие директории шрифтов в Проводнике Windows, динамическое
-//! обнаружение пользовательских шрифтов (.ttf, .otf, .woff, .woff2)
-//! и передачу данных шрифтов во фронтенд для нативной регистрации в FontFace API.
+//! Handles automatic extraction of bundled variable fonts,
+//! opening the fonts directory in Windows Explorer, dynamic
+//! discovery of user fonts (.ttf, .otf, .woff, .woff2),
+//! and streaming font data to the frontend for native FontFace API registration.
 
 use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
@@ -18,26 +18,25 @@ const MARKER_FONT: &[u8] = include_bytes!("../../src/assets/fonts/PermanentMarke
 const README_TXT: &[u8] = include_bytes!("../../src/assets/fonts/README.txt");
 static FONT_INSTALL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// Описание элемента шрифта для передачи во фронтенд.
+/// Font item descriptor passed to the frontend.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct CustomFontItem {
-    /// Уникальный строковый идентификатор шрифта (например, "inter" или "custom:MyFont.ttf").
+    /// Unique string font identifier (e.g., "inter" or "custom:MyFont.ttf").
     pub id: String,
-    /// Человекочитаемое имя для отображения в интерфейсе настроек.
+    /// Human-readable name displayed in the settings UI.
     pub name: String,
-    /// Имя семейства шрифта для CSS font-family (например, "LMPV_Custom_MyFont").
+    /// CSS font-family name (e.g., "LMPV_Custom_MyFont").
     pub family: String,
-    /// Имя файла на диске в директории fonts/.
+    /// Filename on disk inside the fonts/ directory.
     pub file_name: String,
-    /// Формат шрифта для CSS @font-face ("truetype", "opentype", "woff", "woff2").
+    /// Font format for CSS @font-face ("truetype", "opentype", "woff", "woff2").
     pub format: String,
-    /// Флаг встроенного шрифта по умолчанию.
+    /// Flag indicating a built-in default font.
     pub is_builtin: bool,
 }
 
-/// Гарантирует наличие папки `fonts/` и файлов шрифтов рядом с исполняемым файлом плеера.
-/// Срабатывает как при первом запуске портативной версии, так и при обычном обновлении
-/// одного лишь бинарного файла l-mpv.exe пользователем.
+/// Ensures the `fonts/` folder and font files exist next to the player executable.
+/// Runs both on first portable launch and after a user updates only l-mpv.exe.
 pub fn ensure_fonts_installed(exe_dir: &Path) {
     let Ok(_installation) = FONT_INSTALL_LOCK.lock() else { return; };
     let fonts_dir = exe_dir.join("fonts");
@@ -71,7 +70,7 @@ pub fn ensure_fonts_installed(exe_dir: &Path) {
     }
 }
 
-/// Получение абсолютного пути к портативной директории fonts/ рядом с l-mpv.exe.
+/// Returns the absolute path to the portable fonts/ directory next to l-mpv.exe.
 pub fn get_fonts_dir() -> Result<PathBuf, String> {
     let app_dir = crate::commands::get_app_dir()?;
     let fonts_dir = app_dir.join("fonts");
@@ -81,7 +80,7 @@ pub fn get_fonts_dir() -> Result<PathBuf, String> {
     Ok(fonts_dir)
 }
 
-/// Открытие папки fonts/ в Проводнике Windows.
+/// Opens the fonts/ folder in Windows Explorer.
 #[tauri::command]
 pub fn open_fonts_folder() -> Result<(), String> {
     let dir = get_fonts_dir()?;
@@ -95,7 +94,7 @@ pub fn open_fonts_folder() -> Result<(), String> {
     Ok(())
 }
 
-/// Санитизация имени для безопасного использования в качестве CSS Font Family.
+/// Sanitizes a name for safe use as a CSS Font Family.
 fn sanitize_font_family(name: &str) -> String {
     let cleaned: String = name
         .chars()
@@ -104,7 +103,7 @@ fn sanitize_font_family(name: &str) -> String {
     format!("LMPV_Custom_{cleaned}")
 }
 
-/// Получение списка всех доступных шрифтов из папки fonts/ (как встроенных, так и добавленных пользователем).
+/// Lists all available fonts from fonts/ (both built-in and user-added).
 #[tauri::command]
 pub fn get_custom_fonts() -> Result<Vec<CustomFontItem>, String> {
     ensure_fonts_installed(&crate::commands::get_app_dir()?);
@@ -206,16 +205,16 @@ pub fn get_custom_fonts() -> Result<Vec<CustomFontItem>, String> {
         }
     }
 
-    // Пользовательские шрифты сортируем по алфавиту имени
+    // Sort user fonts alphabetically by name
     fonts.sort_by_key(|a| a.name.to_lowercase());
 
     Ok(fonts)
 }
 
-/// Чтение и кодирование файла шрифта в base64 для динамической регистрации через FontFace API.
+/// Reads and base64-encodes a font file for dynamic registration via the FontFace API.
 #[tauri::command]
 pub fn load_font_data(file_name: String) -> Result<String, String> {
-    // Строгая валидация от Path Traversal атак
+    // Strict validation against Path Traversal attacks
     if file_name.contains("..") || file_name.contains('/') || file_name.contains('\\') {
         return Err("Недопустимое имя файла шрифта".to_string());
     }
@@ -232,7 +231,7 @@ pub fn load_font_data(file_name: String) -> Result<String, String> {
     let meta = std::fs::metadata(&font_path)
         .map_err(|e| format!("Не удалось получить метаданные файла шрифта: {e}"))?;
 
-    // Лимит 25 МБ для защиты от чрезмерного потребления оперативной памяти
+    // 25 MB limit to protect against excessive RAM consumption
     if meta.len() > 25 * 1024 * 1024 {
         return Err("Размер файла шрифта превышает допустимый предел (25 МБ)".to_string());
     }

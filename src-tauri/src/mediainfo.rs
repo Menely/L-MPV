@@ -1,8 +1,8 @@
-//! Модуль интеграции с нативной библиотекой MediaInfo.dll.
+//! Integration module for the native MediaInfo.dll library.
 //!
-//! Обеспечивает динамическую загрузку C-API библиотеки MediaInfo через libloading,
-//! извлечение исчерпывающего текстового и JSON-отчёта обо всех потоках и метаданных
-//! медиаконтейнера (видео, аудиодорожки, субтитры, кодеки, параметры кодирования).
+//! Provides dynamic loading of MediaInfo's C-API via libloading,
+//! extracting comprehensive text and JSON reports of all streams and metadata
+//! in a media container (video, audio tracks, subtitles, codecs, encoding parameters).
 
 use std::os::raw::c_void;
 use std::path::{Path, PathBuf};
@@ -12,19 +12,19 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use crate::commands::PlayerState;
 
-/// Результат детального анализа медиафайла библиотекой MediaInfo.
+/// Result of detailed media file analysis via MediaInfo.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DetailedMediaInfo {
-    /// Полный структурированный текстовый отчёт (аналог вкладки MediaInfo в MPC-HC/BE).
+    /// Full structured text report (analogous to MediaInfo tab in MPC-HC/BE).
     pub text: String,
-    /// Полный отчёт в формате JSON для программного парсинга и отображения деревьев свойств.
+    /// Full report in JSON format for programmatic parsing and property tree display.
     pub json: String,
 }
 
 static MEDIAINFO_API: OnceLock<Result<MediaInfoApi, String>> = OnceLock::new();
 static REPORT_CACHE: OnceLock<std::sync::Mutex<crate::media_report_cache::ReportCache<DetailedMediaInfo>>> = OnceLock::new();
 
-/// Набор динамически загружаемых символов C-API MediaInfo.
+/// Set of dynamically loaded MediaInfo C-API symbols.
 struct MediaInfoApi {
     _lib: &'static Library,
     new_fn: Symbol<'static, unsafe extern "C" fn() -> *mut c_void>,
@@ -40,7 +40,7 @@ unsafe impl Send for MediaInfoApi {}
 unsafe impl Sync for MediaInfoApi {}
 
 impl MediaInfoApi {
-    /// Получение синглтона API библиотеки (ленивая инициализация один раз).
+    /// Retrieves the library API singleton (lazily initialized once).
     pub fn get() -> Result<&'static Self, String> {
         MEDIAINFO_API
             .get_or_init(Self::load)
@@ -48,7 +48,7 @@ impl MediaInfoApi {
             .map_err(|e| e.clone())
     }
 
-    /// Загрузка библиотеки mediainfo.dll и связывание требуемых функций.
+    /// Loads mediainfo.dll and binds required functions.
     fn load() -> Result<Self, String> {
         let dll_path = find_mediainfo_dll()?;
         
@@ -61,7 +61,7 @@ impl MediaInfoApi {
                 )
             })?;
 
-            // Продлеваем время жизни указателей символов до статической
+            // Extend symbol pointer lifetimes to 'static
             let static_lib: &'static Library = Box::leak(Box::new(lib));
 
             let new_fn = static_lib
@@ -96,11 +96,11 @@ impl MediaInfoApi {
     }
 }
 
-/// Поиск пути к файлу библиотеки mediainfo.dll по списку стандартных кандидатов.
+/// Searches for mediainfo.dll across a list of standard candidate paths.
 pub fn find_mediainfo_dll() -> Result<PathBuf, String> {
     let mut candidates = Vec::new();
 
-    // 1. Каталог исполняемого файла процесса
+    // 1. Process executable directory
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
             candidates.push(exe_dir.join("mediainfo.dll"));
@@ -108,10 +108,10 @@ pub fn find_mediainfo_dll() -> Result<PathBuf, String> {
         }
     }
 
-    // 2. Относительные пути рабочей директории
+    // 2. Relative working directory paths
     candidates.push(PathBuf::from("mediainfo.dll"));
     candidates.push(PathBuf::from("src-tauri").join("binaries").join("mediainfo.dll"));
-    // Legacy-путь до реорганизации (src-tauri/mediainfo.dll) — оставлен для совместимости.
+    // Legacy path prior to reorganization (src-tauri/mediainfo.dll) — kept for compatibility.
     candidates.push(PathBuf::from("src-tauri").join("mediainfo.dll"));
     candidates.push(PathBuf::from("Portable-L-MPV").join("mediainfo.dll"));
 
@@ -127,7 +127,7 @@ pub fn find_mediainfo_dll() -> Result<PathBuf, String> {
     ))
 }
 
-/// Получение версии библиотеки MediaInfo через вызов C-API функции Option("Info_Version").
+/// Retrieves MediaInfo library version by calling C-API Option("Info_Version").
 pub fn get_mediainfo_version() -> Result<String, String> {
     let api = MediaInfoApi::get()?;
     let option = to_wide("Info_Version");
@@ -144,12 +144,12 @@ pub fn get_mediainfo_version() -> Result<String, String> {
     }
 }
 
-/// Конвертация строкового среза в нуль-терминированный UTF-16 буфер.
+/// Converts a string slice into a null-terminated UTF-16 buffer.
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// Чтение нуль-терминированной UTF-16 строки из нативного указателя.
+/// Reads a null-terminated UTF-16 string from a native pointer.
 unsafe fn from_wide_ptr(ptr: *const u16) -> String {
     if ptr.is_null() {
         return String::new();
@@ -162,10 +162,10 @@ unsafe fn from_wide_ptr(ptr: *const u16) -> String {
     String::from_utf16_lossy(slice)
 }
 
-/// Проведение технического анализа медиафайла через библиотеку MediaInfo.dll.
+/// Performs technical analysis of a media file via MediaInfo.dll.
 ///
-/// Метод открывает указанный файл через MediaInfoLib в стандартном компактном режиме
-/// и извлекает исчерпывающий текстовый отчёт обо всех потоках и метаданных.
+/// Opens the specified file through MediaInfoLib in standard compact mode
+/// and extracts a comprehensive text report of all streams and metadata.
 pub fn analyze_media_file<P: AsRef<Path>>(path: P) -> Result<DetailedMediaInfo, String> {
     let path_ref = path.as_ref();
     let path_str = path_ref.to_string_lossy();
@@ -190,7 +190,7 @@ pub fn analyze_media_file<P: AsRef<Path>>(path: P) -> Result<DetailedMediaInfo, 
             return Err("Не удалось инициализировать дескриптор MediaInfo".to_string());
         }
 
-        // Открываем медиафайл для анализа
+        // Open media file for analysis
         let open_res = (api.open_fn)(handle, wide_path.as_ptr());
         if open_res == 0 {
             (api.delete_fn)(handle);
@@ -200,11 +200,11 @@ pub fn analyze_media_file<P: AsRef<Path>>(path: P) -> Result<DetailedMediaInfo, 
             ));
         }
 
-        // Получение чистого классического текстового отчёта
+        // Retrieve clean classic text report
         let text_ptr = (api.inform_fn)(handle, 0);
         let text_report = from_wide_ptr(text_ptr);
 
-        // Закрываем файл и освобождаем дескриптор библиотеки
+        // Close file and release library handle
         (api.close_fn)(handle);
         (api.delete_fn)(handle);
 
@@ -215,7 +215,7 @@ pub fn analyze_media_file<P: AsRef<Path>>(path: P) -> Result<DetailedMediaInfo, 
     }
 }
 
-/// Получение полного детального отчёта MediaInfo через библиотеку MediaInfo.dll.
+/// Retrieves the full detailed MediaInfo report via MediaInfo.dll.
 #[tauri::command]
 pub async fn get_detailed_media_info(
     path: Option<String>,
@@ -241,7 +241,7 @@ pub async fn get_detailed_media_info(
     .map_err(|e| format!("Ошибка задачи асинхронного анализа MediaInfo: {e}"))?
 }
 
-/// Проверка, было ли приложение запущено исключительно для показа MediaInfo.
+/// Checks whether the application was launched solely to display MediaInfo.
 #[tauri::command]
 pub fn is_standalone_mode(state: State<'_, PlayerState>) -> bool {
     state.startup_open_mediainfo.load(std::sync::atomic::Ordering::Relaxed)
@@ -249,14 +249,14 @@ pub fn is_standalone_mode(state: State<'_, PlayerState>) -> bool {
 
 static STANDALONE_PATH: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// Сохранение пути к файлу для автономного окна MediaInfo.
+/// Saves the file path for the standalone MediaInfo window.
 pub fn set_standalone_target_path(path: &str) {
     if let Ok(mut lock) = STANDALONE_PATH.lock() {
         *lock = Some(path.to_string());
     }
 }
 
-/// Получение сохраненного пути к файлу для автономного окна MediaInfo.
+/// Retrieves the saved file path for the standalone MediaInfo window.
 #[tauri::command]
 pub fn get_standalone_mediainfo_path() -> Option<String> {
     STANDALONE_PATH.lock().ok().and_then(|lock| lock.clone())
@@ -297,7 +297,7 @@ pub fn open_or_update_mediainfo_window(app: &tauri::AppHandle, path: &str) -> Re
 
 static MEDIAINFO_OPEN_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// Команда открытия автономного окна MediaInfo из интерфейса плеера.
+/// Command to open the standalone MediaInfo window from the player UI.
 #[tauri::command]
 pub async fn open_mediainfo_window(
     app: tauri::AppHandle,
@@ -318,7 +318,7 @@ pub async fn open_mediainfo_window(
     open_or_update_mediainfo_window(&app, &file_path)
 }
 
-/// Команда переключения (показать/скрыть) независимого окна MediaInfo.
+/// Command to toggle (show/hide) the standalone MediaInfo window.
 #[tauri::command]
 pub async fn toggle_mediainfo_window(
     app: tauri::AppHandle,

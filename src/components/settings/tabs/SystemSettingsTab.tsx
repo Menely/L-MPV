@@ -30,7 +30,7 @@ import { SystemDiagnosticsSummary } from "../components/SystemDiagnosticsSummary
 import { AccordionSection } from "../components/AccordionSection";
 import "../../../styles/modals/settings/settings-system.css";
 
-/** Отрисовывает вращающийся индикатор загрузки или статичную иконку действия. */
+/** Renders a spinning loading indicator or a static action icon. */
 function renderBusyIcon(
   loading: boolean,
   idleIcon: React.ReactElement,
@@ -39,8 +39,8 @@ function renderBusyIcon(
 }
 
 /**
- * Компактная вкладка «Система»: диагностический дашборд бинарников, DLL,
- * установленных движков ИИ, файловых ассоциаций и контекстного меню Windows Explorer.
+ * Compact "System" tab: diagnostic dashboard of binaries, DLLs,
+ * installed AI engines, file associations, and Windows Explorer context menu.
  */
 export function SystemSettingsTab(): React.ReactElement {
   const { dict, locale } = useTranslation();

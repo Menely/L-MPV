@@ -5,9 +5,9 @@ import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { resolveMorphTransition } from "./morphIconPrimitives";
 
 export interface TrackRadioDotProps {
-  /** Активен ли пункт списка в данный момент. */
+  /** Whether the list item is currently active. */
   active: boolean;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -19,7 +19,7 @@ const RADIO_DOT_SPRING: Transition = {
 };
 
 /**
- * Неоновая радио-точка активной дорожки / пункта выбора с упругим пружинным появлением.
+ * Neon radio dot for an active track / choice item with an elastic spring entrance.
  */
 export const TrackRadioDot: React.FC<TrackRadioDotProps> = React.memo(({
   active,

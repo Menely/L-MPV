@@ -11,18 +11,18 @@ import {
 } from "../../../theme/appIcons";
 
 interface AppIconSettingsSectionProps {
-  /** Флаг раскрытого состояния аккордеона. */
+  /** Accordion expanded state flag. */
   isOpen: boolean;
-  /** Переключение раскрытия секции. */
+  /** Toggle section expansion. */
   onToggle?: () => void;
   sectionId?: string;
   onToggleSection?: (id: string) => void;
 }
 
 /**
- * Секция выбора расцветки логотипа приложения во вкладке «Кастом».
- * Выводит две отдельные карточки (10 градиентных и 10 однотонных вариаций логотипа L-MPV)
- * с обновлением в интерфейсе, окнах Windows (панель задач / Alt+Tab), ассоциациях и `.exe`.
+ * Section for choosing the application logo colorway in the "Custom" tab.
+ * Renders two separate cards (10 gradient and 10 solid L-MPV logo variants)
+ * updating across the UI, Windows windows (taskbar / Alt+Tab), file associations, and `.exe`.
  */
 export const AppIconSettingsSection = memo(function AppIconSettingsSection({
   isOpen,

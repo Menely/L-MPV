@@ -150,7 +150,7 @@ if ($Kind -eq 'Inference') {
     $resolved | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath 'dependency-sources.json' -Encoding utf8
     Get-Content -LiteralPath 'dependency-sources.json' | Out-Host
 
-    # Генерация подробной подписи релиза для публикации в GitHub Actions
+    # Generate detailed release notes for GitHub Actions publishing
     $releaseNotes = @"
 # 📦 L-MPV Inference Engines v1
 
@@ -212,7 +212,7 @@ if ($Kind -eq 'Inference') {
     Compress-Archive -Path 'dist_libs/*' -DestinationPath 'mpv_libs.zip' -Force
     Invoke-Archive @('t', 'mpv_libs.zip')
 
-    # Генерация подробной подписи релиза нативных зависимостей
+    # Generate detailed release notes for native dependencies
     $nativeVersions = Get-Content -LiteralPath 'dependency-versions.json' -Raw | ConvertFrom-Json
     $nativeHashes = [ordered]@{}
     foreach ($fn in @('libmpv-2.dll', 'ffmpeg.exe', 'mediainfo.dll')) {

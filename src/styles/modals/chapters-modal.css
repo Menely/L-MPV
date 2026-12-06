@@ -1,4 +1,4 @@
-/* ─── Окно глав (Chapters Modal) ────────────────────────────── */
+/* ─── Chapters Modal ─────────────────────────────────────────── */
 .chapters-modal-overlay {
   position: fixed;
   bottom: var(--bottom-overlays-bottom, 94px);
@@ -254,7 +254,7 @@
   padding: var(--space-9) 0;
 }
 
-/* ─── Окно глав: стиль «Капсула» (островной дизайн) ───────────── */
+/* ─── Chapters Modal: "Capsule" style (island design) ────────── */
 .chapters-modal-card.chapters-modal-card--capsule {
   background: transparent !important;
   border: none !important;
@@ -373,9 +373,9 @@
 }
 
 
-/* Стили окна поиска по субтитрам вынесены в модульный файл: src/styles/subtitles-modal.css */
+/* Subtitles search modal styles live in a modular file: src/styles/subtitles-modal.css */
 
-/* Технический инспектор субтитров (Technical Inspector Mode) */
+/* Technical Subtitles Inspector (Technical Inspector Mode) */
 .sub-tech-tag {
   display: inline-flex;
   align-items: center;
@@ -406,8 +406,8 @@
   color: var(--accent-text);
 }
 
-/* Карточка строки субтитров: собственный слой над подложкой, чтобы строка
-   читалась как карточка, а не сливалась с фоном панели. */
+/* Subtitle line card: dedicated layer above the backdrop so each line
+   reads as a card rather than blending into the panel background. */
 .sub-line-row--tech {
   background: var(--surface-level-3);
   border-color: var(--border-subtle);

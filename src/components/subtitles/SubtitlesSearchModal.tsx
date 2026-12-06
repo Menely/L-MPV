@@ -54,15 +54,15 @@ import {
 } from "./subtitleTokenizer";
 
 /**
- * Интерактивный браузер и поиск по субтитрам (Searchable Subtitles Browser).
- * Поддерживает авто-анализ дорожек, изменение ширины, сдвиг вбок и подъем
- * на полную высоту плеера.
+ * Interactive Searchable Subtitles Browser.
+ * Supports automatic track analysis, width resizing, horizontal dragging,
+ * and full player height expansion.
  *
- * Оркестратор: данные дорожек — `useSubtitlesAnalysis`, геометрия окна —
- * `useModalGeometry`, алгоритм активной строки — `useActiveLineIndex`,
- * следование — `useFollowPlayback`, навигация — `useSearchNavigation`,
- * строка поиска — `SubtitleSearchBar`, шапка — `SubtitlesModalHeader`,
- * заглушки — `SubtitleEmptyState`, строка списка — `SubtitleLineRow`.
+ * Orchestrator: track data — `useSubtitlesAnalysis`, window geometry —
+ * `useModalGeometry`, active cue algorithm — `useActiveLineIndex`,
+ * follow playback — `useFollowPlayback`, navigation — `useSearchNavigation`,
+ * search bar — `SubtitleSearchBar`, header — `SubtitlesModalHeader`,
+ * placeholders — `SubtitleEmptyState`, list row — `SubtitleLineRow`.
  */
 export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
   const { dict, locale: appLocale } = useTranslation();
@@ -87,7 +87,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     handleLoadExternalSubtitles,
   } = useSubtitlesAnalysis();
 
-  // ── Режим просмотра (обычный / технический) ────────────────────────────────
+  // ── View mode (normal / technical) ─────────────────────────────────────────
   const [viewMode, setViewMode] = usePersistentState<SubtitleViewMode>(
     SUBTITLE_VIEW_MODE_KEY,
     getInitialViewMode
@@ -114,14 +114,14 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     [setViewMode, adaptWidthForMode]
   );
 
-  // ── Формат исходной разметки (HTML / Aegisub) ──────────────────────────────
+  // ── Raw markup format (HTML / Aegisub) ─────────────────────────────────────
   const [rawFormat, setRawFormat] = usePersistentState<SubtitleRawFormat>(
     SUBTITLE_RAW_FORMAT_KEY,
     getInitialRawFormat
   );
 
-  // ── Непрозрачность окна ────────────────────────────────────────────────────
-  // ── Стиль панели управления (Капсула / Модерн / Классический) ──────────────
+  // ── Window opacity ─────────────────────────────────────────────────────────
+  // ── Control bar style (Capsule / Modern / Classic) ─────────────────────────
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() =>
     getSavedControlBarStyle()
   );
@@ -182,7 +182,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     };
   }, []);
 
-  // ── Базовые UI-состояния ───────────────────────────────────────────────────
+  // ── Basic UI state ─────────────────────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState("");
   const [followPlayback, setFollowPlayback] = useState(true);
   const { isPresent, handleClose } = useSurfaceDismiss({
@@ -195,7 +195,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
   );
   const [isTrackPickerOpen, setIsTrackPickerOpen] = useState(false);
 
-  // Смещение скролла для виртуализации
+  // Scroll offset for virtualization
   const [scrollOffset, setScrollOffset] = useState(0);
   const scrollOffsetRef = useRef(0);
 
@@ -209,13 +209,13 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
   const expectedScrollTopRef = useRef<number>(NaN);
   const lastManualNavTimeRef = useRef<number>(0);
 
-  // ── Высота строки ──────────────────────────────────────────────────────────
+  // ── Row height ─────────────────────────────────────────────────────────────
   const estimatedRowHeight =
     viewMode === "technical"
       ? ESTIMATED_ROW_HEIGHT_TECH
       : ESTIMATED_ROW_HEIGHT_NORMAL;
 
-  // ── Сброс при смене медиафайла ─────────────────────────────────────────────
+  // ── Reset on media file change ─────────────────────────────────────────────
   const prevPathRef = useRef(mediaPath);
   useEffect(() => {
     if (prevPathRef.current !== mediaPath) {
@@ -225,7 +225,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     }
   }, [mediaPath]);
 
-  // ── Закрытие по клику вне TrackPicker ─────────────────────────────────────
+  // ── Close TrackPicker on outside click ─────────────────────────────────────
   useEffect(() => {
     if (!isTrackPickerOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -241,13 +241,13 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
       document.removeEventListener("mousedown", handleClickOutside);
   }, [isTrackPickerOpen]);
 
-  // ── Фокус на строке поиска при открытии ───────────────────────────────────
+  // ── Focus search input on open ─────────────────────────────────────────────
   useEffect(() => {
     const timer = setTimeout(() => inputRef.current?.focus(), 100);
     return () => clearTimeout(timer);
   }, []);
 
-  // ── Гарантированная очистка таймеров при размонтировании ──────────────────
+  // ── Guaranteed timer cleanup on unmount ────────────────────────────────────
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -255,14 +255,14 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     };
   }, []);
 
-  // ── Фильтрация реплик ──────────────────────────────────────────────────────
+  // ── Cue filtering ──────────────────────────────────────────────────────────
   const filteredLines = useMemo(() => {
     if (!searchQuery.trim()) return lines;
     const q = searchQuery.toLowerCase().trim();
     return lines.filter((l) => l.text.toLowerCase().includes(q));
   }, [lines, searchQuery]);
 
-  // ── Языковая локаль дорожки субтитров (ISO 639 -> BCP-47) ─────────────────
+  // ── Subtitle track language locale (ISO 639 -> BCP-47) ─────────────────────
   const activeSubLocale = useMemo(() => {
     const trackLang = currentDisplayedTrack?.lang || activeTrack?.lang;
     return normalizeSubtitleLocale(
@@ -271,12 +271,12 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     );
   }, [currentDisplayedTrack?.lang, activeTrack?.lang, appLocale]);
 
-  // ── Статистика корпуса слов (быстрый подсчёт без блокировки UI) ─────────────
+  // ── Word corpus statistics (fast non-blocking count) ───────────────────────
   const corpusStats = useMemo(() => {
     if (!lines || lines.length === 0) {
       return { totalWords: 0, totalLines: 0, uniqueWords: 0, averageWpm: 0 };
     }
-    // Быстрый неблокирующий подсчет слов для заголовка окна
+    // Fast non-blocking word count for the window header
     let count = 0;
     for (let i = 0; i < lines.length; i++) {
       const txt = lines[i].text;
@@ -288,14 +288,14 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     return { totalWords: count, totalLines: lines.length, uniqueWords: 0, averageWpm: 0 };
   }, [lines]);
 
-  // ── Активная реплика ───────────────────────────────────────────────────────
+  // ── Active cue ─────────────────────────────────────────────────────────────
   const activeLineIndex = useActiveLineIndex({
     lines,
     position,
     clickedLineIndex,
   });
 
-  // ── Навигация по совпадениям и стрелками ───────────────────────────────────
+  // ── Match and arrow-key navigation ─────────────────────────────────────────
   const {
     navAnchor,
     navPos,
@@ -319,7 +319,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     lastManualNavTimeRef,
   });
 
-  // ── rAF-следование за речью ────────────────────────────────────────────────
+  // ── rAF follow playback ────────────────────────────────────────────────────
   useFollowPlayback({
     followPlayback: followPlayback && isPresent,
     searchQuery,
@@ -334,9 +334,9 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     lastManualNavTimeRef,
   });
 
-  // ── Виртуализация списка (Phantom Spacer) ──────────────────────────────────
-  // Виртуализируем всегда, когда строк больше 50 (на экран помещается ~12-16 строк).
-  // Это кардинально ускоряет монтирование модального окна и исключает лаги инспектора DevTools.
+  // ── List virtualization (Phantom Spacer) ───────────────────────────────────
+  // Always virtualize when lines exceed 50 (~12-16 lines fit on screen).
+  // Dramatically speeds up modal mount and prevents DevTools inspector lag.
   const { visibleLines, paddingTop, paddingBottom } = useMemo(() => {
     const total = filteredLines.length;
     if (total <= 50) {
@@ -364,7 +364,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     estimatedRowHeight,
   ]);
 
-  // ── Глобальные горячие клавиши (Escape, Ctrl+F, стрелки) ──────────────────
+  // ── Global hotkeys (Escape, Ctrl+F, arrow keys) ────────────────────────────
   useEffect(() => {
     if (!isPresent) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -403,7 +403,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [handleClose, isTrackPickerOpen, handleStepSubtitleRef, isPresent]);
 
-  // ── Обёртки выбора дорожки ─────────────────────────────────────────────────
+  // ── Track selection wrappers ───────────────────────────────────────────────
   const handlePickTrack = useCallback(
     (trackId: number) => {
       handleSelectTrack(trackId);
@@ -417,19 +417,19 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     setIsTrackPickerOpen(false);
   }, [handleDisableTracks]);
 
-  // ── Ручной скролл (отключает следование) ──────────────────────────────────
+  // ── Manual scroll (disables follow mode) ───────────────────────────────────
   const handleListScroll = useCallback(() => {
     const container = listContainerRef.current;
     if (!container) return;
     const currentTop = container.scrollTop;
-    // Программная прокрутка уже обновляет ref до события scroll.
-    // Окно виртуализации сравниваем с React-состоянием, иначе оно застывает.
+    // Programmatic scrolling updates the ref before the scroll event fires.
+    // Compare the virtualization window against React state, otherwise it freezes.
     scrollOffsetRef.current = currentTop;
     setScrollOffset((previous) =>
       Math.abs(currentTop - previous) > 15 ? currentTop : previous
     );
-    // Фильтрация и смена режима могут уменьшить scrollHeight: браузер
-    // ограничит прежнюю программную позицию новыми границами списка.
+    // Filtering and mode switching can shrink scrollHeight: the browser
+    // will clamp the previous programmatic position to the new list bounds.
     const expectedTop = Math.max(
       0,
       Math.min(
@@ -445,7 +445,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     if (followPlayback) setFollowPlayback(false);
   }, [followPlayback]);
 
-  // ── Копирование чистого текста реплики ────────────────────────────────────
+  // ── Copy plain cue text ────────────────────────────────────────────────────
   const handleCopyText = useCallback(
     (line: Parameters<typeof SubtitleLineRow>[0]["line"], e: React.MouseEvent) => {
       e.stopPropagation();
@@ -466,10 +466,10 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     []
   );
 
-  // ── Переход к реплике по клику ────────────────────────────────────
+  // ── Seek to cue on click ───────────────────────────────────────────────────
   const handleSeek = useCallback(
     (line: Parameters<typeof SubtitleLineRow>[0]["line"]) => {
-      // Сбрасываем якорь поиска и запоминаем выбранную строку для навигации стрелками
+      // Clear search anchor and remember selected row for arrow-key navigation
       resetNavAnchor(line.index);
       lastManualNavTimeRef.current = Date.now();
       setClickedLineIndex(line.index);
@@ -483,7 +483,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
     [seekTo, resetNavAnchor]
   );
 
-  // ── Рендер ────────────────────────────────────────────────────────────────
+  // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div
       className="subtitles-modal-overlay"
@@ -528,14 +528,14 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
         }}
         onClick={(e) => e.stopPropagation()}
         >
-        {/* Ручка изменения ширины слева */}
+        {/* Left resize handle */}
         <div
           className="subtitles-search-card__resize-handle"
           onMouseDown={handleResizeStart}
           onDoubleClick={handleResetWidth}
         />
 
-        {/* Шапка */}
+        {/* Header */}
         <SubtitlesModalHeader
           viewMode={viewMode}
           isOpaque={isOpaque}
@@ -549,7 +549,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
           onResetPosition={handleResetPosition}
         />
 
-        {/* Панель дорожек */}
+        {/* Track bar */}
         {subTracks.length > 0 ? (
           isCapsule ? (
             <div
@@ -561,7 +561,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
                 zIndex: isTrackPickerOpen ? 30 : 3,
               }}
             >
-              {/* Карточка 1: Выбор дорожки */}
+              {/* Card 1: Track selector */}
               <div className="subtitles-card subtitles-card--track-picker">
                 <TrackPicker
                   subTracks={subTracks}
@@ -576,7 +576,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
                 />
               </div>
 
-              {/* Карточка 2: Отслеживание (кнопка следования за речью) */}
+              {/* Card 2: Follow (speech-follow toggle button) */}
               <button
                 type="button"
                 onClick={() => setFollowPlayback((prev) => !prev)}
@@ -669,7 +669,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
           </div>
         )}
 
-        {/* Строка поиска */}
+        {/* Search bar */}
         <SubtitleSearchBar
           searchQuery={searchQuery}
           totalLines={lines.length}
@@ -696,14 +696,14 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
           }
         />
 
-        {/* Список строк субтитров */}
+        {/* Subtitle cue list */}
         <div className="scroll-surface subtitles-search-card__list-surface">
           <div
             ref={listContainerRef}
             onScroll={handleListScroll}
             onWheel={(e) => {
-              // Гасим следование только при выраженном вертикальном скролле;
-              // горизонтальный трекпад и нулевая дельта режим не трогают.
+              // Disable follow mode only on significant vertical scroll;
+              // horizontal trackpad gestures and zero delta leave mode untouched.
               if (
                 followPlayback &&
                 e.deltaY !== 0 &&
@@ -717,7 +717,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
               flex: 1,
               minHeight: 0,
               overflowY: "auto",
-              // Смещение при замене виртуального окна контролирует сам список.
+              // Scroll offset during virtual window replacement is controlled by the list itself.
               overflowAnchor: "none",
               scrollbarGutter: "stable",
               display: "flex",
@@ -726,7 +726,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
               paddingRight: "var(--space-2)",
             }}
             >
-            {/* Пустые состояния */}
+            {/* Empty states */}
             {(isAnalyzing && lines.length === 0) ||
             lines.length === 0 ||
             filteredLines.length === 0 ? (

@@ -17,10 +17,10 @@ interface ValuesCardProps {
 }
 
 /**
- * Карточка точных числовых значений цвета:
- * - Двойной сватч сравнения (Текущий / Исходный со сбросом)
- * - Поле HEX с моноширинным шрифтом и кнопкой копирования
- * - Поля каналов RGB с клампингом 0-255
+ * Exact numeric color values card:
+ * - Dual comparison swatch (Current / Initial with reset)
+ * - Monospace HEX input with copy button
+ * - RGB channel inputs clamped to 0-255
  */
 export const ValuesCard: React.FC<ValuesCardProps> = ({
   currentHex,
@@ -78,7 +78,7 @@ export const ValuesCard: React.FC<ValuesCardProps> = ({
 
   return (
     <div className="color-picker-values-card">
-      {/* Двойной сплит-сватч цвета */}
+      {/* Dual split color swatch */}
       <div
         className="color-picker-dual-swatch"
         onClick={onRevertToInitial}
@@ -105,9 +105,9 @@ export const ValuesCard: React.FC<ValuesCardProps> = ({
         />
       </div>
 
-      {/* Колонки ввода HEX и RGB */}
+      {/* HEX and RGB input columns */}
       <div className="color-picker-inputs-wrap">
-        {/* Строка HEX */}
+        {/* HEX row */}
         <div className="color-picker-hex-row">
           <span className="color-picker-input-label">HEX</span>
           <div className="color-picker-hex-input-box">
@@ -143,7 +143,7 @@ export const ValuesCard: React.FC<ValuesCardProps> = ({
           </div>
         </div>
 
-        {/* Строка RGB */}
+        {/* RGB row */}
         <div className="color-picker-rgb-row">
           <span className="color-picker-input-label">RGB</span>
           <div className="color-picker-rgb-input-box">

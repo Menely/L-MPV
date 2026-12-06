@@ -2,34 +2,34 @@ import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 
 export interface SaveTextDialogOptions {
-  /** Заголовок системного диалога «Сохранить как». */
+  /** Title of the native "Save As" dialog. */
   title: string;
-  /** Имя файла по умолчанию. */
+  /** Default filename. */
   defaultFileName: string;
-  /** Подпись фильтра расширений (например, «JSON файлы»). */
+  /** File extension filter label (e.g., "JSON files"). */
   filterName: string;
-  /** Разрешённые расширения (например, `["json"]`). */
+  /** Allowed extensions (e.g., `["json"]`). */
   extensions: string[];
-  /** Текстовое содержимое для записи. */
+  /** Text content to write. */
   content: string;
 }
 
 export interface SaveBinaryDialogOptions {
-  /** Заголовок системного диалога «Сохранить как». */
+  /** Title of the native "Save As" dialog. */
   title: string;
-  /** Имя файла по умолчанию. */
+  /** Default filename. */
   defaultFileName: string;
-  /** Подпись фильтра расширений (например, «Изображение PNG»). */
+  /** File extension filter label (e.g., "PNG Image"). */
   filterName: string;
-  /** Разрешённые расширения (например, `["png"]`). */
+  /** Allowed extensions (e.g., `["png"]`). */
   extensions: string[];
-  /** Бинарные данные файла. */
+  /** Binary file data. */
   bytes: Uint8Array;
 }
 
 /**
- * Всегда запрашивает у пользователя путь через нативный проводник и сохраняет текстовый/JSON файл.
- * Возвращает выбранный путь либо `null`, если пользователь отменил сохранение.
+ * Always prompts the user for a path via the native file picker and saves a text/JSON file.
+ * Returns the selected path, or `null` if the user canceled.
  */
 export async function saveTextWithDialog({
   title,
@@ -51,8 +51,8 @@ export async function saveTextWithDialog({
 }
 
 /**
- * Всегда запрашивает у пользователя путь через нативный проводник и сохраняет бинарный/PNG файл.
- * Возвращает выбранный путь либо `null`, если пользователь отменил сохранение.
+ * Always prompts the user for a path via the native file picker and saves a binary/PNG file.
+ * Returns the selected path, or `null` if the user canceled.
  */
 export async function saveBinaryWithDialog({
   title,

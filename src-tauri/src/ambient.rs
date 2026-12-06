@@ -144,7 +144,7 @@ impl AmbientController {
         ((video_width / video_height) - (osd_width / osd_height)).abs() > 0.02
     }
 
-    /// Синхронизирует подсветку с текущей геометрией полос кадра (авто-включение при зум-ауте и т.п.).
+    /// Synchronizes bar lighting with the current frame's bar geometry (auto-enable on zoom-out, etc.).
     pub fn sync_for_layout(&self) -> Result<(), String> {
         let current = self.get_settings();
         if current.mode != AmbientMode::Off {
@@ -217,7 +217,7 @@ impl AmbientController {
         }
     }
 
-    /// Сброс/инвалидация состояния подсветки полос (no-op).
+    /// Resets/invalidates bar lighting state (no-op).
     pub fn invalidate(&self) {}
 }
 

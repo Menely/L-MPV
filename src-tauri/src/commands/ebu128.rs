@@ -32,9 +32,9 @@ impl Loudness {
         {
             return None;
         }
-        // Защита от межсемпловых и истинных пиков (True Peak).
-        // По стандарту EBU R128 максимальный уровень True Peak составляет -1.0 dBTP.
-        // Даем технический запас 0.05 dB для компенсации округлений в отчете FFmpeg.
+        // Protection against inter-sample and true peaks (True Peak).
+        // Per the EBU R128 standard, maximum True Peak is -1.0 dBTP.
+        // Add a 0.05 dB technical margin to compensate for rounding in FFmpeg's report.
         let peak_limit = MAX_TRUE_PEAK_DBTP - self.true_peak - 0.05;
         Some(
             (TARGET_LUFS - self.integrated)
@@ -237,7 +237,7 @@ impl Ebu128 {
                 }
                 return;
             }
-            // Если applied ещё None, фоновый замер мог уже завершиться и сохранить кэш.
+            // If applied is still None, background measurement may have already finished and cached.
             let Ok(tracks) = mpv.get_tracks_snapshot() else {
                 return;
             };
@@ -327,7 +327,7 @@ impl Ebu128 {
         }));
     }
 
-    /// Безопасное применение вычисленного гейна нормализации к текущему треку mpv.
+    /// Safely applies the computed normalization gain to the current mpv track.
     fn apply_loudness(
         &self,
         session: &mut Session,

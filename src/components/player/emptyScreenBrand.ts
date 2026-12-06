@@ -1,7 +1,7 @@
-﻿/**
- * Векторные контуры названия L-MPV шрифтом Permanent Marker.
- * Извлечены из системного шрифта (см. макет docs/mockups/empty-screen-1280x750.html).
- * Дефис рисуется отдельно, чтобы красить его в акцент темы.
+/**
+ * Vector contours of the L-MPV wordmark in Permanent Marker font.
+ * Extracted from the system font (see mockup docs/mockups/empty-screen-1280x750.html).
+ * The hyphen is rendered separately so it can be tinted with the theme accent.
  */
 export const EMPTY_SCREEN_BRAND_VIEWBOX = '-3.4 -51.1 242.3 56.1';
 export const EMPTY_SCREEN_BRAND_WIDTH = 156.7;

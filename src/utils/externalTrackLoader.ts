@@ -3,13 +3,13 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { showOsd } from "../hooks/useOsd";
 import type { TranslationDict } from "../i18n/types";
 
-/** Поддерживаемые расширения внешних аудиодорожек. */
+/** Supported external audio track file extensions. */
 export const AUDIO_TRACK_EXTENSIONS = [
   "mka", "m4a", "aac", "mp3", "ogg", "opus", "flac",
   "wav", "ac3", "eac3", "dts", "thd", "wma", "aiff", "ape",
 ] as const;
 
-/** Поддерживаемые расширения внешних субтитров. */
+/** Supported external subtitle file extensions. */
 export const SUBTITLE_TRACK_EXTENSIONS = [
   "srt", "ass", "ssa", "vtt", "sub", "idx", "sup",
 ] as const;
@@ -21,27 +21,27 @@ function getExtension(filePath: string): string {
   return filePath.split(".").pop()?.toLowerCase() || "";
 }
 
-/** Извлекает имя файла из полного пути (Windows / POSIX). */
+/** Extracts filename from a full path (Windows / POSIX). */
 export function getFileNameFromPath(filePath: string): string {
   return filePath.replace(/\\/g, "/").split("/").pop() || filePath;
 }
 
-/** Проверяет по расширению, является ли файл внешней аудиодорожкой. */
+/** Checks by extension whether the file is an external audio track. */
 export function isAudioTrackPath(filePath: string): boolean {
   return AUDIO_EXTENSION_SET.has(getExtension(filePath));
 }
 
-/** Проверяет по расширению, является ли файл субтитрами. */
+/** Checks by extension whether the file is a subtitle file. */
 export function isSubtitleTrackPath(filePath: string): boolean {
   return SUBTITLE_EXTENSION_SET.has(getExtension(filePath));
 }
 
 export interface LoadExternalTrackOptions {
-  /** Открыт ли сейчас медиафайл в плеере. */
+  /** Whether a media file is currently open in the player. */
   hasMedia?: boolean;
-  /** Обновляет список дорожек из бэкенда после подключения. */
+  /** Refreshes the track list from the backend after attaching. */
   loadTracks?: () => Promise<void>;
-  /** Активный словарь локализации. */
+  /** Active localization dictionary. */
   dict: TranslationDict;
 }
 
@@ -83,12 +83,12 @@ async function loadExternalTrack(
   }
 }
 
-/** Открывает диалог выбора и подключает внешнюю аудиодорожку к текущему медиа. */
+/** Opens a file dialog and attaches an external audio track to the current media. */
 export function loadExternalAudioTrack(options: LoadExternalTrackOptions): Promise<boolean> {
   return loadExternalTrack("audio", options);
 }
 
-/** Открывает диалог выбора и подключает внешний файл субтитров к текущему медиа. */
+/** Opens a file dialog and attaches an external subtitle file to the current media. */
 export function loadExternalSubtitleTrack(options: LoadExternalTrackOptions): Promise<boolean> {
   return loadExternalTrack("subtitle", options);
 }

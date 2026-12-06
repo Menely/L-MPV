@@ -6,38 +6,38 @@ import {
 } from "../utils/animationUtils";
 
 export interface UseOverlayDismissOptions {
-  /** Колбэк фактического демонтирования / закрытия оверлея. */
+  /** Callback that actually unmounts/closes the overlay. */
   onClose: () => void;
-  /** Опциональный флаг видимости оверлея для компонентов, сохраняющихся в DOM. */
+  /** Optional overlay visibility flag for components kept mounted in the DOM. */
   isOpen?: boolean;
-  /** Категория кинетики закрытия из animationUtils. По умолчанию "fast". */
+  /** Exit animation timing category from animationUtils. Defaults to "fast". */
   kind?: CloseKind;
-  /** Перехватывать ли клавишу Escape для закрытия. По умолчанию true. */
+  /** Whether to intercept Escape key to close. Defaults to true. */
   closeOnEscape?: boolean;
-  /** Запретить ли закрытие (например, во время активной загрузки или процесса). */
+  /** Whether to block closing (e.g., during an active download or operation). */
   disabled?: boolean;
-  /** Опциональный колбэк, вызываемый в момент инициации закрытия. */
+  /** Optional callback invoked when closing is initiated. */
   onBeforeClose?: () => void;
 }
 
 export interface UseOverlayDismissReturn {
-  /** Флаг активной фазы анимации выхода (применяется для CSS-классов --closing). */
+  /** Active exit animation flag (used for --closing CSS classes). */
   isClosing: boolean;
-  /** Функция инициирования плавного закрытия. */
+  /** Initiates smooth closing. */
   handleClose: () => void;
 }
 
 /**
- * Унифицированный хук жизненного цикла закрытия модальных окон, дроверов и меню.
+ * Unified lifecycle hook for closing modals, drawers, and menus.
  *
- * Инкапсулирует:
- * 1. Проверку системного флага анимаций (isMotionAllowed);
- * 2. Точный расчёт тайминга завершения анимации через единый реестр (getCloseTimeoutMs);
- * 3. Защиту от повторных вызовов (двойной клик) через isClosingRef;
- * 4. Блокировку закрытия при disabled = true (например, при загрузке обновления);
- * 5. Синхронизацию при повторном открытии без размонтирования компонента (через isOpen);
- * 6. Автоматическую очистку таймеров при неожиданном размонтировании;
- * 7. Изолированный перехват клавиши Escape с остановкой всплытия события.
+ * Encapsulates:
+ * 1. Checking the global animation flag (isMotionAllowed);
+ * 2. Resolving exact exit animation timing from the shared registry (getCloseTimeoutMs);
+ * 3. Re-entrancy protection (double-click guard) via isClosingRef;
+ * 4. Blocking close when disabled = true (e.g., during update download);
+ * 5. Re-syncing when reopened without unmounting (via isOpen);
+ * 6. Automatic timer cleanup on unexpected unmount;
+ * 7. Isolated Escape key capture with propagation stopped.
  */
 export function useOverlayDismiss({
   onClose,

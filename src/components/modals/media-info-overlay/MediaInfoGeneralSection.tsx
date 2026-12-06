@@ -5,18 +5,18 @@ import { formatBytes } from "./mediaInfoOverlayUtils";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 /**
- * Пропсы секции общих сведений о файле.
+ * Props for the general file info section.
  */
 export interface MediaInfoGeneralSectionProps {
-  /** Данные о текущем воспроизводимом медиафайле. */
+  /** Metadata for the currently playing media file. */
   mediaInfo: MediaInfo | null;
-  /** Текущая позиция воспроизведения в секундах. */
+  /** Current playback position in seconds. */
   currentPosition: number;
 }
 
 /**
- * Модульная секция сведений о файле (имя, размер, длительность, позиция).
- * В стиле «Капсула» оформляется как самостоятельная парящая карточка.
+ * Modular file info section (name, size, duration, position).
+ * In "Capsule" style, rendered as a standalone floating card.
  */
 export const MediaInfoGeneralSection: React.FC<MediaInfoGeneralSectionProps> = ({
   mediaInfo,

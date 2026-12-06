@@ -1,10 +1,10 @@
 /**
- * Утилиты для управления позицией отображения времени воспроизведения видео в плеере L-MPV.
+ * Utilities for managing the playback time display position in L-MPV.
  *
- * Поддерживаемые варианты расположения:
- * - "timeline_right": Справа от таймлайна (Стандартное расположение)
- * - "timeline_left": Слева от таймлайна
- * - "volume_right": Справа от процентов громкости (в нижнем тулбаре управления)
+ * Supported positions:
+ * - "timeline_right": Right of the timeline (Default layout)
+ * - "timeline_left": Left of the timeline
+ * - "volume_right": Right of the volume percentage (in the bottom control bar)
  */
 
 export type TimeDisplayPosition =
@@ -58,7 +58,7 @@ export const TIME_POSITION_OPTIONS: TimePositionOption[] = [
 ];
 
 /**
- * Получение сохранённого положения времени воспроизведения из localStorage с валидацией.
+ * Reads the saved playback time position from localStorage with validation.
  */
 export function getSavedTimePosition(): TimeDisplayPosition {
   try {
@@ -81,7 +81,7 @@ export function getSavedTimePosition(): TimeDisplayPosition {
 }
 
 /**
- * Сохранение выбранного положения времени в localStorage и отправка глобального события синхронизации.
+ * Saves the selected playback time position to localStorage and dispatches a global sync event.
  */
 export function saveTimePosition(pos: TimeDisplayPosition): void {
   try {

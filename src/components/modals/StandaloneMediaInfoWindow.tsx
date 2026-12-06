@@ -44,10 +44,10 @@ interface DetailedMediaInfoResponse {
 }
 
 /**
- * Автономное отдельное окно MediaInfo для L-MPV.
+ * Standalone separate MediaInfo window for L-MPV.
  *
- * Открывается при вызове "Открыть в L-MPV MediaInfo" из контекстного меню Проводника,
- * по горячей клавише Shift+F10 или по прямому вызову без запуска основного медиаплеера.
+ * Opens when invoking "Open in L-MPV MediaInfo" from the Explorer context menu,
+ * via the Shift+F10 hotkey, or via direct launch without starting the main player.
  */
 export const StandaloneMediaInfoWindow: React.FC = () => {
   const motionAllowed = useMotionAllowed();
@@ -73,7 +73,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
 
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
 
-  // Синхронизация стиля оформления интерфейса в реальном времени
+  // Sync UI appearance style in real time
   useEffect(() => {
     const handleSettingsChanged = () => {
       setControlBarStyle(getSavedControlBarStyle());
@@ -93,7 +93,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copySectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Очистка таймеров копирования при размонтировании
+  // Clear copy timers on unmount
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -101,13 +101,13 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     };
   }, []);
 
-  // Извлечение короткого имени файла для заголовка
+  // Extract short filename for titlebar
   const fileName = useMemo(() => {
     if (!filePath) return "";
     return filePath.split(/[/\\]/).pop() || filePath;
   }, [filePath]);
 
-  // Загрузка отчёта MediaInfo
+  // Load MediaInfo report
   const loadMediaInfoForPath = useCallback((path: string) => {
     if (!path || !path.trim()) {
       setLoading(false);
@@ -151,14 +151,14 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
       });
   }, []);
 
-  // Поддержка безопасного Drag & Drop перетаскивания файлов прямо в окно MediaInfo
+  // Support safe Drag & Drop of files directly into the MediaInfo window
   const { isDragOver, dragHandlers } = useMediaInfoDragDrop({
     onFileDrop: loadMediaInfoForPath,
   });
 
-  // Первоначальное получение пути файла и подписка на события обновления
+  // Initial fetch of file path and subscription to update events
   useEffect(() => {
-    // 1. Запрос пути, сохранённого в Tauri State при старте
+    // 1. Query path stored in Tauri State at startup
     const initialRequest = reportRequestRef.current;
     invoke<string | null>("get_standalone_mediainfo_path")
       .then((initialPath) => {
@@ -177,12 +177,12 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
         setError("INIT_ERROR");
       });
 
-    // 2. Слушатель события обновления пути (если окно уже открыто и выбран другой файл)
+    // 2. Listener for path update events (if window is already open and another file is chosen)
     const syncAlwaysOnTopState = async () => {
       try {
         setIsAlwaysOnTop(await appWindow.isAlwaysOnTop());
       } catch {
-        // Игнорируем ошибки опроса состояния закрепления окна
+        // Ignore errors when polling window always-on-top state
       }
     };
     syncAlwaysOnTopState();
@@ -197,12 +197,12 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
       return () => {};
     });
 
-    // 3. Отслеживание изменения статуса развёрнутого окна
+    // 3. Track window maximized status changes
     const updateMaximizedState = async () => {
       try {
         setIsMaximized(await appWindow.isMaximized());
       } catch {
-        // Игнорируем ошибки опроса окна
+        // Ignore window polling errors
       }
     };
     updateMaximizedState();
@@ -213,7 +213,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
       })
       .catch(() => () => {});
 
-    // 4. Оповещение при закрытии окна
+    // 4. Notify on window close
     const unlistenClosePromise = appWindow
       .onCloseRequested(async () => {
         await emit("mediainfo-window-closed").catch(() => {});
@@ -227,7 +227,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     };
   }, [appWindow, loadMediaInfoForPath]);
 
-  // Управление окном
+  // Window management
   const handleToggleAlwaysOnTop = useCallback(async () => {
     try {
       const next = !isAlwaysOnTop;
@@ -274,7 +274,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     }
   }, [appWindow]);
 
-  // Обработка клавиатурных сокращений
+  // Keyboard shortcut handling
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const customHotkeys = getCustomHotkeys();
@@ -305,23 +305,23 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     };
   }, [searchQuery, handleClose]);
 
-  // Парсинг и структурирование отчёта по секциям
+  // Parse and structure report into sections
   const baseReport = useMemo(() => {
     if (!data?.text) return { rawText: "", cleanText: "", lines: [], sections: [] };
     return parseMediaInfoLines(data.text, useRussian);
   }, [data?.text, useRussian]);
 
-  // Список доступных интерактивных чипов-вкладок (только непустые)
+  // List of available interactive category filter chips (non-empty only)
   const categoryTabs = useMemo(() => {
     return buildCategoryTabs(baseReport.sections, useRussian);
   }, [baseReport.sections, useRussian]);
 
-  // Фильтрация и подсветка поиска по свойствам категорий
+  // Category filtering and search match highlighting
   const displaySections = useMemo(() => {
     return filterAndProcessSections(baseReport.sections, activeCategory, searchQuery);
   }, [baseReport.sections, activeCategory, searchQuery]);
 
-  // Переключение состояния сворачивания отдельной секции
+  // Toggle collapse state of a single section
   const toggleSection = useCallback((sectionId: string) => {
     setCollapsedSections((prev) => {
       const next = new Set(prev);
@@ -334,13 +334,13 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     });
   }, []);
 
-  // Проверка: все ли отображаемые секции свернуты
+  // Check whether all visible sections are collapsed
   const areAllCollapsed = useMemo(() => {
     if (displaySections.length === 0) return false;
     return displaySections.every((sec) => collapsedSections.has(sec.id));
   }, [displaySections, collapsedSections]);
 
-  // Свернуть все / Развернуть все
+  // Collapse all / Expand all
   const toggleCollapseAll = useCallback(() => {
     if (areAllCollapsed) {
       setCollapsedSections(new Set());
@@ -350,7 +350,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     }
   }, [areAllCollapsed, displaySections]);
 
-  // Количество совпадений поиска (подсчёт по фактическим строкам + заголовкам)
+  // Search match count (counts actual rows + headers)
   const matchCount = useMemo(() => {
     if (!searchQuery.trim()) return 0;
     let count = 0;
@@ -362,7 +362,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     return count;
   }, [searchQuery, displaySections]);
 
-  // Навигация по совпадениям поиска (Enter / Shift+Enter и стрелки ↑ / ↓)
+  // Navigate search matches (Enter / Shift+Enter and Up / Down arrows)
   const { activeMatchIndex, jumpMatch, handleSearchKeyDown } = useMediaInfoSearchNav({
     searchQuery,
     activeCategory,
@@ -371,7 +371,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     motionAllowed,
   });
 
-  // Копирование полного отчёта в буфер обмена без лишних пробелов перед двоеточием
+  // Copy full report to clipboard without extra spaces before colon
   const handleCopy = useCallback(async () => {
     const textToCopy = baseReport.cleanText || baseReport.rawText;
     if (!textToCopy) return;
@@ -385,7 +385,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     }
   }, [baseReport.cleanText, baseReport.rawText]);
 
-  // Копирование отдельной категории в буфер обмена
+  // Copy single category to clipboard
   const handleCopySection = useCallback(async (sectionTitle: string, sectionCleanText: string) => {
     if (!sectionCleanText) return;
     try {
@@ -398,7 +398,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
     }
   }, []);
 
-  // Экспорт отчёта в .txt без лишних пробелов
+  // Export report to .txt without extra spaces
   const handleExportTxt = useCallback(() => {
     const textToExport = baseReport.cleanText || baseReport.rawText;
     if (!textToExport) return;
@@ -439,7 +439,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
         </div>
       )}
 
-      {/* ─── Кастомный заголовок окна с нативной поддержкой перетаскивания Tauri ──── */}
+      {/* ─── Custom window titlebar with native Tauri drag support ──── */}
       <div 
         className="mediainfo-standalone__titlebar" 
         data-tauri-drag-region
@@ -506,7 +506,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── Панель инструментов: Поиск, Язык, Копировать, Экспорт ──── */}
+      {/* ─── Toolbar: Search, Language, Copy, Export ──── */}
       <div className="mediainfo-standalone__toolbar">
         <div className="mediainfo-standalone__search-wrapper">
           <Search size={13} className="mediainfo-standalone__search-icon" />
@@ -598,7 +598,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── Интерактивные чипы-вкладки категорий и управление аккордеоном ──── */}
+      {/* ─── Interactive category filter chips and accordion controls ──── */}
       {!loading && !error && (
         <MediaInfoTabsBar
           tabs={categoryTabs}
@@ -610,7 +610,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
         />
       )}
 
-      {/* ─── Основное тело отчёта ──── */}
+      {/* ─── Main report body ──── */}
       <div ref={bodyRef} className="mediainfo-standalone__body">
         {loading && (
           <div style={{ padding: "var(--space-4)", width: "100%", overflow: "auto" }}>

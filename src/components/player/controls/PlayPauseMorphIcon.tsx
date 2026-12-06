@@ -5,28 +5,28 @@ import { useMotionAllowed } from "../../motion/useMotionAllowed";
 import { resolveMorphTransition } from "../../common/morphIconPrimitives";
 import { PLAY_PAUSE_MORPH_PATHS } from "./playPauseMorphPaths";
 
-/** Симметрично-органичная кривая для плавного перетекания векторных контуров Play <-> Pause. */
+/** Symmetrically organic curve for smooth Play <-> Pause vector contour morphing. */
 const LIQUID_MORPH_EASE: [number, number, number, number] = [0.4, 0, 0.2, 1];
 
 export interface PlayPauseMorphIconProps {
-  /** Текущее состояние паузы (true = отображается логотип Play, false = Пауза). */
+  /** Current paused state (true = Play logo shown, false = Pause). */
   paused: boolean;
-  /** Активная тема интерфейса (единый сценарий «жидкого металла» во всех темах). */
+  /** Active UI theme (unified "liquid metal" choreography across all themes). */
   theme?: PlayerTheme;
-  /** Размер SVG-иконки в пикселях (по умолчанию 32). */
+  /** SVG icon size in pixels (default 32). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
 /**
- * Анимированная кнопка-иконка Play <-> Pause на основе фирменного логотипа L-MPV.
+ * Animated Play <-> Pause icon button based on the signature L-MPV logo.
  *
- * Использует единый во всех темах сценарий перетекания «жидкого металла»:
- * - Play -> Pause: внешняя волна и верхний лепесток опережающе втекают в ядро левой
- *   полосы паузы, пока внутренняя волна и треугольник разворачиваются в две полосы.
- * - Pause -> Play: основные полосы начинают трансформацию в волну и раскрывают центр
- *   треугольника, а внешняя волна и лепесток с микрозадержкой расцветают наружу.
+ * Uses a unified "liquid metal" morphing choreography across all themes:
+ * - Play -> Pause: outer wave and top lobe lead by flowing into the core of the left
+ *   pause bar while the inner wave and triangle unfold into the two bars.
+ * - Pause -> Play: main bars begin transforming into the wave and opening the center
+ *   of the triangle, while the outer wave and lobe bloom outward with a micro-delay.
  */
 export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(({
   paused,
@@ -35,8 +35,8 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
 }) => {
   const motionAllowed = useMotionAllowed();
 
-  // В сторону Pause дуга и верхний лепесток уходят чуть быстрее (0.24с),
-  // чтобы не создавать зубцов по краю; в сторону Play — чуть позже (задержка 0.03с).
+  // Toward Pause, outer arc and top lobe retract slightly faster (0.24s)
+  // to avoid edge jaggies; toward Play, slightly later (0.03s delay).
   const accentTransition = resolveMorphTransition(
     motionAllowed,
     paused
@@ -60,7 +60,7 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
       className={className}
       aria-hidden="true"
     >
-      {/* Внешняя дуга втекает в ядро левой полосы паузы */}
+      {/* Outer arc flows into the core of the left pause bar */}
       <m.path
         initial={false}
         animate={{
@@ -71,7 +71,7 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
         transition={accentTransition}
       />
 
-      {/* Верхний лепесток мягко сливается в верхнюю область левой полосы паузы */}
+      {/* Top lobe softly merges into the upper region of the left pause bar */}
       <m.path
         initial={false}
         animate={{
@@ -82,7 +82,7 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
         transition={accentTransition}
       />
 
-      {/* Внутренняя дуга выпрямляется в полноразмерный контур левой полосы паузы */}
+      {/* Inner arc straightens into the full contour of the left pause bar */}
       <m.path
         initial={false}
         animate={{
@@ -93,7 +93,7 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
         transition={bodyTransition}
       />
 
-      {/* Полый треугольник Play раскрывается/закрывается в правую полосу паузы */}
+      {/* Hollow Play triangle opens/closes into the right pause bar */}
       <m.path
         initial={false}
         fillRule="evenodd"

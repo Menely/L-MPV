@@ -15,8 +15,8 @@ interface ColorWheelProps {
 }
 
 /**
- * Интерактивный спектральный круг Canvas с субпиксельным сглаживанием,
- * динамической внешней обводкой в цвет выбора и надёжным захватом указателя.
+ * Interactive Canvas spectral wheel with subpixel antialiasing,
+ * dynamic outer ring matching the selected color, and reliable pointer capture.
  */
 export const ColorWheel: React.FC<ColorWheelProps> = ({
   hue,
@@ -28,7 +28,7 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDraggingRef = useRef<boolean>(false);
 
-  // Отрисовка спектрального круга на Canvas
+  // Render spectral wheel on Canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -47,7 +47,7 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
 
     for (let y = 0; y < renderSize; y++) {
       for (let x = 0; x < renderSize; x++) {
-        // Симметричные субпиксельные координаты относительно геометрического центра
+        // Symmetric subpixel coordinates relative to geometric center
         const dx = x + 0.5 - center;
         const dy = y + 0.5 - center;
         const dist = Math.sqrt(dx * dx + dy * dy);
@@ -65,7 +65,7 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
           data[index + 2] = rgb.b;
           data[index + 3] = 255;
         } else if (dist <= radius + 1.2 * pixelRatio) {
-          // Мягкий антиалиасинг границы круга
+          // Soft edge antialiasing for the wheel boundary
           const alpha = Math.max(0, Math.min(1, 1 - (dist - radius) / (1.2 * pixelRatio)));
           let angle = Math.atan2(dy, dx) * (180 / Math.PI);
           if (angle < 0) angle += 360;
@@ -84,7 +84,7 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
     ctx.putImageData(imgData, 0, 0);
   }, []);
 
-  // Хит-тестинг и расчет координат при взаимодействии
+  // Hit-testing and coordinate calculation during interaction
   const handlePointerCoords = useCallback(
     (clientX: number, clientY: number) => {
       const wrap = wrapRef.current;
@@ -134,7 +134,7 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
     } catch (_) {}
   };
 
-  // Координаты прицела на круге
+  // Reticle coordinates on the wheel
   const markerAngleRad = (hue * Math.PI) / 180;
   const markerDist = (saturation / 100) * WHEEL_RADIUS;
   const markerX = WHEEL_CENTER + markerDist * Math.cos(markerAngleRad);
@@ -161,7 +161,7 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
         className="color-picker-wheel-canvas"
         aria-hidden="true"
       />
-      {/* Контрастный маркер прицела */}
+      {/* High-contrast reticle marker */}
       <div
         className="color-picker-wheel-thumb"
         style={{

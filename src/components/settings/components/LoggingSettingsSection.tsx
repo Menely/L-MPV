@@ -21,15 +21,15 @@ import {
 } from "../lib/loggingSettings";
 
 export interface LoggingSettingsSectionProps {
-  /** Открыта ли секция аккордеона. */
+  /** Whether the accordion section is expanded. */
   open: boolean;
-  /** Функция переключения состояния секции. */
+  /** Function to toggle section state. */
   onToggle: () => void;
 }
 
 /**
- * Секция управления расположением и отказоустойчивостью лог-файлов плеера (error.log и mpv.log).
- * Гарантирует отсутствие гонок состояний и утечек при быстром переключении или закрытии настроек.
+ * Section managing player log file location and resilience (error.log and mpv.log).
+ * Guarantees no state races or leaks during rapid switching or closing settings.
  */
 export const LoggingSettingsSection: React.FC<LoggingSettingsSectionProps> = React.memo(
   ({ open: isOpen, onToggle }) => {

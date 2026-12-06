@@ -1,13 +1,13 @@
 import { useState, useCallback } from "react";
 
 /**
- * Дженерик-хук для состояния с автоматической персистентностью
- * в localStorage. Возвращает текущее значение и сеттер, который
- * одновременно обновляет React-состояние и сохраняет в хранилище.
+ * Generic hook for state automatically persisted in localStorage.
+ * Returns the current value and a setter that updates both
+ * React state and storage simultaneously.
  *
- * @param key — ключ в localStorage
- * @param initialValue — начальное значение или функция его вычисления
- * @param serialize — преобразование значения в строку (по умолчанию String)
+ * @param key — localStorage key
+ * @param initialValue — initial value or initializer function
+ * @param serialize — converts value to string (defaults to String)
  */
 export function usePersistentState<T>(
   key: string,

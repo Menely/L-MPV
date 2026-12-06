@@ -1,4 +1,4 @@
-/* ─── Кастомный Titlebar ─────────────────────────────── */
+/* ─── Custom Titlebar ────────────────────────────────── */
 :root {
   --titlebar-height: 40px;
 }
@@ -17,7 +17,7 @@
   border: none;
   box-shadow: none;
   transform: translateY(0);
-  /* Появление чуть быстрее скрытия: отзывчиво, но кинематографично */
+  /* Appear slightly faster than hide: responsive yet cinematic */
   transition: opacity var(--t-base) var(--ease-smooth),
               transform var(--t-base) var(--ease-out);
 }
@@ -52,7 +52,7 @@
   align-items: center;
 }
 
-/* На экране-заглушке (без медиа) верхняя тень не нужна; при видео остаётся */
+/* On the idle splash screen (no media), no top shadow is needed; kept during video playback */
 .app-container--empty .titlebar::before {
   display: none;
 }
@@ -194,7 +194,7 @@
   transition: color var(--t-fast) var(--ease-smooth);
 }
 
-/* Отключение свечения в Titlebar при режиме Off */
+/* Disable glow in Titlebar when set to Off */
 [data-glow="off"] .titlebar__btn svg,
 html[data-glow="off"] .titlebar__btn svg {
   filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6)) !important;

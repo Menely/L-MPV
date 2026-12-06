@@ -1,31 +1,31 @@
 import { useRef, useCallback, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-/** Минимальный интервал между вызовами seek_preview в мс. */
+/** Minimum interval between seek_preview calls in ms. */
 const SCRUB_THROTTLE_MS = 120;
 
 export interface UseLiveScrubbing {
-  /** Запланировать предпросмотровый seek к позиции (мс-троттлинг). */
+  /** Schedule a preview seek to position (ms-throttled). */
   scheduleScrub: (seconds: number, exact?: boolean) => void;
-  /** Немедленно отменить все ожидающие preview-seek. */
+  /** Immediately cancel all pending preview seeks. */
   cancelScrub: () => void;
 }
 
 /**
- * Хук для троттлированного live-предпросмотра кадра видео при перетаскивании
- * ползунка таймлайна. Использует rAF + временной троттлинг 120 мс.
+ * Hook for throttled live video frame preview while dragging
+ * the timeline thumb. Uses rAF + 120 ms time throttling.
  *
- * Ключевые свойства:
- * - Перепланирует rAF если throttle ещё не прошёл (предотвращает потерю позиций);
- * - Не создаёт стейт — все обновления идут через refs без ре-рендеров;
- * - Автоматически очищает rAF при размонтировании компонента.
+ * Key properties:
+ * - Reschedules rAF if throttle hasn't elapsed yet (prevents dropping positions);
+ * - Creates no state — all updates go via refs without re-renders;
+ * - Automatically cleans up rAF on component unmount.
  */
 export function useLiveScrubbing(): UseLiveScrubbing {
   const lastMs = useRef(0);
   const rafId = useRef<number | null>(null);
   const pendingPos = useRef<{ seconds: number; exact: boolean } | null>(null);
 
-  // Используем ref для рекурсии, чтобы функция всегда была «свежей»
+  // Use ref for recursion so the function is always fresh
   const flushRef = useRef<() => void>(() => {});
 
   flushRef.current = () => {
@@ -39,8 +39,8 @@ export function useLiveScrubbing(): UseLiveScrubbing {
       lastMs.current = now;
       invoke("seek_preview", { seconds: item.seconds, exact: item.exact }).catch(() => {});
     } else {
-      // Throttle ещё не прошёл — перепланируем следующий кадр
-      // (позиция сохраняется в pendingPos до следующей попытки)
+      // Throttle hasn't elapsed yet — reschedule next frame
+      // (position stays in pendingPos until next attempt)
       rafId.current = requestAnimationFrame(flushRef.current);
     }
   };
@@ -50,7 +50,7 @@ export function useLiveScrubbing(): UseLiveScrubbing {
     if (rafId.current === null) {
       rafId.current = requestAnimationFrame(flushRef.current);
     }
-  }, []); // стабильная ссылка — не зависит от stale closure
+  }, []); // stable reference — does not depend on stale closure
 
   const cancelScrub = useCallback(() => {
     if (rafId.current !== null) {
@@ -60,7 +60,7 @@ export function useLiveScrubbing(): UseLiveScrubbing {
     pendingPos.current = null;
   }, []);
 
-  // Очистка при размонтировании
+  // Cleanup on unmount
   useEffect(() => cancelScrub, [cancelScrub]);
 
   return { scheduleScrub, cancelScrub };

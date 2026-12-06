@@ -8,23 +8,23 @@ import { getActiveUiScale } from "../../../theme/tokens";
 import type { ControlBarStyle } from "../../../theme/controlBarStyle";
 
 export interface SpeedPopoverProps {
-  /** Текущая скорость воспроизведения */
+  /** Current playback speed */
   currentSpeed: number;
-  /** Реф на всплывающее окно для обработки кликов снаружи */
+  /** Ref to popup window for outside-click handling */
   popoverRef: React.RefObject<HTMLDivElement | null>;
-  /** Реф кнопки скорости для точного центрирования окна над ней */
+  /** Ref of the speed button for exact centering above it */
   anchorRef?: React.RefObject<HTMLButtonElement | null>;
-  /** Реф главного контейнера панели управления */
+  /** Ref of the main control bar container */
   containerRef?: React.RefObject<HTMLDivElement | null>;
-  /** Текущий визуальный стиль панели управления */
+  /** Current visual style of the control bar */
   controlBarStyle: ControlBarStyle;
-  /** Обработчик выбора скорости */
+  /** Speed selection handler */
   onSelectSpeed: (speed: number) => void;
-  /** Обработчик закрытия окна */
+  /** Popup close handler */
   onClose: () => void;
 }
 
-/** Предустановленные значения скорости воспроизведения */
+/** Preset playback speed values */
 export const SPEED_PRESETS: number[] = [
   0.25,
   0.5,
@@ -36,19 +36,19 @@ export const SPEED_PRESETS: number[] = [
   2.0,
 ];
 
-/** Форматирование числа скорости в строку с 'x' */
+/** Formats a speed number into a string with 'x' suffix */
 export function formatSpeedValue(speed: number): string {
   const rounded = Math.round(speed * 100) / 100;
   return `${rounded}x`;
 }
 
 /**
- * Всплывающее компактное окно выбора скорости воспроизведения.
- * Полностью адаптировано под дизайн-систему плеера:
- * - Заголовок строго «Скорость»
- * - Крестик закрытия в правом верхнем углу
- * - Компактный список скоростей с выверенными отступами
- * - Размещается строго над кнопкой скорости и над таймлайном
+ * Compact playback speed selection popup window.
+ * Fully adapted to the player's design system:
+ * - Header strictly labeled "Speed"
+ * - Close cross in the top-right corner
+ * - Compact speed list with calibrated spacing
+ * - Positioned strictly above the speed button and above the timeline
  */
 export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
   currentSpeed,
@@ -62,7 +62,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
   const { dict } = useTranslation();
   const [popoverPosStyle, setPopoverPosStyle] = useState<React.CSSProperties>({});
 
-  // Вычисление точной горизонтальной позиции окна строго над кнопкой скорости
+  // Compute exact horizontal popup position strictly above the speed button
   useLayoutEffect(() => {
     const updatePosition = () => {
       const popoverEl = popoverRef.current;
@@ -79,7 +79,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
       const anchorRect = anchorEl.getBoundingClientRect();
       const parentRect = offsetParent.getBoundingClientRect();
 
-      // Учет масштабирования UI (zoom: var(--ui-scale) на экранах 2K/4K и в настройках)
+      // Account for UI scaling (zoom: var(--ui-scale) on 2K/4K screens and in settings)
       let scale = 1.0;
       if (offsetParent.offsetWidth > 0 && parentRect.width > 0) {
         scale = parentRect.width / offsetParent.offsetWidth;
@@ -90,12 +90,12 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
         scale = 1.0;
       }
 
-      // Центр кнопки скорости относительно родительского контейнера (в CSS-пикселях контейнера)
+      // Center of speed button relative to parent container (in container CSS pixels)
       const anchorCenterScreen =
         anchorRect.left - parentRect.left + anchorRect.width / 2;
       const anchorCenterCss = anchorCenterScreen / scale;
 
-      // Ограничение смещения, чтобы окно гарантированно не выходило за границы
+      // Clamp horizontal offset so the popup never overflows bounds
       const popoverWidth = popoverEl?.offsetWidth || 155;
       const halfWidth = popoverWidth / 2;
       const parentWidthCss =
@@ -163,7 +163,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* Шапка окна: слева иконка и заголовок "Скорость", справа крестик закрытия */}
+      {/* Window header: icon and "Speed" title on the left, close cross on the right */}
       <div className="track-popover__header">
         <div className="track-popover__heading">
           <SpeedIcon size={14} />
@@ -186,7 +186,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
         </div>
       </div>
 
-      {/* Компактный список скоростей */}
+      {/* Compact list of speeds */}
       <div className="scroll-surface track-popover__list-surface">
         <div className="track-popover__list speed-popover__list">
           {SPEED_PRESETS.map((speed) => {

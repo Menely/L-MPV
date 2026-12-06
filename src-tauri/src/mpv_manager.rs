@@ -1,8 +1,8 @@
-//! Менеджер взаимодействия с библиотекой libmpv.
+//! libmpv interaction manager.
 //!
-//! Данный модуль инкапсулирует работу с нативной
-//! библиотекой mpv-2.dll (или mpv-1.dll), загружая её
-//! динамически в рантайме.
+//! This module encapsulates working with the native
+//! mpv-2.dll (or mpv-1.dll) library, loading it
+//! dynamically at runtime.
 
 use libloading::{Library, Symbol};
 use std::ffi::{CStr, CString};
@@ -17,7 +17,7 @@ pub(crate) mod preview;
 mod preview_image;
 mod frame_capture;
 
-// ─── Определения FFI для libmpv C API ───────────────────
+// ─── FFI definitions for libmpv C API ───────────────────
 
 #[repr(C)]
 #[allow(dead_code)]
@@ -75,18 +75,18 @@ pub struct MpvRawFrame {
     pub data: Vec<u8>,
 }
 
-/// Статус сконфигурированного видеовыхода.
+/// Status of the configured video output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VideoOutputStatus {
-    /// Фактическая ширина видеовыхода после фильтров и коррекции пропорций.
+    /// Actual video output width after filters and aspect ratio correction.
     pub width: i64,
-    /// Фактическая высота видеовыхода после фильтров и коррекции пропорций.
+    /// Actual video output height after filters and aspect ratio correction.
     pub height: i64,
-    /// Есть ли видеодорожка в списке дорожек (`None` — список ещё пуст).
+    /// Whether a video track exists in the track list (`None` — list is still empty).
     pub video_track: Option<bool>,
-    /// Выбрана ли видеодорожка (`vid` не равен `no`).
+    /// Whether a video track is selected (`vid` is not `no`).
     pub has_video: bool,
-    /// Относятся ли размеры к ожидаемому файлу и готов ли видеовыход.
+    /// Whether the dimensions belong to the expected file and the video output is ready.
     pub ready: bool,
 }
 
@@ -204,7 +204,7 @@ struct MpvHandle {
     _private: [u8; 0],
 }
 
-// ─── Динамически загружаемые функции ─────────────────────
+// ─── Dynamically loaded functions ────────────────────────
 struct MpvApi {
     _lib: Library,
     create: Symbol<'static, unsafe extern "C" fn() -> *mut MpvHandle>,
@@ -374,7 +374,7 @@ impl Drop for MpvNodeResultGuard<'_> {
     }
 }
 
-/// Безопасная обёртка над контекстом mpv.
+/// Safe wrapper around the mpv context.
 #[derive(Clone, Default)]
 struct CachedTrackInfo {
     path: String,
@@ -393,7 +393,7 @@ unsafe impl Send for MpvManager {}
 unsafe impl Sync for MpvManager {}
 
 impl MpvManager {
-    /// Загрузка API из первой доступной библиотеки mpv.
+    /// Loads the API from the first available mpv library.
     unsafe fn load_mpv_api(portable_dir: &Path) -> Result<MpvApi, String> {
         let dll_names = ["libmpv-2.dll", "mpv-2.dll", "libmpv-1.dll", "mpv-1.dll"];
         for dll_name in &dll_names {
@@ -415,7 +415,7 @@ impl MpvManager {
             .to_string())
     }
 
-    /// Создание нового экземпляра менеджера mpv.
+    /// Creates a new mpv manager instance.
     pub fn new(portable_dir: &Path, saved_settings: &crate::commands::AppSettings) -> Result<Self, String> {
         unsafe {
             let api = Self::load_mpv_api(portable_dir)?;
@@ -425,12 +425,12 @@ impl MpvManager {
                 return Err("Ошибка создания контекста mpv".to_string());
             }
 
-            // Путь к локальной конфигурации для портативности
+            // Path to local configuration for portability
             let config_dir = portable_dir.join("config").to_string_lossy().to_string();
             Self::set_option(&api, handle, "config", "yes");
             Self::set_option(&api, handle, "config-dir", &config_dir);
 
-            // Портативные каталоги кэша: GPU-шейдеры и 3D LUT калибровки цвета
+            // Portable cache directories: GPU shaders and 3D color calibration LUTs
             let cache_dir = portable_dir.join("data").join("cache");
             let shader_cache_dir = cache_dir.join("shaders");
             let icc_cache_dir = cache_dir.join("icc");
@@ -455,18 +455,18 @@ impl MpvManager {
                 &icc_cache_path,
             );
 
-            // Настройка логирования MPV в актуальный каталог логов (сохраняет только ошибки)
+            // Configure MPV logging to the current logs directory (saves errors only)
             let log_file = crate::logging::get_logs_dir()
                 .join("mpv.log")
                 .to_string_lossy()
                 .to_string();
             Self::set_option(&api, handle, "log-file", &log_file);
-            // Фильтр апскейлинга пишет диагностику на уровне verbose ([v][animejanai]):
-            // без этого отказ/бездействие фильтра невидимы («в логах пусто»).
-            // Остальные модули по-прежнему только ошибки, чтобы лог не пух.
+            // Upscaling filter writes diagnostics at verbose level ([v][animejanai]):
+            // without this, filter failure/inactivity is invisible ("logs are empty").
+            // Other modules still log errors only to keep the log from bloating.
             Self::set_option(&api, handle, "msg-level", "all=error,vf=v,animejanai=v,aji=v");
 
-            // Путь к скриншотам (восстановление из config/settings.json)
+            // Screenshot path (restored from config/settings.json)
             let screenshots_dir = saved_settings
                 .screenshot_directory
                 .clone()
@@ -480,9 +480,9 @@ impl MpvManager {
             Self::set_option(&api, handle, "screenshot-format", "png");
             // Use the video's basename and the first free number; mpv avoids overwrites.
             Self::set_option(&api, handle, "screenshot-template", "%F-%#04n");
-            // Скриншоты HDR/Dolby Vision: конвертировать в sRGB с тонмаппингом
-            // вместо сохранения native BT.2020/ST.2084 (иначе в SDR-просмотрщиках
-            // кадр выглядит пересвеченным). Полное разрешение кадра сохраняется.
+            // HDR/Dolby Vision screenshots: convert to sRGB with tone mapping
+            // instead of saving native BT.2020/ST.2084 (otherwise in SDR viewers
+            // the frame looks overexposed). Full frame resolution is preserved.
             Self::set_option(&api, handle, "screenshot-tag-colorspace", "no");
 
 
@@ -490,16 +490,16 @@ impl MpvManager {
             Self::set_option(&api, handle, "gpu-api", "d3d11,auto");
             Self::set_option(&api, handle, "hwdec", "auto-safe");
 
-            // Отключаем консольный терминал для исключения паразитного ввода-вывода
+            // Disable console terminal to avoid spurious I/O
             Self::set_option(&api, handle, "terminal", "no");
 
-            // ─── HDR поддержка ──────────────────────────
+            // ─── HDR support ────────────────────────────
             Self::set_option(&api, handle, "target-colorspace-hint", "yes");
             Self::set_option(&api, handle, "tone-mapping", "auto");
             Self::set_option(&api, handle, "hdr-compute-peak", "yes");
             Self::set_option(&api, handle, "gamut-mapping-mode", "perceptual");
 
-            // ─── Оптимизация фона и буфера ────────────────
+            // ─── Background and buffer optimization ───────
             Self::set_option(&api, handle, "background-color", "#000000");
             Self::set_option(&api, handle, "border-background", "color");
             Self::set_option(&api, handle, "demuxer-max-bytes", "64MiB");
@@ -513,29 +513,29 @@ impl MpvManager {
             Self::set_option(&api, handle, "cache-pause-initial", "no");
             Self::set_option(&api, handle, "cache-pause-wait", "1");
             Self::set_option(&api, handle, "demuxer-max-back-bytes", "32MiB");
-            // Разрешаем пропуск промежуточных кадров при перемотке
+            // Allow dropping intermediate frames during seeking
             Self::set_option(&api, handle, "hr-seek-framedrop", "yes");
             Self::set_option(&api, handle, "cache-pause", "yes");
 
-            // ─── Качественный отзывчивый звук (WASAPI) ───
-            Self::set_option(&api, handle, "ao", "wasapi"); // Высококачественный драйвер Windows WASAPI
-            Self::set_option(&api, handle, "audio-buffer", "0.2"); // Отзывчивый размер буфера для плавной перемотки
-            Self::set_option(&api, handle, "audio-channels", "auto-safe"); // Автоопределение каналов оборудования
-            Self::set_option(&api, handle, "audio-pitch-correction", "yes"); // Сохранение тональности при изменении скорости
-            Self::set_option(&api, handle, "audio-normalize-downmix", "yes"); // Защита от клиппинга при даунмиксе, включая отключённый лимитер
-            Self::set_option(&api, handle, "gapless-audio", "yes"); // Сохранять аудиовывод открытым между совместимыми треками
-            Self::set_option(&api, handle, "volume-max", "150.0"); // Максимальная громкость с софтверным усилением (до 150%)
+            // ─── High-quality responsive audio (WASAPI) ─
+            Self::set_option(&api, handle, "ao", "wasapi"); // High-quality Windows WASAPI driver
+            Self::set_option(&api, handle, "audio-buffer", "0.2"); // Responsive buffer size for smooth seeking
+            Self::set_option(&api, handle, "audio-channels", "auto-safe"); // Auto-detect hardware channels
+            Self::set_option(&api, handle, "audio-pitch-correction", "yes"); // Preserve pitch when changing speed
+            Self::set_option(&api, handle, "audio-normalize-downmix", "yes"); // Prevent clipping on downmix, even with limiter disabled
+            Self::set_option(&api, handle, "gapless-audio", "yes"); // Keep audio output open between compatible tracks
+            Self::set_option(&api, handle, "volume-max", "150.0"); // Maximum volume with software boost (up to 150%)
 
-            // ─── Sinc-ресемплинг и высокочастотный треугольный дизеринг ───
+            // ─── Sinc resampling and high-frequency triangular dithering ───
             Self::set_option(&api, handle, "audio-resample-filter-size", "32");
             Self::set_option(&api, handle, "audio-resample-phase-shift", "14");
             Self::set_option(&api, handle, "audio-resample-linear", "yes");
-            Self::set_option(&api, handle, "audio-resample-cutoff", "0.97"); // Относительная частота среза ресемплера
-            Self::set_option(&api, handle, "audio-swresample-o", "dither_method=triangular_hp"); // Высокочастотный треугольный дизеринг
+            Self::set_option(&api, handle, "audio-resample-cutoff", "0.97"); // Relative resampler cutoff frequency
+            Self::set_option(&api, handle, "audio-swresample-o", "dither_method=triangular_hp"); // High-frequency triangular dithering
 
 
-            // ─── Приоритет процесса и мультимедиа-планировщик Windows (MMCSS) ───
-            // Защита от микрофризов и дропов кадров из-за фоновых задач ОС (Defender, индексация и т.д.)
+            // ─── Process priority and Windows Multimedia Class Scheduler (MMCSS) ───
+            // Protects against micro-stutters and frame drops from OS background tasks (Defender, indexing, etc.)
             let priority = saved_settings
                 .process_priority
                 .as_deref()
@@ -544,10 +544,10 @@ impl MpvManager {
             Self::set_option(&api, handle, "priority", priority);
             Self::set_option(&api, handle, "vo-mmcss-profile", "Playback");
 
-            // ─── Гарантированная A/V-синхронизация при старте ───
-            // Явно фиксируем дефолты, чтобы пользовательский mpv.conf не смог
-            // их переопределить и сломать синхронизацию при открытии файла.
-            Self::set_option(&api, handle, "initial-audio-sync", "yes"); // Ждать выровненного A/V перед первым кадром
+            // ─── Guaranteed A/V sync on startup ───
+            // Explicitly pin defaults so user mpv.conf cannot override
+            // them and break sync when opening a file.
+            Self::set_option(&api, handle, "initial-audio-sync", "yes"); // Wait for aligned A/V before the first frame
             let use_display_sync = saved_settings
                 .ui
                 .player_interface_theme
@@ -562,70 +562,70 @@ impl MpvManager {
                 } else {
                     "audio"
                 },
-            ); // В теме Liquid Glass рендер синхронизируется с частотой монитора
+            ); // In Liquid Glass mode, rendering is synchronized with the monitor refresh rate
             Self::set_option(
                 &api,
                 handle,
                 "blend-subtitles",
                 if use_display_sync { "yes" } else { "no" },
-            ); // В теме Liquid Glass субтитры композитятся до OUTPUT-шейдера стекла, оставаясь под стеклянными окнами
-            Self::set_option(&api, handle, "interpolation", "no"); // Сохраняем оригинальную плавность кадров без интерполяции
-            Self::set_option(&api, handle, "hr-seek", "yes"); // Точный seek для идеальной синхронизации аудио и видео после перемотки (и при старте с позиции)
+            ); // In Liquid Glass mode, subtitles are composited before the glass OUTPUT shader, staying under glass windows
+            Self::set_option(&api, handle, "interpolation", "no"); // Preserve original frame cadence without interpolation
+            Self::set_option(&api, handle, "hr-seek", "yes"); // Precise seek for ideal audio/video sync after seeking (and when resuming from a position)
 
-            // ─── Субтитры и экранные надписи (Pristine Subtitle & Signs Rendering) ───
-            // Гарантируем 100% аутентичное, неискажённое отображение авторских субтитров,
-            // экранных надписей (signs), караоке и векторных элементов тайпсеттинга:
+            // ─── Subtitles and on-screen signs (Pristine Subtitle & Signs Rendering) ───
+            // Guarantees 100% authentic, undistorted rendering of authored subtitles,
+            // on-screen signs, karaoke, and vector typesetting elements:
             Self::set_option(&api, handle, "demuxer-mkv-subtitle-preroll", "yes");
-            // Отключаем встроенный автопоиск дорожек mpv, чтобы исключить неконтролируемый
-            // подхват и автоматическую активацию внешних файлов субтитров и звука.
-            // Управление загрузкой внешних файлов осуществляется строго через L-MPV с учётом настройки auto_load_tracks.
+            // Disable built-in mpv track auto-detection to prevent uncontrolled
+            // pickup and automatic activation of external subtitle and audio files.
+            // External file loading is strictly managed by L-MPV based on the auto_load_tracks setting.
             Self::set_option(&api, handle, "sub-auto", "no");
             Self::set_option(&api, handle, "audio-file-auto", "no");
-            // 1. Ограничение границами кадра: исключает вылезание на поля леттербокса/пилларбокса и блюр
+            // 1. Constrain to frame boundaries: prevents spilling into letterbox/pillarbox bars and blur
             Self::set_option(&api, handle, "sub-ass-force-margins", "no");
             Self::set_option(&api, handle, "sub-use-margins", "no");
-            // 2. Запрет искажающих оверрайдов: отображать субтитры ровно так, как задал автор/тайпсеттер
+            // 2. Forbid distorting overrides: render subtitles exactly as specified by the author/typesetter
             Self::set_option(&api, handle, "sub-ass-override", "no");
-            // 3. Защита экранных надписей: надписи сохраняют оригинальный масштаб 1:1 с объектами в кадре
+            // 3. Protect on-screen signs: signs keep their original 1:1 scale relative to frame objects
             Self::set_option(&api, handle, "sub-scale-signs", "no");
-            // 4. Субпиксельная точность без искажения глифов: отключение хинтинга для векторной графики
+            // 4. Subpixel precision without glyph distortion: disable hinting for vector graphics
             Self::set_option(&api, handle, "sub-ass-hinting", "none");
-            // 5. Использование оригинальных встроенных шрифтов из контейнера MKV
+            // 5. Use original embedded fonts from the MKV container
             Self::set_option(&api, handle, "embeddedfonts", "yes");
-            // 6. Продвинутый шейпер HarfBuzz для лигатур, кернинга и сложных скриптов
+            // 6. Advanced HarfBuzz shaper for ligatures, kerning, and complex scripts
             Self::set_option(&api, handle, "sub-ass-shaper", "harfbuzz");
-            // 7. Защита графических субтитров (PGS/VobSub) от геометрического растяжения
+            // 7. Protect image-based subtitles (PGS/VobSub) from geometric stretching
             Self::set_option(&api, handle, "stretch-image-subs-to-screen", "no");
             Self::set_option(&api, handle, "stretch-dvd-subs", "no");
 
-            // ─── Поведение при конце файла ──────────────
+            // ─── End-of-file behavior ────────────────────
             Self::set_option(&api, handle, "keep-open", "yes");
 
-            // ─── Масштабирование и эталонная цветопередача без искажений ───
+            // ─── Scaling and reference color reproduction without distortion ───
             Self::set_option(&api, handle, "auto-window-resize", "no");
-            Self::set_option(&api, handle, "scaler-resizes-only", "yes"); // 1:1 без фильтрации при совпадении разрешений
+            Self::set_option(&api, handle, "scaler-resizes-only", "yes"); // 1:1 without filtering when resolutions match
             Self::set_option(&api, handle, "scale", "spline36");
             Self::set_option(&api, handle, "cscale", "spline36");
             Self::set_option(&api, handle, "dscale", "mitchell");
             Self::set_option(&api, handle, "correct-downscaling", "yes");
             Self::set_option(&api, handle, "linear-downscaling", "yes");
-            Self::set_option(&api, handle, "sigmoid-upscaling", "yes"); // Подавление ореолов контрастных границ без мыла
-            Self::set_option(&api, handle, "sharpen", "0"); // Нулевая искусственная резкость
+            Self::set_option(&api, handle, "sigmoid-upscaling", "yes"); // Suppress ringing on high-contrast edges without softness
+            Self::set_option(&api, handle, "sharpen", "0"); // Zero artificial sharpening
             Self::set_option(&api, handle, "brightness", "0");
             Self::set_option(&api, handle, "contrast", "0");
             Self::set_option(&api, handle, "saturation", "0");
             Self::set_option(&api, handle, "gamma", "0");
             Self::set_option(&api, handle, "hue", "0");
-            Self::set_option(&api, handle, "deband", "no"); // Отключаем дебандинг для 0% просадок FPS при обычном воспроизведении
+            Self::set_option(&api, handle, "deband", "no"); // Disable debanding for 0% FPS drop during normal playback
 
-            // ─── Переопределение пользовательскими настройками поверх дефолтов ───
-            // Блок должен стоять последним, чтобы затирать любой дефолт выше.
+            // ─── User settings overrides on top of defaults ───
+            // This block must come last so it overrides any default above.
 
-            // Тонемаппинг HDR
+            // HDR tone mapping
             if let Some(ref mapping) = saved_settings.tone_mapping {
                 Self::set_option(&api, handle, "tone-mapping", mapping);
             }
-            // Восстановление контраста HDR
+            // HDR contrast recovery
             if let Some(recovery) = saved_settings.hdr_contrast_recovery {
                 Self::set_option(
                     &api, handle,
@@ -633,11 +633,11 @@ impl MpvManager {
                     &format!("{:.2}", recovery),
                 );
             }
-            // Глубина дизеринга (дефолт auto выставлен mpv автоматически)
+            // Dither depth (default auto is set automatically by mpv)
             if let Some(ref depth) = saved_settings.dither_depth {
                 Self::set_option(&api, handle, "dither-depth", depth);
             }
-            // Бандинг: настраиваем параметры пресета и включаем только при opt-in
+            // Debanding: configure preset parameters and enable only on opt-in
             let preset = saved_settings.deband_preset.as_deref().unwrap_or("balanced");
             let (iters, thresh, range, grain) = Self::deband_preset_values(preset);
             Self::set_option(&api, handle, "deband-iterations", &iters.to_string());
@@ -647,7 +647,7 @@ impl MpvManager {
             if saved_settings.deband_enabled.unwrap_or(false) {
                 Self::set_option(&api, handle, "deband", "yes");
             }
-            // Деинтерлейсинг (базовые режимы до initialize; yadif/yadif2x применяются после initialize через vf @deint)
+            // Deinterlacing (basic modes before initialize; yadif/yadif2x are applied after initialize via vf @deint)
             if let Some(ref mode) = saved_settings.deinterlace_mode {
                 match mode.as_str() {
                     "no" | "auto" => Self::set_option(&api, handle, "deinterlace", mode),
@@ -655,13 +655,13 @@ impl MpvManager {
                     _ => {}
                 }
             }
-            // Аппаратное декодирование
+            // Hardware decoding
             if let Some(ref mode) = saved_settings.hwdec_mode {
                 if matches!(mode.as_str(), "auto-safe" | "auto-copy" | "no") {
                     Self::set_option(&api, handle, "hwdec", mode);
                 }
             }
-            // Нормализация громкости и защита от перегруза звука (пиковый лимитер)
+            // Loudness normalization and audio clipping protection (peak limiter)
             let limiter_on = saved_settings.audio_limiter_enabled.unwrap_or(true);
             let normalize_raw = saved_settings
                 .audio_normalize
@@ -672,7 +672,7 @@ impl MpvManager {
             if !chain.is_empty() {
                 Self::set_option(&api, handle, "af", &chain);
             }
-            // Буфер демаксера: пользовательское значение затирает дефолт 64MiB
+            // Demuxer buffer: user value overrides the 64MiB default
             if let Some(ref mb) = saved_settings.demuxer_cache_mb {
                 if let Ok(parsed) = mb.parse::<u32>() {
                     if (16..=4096).contains(&parsed) {
@@ -685,14 +685,14 @@ impl MpvManager {
                 }
             }
 
-            // Отключаем встроенный OSC и обработку ввода (мы используем свой UI)
+            // Disable built-in OSC and input handling (we use our own UI)
             Self::set_option(&api, handle, "osc", "no");
             Self::set_option(&api, handle, "osd-level", "0");
             Self::set_option(&api, handle, "input-default-bindings", "no");
             Self::set_option(&api, handle, "input-vo-keyboard", "no");
             Self::set_option(&api, handle, "input-drag-and-drop", "no");
 
-            // Инициализация контекста mpv
+            // Initialize mpv context
             let err = (api.initialize)(handle);
             if err < 0 {
                 (api.destroy)(handle);
@@ -722,23 +722,23 @@ impl MpvManager {
         }
     }
 
-    /// Вспомогательная функция: возвращает параметры дебандинга по имени пресета.
+    /// Helper: returns debanding parameters for a preset name.
     ///
-    /// Пресеты: `"light"` — лёгкий (для сцен с мягким бандингом),
-    /// `"balanced"` — сбалансированный (дефолт opt-in),
-    /// `"strong"` — максимальный (только для сильного бандинга, возможна потеря деталей).
+    /// Presets: `"light"` — subtle (for scenes with mild banding),
+    /// `"balanced"` — balanced (opt-in default),
+    /// `"strong"` — maximum (only for heavy banding, may lose fine detail).
     fn deband_preset_values(preset: &str) -> (u8, u16, u8, u16) {
-        // Возвращает (iterations, threshold, range, grain)
+        // Returns (iterations, threshold, range, grain)
         match preset {
             "light" => (1, 32, 12, 16),
             "strong" => (2, 64, 16, 32),
-            _ => (1, 48, 16, 32), // "balanced" — дефолт
+            _ => (1, 48, 16, 32), // "balanced" — default
         }
     }
 
-    /// Динамически устанавливает алгоритм тонемаппинга HDR.
+    /// Dynamically sets the HDR tone-mapping algorithm.
     ///
-    /// Допустимые значения: `"auto"`, `"bt.2446a"`, `"spline"`, `"bt.2390"`.
+    /// Valid values: `"auto"`, `"bt.2446a"`, `"spline"`, `"bt.2390"`.
     pub fn set_hdr_tone_mapping(
         &self,
         algorithm: &str,
@@ -746,9 +746,9 @@ impl MpvManager {
         self.set_property_string("tone-mapping", algorithm)
     }
 
-    /// Динамически устанавливает силу восстановления контраста HDR.
+    /// Dynamically sets HDR contrast recovery strength.
     ///
-    /// Диапазон `0.0..2.0`: `0.0` — выкл, `1.0` — 100% силы.
+    /// Range `0.0..2.0`: `0.0` — off, `1.0` — 100% strength.
     pub fn set_hdr_contrast_recovery(
         &self,
         strength: f64,
@@ -756,9 +756,9 @@ impl MpvManager {
         self.set_property_double("hdr-contrast-recovery", strength)
     }
 
-    /// Динамически устанавливает глубину дизеринга.
+    /// Dynamically sets dithering bit depth.
     ///
-    /// Допустимые значения: `"auto"`, `"8"`, `"10"`, `"0"` (выкл).
+    /// Valid values: `"auto"`, `"8"`, `"10"`, `"0"` (off).
     pub fn set_dither_depth(
         &self,
         depth: &str,
@@ -766,10 +766,10 @@ impl MpvManager {
         self.set_property_string("dither-depth", depth)
     }
 
-    /// Динамически включает или выключает GPU-шейдер дебандинга.
+    /// Dynamically enables or disables the debanding GPU shader.
     ///
-    /// Деба́нд в `vo=gpu-next` применяется **после** масштабирования —
-    /// см. §2.3 плана; рекомендуется только для 8-битных SDR-панелей.
+    /// Deband in `vo=gpu-next` is applied **after** scaling —
+    /// see §2.3 of the plan; recommended only for 8-bit SDR panels.
     pub fn set_deband_enabled(
         &self,
         enabled: bool,
@@ -777,9 +777,9 @@ impl MpvManager {
         self.set_property_string("deband", if enabled { "yes" } else { "no" })
     }
 
-    /// Динамически применяет пресет параметров дебандинга.
+    /// Dynamically applies a debanding parameter preset.
     ///
-    /// Пресеты: `"light"`, `"balanced"`, `"strong"`.
+    /// Presets: `"light"`, `"balanced"`, `"strong"`.
     pub fn set_deband_preset(
         &self,
         preset: &str,
@@ -804,9 +804,9 @@ impl MpvManager {
         )
     }
 
-    /// Динамически переключает связку устранения задержки аудиоустройства.
+    /// Dynamically toggles the audio device wake-delay workaround pair.
     ///
-    /// Включает или отключает `audio-stream-silence` и `audio-wait-open`.
+    /// Enables or disables `audio-stream-silence` and `audio-wait-open`.
     pub fn set_audio_latency_fix(
         &self,
         enabled: bool,
@@ -818,12 +818,12 @@ impl MpvManager {
         Ok(())
     }
 
-    /// Динамически применяет режим деинтерлейсинга.
+    /// Dynamically applies the deinterlacing mode.
     ///
-    /// Допустимые значения: `"no"`, `"auto"`, `"yadif"`, `"yadif2x"`.
-    /// В поставляемой `libmpv-2.dll` свойство `deinterlace` принимает только `"no" | "auto" | "yes"`,
-    /// поэтому режимы `"yadif"` и `"yadif2x"` управляются через именованный видеофильтр `@deint`
-    /// (`lavfi=[yadif=mode=send_frame...]` и `lavfi=[yadif=mode=send_field...]`).
+    /// Valid values: `"no"`, `"auto"`, `"yadif"`, `"yadif2x"`.
+    /// In the bundled `libmpv-2.dll`, the `deinterlace` property accepts only `"no" | "auto" | "yes"`,
+    /// so `"yadif"` and `"yadif2x"` are managed via the named `@deint` video filter
+    /// (`lavfi=[yadif=mode=send_frame...]` and `lavfi=[yadif=mode=send_field...]`).
     pub fn set_deinterlace_mode(
         &self,
         mode: &str,
@@ -851,11 +851,11 @@ impl MpvManager {
         }
     }
 
-    /// Динамически применяет режим аппаратного декодирования.
+    /// Dynamically applies the hardware decoding mode.
     ///
-    /// Допустимые значения: `"auto-safe"`, `"auto-copy"`, `"no"`.
-    /// `auto-copy` расширяет список аппаратных декодеров ценой
-    /// промежуточного копирования кадра в системную память.
+    /// Valid values: `"auto-safe"`, `"auto-copy"`, `"no"`.
+    /// `auto-copy` expands the list of hardware decoders at the cost of
+    /// an intermediate frame copy into system memory.
     pub fn set_hwdec_mode(
         &self,
         mode: &str,
@@ -866,10 +866,10 @@ impl MpvManager {
         self.set_property_string("hwdec", mode)
     }
 
-    /// Динамически применяет размер буфера демаксера (в мегабайтах).
+    /// Dynamically applies the demuxer buffer size (in megabytes).
     ///
-    /// Влияет на устойчивость к сетевым потокам: больший буфер переживает
-    /// кратковременные обрывы сети ценой задержки ввода.
+    /// Affects resilience on network streams: a larger buffer survives
+    /// brief network dropouts at the cost of seek/input latency.
     pub fn set_demuxer_cache_mb(
         &self,
         mb: u32,
@@ -880,7 +880,7 @@ impl MpvManager {
         self.set_property_string("demuxer-max-bytes", &format!("{mb}MiB"))
     }
 
-    /// Внутренний метод для безопасного доступа к handle
+    /// Internal helper for safe handle access
     fn with_handle<F, R>(&self, f: F) -> Result<R, String>
     where
         F: FnOnce(*mut MpvHandle) -> Result<R, String>,
@@ -1252,7 +1252,7 @@ impl MpvManager {
         }
     }
 
-    /// Считывает целочисленное свойство libmpv (Int64), возвращая Option::None при ошибке.
+    /// Reads an integer libmpv property (Int64), returning Option::None on error.
     #[inline]
     unsafe fn get_int_opt_raw(api: &MpvApi, handle: *mut MpvHandle, name: &CStr) -> Option<i64> {
         let mut value: i64 = 0;
@@ -1269,19 +1269,19 @@ impl MpvManager {
         }
     }
 
-    /// Определение фактических геометрических размеров видеовыхода.
+    /// Resolves the actual geometric dimensions of the video output.
     ///
-    /// Приоритет строго ориентирован на видеовыход (VO):
-    /// 1. `dwidth` / `dheight` — реальные размеры видеовыхода с учетом SAR/DAR,
-    ///    соотношения сторон (aspect ratio), фильтров и поворота видео;
-    /// 2. `video-out-params/dw` / `dh` — параметры активного видеовыхода;
-    /// 3. `video-params/dw` / `dh` — размеры декодированного видеопотока;
-    /// 4. `video-params/w` / `h` — исходные закодированные размеры;
-    /// 5. `width` / `height` — метаданные контейнера демуксера.
+    /// Priority is strictly oriented toward video output (VO):
+    /// 1. `dwidth` / `dheight` — real video output dimensions accounting for SAR/DAR,
+    ///    aspect ratio, filters, and video rotation;
+    /// 2. `video-out-params/dw` / `dh` — active video output parameters;
+    /// 3. `video-params/dw` / `dh` — decoded video stream dimensions;
+    /// 4. `video-params/w` / `h` — source encoded dimensions;
+    /// 5. `width` / `height` — demuxer container metadata.
     ///
-    /// В случае, когда `dwidth` ещё недоступен на этапе инициализации VO, но в видео
-    /// присутствует метатег поворота (90° / 270°), ширина и высота меняются местами
-    /// для предотвращения инверсии ориентации окна.
+    /// When `dwidth` is not yet available during VO initialization, but the video
+    /// has a rotation metadata tag (90° / 270°), width and height are swapped
+    /// to prevent window orientation inversion.
     #[inline]
     unsafe fn resolve_video_output_dimensions(api: &MpvApi, handle: *mut MpvHandle) -> (f64, f64) {
         let mut width = Self::get_double_raw(api, handle, c"dwidth");
@@ -1305,7 +1305,7 @@ impl MpvManager {
                     }
                 }
 
-                // Корректировка ориентации при повороте видеопотока
+                // Adjust orientation for rotated video stream
                 if width > 0.0 && height > 0.0 {
                     let rotate = Self::get_double_raw(api, handle, c"video-params/rotate") as i64;
                     if rotate == 90 || rotate == 270 {
@@ -1341,8 +1341,8 @@ impl MpvManager {
         value
     }
 
-    /// Статические C-строки для первых 16 треков, позволяющие избежать
-    /// динамических аллокаций памяти при частом опросе свойств плеера.
+    /// Static C-strings for the first 16 tracks to avoid
+    /// dynamic heap allocations during frequent player property polling.
     const STATIC_TRACK_TYPES: [&'static CStr; 16] = [
         c"track-list/0/type",
         c"track-list/1/type",
@@ -1362,8 +1362,8 @@ impl MpvManager {
         c"track-list/15/type",
     ];
 
-    /// Сравнивает строковое свойство libmpv с ожидаемым байтовым срезом
-    /// напрямую через сырой указатель без выделения Rust String в куче.
+    /// Compares a libmpv string property against an expected byte slice
+    /// directly via raw pointer without allocating a Rust String on the heap.
     #[inline]
     unsafe fn property_string_equals_raw(
         api: &MpvApi,
@@ -1380,8 +1380,8 @@ impl MpvManager {
         matches
     }
 
-    /// Считывает короткое строковое свойство libmpv в предоставленный
-    /// буфер на стеке, исключая любые аллокации памяти в куче.
+    /// Reads a short libmpv string property into a provided
+    /// stack buffer, eliminating any heap memory allocations.
     #[inline]
     unsafe fn get_property_str_buf_raw<'a>(
         api: &MpvApi,
@@ -1406,8 +1406,8 @@ impl MpvManager {
         }
     }
 
-    /// Проверяет наличие хотя бы одной видеодорожки в контейнере без аллокаций.
-    /// Использует статические C-строки для типичных индексов и буфер на стеке.
+    /// Checks whether at least one video track is present in the container without allocations.
+    /// Uses static C-strings for typical indices and a stack buffer.
     unsafe fn video_track_present_raw(
         api: &MpvApi,
         handle: *mut MpvHandle,
@@ -1455,8 +1455,8 @@ impl MpvManager {
         Some(false)
     }
 
-    /// Пакетный сбор динамического состояния плеера за один захват мьютекса
-    /// со статическими C-строками без повторных блокировок и лишних аллокаций.
+    /// Batch-collects dynamic player state under a single mutex lock
+    /// using static C-strings without repeated locks or extra allocations.
     pub fn get_playback_state_snapshot(
         &self,
     ) -> Result<crate::commands::PlaybackState, String> {
@@ -1476,9 +1476,9 @@ impl MpvManager {
             let speed = if speed_raw <= 0.0 { 1.0 } else { speed_raw };
             let volume = Self::get_double_raw(&self.api, handle, c"volume");
 
-            // aid/sid/vid дешёвые (по 1 FFI) и меняются при переключении
-            // дорожек при том же count — читаем каждый тик.
-            // Дорогой скан video_present (до 256 FFI) кэшируем по (path,count).
+            // aid/sid/vid are cheap (1 FFI each) and change on track switch
+            // with the same count — read on every tick.
+            // Expensive video_present scan (up to 256 FFI) is cached by (path, count).
             let track_count = Self::get_double_raw(
                 &self.api,
                 handle,
@@ -1580,9 +1580,9 @@ impl MpvManager {
         })
     }
 
-    /// Пакетный сбор всех доступных медиадорожек плеера за один захват
-    /// мьютекса с прямыми FFI-вызовами libmpv без повторных блокировок.
-    /// Проверяет, является ли название обработчика потока MP4/MOV технической заглушкой по умолчанию.
+    /// Batch-collects all available media tracks under a single mutex
+    /// lock using direct libmpv FFI calls without repeated locking.
+    /// Checks whether an MP4/MOV stream handler name is a default technical placeholder.
     #[inline]
     fn is_generic_handler_name(name: &str) -> bool {
         let lower = name.trim().to_ascii_lowercase();
@@ -1607,7 +1607,7 @@ impl MpvManager {
         )
     }
 
-    /// Считывает строковое свойство дорожки (`track-list/{index}/{suffix}`) без аллокаций имени.
+    /// Reads a track string property (`track-list/{index}/{suffix}`) without allocating the key name.
     #[inline]
     unsafe fn get_track_prop_string_raw(
         api: &MpvApi,
@@ -1625,7 +1625,7 @@ impl MpvManager {
         String::new()
     }
 
-    /// Считывает целочисленное свойство дорожки (`track-list/{index}/{suffix}`) без аллокаций имени.
+    /// Reads a track integer property (`track-list/{index}/{suffix}`) without allocating the key name.
     #[inline]
     unsafe fn get_track_prop_int_raw(
         api: &MpvApi,
@@ -1643,7 +1643,7 @@ impl MpvManager {
         None
     }
 
-    /// Проверяет равенство строкового свойства дорожки с байтовым срезом без аллокаций памяти.
+    /// Checks equality of a track string property against a byte slice without heap allocations.
     #[inline]
     unsafe fn track_prop_equals_raw(
         api: &MpvApi,
@@ -1662,12 +1662,12 @@ impl MpvManager {
         false
     }
 
-    /// Каскадное извлечение названия дорожки для MKV, MP4, MOV и WebM.
+    /// Cascading track title extraction for MKV, MP4, MOV, and WebM.
     ///
-    /// 1. `track-list/{i}/title` — прямое свойство заголовка (MKV и потоки со стандартным тегом title).
-    /// 2. `track-list/{i}/metadata/name` — QuickTime/MP4 атом `udta/name` (FFmpeg stream metadata "name").
-    /// 3. `track-list/{i}/metadata/title` — пользовательский тег "title" во вложенных метаданных.
-    /// 4. `track-list/{i}/metadata/handler_name` — дескриптор дорожки hdlr (MP4Box, HandBrake), исключая системные дефолты.
+    /// 1. `track-list/{i}/title` — direct title property (MKV and streams with a standard title tag).
+    /// 2. `track-list/{i}/metadata/name` — QuickTime/MP4 `udta/name` atom (FFmpeg stream metadata "name").
+    /// 3. `track-list/{i}/metadata/title` — custom "title" tag in nested metadata.
+    /// 4. `track-list/{i}/metadata/handler_name` — hdlr track descriptor (MP4Box, HandBrake), excluding system defaults.
     unsafe fn resolve_track_title_raw(
         api: &MpvApi,
         handle: *mut MpvHandle,
@@ -1802,13 +1802,13 @@ impl MpvManager {
         })
     }
 
-    /// Возвращает `(кодек, число_каналов)` активной аудиодорожки.
+    /// Returns `(codec, channel_count)` of the active audio track.
     ///
-    /// Для числа каналов приоритет отдаётся `track-list/{i}/demux-channel-count`,
-    /// чтобы при включённом `audio-channels=auto-safe` и стереовыходе WASAPI
-    /// отображалось реальное число каналов исходного потока (например, `6` для 5.1),
-    /// а не результат даунмикса до `2`. При отключённом звуке (`aid = "no"`)
-    /// возвращает пустые строки.
+    /// For channel count, priority is given to `track-list/{i}/demux-channel-count`
+    /// so that with `audio-channels=auto-safe` and WASAPI stereo output
+    /// the real source stream channel count (e.g., `6` for 5.1) is shown
+    /// rather than the downmixed `2`. When audio is disabled (`aid = "no"`),
+    /// returns empty strings.
     pub fn get_active_audio_info(&self) -> (String, String) {
         self.with_handle(|handle| unsafe {
             let current_aid = Self::get_string_raw(&self.api, handle, c"aid");
@@ -1872,7 +1872,7 @@ impl MpvManager {
         .unwrap_or_default()
     }
 
-    /// Возвращает `(язык_аудио, язык_субтитров)` для текущих активных дорожек `aid`/`sid`.
+    /// Returns `(audio_language, subtitle_language)` for the currently active `aid`/`sid` tracks.
     pub fn get_active_track_languages(&self) -> (String, String) {
         self.with_handle(|handle| unsafe {
             let current_aid = Self::get_string_raw(&self.api, handle, c"aid");
@@ -1946,7 +1946,7 @@ impl MpvManager {
         .unwrap_or_default()
     }
 
-    /// Активирует фильтр AI-апскейлинга AnimeJaNai в mpv или переключает слот инференса
+    /// Activates the AnimeJaNai AI upscaling filter in mpv or switches the inference slot
     pub fn enable_ai_upscale(
         &self,
         conf_path: &str,
@@ -1960,26 +1960,26 @@ impl MpvManager {
         let norm_conf = conf_path.replace('\\', "/");
         let norm_models_dir = models_dir.replace('\\', "/");
 
-        // Пути к aji.dll, trtexec.exe и файлу статистики (обязательные параметры фильтра).
-        // Без trtexec= фильтр aji_trt не может автоматически собрать .engine при первом
-        // воспроизведении, что приводит к молчаливому отказу на RTX 20xx/30xx/40xx.
+        // Paths to aji.dll, trtexec.exe, and the stats file (required filter parameters).
+        // Without trtexec=, the aji_trt filter cannot automatically build .engine on first
+        // playback, leading to a silent failure on RTX 20xx/30xx/40xx.
         let inf_dir = get_inference_dir();
         let norm_inf = inf_dir.to_string_lossy().replace('\\', "/");
         let aji_lib = format!("{}/aji.dll", norm_inf);
         let trtexec = format!("{}/trtexec.exe", norm_inf);
-        // Каталог RIFE-моделей рядом с каталогом ONNX-моделей (../rife/ относительно onnx/)
+        // RIFE models directory next to the ONNX models directory (../rife/ relative to onnx/)
         let rife_dir = std::path::Path::new(models_dir)
             .parent()
             .map(|p| p.join("rife").to_string_lossy().replace('\\', "/"))
             .unwrap_or_else(|| format!("{}/rife", norm_models_dir));
-        // Файл статистики текущего состояния инференса в директории logs/
+        // Inference current-state stats file in the logs/ directory
         let logs_dir = crate::upscale::config::get_logs_dir();
         let stats_path = logs_dir
             .join("current_vf_ai.log")
             .to_string_lossy()
             .replace('\\', "/");
 
-        // Удаление старого устаревшего лог-файла currentanimejanai.log, если он остался в корне/parent
+        // Remove legacy currentanimejanai.log if left over in root/parent
         if let Some(parent) = inf_dir.parent() {
             let old_log = parent.join("currentanimejanai.log");
             if old_log.exists() {
@@ -1990,27 +1990,27 @@ impl MpvManager {
         let vf_list = self.get_property_string("vf").unwrap_or_default();
         let aji_present = vf_list.contains("aji");
 
-        // Фильтр создается заново только если он еще не добавлен или если сменился вычислительный бэкенд
+        // Recreate the filter only if it is not yet added or if the compute backend changed
         if !aji_present || backend_changed {
             if aji_present {
                 let _ = self.command("vf remove @aji");
             }
-            // Полный набор параметров фильтра animejanai.
-            // ВАЖНО: Весь аргумент фильтра нужно обернуть в двойные кавычки ("..."),
-            // а внутренние пути экранировать (\"), чтобы парсер команд MPV не разбивал строку по пробелам в путях (например "Program Files").
+            // Full set of animejanai filter parameters.
+            // IMPORTANT: The entire filter argument must be wrapped in double quotes ("..."),
+            // and internal paths escaped (\"), so the MPV command parser does not split the string on spaces in paths (e.g. "Program Files").
             let cmd_add = format!(
                 r#"vf add "@aji:animejanai=lib=\"{}\":conf=\"{}\":model-dir=\"{}\":rife-model-dir=\"{}\":trtexec=\"{}\":stats=\"{}\":slot={}""#,
                 aji_lib, norm_conf, norm_models_dir, rife_dir, trtexec, stats_path, slot
             );
-            // Ошибку НЕ глушим: иначе OSD показывает «Включен», а фильтр в mpv не встаёт
-            // и диагностика невозможна (симптом: в логах пусто, картинки нет).
+            // Do NOT swallow the error: otherwise OSD shows "Enabled", the filter is not inserted in mpv,
+            // and diagnostics become impossible (symptom: empty logs, no picture).
             if let Err(e) = self.command(&cmd_add) {
                 eprintln!("[L-MPV][Upscale] Ошибка добавления фильтра animejanai: {}", e);
                 return Err(format!("Не удалось добавить фильтр апскейлинга в mpv: {}", e));
             }
         }
 
-        // Мгновенное переключение активного слота в AnimeJaNai
+        // Instant switch of the active slot in AnimeJaNai
         let cmd_slot = format!("vf-command aji slot {}", slot);
         if let Err(e) = self.command(&cmd_slot) {
             eprintln!("[L-MPV][Upscale] Ошибка переключения слота {}: {}", slot, e);
@@ -2020,7 +2020,7 @@ impl MpvManager {
         Ok(())
     }
 
-    /// Устанавливает hwdec в зависимости от выбранного бэкенда
+    /// Sets hwdec depending on the selected backend
     pub fn set_hwdec_for_backend(&self, backend: &str) -> Result<(), String> {
         let hwdec = match backend {
             "TensorRT" => "nvdec",
@@ -2030,7 +2030,7 @@ impl MpvManager {
         self.set_property_string("hwdec", hwdec)
     }
 
-    /// Полностью отключает фильтр AI-апскейлинга в mpv, очищая видеоцепочку
+    /// Completely disables the AI upscaling filter in mpv, clearing the video chain
     pub fn disable_ai_upscale(&self) -> Result<(), String> {
         self.ai_upscale_active.store(false, std::sync::atomic::Ordering::Relaxed);
         let _ = self.command("vf-command aji slot 0");
@@ -2039,23 +2039,23 @@ impl MpvManager {
         Ok(())
     }
 
-    /// Возвращает признак того, активирован ли сейчас фильтр AI-апскейлинга.
+    /// Returns whether the AI upscaling filter is currently active.
     pub fn is_ai_upscale_active(&self) -> bool {
         self.ai_upscale_active.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    /// Переключает активный слот инференса в фильтре AnimeJaNai на лету
+    /// Switches the active inference slot in the AnimeJaNai filter on the fly
     #[allow(dead_code)]
     pub fn set_ai_upscale_slot(&self, slot: u32) -> Result<(), String> {
         let cmd = format!("vf-command aji slot {}", slot);
         self.command(&cmd)
     }
 
-    /// Извлечение распарсенных строк субтитров напрямую из памяти mpv (свойство sub-lines или secondary-sub-lines).
+    /// Extracts parsed subtitle lines directly from mpv memory (sub-lines or secondary-sub-lines property).
     ///
-    /// Метод запрашивает у libmpv структуру MPV_FORMAT_NODE, парсит массив объектов
-    /// с временами start, end и текстом text, очищает разметку и корректно освобождает
-    /// выделенную C-память через mpv_free_node_contents.
+    /// Requests an MPV_FORMAT_NODE structure from libmpv, parses the array of objects
+    /// with start, end, and text fields, strips markup, and properly frees
+    /// allocated C memory via mpv_free_node_contents.
     pub fn get_sub_lines(
         &self,
         property_name: &str,
@@ -2156,9 +2156,9 @@ impl MpvManager {
     }
 }
 
-/// Определяет отображаемое количество аудиоканалов.
-/// Приоритет: исходное число каналов демуксера (`demux-channel-count`), затем
-/// `audio-params/channel-count` как резервный источник. Значения `<= 0` игнорируются.
+/// Determines the displayed audio channel count.
+/// Priority: source demuxer channel count (`demux-channel-count`), then
+/// `audio-params/channel-count` as a fallback. Values `<= 0` are ignored.
 pub(crate) fn resolve_audio_channel_count(
     demux_channel_count: &str,
     param_channel_count: &str,
@@ -2174,11 +2174,11 @@ pub(crate) fn resolve_audio_channel_count(
     String::new()
 }
 
-/// Очистка текста субтитров.
+/// Cleans subtitle text.
 ///
-/// Единая реализация живёт в `crate::commands::subtitles`,
-/// здесь — только тонкий реэкспорт-алиас для читаемости вызовов
-/// внутри `get_sub_lines` (две копии функции раньше расходились).
+/// The single implementation lives in `crate::commands::subtitles`;
+/// here is only a thin re-export alias for call-site readability
+/// inside `get_sub_lines` (the two copies previously diverged).
 fn clean_subtitle_text(text: &str) -> String {
     crate::commands::clean_subtitle_text(text)
 }

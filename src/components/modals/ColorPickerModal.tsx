@@ -18,8 +18,8 @@ import {
 export type { ColorPickerModalProps };
 
 /**
- * Модульное окно выбора цвета (ColorPicker) L-MPV.
- * Поддерживает стили: «Модерн», «Классический» и островной «Капсула».
+ * Modular L-MPV ColorPicker modal window.
+ * Supports styles: "Modern", "Classic", and island "Capsule".
  */
 export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
   initialColor = "#7fc7ff",
@@ -28,7 +28,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
 }) => {
   const { dict } = useTranslation();
 
-  // Отслеживание текущего стиля оформления плеера
+  // Track current player appearance style
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
   const isCapsule = controlBarStyle === "capsule";
   const isModern = controlBarStyle === "modern";
 
-  // Нормализованный начальный цвет
+  // Normalized initial color
   const normalizedInitial = useMemo(() => {
     const parsed = hexToRgb(initialColor);
     return parsed ? rgbToHex(parsed.r, parsed.g, parsed.b).toUpperCase() : "#7FC7FF";
@@ -55,13 +55,13 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
   const initRgb = useMemo(() => hexToRgb(normalizedInitial) || { r: 127, g: 199, b: 255 }, [normalizedInitial]);
   const initHsl = useMemo(() => rgbToHsl(initRgb.r, initRgb.g, initRgb.b), [initRgb]);
 
-  // Цветовые компоненты HSL и точный HEX (исключает погрешность округления RGB ↔ HSL при вводе)
+  // HSL color components and exact HEX (prevents RGB <-> HSL rounding drift on input)
   const [hue, setHue] = useState<number>(initHsl.h);
   const [saturation, setSaturation] = useState<number>(initHsl.s);
   const [lightness, setLightness] = useState<number>(initHsl.l);
   const [exactHex, setExactHex] = useState<string | null>(normalizedInitial);
 
-  // Значения полей ввода
+  // Input field values
   const [hexInput, setHexInput] = useState<string>(normalizedInitial.replace(/^#/, ""));
   const [rInput, setRInput] = useState<number>(initRgb.r);
   const [gInput, setGInput] = useState<number>(initRgb.g);
@@ -76,7 +76,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
     closeOnEscape: true,
   });
 
-  // Управление фокусом при монтировании и размонтировании
+  // Focus management on mount and unmount
   useEffect(() => {
     returnFocusRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -92,7 +92,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
     };
   }, []);
 
-  // Ловушка фокуса (Focus Trap)
+  // Focus Trap
   useEffect(() => {
     if (!isPresent) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -115,7 +115,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isPresent]);
 
-  // Текущий вычисленный цвет
+  // Current computed color
   const currentRgb = useMemo(() => {
     if (exactHex) {
       const parsed = hexToRgb(exactHex);
@@ -129,13 +129,13 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
     [exactHex, currentRgb]
   );
 
-  // Цвет середины спектра для слайдера яркости
+  // Mid-spectrum color for the brightness slider
   const sliderMidHex = useMemo(() => {
     const mid = hslToRgb(hue, saturation, 50);
     return rgbToHex(mid.r, mid.g, mid.b);
   }, [hue, saturation]);
 
-  // Синхронизация полей ввода при смене цвета
+  // Sync input fields when color changes
   useEffect(() => {
     setHexInput(currentHex.replace(/^#/, ""));
     setRInput(currentRgb.r);
@@ -143,7 +143,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
     setBInput(currentRgb.b);
   }, [currentHex, currentRgb]);
 
-  // Обработчики изменений
+  // Change handlers
   const handleWheelChange = useCallback((newHue: number, newSat: number) => {
     setExactHex(null);
     setHue(newHue);
@@ -272,7 +272,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
       }}
     >
       {isCapsule ? (
-        /* ─── АДАПТИВНЫЙ РЕЖИМ «КАПСУЛА» (Островные карточки) ─── */
+        /* ─── ADAPTIVE "CAPSULE" MODE (Island cards) ─── */
         <MotionSurface
           kind="dialog"
           ref={dialogRef}
@@ -282,7 +282,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
           aria-label={dict.settings.appearance.colorScheme.colorPickerTitle}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Верхний ряд островков: Заголовок и кнопка закрытия */}
+          {/* Top row of islands: Title and close button */}
           <div className="color-picker-capsule-header">
             <div className="color-picker-card color-picker-capsule-card--header">
               <Palette size={16} className="t-accent" style={{ flexShrink: 0 }} />
@@ -303,18 +303,18 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
             </div>
           </div>
 
-          {/* Центральный остров: Контролы выбора цвета */}
+          {/* Center island: Color picker controls */}
           <div className="color-picker-card color-picker-capsule-card--body">
             {controlsContent}
           </div>
 
-          {/* Нижний остров: Симметричные кнопки действий */}
+          {/* Bottom island: Symmetric action buttons */}
           <div className="color-picker-card color-picker-capsule-card--footer">
             {actionsContent}
           </div>
         </MotionSurface>
       ) : (
-        /* ─── АДАПТИВНЫЕ РЕЖИМЫ «МОДЕРН» И «КЛАССИЧЕСКИЙ» ─── */
+        /* ─── ADAPTIVE "MODERN" AND "CLASSIC" MODES ─── */
         <MotionSurface
           kind="dialog"
           ref={dialogRef}
@@ -326,7 +326,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
           aria-label={dict.settings.appearance.colorScheme.colorPickerTitle}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Шапка модального окна */}
+          {/* Modal header */}
           <div className="modal__header">
             <div className="row-center row-gap-3">
               <Palette size={16} className="t-accent" />
@@ -345,12 +345,12 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
             </button>
           </div>
 
-          {/* Тело модального окна */}
+          {/* Modal body */}
           <div className="modal__body">
             {controlsContent}
           </div>
 
-          {/* Футер модального окна */}
+          {/* Modal footer */}
           <div className="color-picker-modal__footer">
             {actionsContent}
           </div>

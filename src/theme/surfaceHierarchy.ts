@@ -18,9 +18,12 @@ const CARDS = [
   ".color-column-card", ".settings-preview-card", ".cmenu-entry", ".preset-card",
 ].join(", ");
 
+const isSvgElement = (node: Element): boolean =>
+  typeof SVGElement !== "undefined" && node instanceof SVGElement;
+
 /** Wrappers do not add depth; an independent overlay always starts a new stack. */
 export function assignSurfaceDepths(root: Element, inheritedDepth = 0): void {
-  if (root instanceof SVGElement) return;
+  if (isSvgElement(root)) return;
   const isRoot = root.matches(ROOTS);
   const isCard = root.matches(CARDS);
   const depth = isRoot ? 0 : isCard ? Math.min(MAX_SURFACE_DEPTH, inheritedDepth + 1) : inheritedDepth;
@@ -29,8 +32,8 @@ export function assignSurfaceDepths(root: Element, inheritedDepth = 0): void {
   } else if (root.hasAttribute("data-surface-depth")) {
     root.removeAttribute("data-surface-depth");
   }
-  for (let child = root.firstElementChild; child; child = child.nextElementSibling) {
-    assignSurfaceDepths(child, depth);
+  for (let i = 0; i < root.children.length; i++) {
+    assignSurfaceDepths(root.children[i], depth);
   }
 }
 
@@ -60,7 +63,7 @@ export function initSurfaceHierarchy(root: Element = document.body): () => void 
     for (const record of records) {
       if (record.type === "childList") {
         for (const added of record.addedNodes) {
-          if (added instanceof Element && !(added instanceof SVGElement)) {
+          if (added instanceof Element && !isSvgElement(added)) {
             pendingTargets.add(added);
             changed = true;
           }
@@ -69,7 +72,7 @@ export function initSurfaceHierarchy(root: Element = document.body): () => void 
         const target = record.target;
         if (
           target instanceof Element
-          && !(target instanceof SVGElement)
+          && !isSvgElement(target)
           && (target.hasAttribute("data-surface-depth") || target.matches(`${ROOTS}, ${CARDS}`))
         ) {
           pendingTargets.add(target);

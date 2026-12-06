@@ -10,23 +10,23 @@ import { AmbilightShadowRenderer } from "./AmbilightRenderer";
 import { areAmbientLayoutsEqual, hasVisibleBars } from "./falloffMath";
 
 /**
- * Входные параметры модульного оверлея подсветки Ambient Light.
+ * Input parameters for the modular Ambient Light overlay.
  */
 export interface AmbientOverlayProps {
-  /** Признак наличия активного медиапотока в плеере */
+  /** Whether an active media stream is present in the player */
   hasMedia: boolean;
-  /** Признак полноэкранного режима плеера */
+  /** Whether the player is in fullscreen mode */
   isFullscreen: boolean;
-  /** Путь к текущему воспроизводимому файлу (для инвалидации геометрии кадра) */
+  /** Path to the currently playing file (used to invalidate frame geometry) */
   mediaPath?: string;
-  /** Признак готовности первого декодированного видеокадра */
+  /** Whether the first decoded video frame is ready */
   videoReady?: boolean;
 }
 
 /**
- * Модульный компонент маскирующего слоя экранной подсветки (AmbiLight).
- * Накладывается поверх холста MPV и формирует плавный радиальный спад
- * свечения с аппаратно-незаметным дизерингом (Debanding) на чёрных полосах.
+ * Modular masking layer component for screen ambient lighting (AmbiLight).
+ * Overlays the MPV canvas and renders a smooth radial glow falloff
+ * with hardware-imperceptible dithering (debanding) over black bars.
  */
 export const AmbientOverlay = memo(function AmbientOverlay({
   hasMedia,
@@ -47,7 +47,7 @@ export const AmbientOverlay = memo(function AmbientOverlay({
   const modeRef = useRef<AmbientSettings["mode"]>(settings.mode);
   modeRef.current = settings.mode;
 
-  // 1. Загрузка настроек, подписка на шину событий и освобождение рендерера при размонтировании
+  // 1. Load settings, subscribe to event bus, and dispose renderer on unmount
   useEffect(() => {
     isMountedRef.current = true;
     rendererRef.current = new AmbilightShadowRenderer();
@@ -80,7 +80,7 @@ export const AmbientOverlay = memo(function AmbientOverlay({
     };
   }, []);
 
-  // 2. Обновление геометрии OSD с защитой от устаревших ответов и лишних перерисовок
+  // 2. Update OSD geometry while guarding against stale responses and redundant redraws
   const fetchLayout = useCallback(() => {
     if (rafIdRef.current !== null) {
       return;
@@ -110,12 +110,12 @@ export const AmbientOverlay = memo(function AmbientOverlay({
         }
         lastBarsStateRef.current = barsNow;
       } catch {
-        // Ошибки игнорируются при отсутствии активного кадра MPV
+        // Errors are ignored when no active MPV frame is present
       }
     });
   }, []);
 
-  // 3. Отслеживание геометрии кадра (ресайз, зум, поворот, свитч медиафайла, боковые панели)
+  // 3. Track frame geometry (resize, zoom, rotation, media switch, side panels)
   useEffect(() => {
     if (!hasMedia || settings.mode === "off") {
       setLayout(null);
@@ -152,7 +152,7 @@ export const AmbientOverlay = memo(function AmbientOverlay({
     };
   }, [hasMedia, mediaPath, videoReady, settings.mode, isFullscreen, fetchLayout]);
 
-  // 4. Перерисовка холста с переиспользованием кэша ImageData и LUT
+  // 4. Redraw canvas reusing ImageData and LUT caches
   useEffect(() => {
     if (!hasMedia || settings.mode !== "ambilight" || !layout || !canvasRef.current) {
       return;

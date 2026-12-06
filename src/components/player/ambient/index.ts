@@ -1,6 +1,6 @@
 /**
  * @file index.ts
- * @description Публичный API модульной подсистемы экранной подсветки Ambient / AmbiLight.
+ * @description Public API for the Ambient / AmbiLight screen illumination subsystem.
  */
 
 export { AmbientOverlay, type AmbientOverlayProps } from "./AmbientOverlay";

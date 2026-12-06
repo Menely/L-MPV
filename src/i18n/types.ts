@@ -1,20 +1,19 @@
 /**
- * Типы системы интернационализации (i18n) плеера L-MPV.
+ * Internationalization (i18n) type definitions for L-MPV.
  *
- * Определяет доступные локали и структуру словаря переводов.
- * Все ключи словаря обязаны присутствовать в каждой локали —
- * это обеспечивается через TypeScript-типизацию.
+ * Defines available locales and the translation dictionary structure.
+ * All dictionary keys are required in every locale, enforced by TypeScript.
  */
 
-/** Доступные локали плеера. */
+/** Supported player locales. */
 export type Locale = "ru" | "en";
 
 /**
- * Полная структура словаря переводов.
- * Каждая локаль должна реализовывать все поля этого типа.
+ * Complete translation dictionary structure.
+ * Every locale must implement all fields of this type.
  */
 export interface TranslationDict {
-  // ─── Панель управления (PlayerControls) ───────────────────────
+  // ─── Control bar (PlayerControls) ─────────────────────────────
   controls: {
     play: string;
     pause: string;
@@ -60,22 +59,22 @@ export interface TranslationDict {
     repeatOff: string;
     repeatOne: string;
     repeatAll: string;
-    /** Подсказка при наведении на формат времени */
+    /** Tooltip shown when hovering the time display format */
     timeFormatHint: string;
-    /** ARIA-метка шкалы времени воспроизведения */
+    /** ARIA label for the playback timeline slider */
     timelineAriaLabel: string;
-    /** Подсказка на пустом экране плеера (перетащите файл или откройте) */
+    /** Hint shown on empty player screen (drag a file or open) */
     placeholderHint: string;
-    /** Короткая метка на кнопке скипа опенинга, например '+90s' */
+    /** Short label on the skip opening button, e.g. '+90s' */
     skipOpeningShortLabel: (sec: number) => string;
-    /** Метка кнопки скорости воспроизведения */
+    /** Playback speed button label */
     speed?: string;
-    /** Подсказка на кнопке скорости воспроизведения */
+    /** Playback speed button tooltip */
     speedHint?: string;
     speedReset?: string;
   };
 
-  // ─── Плейлист (PlaylistDrawer) ─────────────────────────────────
+  // ─── Playlist (PlaylistDrawer) ─────────────────────────────────
   playlist: {
     title: string;
     tabsLabel: string;
@@ -125,18 +124,18 @@ export interface TranslationDict {
     close: string;
   };
 
-  // ─── Главы (ChaptersModal) ─────────────────────────────────────
+  // ─── Chapters (ChaptersModal) ──────────────────────────────────
   chapters: {
     title: string;
     close: string;
     noChapters: string;
-    /** Название первого сегмента шкалы времени до первой главы */
+    /** Name of the initial timeline segment before the first chapter */
     start: string;
-    /** Формат имени главы по умолчанию при отсутствии тега title */
+    /** Default chapter name format when the title tag is missing */
     chapterItem: (index: number) => string;
   };
 
-  // ─── Медиаинфо (MediaInfoModal, DetailedMediaInfoModal) ────────
+  // ─── MediaInfo (MediaInfoModal, DetailedMediaInfoModal) ────────
   mediaInfo: {
     title: string;
     close: string;
@@ -160,7 +159,7 @@ export interface TranslationDict {
     openStandalone: string;
   };
 
-  // ─── Настройки — Общие (GeneralSettingsTab) ────────────────────
+  // ─── Settings — General (GeneralSettingsTab) ────────────────────
   settings: {
     title: string;
     close: string;
@@ -174,7 +173,7 @@ export interface TranslationDict {
       integration: string;
     };
     general: {
-      // Скриншоты
+      // Screenshots
       screenshotsSection: string;
       screenshotFolder: string;
       screenshotFolderDesc: string;
@@ -184,7 +183,7 @@ export interface TranslationDict {
       resetDefault: string;
       resetDefaultTitle: string;
       loading: string;
-      // Воспроизведение
+      // Playback
       playbackSection: string;
       endOfVideoTitle: string;
       endOfVideoDesc: string;
@@ -198,7 +197,7 @@ export interface TranslationDict {
       multiInstanceRestart: string;
       hideControlsTitle: string;
       hideControlsDesc: string;
-      // Дорожки и субтитры
+      // Tracks and subtitles
       tracksSection: string;
       autoLoadTracksTitle: string;
       autoLoadTracksDesc: string;
@@ -215,22 +214,22 @@ export interface TranslationDict {
       timelinePreviewTitle: string;
       timelinePreviewDesc: string;
 
-      // Язык
+      // Language
       languageSection: string;
       languageTitle: string;
       languageDesc: string;
       languageRu: string;
       languageEn: string;
-      // Контекстное меню
+      // Context menu
       contextMenuSection: string;
-      // Качество видео и аудио
+      // Video and audio quality
       videoAudioSection: string;
       volumeIndicatorTitle: string;
       volumeIndicatorDesc: string;
-      // Блок 1: Лимитер
+      // Block 1: Limiter
       audioLimiterTitle: string;
       audioLimiterDesc: string;
-      // Блок 2: Тонемаппинг HDR
+      // Block 2: HDR tone mapping
       hdrToneMappingTitle: string;
       hdrToneMappingDesc: string;
       toneMappingAuto: string;
@@ -242,21 +241,21 @@ export interface TranslationDict {
       hdrContrastRecoveryOff: string;
       hdrContrastRecovery30: string;
       hdrContrastRecovery50: string;
-      // Блок 3: Дизеринг
+      // Block 3: Dithering
       ditherDepthTitle: string;
       ditherDepthDesc: string;
       ditherAuto: string;
       dither8bit: string;
       dither10bit: string;
       ditherOff: string;
-      // Блок 4: Бандинг
+      // Block 4: Debanding
       debandTitle: string;
       debandDesc: string;
       debandWarning: string;
       debandPresetLight: string;
       debandPresetBalanced: string;
       debandPresetStrong: string;
-      // Блок 5: Задержка аудио
+      // Block 5: Audio delay
       audioLatencyFixTitle: string;
       audioLatencyFixDesc: string;
       deinterlaceTitle: string;
@@ -303,7 +302,7 @@ export interface TranslationDict {
       HDR_RECOVERY_TIPS: Record<string, string>;
       DEMUXER_CACHE_TIPS: Record<string, string>;
     };
-    /** Строки футера и обновлений в SettingsModal. */
+    /** Footer and update strings in SettingsModal. */
 
     appearance: {
       appearanceSection: string;
@@ -1242,7 +1241,7 @@ export interface TranslationDict {
     };
   };
 
-  // ─── Информационное окно файла (MediaInfoModal) ───────────────
+  // ─── File info modal (MediaInfoModal) ─────────────────────────
   mediaInfoModal: {
     file: string;
     size: string;
@@ -1261,12 +1260,12 @@ export interface TranslationDict {
     volume: string;
     kbps: string;
     ch: string;
-    // Вкладки оверлея
+    // Overlay tabs
     tabsAriaLabel: string;
     tabSummary: string;
     tabRendering: string;
     tabTracks: string;
-    // Секция рендеринга и железа
+    // Rendering and hardware section
     hardwareTitle: string;
     decoderTitle: string;
     displaySyncTitle: string;
@@ -1285,7 +1284,7 @@ export interface TranslationDict {
     pcLabel: string;
     delayedWord: string;
     mistimedWord: string;
-    // Секция дорожек и глав
+    // Tracks and chapters section
     audioTracksTitle: string;
     subTracksTitle: string;
     chaptersTitle: string;
@@ -1296,7 +1295,7 @@ export interface TranslationDict {
     chapterCount: (current: number, total: number) => string;
   };
 
-  // ─── Окно поиска по субтитрам (SubtitlesSearchModal) ───────────
+  // ─── Subtitles search modal (SubtitlesSearchModal) ─────────────
   subtitlesSearch: {
     title: string;
     modeNormal: string;
@@ -1361,7 +1360,7 @@ export interface TranslationDict {
     fileFilterName: string;
   };
 
-  // ─── Детальное окно MediaInfo (DetailedMediaInfoModal) ───────────
+  // ─── Detailed MediaInfo modal (DetailedMediaInfoModal) ─────────
   detailedMediaInfoModal: {
     title: string;
     dragHeader: string;
@@ -1383,7 +1382,7 @@ export interface TranslationDict {
     copy: string;
   };
 
-  // ─── OSD / Тосты / системные нотификации ──────────────────────
+  // ─── OSD / Toasts / System notifications ────────────────────────
   osd: {
     timeFormat: (label: string) => string;
     speed: (value: string) => string;
@@ -1419,7 +1418,7 @@ export interface TranslationDict {
     playlistPlayErr: string;
   };
 
-  // ─── Окно обновлений и версий (UpdateModal / UpdateToast) ────────
+  // ─── Update & version modal (UpdateModal / UpdateToast) ─────────
   updateModal: {
     titleUpgrade: string;
     titleDowngrade: string;

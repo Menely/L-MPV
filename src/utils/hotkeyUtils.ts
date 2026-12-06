@@ -59,36 +59,36 @@ export const DEFAULT_HOTKEYS: Record<string, string[]> = {
 };
 
 export const HOTKEY_ACTIONS: HotkeyAction[] = [
-  // Воспроизведение
+  // Playback
   { id: "togglePause", label: "Воспроизведение / Пауза", defaultKeys: DEFAULT_HOTKEYS["togglePause"], category: "playback" },
   { id: "toggleRepeat", label: "Режим повтора", defaultKeys: DEFAULT_HOTKEYS["toggleRepeat"], category: "playback" },
   { id: "toggleShuffle", label: "Случайный порядок", defaultKeys: DEFAULT_HOTKEYS["toggleShuffle"], category: "playback" },
 
-  // Перемотка
+  // Seeking
   { id: "seekBack", label: "Перемотка назад", defaultKeys: DEFAULT_HOTKEYS["seekBack"], category: "seeking" },
   { id: "seekForward", label: "Перемотка вперед", defaultKeys: DEFAULT_HOTKEYS["seekForward"], category: "seeking" },
   { id: "skipOpening", label: "Перемотка опенинга", defaultKeys: DEFAULT_HOTKEYS["skipOpening"], category: "seeking" },
   { id: "frameBack", label: "Кадр назад", defaultKeys: DEFAULT_HOTKEYS["frameBack"], category: "seeking" },
   { id: "frameForward", label: "Кадр вперед", defaultKeys: DEFAULT_HOTKEYS["frameForward"], category: "seeking" },
 
-  // Аудио
+  // Audio
   { id: "volumeUp", label: "Громкость +5%", defaultKeys: DEFAULT_HOTKEYS["volumeUp"], category: "audio" },
   { id: "volumeDown", label: "Громкость -5%", defaultKeys: DEFAULT_HOTKEYS["volumeDown"], category: "audio" },
   { id: "toggleMute", label: "Включить / отключить звук", defaultKeys: DEFAULT_HOTKEYS["toggleMute"], category: "audio" },
   { id: "cycleAudioTrack", label: "Смена аудиодорожки", defaultKeys: DEFAULT_HOTKEYS["cycleAudioTrack"], category: "audio" },
   { id: "toggleAudioMenu", label: "Меню аудиодорожек", defaultKeys: DEFAULT_HOTKEYS["toggleAudioMenu"], category: "audio" },
 
-  // Субтитры
+  // Subtitles
   { id: "cycleSubTrack", label: "Смена субтитров", defaultKeys: DEFAULT_HOTKEYS["cycleSubTrack"], category: "subtitles" },
   { id: "toggleSubMenu", label: "Меню субтитров", defaultKeys: DEFAULT_HOTKEYS["toggleSubMenu"], category: "subtitles" },
   { id: "searchSubtitles", label: "Поиск по субтитрам", defaultKeys: DEFAULT_HOTKEYS["searchSubtitles"], category: "subtitles" },
 
-  // Скорость
+  // Speed
   { id: "speedUp", label: "Увеличить скорость", defaultKeys: DEFAULT_HOTKEYS["speedUp"], category: "speed" },
   { id: "speedDown", label: "Уменьшить скорость", defaultKeys: DEFAULT_HOTKEYS["speedDown"], category: "speed" },
   { id: "speedReset", label: "Сбросить скорость (1.0x)", defaultKeys: DEFAULT_HOTKEYS["speedReset"], category: "speed" },
 
-  // Интерфейс и Окно
+  // Interface and Window
   { id: "fullscreen", label: "Полноэкранный режим", defaultKeys: DEFAULT_HOTKEYS["fullscreen"], category: "interface" },
   { id: "alwaysOnTop", label: "Поверх всех окон", defaultKeys: DEFAULT_HOTKEYS["alwaysOnTop"], category: "interface" },
   { id: "openContextMenu", label: "Открыть контекстное меню", defaultKeys: DEFAULT_HOTKEYS["openContextMenu"], category: "interface" },
@@ -105,13 +105,13 @@ export const HOTKEY_ACTIONS: HotkeyAction[] = [
   { id: "toggleAmbient", label: "Blur (выключить / включить)", defaultKeys: DEFAULT_HOTKEYS["toggleAmbient"], category: "interface" },
   { id: "toggleLanguage", label: "Переключить язык интерфейса", defaultKeys: DEFAULT_HOTKEYS["toggleLanguage"], category: "interface" },
 
-  // Плейлист
+  // Playlist
   { id: "playlist", label: "Боковая панель плейлиста", defaultKeys: DEFAULT_HOTKEYS["playlist"], category: "playlist" },
   { id: "playlistPrev", label: "Предыдущий файл в плейлисте", defaultKeys: DEFAULT_HOTKEYS["playlistPrev"], category: "playlist" },
   { id: "playlistNext", label: "Следующий файл в плейлисте", defaultKeys: DEFAULT_HOTKEYS["playlistNext"], category: "playlist" },
   { id: "openFile", label: "Открыть файл", defaultKeys: DEFAULT_HOTKEYS["openFile"], category: "playlist" },
 
-  // Апскейлинг 4K (до 9 моделей)
+  // 4K AI Upscaling (up to 9 models)
   { id: "upscaleStats", label: "Статус и статистика 4K AI", defaultKeys: DEFAULT_HOTKEYS["upscaleStats"], category: "upscaling" },
   { id: "upscaleOff", label: "Апскейлинг: Выключить", defaultKeys: DEFAULT_HOTKEYS["upscaleOff"], category: "upscaling" },
   { id: "upscaleFavorite", label: "Апскейлинг: Избранная модель (вкл/выкл)", defaultKeys: DEFAULT_HOTKEYS["upscaleFavorite"], category: "upscaling" },
@@ -145,18 +145,18 @@ export const AUDIO_TRACK_MOUSE_ACTIONS = new Set(["cycleAudioTrack", "toggleAudi
 export const SUB_TRACK_MOUSE_ACTIONS = new Set(["cycleSubTrack", "toggleSubMenu"]);
 
 /**
- * Проверка совместимости контекстов мыши.
- * Действия на полотне видео и на кнопках тулбара не мешают друг другу.
+ * Checks mouse context compatibility.
+ * Actions on the video canvas and toolbar buttons do not conflict with each other.
  */
 export function isMouseScopeCompatible(actionA: string, actionB: string): boolean {
   if (VIDEO_MOUSE_ACTIONS.has(actionA) && VIDEO_MOUSE_ACTIONS.has(actionB)) {
-    return false; // Конфликт внутри контекста полотна видео
+    return false; // Conflict inside the video canvas context
   }
   if (AUDIO_TRACK_MOUSE_ACTIONS.has(actionA) && AUDIO_TRACK_MOUSE_ACTIONS.has(actionB)) {
-    return false; // Конфликт внутри контекста кнопки аудио
+    return false; // Conflict inside the audio button context
   }
   if (SUB_TRACK_MOUSE_ACTIONS.has(actionA) && SUB_TRACK_MOUSE_ACTIONS.has(actionB)) {
-    return false; // Конфликт внутри контекста кнопки субтитров
+    return false; // Conflict inside the subtitles button context
   }
   return true;
 }
@@ -164,8 +164,8 @@ export function isMouseScopeCompatible(actionA: string, actionB: string): boolea
 const HOTKEYS_MIGRATION_V2_KEY = "l-mpv-hotkeys-migrated-v2";
 
 /**
- * Одноразовая нормализация устаревших профилей для плавного перехода со старых версий.
- * Запускается строго один раз, фиксируя флаг HOTKEYS_MIGRATION_V2_KEY.
+ * One-time normalization of legacy profiles for smooth upgrades from older versions.
+ * Runs strictly once, persisting the HOTKEYS_MIGRATION_V2_KEY flag.
  */
 function migrateLegacyHotkeys(migrated: Record<string, string[]>): Record<string, string[]> {
   const isMigrated = localStorage.getItem(HOTKEYS_MIGRATION_V2_KEY) === "true";
@@ -173,7 +173,7 @@ function migrateLegacyHotkeys(migrated: Record<string, string[]>): Record<string
     return migrated;
   }
 
-  // Миграция бинда playlist: добавление KeyP при наличии только KeyL, если KeyP не занят другим действием
+  // Migrate playlist binding: add KeyP if only KeyL exists and KeyP is not bound elsewhere
   if (migrated["playlist"] && !migrated["playlist"].includes("KeyP")) {
     const keyPTaken = Object.entries(migrated).some(
       ([act, codes]) => act !== "playlist" && codes.includes("KeyP")
@@ -183,17 +183,17 @@ function migrateLegacyHotkeys(migrated: Record<string, string[]>): Record<string
     }
   }
 
-  // Миграция устаревшего бинда KeyC на Ctrl+KeyC для copyFrame
+  // Migrate legacy KeyC binding to Ctrl+KeyC for copyFrame
   if (migrated["copyFrame"]?.length === 1 && migrated["copyFrame"][0] === "KeyC") {
     migrated["copyFrame"] = ["Ctrl+KeyC"];
   }
 
-  // Миграция устаревшего бинда KeyO на Ctrl+KeyO для openFile
+  // Migrate legacy KeyO binding to Ctrl+KeyO for openFile
   if (migrated["openFile"]?.length === 1 && migrated["openFile"][0] === "KeyO") {
     migrated["openFile"] = ["Ctrl+KeyO", "KeyO"];
   }
 
-  // Нормализация привязок мыши со старых версий: ЛКМ — смена дорожки, ПКМ — вызов меню
+  // Normalize legacy mouse bindings: LMB toggles track, RMB opens menu
   for (const menuKey of ["toggleAudioMenu", "toggleSubMenu"]) {
     migrated[menuKey] = (migrated[menuKey] || ["MouseRight"]).filter(
       (k) => k !== "MouseLeft"
@@ -210,7 +210,7 @@ function migrateLegacyHotkeys(migrated: Record<string, string[]>): Record<string
       : [...list, "MouseLeft"];
   }
 
-  // Гарантируем наличие базовых мышиных действий при переходе со старых версий (если мышиных биндов вообще не было)
+  // Ensure baseline mouse actions exist when upgrading from older versions (if none were present)
   const hasAnyMouseBinding = Object.values(migrated).some(codes => 
     codes.some(c => c.startsWith("Mouse"))
   );
@@ -233,7 +233,7 @@ function migrateLegacyHotkeys(migrated: Record<string, string[]>): Record<string
     );
     localStorage.setItem(HOTKEYS_MIGRATION_V2_KEY, "true");
   } catch {
-    // Игнорируем ограничения доступа к хранилищу
+    // Ignore storage access restrictions
   }
 
   return migrated;
@@ -252,7 +252,7 @@ export function migrateUpscaleHotkeys(raw: Record<string, string | string[]>): R
 
 export const HOTKEYS_SCHEMA_VERSION = 4;
 
-/** Переносит привязки устаревших действий seekBack10/seekForward10 в единые seekBack/seekForward. */
+/** Migrates legacy seekBack10/seekForward10 bindings into unified seekBack/seekForward. */
 export function migrateSeekHotkeys(
   raw: Record<string, string | string[]>
 ): Record<string, string | string[]> {
@@ -318,8 +318,8 @@ export function getCustomHotkeys(): Record<string, string[]> {
       localStorage.setItem("l-mpv-hotkeys-schema", String(HOTKEYS_SCHEMA_VERSION));
       const migrated: Record<string, string[]> = {};
       
-      // Считываем сохранённые пользователем настройки горячих клавиш.
-      // Для существующих действий строго сохраняем выбор пользователя (включая пустые списки).
+      // Read user-saved hotkey configuration.
+      // Preserve user choices strictly for existing actions (including empty lists).
       for (const key of Object.keys(DEFAULT_HOTKEYS)) {
         if (parsed[key] !== undefined) {
           if (typeof parsed[key] === "string") {
@@ -332,26 +332,26 @@ export function getCustomHotkeys(): Record<string, string[]> {
         }
       }
 
-      // Сохраняем пользовательские действия, если они выходят за рамки базового DEFAULT_HOTKEYS
+      // Preserve custom user actions outside the base DEFAULT_HOTKEYS set
       for (const key of Object.keys(parsed)) {
         if (migrated[key] === undefined && Array.isArray(parsed[key])) {
           migrated[key] = parsed[key];
         }
       }
 
-      // Для новых действий, добавленных в обновлениях (отсутствующих в сохранённом конфиге пользователя):
-      // берём дефолтные клавиши, НО ИСКЛЮЧАЕМ те, которые пользователь уже назначил другим действиям!
+      // For new actions added in updates (missing from user's saved config):
+      // take default keys, BUT EXCLUDE any already bound by the user to other actions!
       for (const key of Object.keys(DEFAULT_HOTKEYS)) {
         if (migrated[key] === undefined) {
           const rawDefaults = DEFAULT_HOTKEYS[key] || [];
           const safeDefaults = rawDefaults.filter((code) => {
             const isMouse = code.startsWith("Mouse");
-            // Проверяем, не занята ли эта клавиша пользователем в другом действии
+            // Check whether this key is already used by another action
             for (const [otherAction, otherCodes] of Object.entries(migrated)) {
               if (otherAction === key) continue;
               if (isMouse && isMouseScopeCompatible(key, otherAction)) continue;
               if (otherCodes.includes(code)) {
-                return false; // Клавиша занята пользователем — не перезаписываем!
+                return false; // Key already bound by user — do not overwrite!
               }
             }
             return true;
@@ -360,8 +360,8 @@ export function getCustomHotkeys(): Record<string, string[]> {
         }
       }
 
-      // Гарантируем наличие мышиных биндов по умолчанию для видео-полотна,
-      // если пользователь явно не переназначил кнопку мыши на другое действие видео.
+      // Ensure default mouse bindings for the video canvas exist,
+      // unless the user explicitly rebound that mouse button to another video action.
       const hasAnyVideoMouseLeft = Array.from(VIDEO_MOUSE_ACTIONS).some(
         (act) => act !== "togglePause" && (migrated[act] || []).includes("MouseLeft")
       );
@@ -383,7 +383,7 @@ export function getCustomHotkeys(): Record<string, string[]> {
         migrated["openContextMenu"] = [...(migrated["openContextMenu"] || []), "MouseRight"];
       }
 
-      // Устраняем случайные дубликаты клавиш внутри каждого действия
+      // Remove accidental duplicate keys within each action
       for (const key of Object.keys(migrated)) {
         migrated[key] = Array.from(new Set(migrated[key]));
       }
@@ -394,7 +394,7 @@ export function getCustomHotkeys(): Record<string, string[]> {
     console.error("Ошибка чтения горячих клавиш:", e);
   }
   
-  // Возвращаем копию дефолтных
+  // Return a copy of defaults
   const copy: Record<string, string[]> = {};
   for (const key in DEFAULT_HOTKEYS) {
     copy[key] = [...DEFAULT_HOTKEYS[key]];
@@ -440,14 +440,14 @@ export function resetSingleHotkey(actionId: string, currentHotkeys: Record<strin
   const updated = { ...currentHotkeys };
   const defaultCodes = DEFAULT_HOTKEYS[actionId] || [];
 
-  // Удаляем восстанавливаемые дефолтные клавиши из других действий, чтобы не создавать конфликтов
+  // Remove restored default keys from other actions to avoid conflicts
   const isMouse = (code: string) => code.startsWith("Mouse");
   for (const otherId of Object.keys(updated)) {
     if (otherId === actionId) continue;
     updated[otherId] = (updated[otherId] || []).filter((code) => {
       if (!defaultCodes.includes(code)) return true;
       if (isMouse(code) && isMouseScopeCompatible(actionId, otherId)) return true;
-      return false; // Дефолтный код возвращён владельцу
+      return false; // Default code returned to its owner
     });
   }
 
@@ -457,8 +457,8 @@ export function resetSingleHotkey(actionId: string, currentHotkeys: Record<strin
 }
 
 /**
- * Shift+` зарезервировано за выключением апскейлинга (upscaleOff).
- * AI-моделям (upscaleNet*) и остальным действиям его назначать нельзя.
+ * Shift+` is reserved for disabling upscaling (upscaleOff).
+ * It cannot be assigned to AI models (upscaleNet*) or other actions.
  */
 export const RESERVED_UPSCALE_OFF_CODE = "Shift+Backquote";
 export const UPSCALE_OFF_ACTION_ID = "upscaleOff";
@@ -561,7 +561,7 @@ const QWERTY_TO_CYRILLIC: Record<string, string> = {
 };
 
 /**
- * Проверка нажатия события клавиши на соответствие строке бинда (с учетом Ctrl, Shift, Alt).
+ * Checks whether a keyboard event matches a binding string (including Ctrl, Shift, Alt).
  */
 export function isKeyboardEventMatch(e: KeyboardEvent, bindCode: string): boolean {
   if (bindCode.startsWith("Mouse")) return false;
@@ -573,26 +573,26 @@ export function isKeyboardEventMatch(e: KeyboardEvent, bindCode: string): boolea
   if (reqShift !== Boolean(e.shiftKey)) return false;
   if (reqAlt !== Boolean(e.altKey)) return false;
 
-  // 1. Прямое соответствие физического кода клавиши (не зависит от раскладки RU/EN/...)
+  // 1. Direct physical key code match (layout-independent: RU/EN/...)
   if (e.code && e.code === mainKey) return true;
 
-  // 2. Соответствие значения символа клавиши без учёта регистра
+  // 2. Case-insensitive key character match
   const keyVal = e.key ? e.key.toLowerCase() : "";
   const mainKeyLower = mainKey.toLowerCase();
   if (keyVal && keyVal === mainKeyLower) return true;
 
-  // 3. Латинские клавиши KeyA-KeyZ (с поддержкой русской раскладки в Chromium)
+  // 3. Latin keys KeyA-KeyZ (with Russian layout support in Chromium)
   if (mainKey.startsWith("Key")) {
     const letter = mainKey.replace(/^Key/, "").toLowerCase();
     if (keyVal === letter) return true;
     if (QWERTY_TO_CYRILLIC[letter] && keyVal === QWERTY_TO_CYRILLIC[letter]) return true;
   }
 
-  // 4. Цифры Digit0-Digit9 и Numpad0-Numpad9
+  // 4. Digits Digit0-Digit9 and Numpad0-Numpad9
   if (mainKey.startsWith("Digit") && keyVal === mainKey.replace(/^Digit/, "")) return true;
   if (mainKey.startsWith("Numpad") && keyVal === mainKey.replace(/^Numpad/, "")) return true;
 
-  // 5. Специальные знаки препинания на русской и английской раскладках
+  // 5. Special punctuation keys on Russian and English layouts
   if (mainKey === "Comma" && (keyVal === "б" || keyVal === ",")) return true;
   if (mainKey === "Period" && (keyVal === "ю" || keyVal === ".")) return true;
   if (mainKey === "BracketLeft" && (keyVal === "х" || keyVal === "[")) return true;

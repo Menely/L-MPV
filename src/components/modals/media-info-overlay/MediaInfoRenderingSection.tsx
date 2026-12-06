@@ -4,19 +4,19 @@ import { formatBytes } from "./mediaInfoOverlayUtils";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
 /**
- * Пропсы секции телеметрии оборудования и рендеринга.
+ * Props for the hardware and rendering telemetry section.
  */
 export interface MediaInfoRenderingSectionProps {
-  /** Актуальные замеры оборудования, декодера и синхронизации. */
+  /** Up-to-date hardware, decoder, and sync measurements. */
   stats: RenderingAndSystemStats | null;
 }
 
 /**
- * Модульная секция сведений о рендеринге, нагрузке на систему и кадровой синхронизации (Вкладка 2).
- * В стиле «Капсула» разделяется на самостоятельные парящие карточки:
- * 1. Оборудование (CPU, RAM, GPU, VRAM)
- * 2. Декодер и цветопередача (HW декодер, пиксели, гамма, MaxCLL/FALL)
- * 3. Дисплей и синхронизация (Display FPS, A/V Sync, задержки)
+ * Modular rendering, system load, and frame sync details section (Tab 2).
+ * In "Capsule" style, splits into standalone floating cards:
+ * 1. Hardware (CPU, RAM, GPU, VRAM)
+ * 2. Decoder & color space (HW decoder, pixel format, gamma, MaxCLL/FALL)
+ * 3. Display & sync (Display FPS, A/V Sync, delays)
  */
 export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps> = ({
   stats,
@@ -75,7 +75,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
 
   return (
     <>
-      {/* ─── Карточка 1: Оборудование (Hardware Monitor) ─── */}
+      {/* ─── Card 1: Hardware Monitor ─── */}
       <div className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
@@ -102,7 +102,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
         </div>
       </div>
 
-      {/* ─── Карточка 2: Декодер и цвет ─── */}
+      {/* ─── Card 2: Decoder & Color ─── */}
       <div className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
@@ -151,7 +151,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
         </div>
       </div>
 
-      {/* ─── Карточка 3: Синхронизация и дисплей ─── */}
+      {/* ─── Card 3: Sync & Display ─── */}
       <div className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">

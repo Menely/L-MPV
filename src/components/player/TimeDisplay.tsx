@@ -3,20 +3,20 @@ import { usePlayerProgress } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 export interface TimeDisplayProps {
-  /** Дополнительные CSS-классы оформления */
+  /** Additional CSS styling classes */
   className?: string;
-  /** Активный режим отображения времени */
+  /** Active time display mode */
   timeFormat: TimeFormatMode;
-  /** Обработчик переключения формата времени по клику */
+  /** Handler to toggle time format on click */
   onCycleFormat: () => void;
-  /** Текущая скорость воспроизведения для расчета времени окончания */
+  /** Current playback speed for calculating end time */
   speed?: number;
-  /** Признак интерактивности (если false — рендерится как пассивный span без ролей кнопки и табиндекса) */
+  /** Interactivity flag (if false, renders as a passive span without button role or tabIndex) */
   isInteractive?: boolean;
 }
 
 /**
- * Интерактивный компонент отображения времени воспроизведения видео с поддержкой смены форматов по клику.
+ * Interactive video playback time display component supporting click-to-cycle formats.
  */
 export function TimeDisplay({
   className = "",

@@ -1,6 +1,6 @@
-/* ─── Базовые стили окна поиска по субтитрам ──────────────────────────────
-   Содержит позиционирование, анимации, монолитный вид для «Модерн» и «Классический»,
-   переключатель режимов и деликатный скроллбар. */
+/* ─── Base Styles for Subtitles Search Modal ────────────────────────────────
+   Contains positioning, animations, monolithic look for "Modern" and "Classic",
+   mode switcher, and subtle scrollbar. */
 
 .subtitles-search-card {
   transform-origin: bottom right;
@@ -12,9 +12,9 @@
   box-sizing: border-box;
 }
 
-/* ─── Монолитный вид окна для стилей «Модерн» и «Классический» ─────────────
-   Единая цельная карточка-подложка со скруглением дизайн-системы,
-   без разбиения на парящие островки. */
+/* ─── Monolithic window look for "Modern" and "Classic" styles ──────────────
+   Single unified backdrop card with design-system border radius,
+   without splitting into floating islands. */
 .subtitles-search-card:not(.subtitles-search-card--capsule) {
   background: var(--bg-pill);
   border: 1px solid var(--border-pill);
@@ -35,7 +35,7 @@
   transition: none !important;
 }
 
-/* Ручка изменения ширины слева */
+/* Left resize handle */
 .subtitles-search-card__resize-handle {
   position: absolute;
   left: 0;
@@ -70,7 +70,7 @@
   height: 56px;
 }
 
-/* Перетаскивание шапки */
+/* Header drag handle */
 .subtitles-search-card__header--draggable {
   cursor: grab;
   user-select: none;
@@ -80,7 +80,7 @@
   cursor: grabbing;
 }
 
-/* ─── Интерактивная строка поиска субтитров (спокойный фокус без кричащих теней) ─── */
+/* ─── Interactive subtitle search bar (calm focus without loud shadows) ─── */
 .sub-search-input-wrapper {
   border-radius: var(--radius-sm);
 }
@@ -101,7 +101,7 @@
   font-weight: 600;
 }
 
-/* ─── Переключатель режимов (Обычный / Инспектор) во ВСЕХ стилях ────────── */
+/* ─── Mode switcher (Normal / Inspector) across ALL styles ───────────────── */
 .subtitles-search-card__mode-switch {
   display: inline-flex;
   align-items: center;
@@ -152,12 +152,12 @@
   box-shadow: none !important;
 }
 
-/* Кнопки действий шапки */
+/* Header action buttons */
 .subtitles-search-card .modal__close {
   border-radius: var(--radius-control) !important;
 }
 
-/* Радио-точка активного выбора дорожки */
+/* Active track radio dot */
 .subtitles-search-card .track-radio-dot {
   width: 7px;
   height: 7px;
@@ -170,10 +170,10 @@
   flex-shrink: 0;
 }
 
-/* Пункты выпадающего списка дорожек.
-   Выбранная дорожка обозначается ТОЛЬКО точкой (--track-radio-dot),
-   фон в покое прозрачный; заливка появляется при наведении.
-   Поповер живёт над видео, поэтому вуаль наведения плотная. */
+/* Track dropdown list items.
+   The selected track is marked ONLY by a dot (--track-radio-dot);
+   rest background is transparent; fill appears on hover.
+   Popover lives over video, so the hover veil is dense. */
 .subtitles-search-card .subtitles-search-card__track-picker-item {
   border-radius: max(0px, calc(var(--radius-controls, 16px) - 5px)) !important;
 }
@@ -189,19 +189,19 @@
   font-weight: 600;
 }
 
-/* Кнопки навигации и сдвига задержки в поиске */
+/* Match navigation and delay offset buttons in search */
 .subtitles-search-card .subtitles-search-card__jump-btn,
 .subtitles-search-card .subtitles-search-card__clear-btn,
 .subtitles-search-card .subtitles-search-card__delay-btn {
   border-radius: var(--radius-control) !important;
 }
 
-/* Строки субтитров в списке */
+/* Subtitle lines in list */
 .subtitles-search-card .sub-line-row {
   border-radius: var(--radius-list-row) !important;
 }
 
-/* ─── Приоритет слоев панели дорожек при открытом меню выбора ─── */
+/* ─── Layer priority for track bar when selection menu is open ─── */
 .subtitles-search-card__track-row {
   position: relative;
   z-index: 3;

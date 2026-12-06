@@ -1,14 +1,13 @@
 /**
- * Реестр всех пунктов, доступных для размещения в ПКМ-меню.
+ * Registry of all items available for placement in the right-click context menu.
  *
- * Каждый дескриптор описывает пункт статически — без привязки
- * к конкретному экземпляру ContextMenu и без React-зависимостей,
- * чтобы его можно было безопасно использовать в конфигураторе.
+ * Each descriptor defines an item statically without binding to a specific
+ * ContextMenu instance or React dependencies, so it can be safely used in the configurator.
  */
 
 import type { TranslationDict } from "../i18n/types";
 
-/** Уникальный идентификатор пункта меню. */
+/** Unique menu item identifier. */
 export type MenuItemId =
   | "open_file"
   | "audio_track"
@@ -33,7 +32,7 @@ export type MenuItemId =
   | "heatmap"
   | "settings";
 
-/** Статический дескриптор пункта меню для конфигуратора. */
+/** Static menu item descriptor for the configurator. */
 export interface MenuItemDescriptor {
   id: MenuItemId;
   label: string;
@@ -42,7 +41,7 @@ export interface MenuItemDescriptor {
   description: string;
 }
 
-/** Полный реестр всех поддерживаемых пунктов ПКМ-меню. */
+/** Complete registry of all supported right-click menu items. */
 export const MENU_ITEM_REGISTRY: MenuItemDescriptor[] = [
   { id: "open_file", label: "Открыть файл", iconName: "FolderOpen", hasSubmenu: true, description: "Открыть файл с диска или из истории последних файлов" },
   { id: "audio_track", label: "Аудиодорожка", iconName: "AudioLines", hasSubmenu: true, description: "Выбор активной аудиодорожки или загрузка внешнего аудиофайла" },
@@ -68,22 +67,22 @@ export const MENU_ITEM_REGISTRY: MenuItemDescriptor[] = [
   { id: "settings", label: "Настройки", iconName: "Settings", hasSubmenu: false, description: "Открыть окно настроек L-MPV (F2)" },
 ];
 
-/** Константная хэш-таблица дескрипторов для мгновенного поиска за O(1). */
+/** Constant hash map of descriptors for O(1) lookup. */
 export const MENU_ITEM_MAP: ReadonlyMap<MenuItemId, MenuItemDescriptor> = new Map(
   MENU_ITEM_REGISTRY.map((desc) => [desc.id, desc]),
 );
 
-/** Набор допустимых строковых идентификаторов пунктов для валидации. */
+/** Set of valid string item identifiers for validation. */
 export const VALID_MENU_ITEM_IDS: ReadonlySet<string> = new Set(
   MENU_ITEM_REGISTRY.map((desc) => desc.id),
 );
 
-/** Проверяет, является ли переданная строка допустимым MenuItemId. */
+/** Checks whether the given string is a valid MenuItemId. */
 export function isMenuItemId(id: unknown): id is MenuItemId {
   return typeof id === "string" && VALID_MENU_ITEM_IDS.has(id);
 }
 
-/** Вспомогательная функция быстрого поиска дескриптора по ID за O(1). */
+/** Helper for fast O(1) descriptor lookup by ID. */
 export function getLocalizedMenuItem(
   dict: TranslationDict,
   descriptor: MenuItemDescriptor,

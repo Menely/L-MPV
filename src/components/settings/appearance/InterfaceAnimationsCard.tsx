@@ -5,15 +5,15 @@ import { setAnimationsEnabled as applyAnimationsEnabledToDom } from "../../../ut
 import { AppearanceSetting } from "./AppearanceSetting";
 
 interface InterfaceAnimationsCardProps {
-  /** Флаг включения плавных анимаций интерфейса. */
+  /** Flag enabling smooth interface animations. */
   animationsEnabled: boolean;
-  /** Сеттер локального состояния настроек. */
+  /** Local settings state setter. */
   setAnimationsEnabled: (enabled: boolean) => void;
 }
 
 /**
- * Компактная карточка переключения плавных анимаций интерфейса внутри блока «Настройки интерфейса».
- * Намеренно не содержит развернутой текстовой подсказки, сохраняя единую геометрию с SettingsWindowCard.
+ * Compact toggle card for smooth interface animations inside the "Interface Settings" block.
+ * Intentionally omits a verbose text hint, keeping uniform geometry with SettingsWindowCard.
  */
 export function InterfaceAnimationsCard({
   animationsEnabled,

@@ -60,7 +60,7 @@ assert.equal(normalizeHeatmapConfig({style:'mirrored'}).style,'steps','Retired m
 for(const height of [16,24,36])assert.equal(normalizeHeatmapConfig({height,_schemaVersion:3}).height,height);
 const oldCached=cached(long,1920,7200);cached(null,0,0);assert.notStrictEqual(oldCached,cached(long,1920,7200),'Clear releases retained preparation');
 
-// Проверка синхронизации скраббинга таймлайна и тепловой карты
+// Verify timeline scrubbing and heatmap synchronization
 const scrubBus = new TimelineScrubBus();
 const scrubEvents = [];
 const unsub = scrubBus.subscribe((s) => scrubEvents.push(s));
@@ -69,9 +69,9 @@ scrubBus.update(45, 0.45, 100);
 assert.equal(scrubEvents.length, 1);
 assert.equal(scrubBus.getSnapshot().active, true);
 assert.deepEqual(resolveWaveformRenderPosition(12, 100, scrubBus.getSnapshot()), { position: 45, duration: 100 });
-// Совпадение по ratio при небольшом расхождении длительностей
+// Match by ratio on slight duration mismatch
 assert.deepEqual(resolveWaveformRenderPosition(12, 100.5, scrubBus.getSnapshot()), { position: 0.45 * 100.5, duration: 100.5 });
-// Фиксация цели после отпускания мыши (удержание до подтверждения React / TTL)
+// Lock target after mouse release (hold until React confirmation / TTL)
 scrubBus.commit(72, 0.72, 100, 1000);
 assert.equal(scrubBus.getSnapshot().active, false);
 assert.equal(scrubBus.getSnapshot().committed, true);
@@ -80,7 +80,7 @@ assert.deepEqual(resolveWaveformRenderPosition(12, 100, scrubBus.getSnapshot(), 
 scrubBus.acknowledgeCommit();
 assert.equal(scrubBus.getSnapshot().committed, false);
 assert.deepEqual(resolveWaveformRenderPosition(72, 100, scrubBus.getSnapshot(), 1050), { position: 72, duration: 100 });
-// Отмена перетаскивания сразу сбрасывает оверрайд
+// Canceling drag immediately clears the override
 scrubBus.update(30, 0.3, 100);
 scrubBus.cancel();
 assert.deepEqual(resolveWaveformRenderPosition(12, 100, scrubBus.getSnapshot()), { position: 12, duration: 100 });

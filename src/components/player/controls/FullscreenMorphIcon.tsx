@@ -10,11 +10,11 @@ import {
 } from "../../common/morphIconPrimitives";
 
 export interface FullscreenMorphIconProps {
-  /** Активен ли полноэкранный режим (true = скобки вывернуты внутрь, false = наружу). */
+  /** Whether fullscreen mode is active (true = brackets turned inward, false = outward). */
   isFullscreen: boolean;
-  /** Размер SVG-иконки в пикселях (по умолчанию 20). */
+  /** SVG icon size in pixels (default 20). */
   size?: number;
-  /** Дополнительный CSS-класс. */
+  /** Optional extra CSS class. */
   className?: string;
 }
 
@@ -29,7 +29,7 @@ const FRAME_SPRING_TRANSITION: Transition = {
   mass: 0.7,
 };
 
-/** Таблица координат четырёх угловых скобок для состояний «внутрь» и «наружу». */
+/** Coordinate table of the four corner brackets for "inward" and "outward" states. */
 const BRACKET_CORNERS: ReadonlyArray<{ inside: string; outside: string }> = [
   { inside: "M 3.40 9.10 L 9.10 9.10 L 9.10 3.40", outside: "M 3.20 8.80 L 3.20 3.20 L 8.80 3.20" },
   { inside: "M 14.90 3.40 L 14.90 9.10 L 20.60 9.10", outside: "M 15.20 3.20 L 20.80 3.20 L 20.80 8.80" },
@@ -38,9 +38,9 @@ const BRACKET_CORNERS: ReadonlyArray<{ inside: string; outside: string }> = [
 ];
 
 /**
- * Анимированная иконка полноэкранного режима:
- * четыре угловые скобки рамки экрана плавно выворачиваются наружу/внутрь (на 180°)
- * с упругим пружинным смыканием при входе и выходе из Fullscreen.
+ * Animated fullscreen icon:
+ * four corner brackets of the screen frame smoothly flip outward/inward (by 180°)
+ * with an elastic spring snap when entering and exiting Fullscreen.
  */
 export const FullscreenMorphIcon: React.FC<FullscreenMorphIconProps> = React.memo(({
   isFullscreen,

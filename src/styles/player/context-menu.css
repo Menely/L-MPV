@@ -1,4 +1,4 @@
-/* ─── Контекстное меню ───────────────────────────────── */
+/* ─── Context Menu ───────────────────────────────────── */
 .context-menu {
   --menu-radius: var(--radius-controls, 16px);
   --menu-padding: var(--space-2);
@@ -22,7 +22,7 @@
               box-shadow var(--t-fast) var(--ease-smooth);
 }
 
-/* Модульный островной дизайн главного меню для стиля «Капсула» */
+/* Modular island design of the main menu for "Capsule" style */
 .context-menu.context-menu--capsule {
   background: transparent !important;
   border: none !important;
@@ -51,7 +51,7 @@
   align-items: center;
   gap: var(--space-5);
   padding: var(--space-3) 12px;
-  /* Рамка всегда 1.5px: появление/вес при active не должны двигать подпись и шорткат. */
+  /* Border is always 1.5px: appearance/weight on active must not shift label or shortcut. */
   border: 1.5px solid transparent;
   background: transparent;
   color: var(--text-primary);
@@ -73,11 +73,11 @@
   background: var(--hover-veil-float);
 }
 
-/* Невидимый улавливающий мост наведения у открытого пункта подменю:
-   перекрывает зазор между меню и подменю с достаточным запасом по высоте,
-   чтобы мышь не теряла фокус при диагональном движении.
-   Размещается строго со стороны выпавшего подменю, не блокируя клики
-   по соседним строчкам основного меню. */
+/* Invisible hover-bridge for an open submenu item:
+   spans the gap between menu and submenu with enough vertical margin
+   so the mouse doesn't lose focus when moving diagonally.
+   Placed strictly on the side of the opened submenu without blocking clicks
+   on neighboring rows of the main menu. */
 .context-menu__item--submenu-open::after {
   content: "";
   position: absolute;
@@ -156,7 +156,7 @@
   margin: var(--space-1) 10px;
 }
 
-/* Подменю: базовый контейнер для всплывающего окна */
+/* Submenu: base container for popup window */
 .context-menu__submenu {
   position: absolute;
   left: calc(100% + 10px);
@@ -169,7 +169,7 @@
   z-index: var(--z-popover);
 }
 
-/* Островной вариант подменю для стиля «Капсула» */
+/* Island submenu variant for "Capsule" style */
 .context-menu__submenu--capsule {
   overflow: visible;
   display: flex;
@@ -181,7 +181,7 @@
   box-shadow: none;
 }
 
-/* Монолитное цельное окно подменю для стилей «Модерн» и «Классический» */
+/* Monolithic unified submenu window for "Modern" and "Classic" styles */
 .context-menu__submenu--solid {
   background: var(--bg-glass);
   border: 1px solid var(--border-pill);
@@ -201,7 +201,7 @@
               box-shadow var(--t-fast) var(--ease-smooth);
 }
 
-/* Самостоятельная островная карточка-группа во всплывающем меню и подменю */
+/* Standalone island group card in popup menu and submenu */
 .context-menu__group {
   --menu-radius: var(--radius-controls, 16px);
   --menu-padding: var(--space-2);
@@ -226,7 +226,7 @@
               box-shadow var(--t-fast) var(--ease-smooth);
 }
 
-/* Островные карточки главного меню: не обрезают выпадающие подменю */
+/* Main menu island cards: do not clip dropdown submenus */
 .context-menu__group--main {
   overflow: visible !important;
   max-height: none !important;
@@ -250,7 +250,7 @@
   height: 0;
 }
 
-/* Компактная подпись островной карточки и заголовка группы */
+/* Compact label for island card and group header */
 .context-menu__group-header {
   font-size: 10px;
   font-weight: 600;
@@ -263,7 +263,7 @@
   pointer-events: none;
 }
 
-/* Индикатор активного радио-выбора (точка ●) */
+/* Active radio selection indicator (dot ●) */
 .context-menu__radio-dot {
   width: 7px;
   height: 7px;
@@ -302,20 +302,20 @@
   max-width: 320px;
 }
 
-/* Контейнеры подменю с вложенными подменю не обрезают дочерние выпадающие окна */
+/* Submenu containers with nested submenus do not clip child popups */
 .context-menu__submenu--has-nested,
 .context-menu__submenu--has-nested .context-menu__group {
   overflow: visible !important;
 }
 
-/* Компактное окно выбора темы и стиля плеера */
+/* Compact window for selecting player theme and style */
 .context-menu__submenu--style {
   min-width: 155px;
   width: max-content;
   max-width: 210px;
 }
 
-/* Компактное окно выбора вариантов классического стиля (Плавающая / Прикреплённая) */
+/* Compact window for selecting Classic style variants (Floating / Docked) */
 .context-menu__submenu--classic-style {
   min-width: 150px;
   width: max-content;
@@ -364,8 +364,8 @@
               color var(--t-fast) var(--ease-smooth);
 }
 
-/* Кнопка скачивания дорожки в подменю контекстного меню.
-   Тот же «голый» дизайн, что и в окнах дорожек: без карточки и рамки. */
+/* Track download button in context menu submenu.
+   Same bare design as in track popovers: no card or border. */
 .context-menu .track-download-btn {
   position: relative;
   overflow: hidden;

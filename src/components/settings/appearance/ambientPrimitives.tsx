@@ -159,7 +159,7 @@ export const VerticalSlider = memo(function VerticalSlider({
           transition: isDragging ? "none" : "height 0.08s ease, box-shadow var(--t-fast, 0.15s) ease, filter var(--t-fast, 0.15s) ease",
         }}
       />
-      {/* Thumb (Бегунок точно с таким же поведением как у горизонтального ползунка) */}
+      {/* Thumb (exact same behavior as the horizontal slider thumb) */}
       <div
         style={{
           position: "absolute",
@@ -203,7 +203,7 @@ export interface AmbientTuneRowProps {
   onReset: () => void;
 }
 
-/** Горизонтальный ряд настройки подсветки: иконка + слайдер + значение + условный сброс. */
+/** Horizontal row for ambient backlight setting: icon + slider + value + conditional reset. */
 export const AmbientTuneRow = memo(function AmbientTuneRow({
   icon,
   label,

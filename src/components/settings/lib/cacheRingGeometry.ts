@@ -1,9 +1,9 @@
 export interface RingSegment { index: number; start: number; size: number }
 
 /**
- * Пропорциональное распределение дуг с одинаковыми зазорами.
- * Каждая ненулевая категория гарантированно получает видимый сектор,
- * благодаря чему даже микрокэши не исчезают и не ломают форму дуги.
+ * Proportional arc distribution with equal gaps.
+ * Every non-zero category is guaranteed a visible sector,
+ * ensuring micro-caches neither vanish nor distort the arc shape.
  */
 export function cacheRingSegments(weights: readonly number[]): RingSegment[] {
   const positive = weights
@@ -16,11 +16,11 @@ export function cacheRingSegments(weights: readonly number[]): RingSegment[] {
   }
 
   const count = positive.length;
-  // Равный зазор между сегментами по окружности
+  // Equal gap between segments along the circumference
   const gap = Math.min(4.5, Math.max(2.8, 32 / count));
   const available = 360 - gap * count;
 
-  // Гарантированный минимальный угловой размер капсулы в градусах
+  // Guaranteed minimum angular size of a capsule in degrees
   const minSize = Math.min(6.5, available / (count * 2.5));
   const totalWeight = positive.reduce((sum, item) => sum + item.weight, 0);
 
@@ -38,9 +38,9 @@ export function cacheRingSegments(weights: readonly number[]): RingSegment[] {
 }
 
 /**
- * Построение капсульной дуги с закруглёнными уголками без самопересечений.
- * Торцы сегментов строго радиальны, благодаря чему зазоры параллельны,
- * а соседние сегменты никогда не перекрываются и не смешиваются.
+ * Builds a capsule arc with rounded corners and no self-intersections.
+ * Segment ends are strictly radial so gaps stay parallel
+ * and adjacent segments never overlap or bleed into each other.
  */
 export function roundedCacheArc(start: number, size: number): string {
   if (size <= 0) return "";
@@ -54,11 +54,11 @@ export function roundedCacheArc(start: number, size: number): string {
     return `${x} ${y}`;
   };
 
-  // Радиус скругления уголков в пикселях (не более четверти внешней дуги)
+  // Corner rounding radius in pixels (at most one quarter of the outer arc)
   const outerArcPx = (86 * size * Math.PI) / 180;
   const r = Math.max(0.5, Math.min(3.5, outerArcPx / 4));
 
-  // Угловой эквивалент скругления на внешнем (R=86) и внутреннем (R=64) радиусах
+  // Angular rounding equivalent on outer (R=86) and inner (R=64) radii
   const cOut = (r / 86) * (180 / Math.PI);
   const cIn = (r / 64) * (180 / Math.PI);
 
@@ -67,7 +67,7 @@ export function roundedCacheArc(start: number, size: number): string {
   const startIn = start + cIn;
   const endIn = end - cIn;
 
-  // Если угловой размер достаточен для плавных уголков
+  // If angular span is large enough for smooth corners
   if (endOut > startOut && endIn > startIn) {
     return [
       `M ${point(86, startOut)}`,
@@ -83,7 +83,7 @@ export function roundedCacheArc(start: number, size: number): string {
     ].join(" ");
   }
 
-  // Fallback для ультра-малых дуг: строгий сектор кольца без самопересечений
+  // Fallback for ultra-small arcs: strict ring sector without self-intersections
   return [
     `M ${point(86, start)}`,
     `A 86 86 0 ${large} 1 ${point(86, end)}`,

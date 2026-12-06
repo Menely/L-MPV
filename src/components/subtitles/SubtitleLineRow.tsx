@@ -27,7 +27,7 @@ export interface SubtitleLineRowProps {
 }
 
 /**
- * Форматирование времени с сотыми долями секунды для технического режима.
+ * Formats time with centiseconds for technical mode.
  */
 function formatPrecisionTime(seconds: number): string {
   const base = formatTime(seconds);
@@ -38,10 +38,10 @@ function formatPrecisionTime(seconds: number): string {
 }
 
 /**
- * Мемоизированная строка субтитров.
- * В режиме "normal" отображает лаконичную карточку с текстом и таймкодами.
- * В режиме "technical" показывает панель метаданных (SubtitleMetaBadges)
- * и блок сырого кода (SubtitleRawBlock).
+ * Memoized subtitle cue row.
+ * In "normal" mode, renders a concise card with text and timecodes.
+ * In "technical" mode, shows the metadata panel (SubtitleMetaBadges)
+ * and raw markup block (SubtitleRawBlock).
  */
 export const SubtitleLineRow = memo(function SubtitleLineRow({
   line,
@@ -73,8 +73,8 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
         flexDirection: "column",
         gap: "var(--space-3)",
         padding: isTech ? "8px 11px" : "7px 10px",
-        // Строка — самостоятельная карточка: свой слой и рамка, чтобы она
-        // читалась отдельным элементом, а не сливалась с подложкой панели.
+        // Row is a standalone card: own layer and border so it
+        // reads as a distinct element rather than blending into the panel backdrop.
         background: isActive
           ? "var(--bg-active)"
           : isNavTarget
@@ -90,7 +90,7 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
           isNavTarget && !isActive
             ? "var(--selection-shadow)"
             : "none",
-        // Строка списка — свой радиус (--radius-list-row), как в плейлисте.
+        // List row has its own radius (--radius-list-row), matching the playlist.
         borderRadius: "var(--radius-list-row)",
         cursor: "pointer",
         transition:
@@ -109,7 +109,7 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
         }}
         >
         <div className="grow">
-          {/* Строка таймингов + тех-бейджи */}
+          {/* Timings row + tech badges */}
           <div
             style={{
               display: "flex",
@@ -119,7 +119,7 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
               flexWrap: "wrap",
             }}
             >
-            {/* Таймкоды */}
+            {/* Timecodes */}
             <span
               style={{
                 display: "inline-flex",
@@ -174,11 +174,11 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
               </span>
             )}
 
-            {/* Тех-бейджи (стиль, актёр, слой, шрифт, цвет...) */}
+            {/* Tech badges (style, actor, layer, font, color...) */}
             {isTech && <SubtitleMetaBadges line={line} locale={locale} />}
           </div>
 
-          {/* Текст реплики */}
+          {/* Cue text */}
           <div
             style={{
               fontSize: isTech ? "0.9rem" : "0.84rem",
@@ -195,7 +195,7 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
           </div>
         </div>
 
-        {/* Кнопка копирования чистого текста */}
+        {/* Copy plain text button */}
         <button
           type="button"
           onClick={handleCopyClick}
@@ -217,7 +217,7 @@ export const SubtitleLineRow = memo(function SubtitleLineRow({
         </button>
       </div>
 
-      {/* Блок исходного кода в техническом режиме (всегда открыт) */}
+      {/* Raw markup block in technical mode (always expanded) */}
       {isTech && (
         <SubtitleRawBlock
           line={line}

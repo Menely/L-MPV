@@ -1,9 +1,9 @@
 /**
- * Модуль типов и конфигурации продвинутой тепловой карты таймлайна (Waveform / Activity Strip).
+ * Types and configuration module for the advanced timeline Activity Heatmap (Waveform / Activity Strip).
  *
- * Предоставляет управление шестью визуальными стилями,
- * источниками данных (громкость звука, битрейт видеопотока),
- * цветовыми палитрами и геометрическим позиционированием в интерфейсе L-MPV.
+ * Provides control over six visual styles,
+ * data sources (audio volume, video stream bitrate),
+ * color palettes, and geometric positioning in the L-MPV UI.
  */
 
 export type HeatmapStyle = "bars" | "spline" | "blocks" | "area" | "steps" | "dots";
@@ -23,30 +23,30 @@ export type HeatmapPalette =
 export type HeatmapPlacement = "above_controls" | "above_timeline";
 
 /**
- * Детализированные физические метрики интервалов тепловой карты.
+ * Detailed physical interval metrics for the heatmap.
  */
 export type HeatmapMetricsData =
   | {
       type: "audio";
       payload: {
-        /** Массив среднеквадратичных значений громкости (RMS dBFS) по интервалам */
+        /** Array of root-mean-square loudness values (RMS dBFS) per interval */
         rms_db: number[];
-        /** Массив пиковых значений громкости (Peak dBFS) по интервалам */
+        /** Array of peak loudness values (Peak dBFS) per interval */
         peak_db: number[];
       };
     }
   | {
       type: "video_bitrate";
       payload: {
-        /** Массив физического битрейта кадров в кбит/с по интервалам */
+        /** Array of physical frame bitrate values in kbps per interval */
         bitrate_kbps: number[];
-        /** Количество пакетов/кадров в каждом интервале */
+        /** Number of packets/frames in each interval */
         packet_counts: number[];
       };
     };
 
 /**
- * Полный дуальный контракт данных тепловой карты от бэкенда.
+ * Full dual heatmap data contract from the backend.
  */
 export interface HeatmapDataResponse {
   media_path: string;
@@ -56,28 +56,28 @@ export interface HeatmapDataResponse {
   duration_sec: number;
   step_duration_sec: number;
   start_time_offset: number;
-  /** Нормализованные байты 0..255 для быстрой отрисовки Canvas */
+  /** Normalized bytes 0..255 for fast Canvas rendering */
   visual_bins: number[];
-  /** Физические измерения для аналитических подсказок */
+  /** Physical measurements for analytics tooltips */
   metrics: HeatmapMetricsData;
-  /** Идентификатор поколения сессионного запроса для защиты от гонок */
+  /** Session request generation ID to guard against races */
   generation_id: number;
 }
 
 export interface HeatmapConfig {
-  /** Включение / отключение отображения тепловой карты */
+  /** Enable / disable heatmap display */
   enabled: boolean;
-  /** Внешний вид рендеринга данных */
+  /** Data rendering appearance style */
   style: HeatmapStyle;
-  /** Источник отображаемых метрик */
+  /** Source of displayed metrics */
   dataSource: HeatmapDataSource;
-  /** Цветовая схема градиента */
+  /** Gradient color scheme */
   palette: HeatmapPalette;
-  /** Расположение в плеере: парящая над панелью или над таймлайном внутри панели */
+  /** Placement in player: floating above the control bar or above the timeline inside the bar */
   placement: HeatmapPlacement;
-  /** Высота полосы в пикселях (16..36) */
+  /** Strip height in pixels (16..36) */
   height: number;
-  /** Непрозрачность полосы (0.2..1.0) */
+  /** Strip opacity (0.2..1.0) */
   opacity: number;
 }
 
@@ -95,7 +95,7 @@ export const DEFAULT_HEATMAP_CONFIG: HeatmapConfig = {
 };
 
 /**
- * Получение текущей конфигурации тепловой карты из localStorage с валидацией и миграцией.
+ * Reads current heatmap configuration from localStorage with validation and migration.
  */
 export const MIN_HEATMAP_HEIGHT = 16;
 export const MAX_HEATMAP_HEIGHT = 36;
@@ -136,7 +136,7 @@ export function getHeatmapConfig(): HeatmapConfig {
 }
 
 /**
- * Сохранение обновленной конфигурации тепловой карты с рассылкой событий.
+ * Saves updated heatmap configuration and broadcasts change events.
  */
 export function saveHeatmapConfig(patch: Partial<HeatmapConfig>): HeatmapConfig {
   try {
@@ -146,10 +146,10 @@ export function saveHeatmapConfig(patch: Partial<HeatmapConfig>): HeatmapConfig 
       HEATMAP_STORAGE_KEY,
       JSON.stringify({ ...updated, _schemaVersion: 3 })
     );
-    // Обратная совместимость со старым флагом
+    // Backward compatibility with legacy flag
     localStorage.setItem("l-mpv-waveform-enabled", String(updated.enabled));
 
-    // Уведомление компонентов плеера (единое специализированное событие без дубляжа)
+    // Notify player components (single dedicated event without duplication)
     window.dispatchEvent(new CustomEvent(HEATMAP_CONFIG_CHANGED_EVENT, { detail: updated }));
 
     return updated;

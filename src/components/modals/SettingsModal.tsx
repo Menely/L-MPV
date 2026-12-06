@@ -191,7 +191,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     return () => cancelAnimationFrame(frame);
   }, [isPresent]);
 
-  // Навигация стрелками влево и вправо для переключения категорий настроек
+  // Arrow-key navigation left and right to switch settings categories
   useEffect(() => {
     if (!isPresent) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -261,7 +261,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     };
   }, [activeTab, isRecordingHotkey, handleClose, handleTabChange, isPresent]);
 
-  // Синхронизация локальных состояний SettingsModal при применении любого пресета
+  // Sync local SettingsModal states when any preset is applied
   const handlePresetApplied = useCallback((preset: SettingsPreset) => {
     const { data } = preset;
     if (typeof data.uiOpacity === "number") setUiOpacity(data.uiOpacity);
@@ -355,7 +355,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
       window.removeEventListener("l-mpv-settings-changed", handleSettingsChanged);
     };
   }, []);
-  // По умолчанию все категории свернуты (пустой Set / объект)
+  // All categories are collapsed by default (empty Set / object)
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(
     () => initialViewSession.openSections,
   );
@@ -409,8 +409,8 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
   const isAmbientDirtyRef = useRef<boolean>(false);
   const ambientSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ambientLocalEventRef = useRef(false);
-  // Коалесцинг превью: драг слайдера шлёт десятки onChange/сек,
-  // в mpv уходит максимум один IPC за кадр.
+  // Preview coalescing: slider dragging fires dozens of onChange/sec,
+  // at most one IPC per frame is sent to mpv.
   const ambientPreviewRafRef = useRef<number | null>(null);
   const pendingPreviewRef = useRef<AmbientSettings | null>(null);
   const ambientSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -471,7 +471,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     return ambientSaveQueueRef.current;
   }, []);
 
-  // Сброс таймера статуса при размонтировании
+  // Clear status timer on unmount
   useEffect(() => {
     updateMountedRef.current = true;
     return () => {
@@ -483,14 +483,14 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     };
   }, []);
 
-  // Сброс несохраненных изменений на диск при закрытии/размонтировании модального окна
+  // Flush unsaved changes to disk when closing/unmounting the settings modal
   useEffect(() => {
     return () => {
       if (ambientPreviewRafRef.current !== null) {
         cancelAnimationFrame(ambientPreviewRafRef.current);
         ambientPreviewRafRef.current = null;
       }
-      // Неприменённое превью не теряем: дожимаем последнее значение в mpv
+      // Don't lose unapplied preview: push the final value to mpv
       if (pendingPreviewRef.current) {
         const settings = pendingPreviewRef.current;
         pendingPreviewRef.current = null;
@@ -510,7 +510,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     };
   }, [queueAmbientSave]);
 
-  // Загружаем текущий путь к скриншотам из mpv
+  // Load the current screenshots folder path from mpv
   useEffect(() => {
     let ambientRevision = 0;
     const loadAmbient = (event?: Event) => {
@@ -575,8 +575,8 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     };
   }, []);
 
-  // Оптимизированное применение: шейдерный preview на GPU через rAF-коалесцинг
-  // (максимум один IPC за кадр при драге слайдера) + отложенное сохранение (Debounce 400ms)
+  // Optimized apply: GPU shader preview via rAF coalescing
+  // (at most one IPC per frame during slider drag) + debounced save (400ms)
   const updateAmbient = async (newSettings: Partial<AmbientSettings>, immediateSave: boolean = false) => {
     const updated = normalizeAmbientSettings({
       ...ambientSettingsRef.current,
@@ -586,13 +586,13 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     ambientSettingsRef.current = updated;
     setAmbientSettings(updated);
 
-    // 1. Мгновенное применение шейдеров в mpv без блокирующего дискового ввода-вывода
+    // 1. Instant shader application in mpv without blocking disk I/O
     scheduleAmbientPreview(updated);
     ambientLocalEventRef.current = true;
     window.dispatchEvent(new CustomEvent("l-mpv-ambient-changed", { detail: updated }));
     ambientLocalEventRef.current = false;
 
-    // 2. Дебаунсинг сохранения настроек в файл config/settings.json
+    // 2. Debounced saving of settings to config/settings.json
     if (ambientSaveTimeoutRef.current) {
       clearTimeout(ambientSaveTimeoutRef.current);
       ambientSaveTimeoutRef.current = null;
@@ -615,7 +615,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
 
   };
 
-  // Выбор папки скриншотов через диалог Tauri
+  // Choose screenshots folder via Tauri dialog
   const handlePickFolder = async () => {
     try {
       const selected = await open({
@@ -632,7 +632,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     }
   };
 
-  // Сброс папки скриншотов на значение по умолчанию ("screenshots")
+  // Reset screenshots folder to default ("screenshots")
   const handleResetDefault = async () => {
     try {
       const defaultPath = "screenshots";
@@ -643,7 +643,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     }
   };
 
-  // Ручная проверка обновлений через GitHub Releases API
+  // Manual update check via GitHub Releases API
   const handleCheckForUpdates = async () => {
     if (isCheckingUpdate || isLoadingVersionInfo || !updatePresentRef.current) return;
     const request = ++updateRequestRef.current;
@@ -678,7 +678,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     }
   };
 
-  // Показ информации о текущей установленной версии и её чейнджлога (при клике на v{appVersion})
+  // Show current installed version info and changelog (on clicking v{appVersion})
   const handleShowVersionInfo = async () => {
     if (!onShowUpdate || isLoadingVersionInfo || isCheckingUpdate || !updatePresentRef.current) return;
 
@@ -804,7 +804,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
   return (
     <MotionSurface kind="settingsBackdrop" className="modal-overlay settings-modal-overlay" onClick={handleClose}>
       {!isCapsule ? (
-        /* ─── КЛАССИЧЕСКИЙ РЕЖИМ (Модерн, Прикрепленный) ─── */
+        /* ─── CLASSIC MODE (Modern, Docked) ─── */
         <MotionSurface
           kind="settingsDialog"
           ref={modalRef}
@@ -821,7 +821,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           }}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Шапка модального окна с шестерёнкой */}
+          {/* Modal header with gear icon */}
           <div className="modal__header" style={{ flexShrink: 0 }}>
             <h2
               id="settings-modal-title"
@@ -846,7 +846,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
             </button>
           </div>
 
-          {/* Навигация по вкладкам */}
+          {/* Tab navigation */}
           <SelectionRail activeKey={activeTab} className="settings-tabs">
             {tabItems.map((tab) => {
               const Icon = tab.icon;
@@ -870,18 +870,18 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
             })}
           </SelectionRail>
 
-          {/* Тело модального окна */}
+          {/* Modal body */}
           <div className="modal__body" ref={bodyRef} style={{ padding: "var(--settings-section-padding) 20px" }}>
             <div ref={panelRef} className="settings-tab-panel">
               {renderTabContent()}
             </div>
           </div>
 
-          {/* Футер с версией приложения и проверкой обновлений */}
+          {/* Footer with app version and update check */}
           {footerElement}
         </MotionSurface>
       ) : (
-        /* ─── ОСТРОВНОЙ РЕЖИМ (Стиль «Капсула») ─── */
+        /* ─── ISLAND MODE ("Capsule" style) ─── */
         <MotionSurface
           kind="settingsDialog"
           ref={modalRef}
@@ -898,13 +898,13 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           }}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Верхний ряд: 3 самостоятельные карточки-островка */}
+          {/* Top row: 3 standalone island cards */}
           <div className="settings-capsule-header">
             <h2 id="settings-modal-title" className="sr-only">
               {dict.settings.title}
             </h2>
 
-            {/* Карточка 1: Шестерёнка */}
+            {/* Card 1: Gear */}
             <div
               className="settings-card settings-card--gear"
               aria-label={dict.settings.title}
@@ -912,7 +912,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
               <Settings size={20} color="var(--accent-text, var(--accent))" />
             </div>
 
-            {/* Карточка 2: Вкладки */}
+            {/* Card 2: Tabs */}
             <SelectionRail activeKey={activeTab} className="settings-card settings-card--tabs">
               {tabItems.map((tab) => {
                 const Icon = tab.icon;
@@ -937,7 +937,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
               })}
             </SelectionRail>
 
-            {/* Карточка 3: Крестик */}
+            {/* Card 3: Close cross */}
             <div className="settings-card settings-card--close">
               <button
                 ref={closeButtonRef}
@@ -952,7 +952,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
             </div>
           </div>
 
-          {/* Карточка 2: Основное тело настроек */}
+          {/* Card 2: Main settings body */}
           <div className="settings-card settings-card--body">
             <div className="settings-card__scroll-container" ref={bodyRef}>
               <div ref={panelRef} className="settings-tab-panel">
@@ -961,7 +961,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
             </div>
           </div>
 
-          {/* Нижний ряд: 4 карточки-островка футера */}
+          {/* Bottom row: 4 footer island cards */}
           {footerElement}
         </MotionSurface>
       )}

@@ -1,6 +1,6 @@
 @echo off
-rem L-MPV: быстрая проверка бэкенда (запускать из корня репозитория: tools\build_check.bat)
-rem Требует установленный Rust + MSVC (vcvarsall подхватывается автоматически, если есть).
+rem L-MPV: quick backend check (run from repo root: tools\build_check.bat)
+rem Requires Rust + MSVC (vcvarsall is detected automatically if installed).
 
 if defined VSCMD_VER goto :check
 if exist "%ProgramFiles%\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" (

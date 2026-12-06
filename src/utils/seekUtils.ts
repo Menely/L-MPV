@@ -1,7 +1,7 @@
 /**
- * Модуль управления шагом перемотки и всплывающим индикатором (Seek Indicator).
- * Обеспечивает единую точку правды для шага перемотки видео (в секундах)
- * и шину событий для UI-оверлеев.
+ * Seek step and pop-up Seek Indicator management module.
+ * Provides a single source of truth for video seek step (in seconds)
+ * and an event bus for UI overlays.
  */
 
 export const DEFAULT_SEEK_STEP_SECONDS = 10;
@@ -16,27 +16,27 @@ export const SKIP_OPENING_STORAGE_KEY = "l-mpv-skip-opening-seconds";
 export const SEEK_INDICATOR_EVENT = "l-mpv-seek-action";
 
 export interface SeekActionDetail {
-  /** Направление перемотки: назад ('left') или вперед ('right') */
+  /** Seek direction: backward ('left') or forward ('right') */
   direction: "left" | "right";
-  /** Количество секунд в текущем шаге */
+  /** Number of seconds in the current step */
   seconds: number;
 }
 
-/** Нормализация шага перемотки в допустимом диапазоне [1..300] сек. */
+/** Clamps seek step to the valid range [1..300] sec. */
 export function normalizeSeekStepSeconds(seconds: number): number {
   if (!Number.isFinite(seconds)) return DEFAULT_SEEK_STEP_SECONDS;
   return Math.max(MIN_SEEK_STEP_SECONDS, Math.min(MAX_SEEK_STEP_SECONDS, Math.round(seconds)));
 }
 
-/** Нормализация шага пропуска опенинга в допустимом диапазоне [1..600] сек. */
+/** Clamps skip-opening step to the valid range [1..600] sec. */
 export function normalizeSkipOpeningSeconds(seconds: number): number {
   if (!Number.isFinite(seconds)) return DEFAULT_SKIP_OPENING_SECONDS;
   return Math.max(MIN_SKIP_OPENING_SECONDS, Math.min(MAX_SKIP_OPENING_SECONDS, Math.round(seconds)));
 }
 
 /**
- * Получить сохранённое значение шага перемотки из localStorage.
- * При отсутствии или некорректном значении возвращает дефолтное (10 сек).
+ * Reads the saved seek step from localStorage.
+ * Returns the default (10 sec) if missing or invalid.
  */
 export function getSavedSeekStepSeconds(): number {
   try {
@@ -54,7 +54,7 @@ export function getSavedSeekStepSeconds(): number {
 }
 
 /**
- * Сохранить пользовательский шаг перемотки в localStorage и при необходимости уведомить систему.
+ * Saves the custom seek step to localStorage and optionally notifies the system.
  */
 export function saveSeekStepSeconds(seconds: number, notify: boolean = true): void {
   try {
@@ -69,8 +69,8 @@ export function saveSeekStepSeconds(seconds: number, notify: boolean = true): vo
 }
 
 /**
- * Получить сохранённое значение перемотки опенинга из localStorage.
- * При отсутствии или некорректном значении возвращает дефолтное (90 сек).
+ * Reads the saved skip-opening step from localStorage.
+ * Returns the default (90 sec) if missing or invalid.
  */
 export function getSavedSkipOpeningSeconds(): number {
   try {
@@ -88,7 +88,7 @@ export function getSavedSkipOpeningSeconds(): number {
 }
 
 /**
- * Сохранить пользовательский шаг перемотки опенинга в localStorage и уведомить систему.
+ * Saves the custom skip-opening step to localStorage and notifies the system.
  */
 export function saveSkipOpeningSeconds(seconds: number, notify: boolean = true): void {
   try {
@@ -103,7 +103,7 @@ export function saveSkipOpeningSeconds(seconds: number, notify: boolean = true):
 }
 
 /**
- * Вызвать появление всплывающего индикатора перемотки (YouTube-like).
+ * Triggers the pop-up seek indicator (YouTube-style).
  */
 export function triggerSeekIndicator(direction: "left" | "right", seconds: number): void {
   try {

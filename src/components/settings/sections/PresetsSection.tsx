@@ -71,28 +71,28 @@ function writeGroupOpen(key: string, val: boolean): void {
   try {
     localStorage.setItem(key, val ? "true" : "false");
   } catch {
-    /* ignore — портативность не страдает, просто не запомнится */
+    /* ignore — portability is unaffected, simply won't be remembered */
   }
 }
 
 interface PresetsSectionProps {
-  /** Опциональный callback при применении пресета для внешних обработчиков */
+  /** Optional callback on preset apply for external handlers */
   onPresetApplied?: (preset: SettingsPreset) => void;
 }
 
 /**
- * Интерактивная секция управления пресетами настроек в L-MPV.
+ * Interactive settings preset management section in L-MPV.
  *
- * Позволяет мгновенно сохранять текущую визуальную и функциональную конфигурацию
- * плеера, переключаться между ними в один клик, переименовывать, удалять,
- * а также экспортировать и импортировать пресеты.
+ * Lets the user snapshot the current visual and functional player configuration,
+ * switch between presets in one click, rename, delete,
+ * as well as export and import presets.
  */
 export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied }) => {
   const { dict, locale } = useTranslation();
   const userPresetsId = useId();
   const builtInPresetsId = useId();
-  // Синхронное чтение предзагруженного кэша: первый paint уже полный,
-  // окно настроек не прыгает после прилёта данных.
+  // Synchronous read of preloaded cache: first paint is already complete,
+  // settings window does not jump when data arrives.
   const [userPresets, setUserPresets] = useState<SettingsPreset[]>(() => getPreloadedUserPresets() ?? []);
   const [newPresetName, setNewPresetName] = useState<string>(
     () => getSettingsViewSession().draftPresetName,
@@ -108,8 +108,8 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
   const [activePresetId, setActivePresetId] = useState<string | null>(
     () => getSavedActivePresetId(),
   );
-  // Группы по умолчанию свёрнуты: высота вкладки стабильна с первого paint,
-  // выбор запоминается и переживает перезапуски.
+  // Groups collapsed by default: tab height is stable from first paint,
+  // selection is persisted across restarts.
   const [isUserPresetsOpen, setIsUserPresetsOpen] = useState<boolean>(() => readGroupOpen(PRESETS_USER_OPEN_KEY, false));
   const [isBuiltInPresetsOpen, setIsBuiltInPresetsOpen] = useState<boolean>(() => readGroupOpen(PRESETS_BUILTIN_OPEN_KEY, false));
   const [hasUserPresetsOpened, setHasUserPresetsOpened] = useState<boolean>(isUserPresetsOpen);
@@ -137,7 +137,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }, 2800);
   }, []);
 
-  // Определение пресета, соответствующего текущим настройкам плеера
+  // Determine which preset matches current player settings
   const detectActivePreset = useCallback(async (availablePresets?: SettingsPreset[]) => {
     const revision = ++detectRevisionRef.current;
     try {
@@ -174,7 +174,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   }, []);
 
-  // Первоначальная загрузка пользовательских пресетов
+  // Initial load of user presets
   useEffect(() => {
     isMountedRef.current = true;
     loadPreloadedUserPresets()
@@ -198,7 +198,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       });
 
     const handleFocus = () => {
-      // Загрузка без форсирования повторного чтения диска
+      // Load without forcing redundant disk read
       loadPreloadedUserPresets(false)
         .then((presets) => {
           if (isMountedRef.current) {
@@ -254,7 +254,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     };
   }, [detectActivePreset]);
 
-  // Ручное обновление списка пресетов
+  // Manual preset list refresh
   const handleReload = async () => {
     try {
       const presets = await loadUserPresets();
@@ -268,7 +268,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Сохранение текущих настроек под новым именем
+  // Save current settings under a new name
   const handleSaveCurrent = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const name = newPresetName.trim();
@@ -312,7 +312,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Применение пресета
+  // Apply preset
   const handleApply = async (preset: SettingsPreset) => {
     try {
       await applySettingsPreset(preset);
@@ -328,7 +328,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Перезапись пресета текущими настройками плеера
+  // Overwrite preset with current player settings
   const handleOverwrite = async (preset: SettingsPreset) => {
     const previous = userPresets;
     try {
@@ -348,7 +348,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Удаление пользовательского пресета
+  // Delete user preset
   const handleDelete = async (preset: SettingsPreset) => {
     const previous = userPresets;
     const updated = userPresets.filter((p) => p.id !== preset.id);
@@ -367,7 +367,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Кастомный диалог подтверждения вместо системного window.confirm
+  // Custom confirmation dialog instead of system window.confirm
   const requestDelete = useCallback((preset: SettingsPreset) => {
     setPendingDelete(preset);
   }, []);
@@ -382,7 +382,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     if (target) void handleDelete(target);
   }, [pendingDelete]);
 
-  // Escape закрывает диалог, не долетая до глобального хендлера настроек
+  // Escape closes the dialog without reaching the global settings handler
   useEffect(() => {
     if (!pendingDelete) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -396,7 +396,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [pendingDelete, cancelDelete]);
 
-  // Сохранение нового имени пресета
+  // Save new preset name
   const handleSaveRename = async (presetId: string) => {
     const trimmed = editingName.trim();
     setEditingId(null);
@@ -418,7 +418,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Нативный импорт пресета через проводник Windows
+  // Native preset import via Windows Explorer
   const handleNativeImport = async () => {
     const previous = userPresets;
     try {
@@ -435,7 +435,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Экспорт отдельного пресета через диалог проводника
+  // Export single preset via Explorer dialog
   const handleExportSingle = async (preset: SettingsPreset) => {
     try {
       const savedPath = await exportPresetToFile(preset);
@@ -449,7 +449,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Экспорт всех пресетов через диалог проводника
+  // Export all presets via Explorer dialog
   const handleExportAll = async () => {
     try {
       const savedPath = await exportAllPresetsToFile(userPresets);
@@ -463,7 +463,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Открытие папки config/presets в Проводнике Windows
+  // Open config/presets folder in Windows Explorer
   const handleOpenFolder = async () => {
     try {
       await openPresetsFolder();
@@ -473,7 +473,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Форматирование даты
+  // Date formatting
   const formatDate = (timestamp: number): string => {
     try {
       const dateLocale = getIntlLocale(locale);
@@ -487,14 +487,14 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }
   };
 
-  // Рендер бейджей параметров пресета
+  // Render preset parameter badges
   const renderPresetBadges = (preset: SettingsPreset) => {
     const { data } = preset;
     const isWindows = data.accentColor === "windows";
     const colorHex = isWindows ? "#7fc7ff" : data.accentColor;
     const themeConfig = data.playerTheme ? PLAYER_THEMES[data.playerTheme as PlayerThemeId] : null;
 
-    // Определение описания скругления согласно актуальным токенам UI_RADIUS_PRESETS
+    // Determine corner radius description per current UI_RADIUS_PRESETS tokens
     let radiusText = "";
     if (data.uiRadius) {
       if (typeof data.uiRadius === "string") {
@@ -506,11 +506,11 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       }
     }
 
-    // Определение масштаба
+    // Determine UI scale
     const scaleValue = data.uiScale?.value ?? 1.0;
     const scaleText = Math.round(scaleValue * 100) !== 100 ? `${dict.settings.appearance.scale}: ${Math.round(scaleValue * 100)}%` : null;
 
-    // Количество хоткеев
+    // Hotkey count
     const hotkeyCount = data.customHotkeys ? Object.keys(data.customHotkeys).length : 0;
 
     const isGlassPreset = data.playerInterfaceTheme === "glass";
@@ -538,7 +538,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
 
     return (
       <div className="preset-card__tags">
-        {/* 0. Режим оформления интерфейса (L-MPV / Liquid Glass) */}
+        {/* 0. Interface appearance mode (L-MPV / Liquid Glass) */}
         {interfaceLabel && (
           <div
             className="preset-tag"
@@ -549,7 +549,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 0.1 Стиль панели управления (Капсула / Classic) */}
+        {/* 0.1 Control bar style (Capsule / Classic) */}
         {barStyleLabel && (
           <div
             className="preset-tag"
@@ -560,7 +560,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 1. Цвет стекла Liquid Glass или тема плеера L-MPV */}
+        {/* 1. Liquid Glass tint or L-MPV player theme */}
         {isGlassPreset ? (
           (() => {
             const tintName =
@@ -610,7 +610,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           })()
         )}
 
-        {/* 2. Акцентный цвет */}
+        {/* 2. Accent color */}
         {data.accentColor && (
           <div className="preset-tag" title={dict.settings.presets.accentTitle(data.accentColor)}>
             <span
@@ -624,7 +624,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 3. Интенсивность неонового свечения */}
+        {/* 3. Neon glow intensity */}
         {data.glowIntensity && data.glowIntensity !== "off" && (
           <div className="preset-tag" title={dict.settings.presets.neonTitle}>
             <Sparkles size={12} color="var(--accent-text, var(--accent))" />
@@ -651,7 +651,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 5. Аудио-визуалайзер */}
+        {/* 5. Audio visualizer */}
         {data.visualizer && (
           <div className="preset-tag" title={dict.settings.presets.visualizerTitle}>
             <AudioWaveform size={12} />
@@ -663,7 +663,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 5.1. Тепловая карта таймлайна */}
+        {/* 5.1. Timeline activity heatmap */}
         {data.heatmap?.enabled && (
           <div className="preset-tag" title={dict.settings.presets.heatmapTitle}>
             <BarChart3 size={12} />
@@ -671,7 +671,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 6. Размытие и преломление Liquid Glass или прозрачность UI L-MPV */}
+        {/* 6. Liquid Glass blur and refraction or L-MPV UI opacity */}
         {isGlassPreset ? (
           <>
             {typeof data.liquidGlassBlur === "number" && (
@@ -711,7 +711,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           )
         )}
 
-        {/* 7. Скругление углов */}
+        {/* 7. Corner radius */}
         {radiusText && (
           <div className="preset-tag" title={dict.settings.presets.radiusTitleTooltip}>
             <SlidersHorizontal size={12} />
@@ -719,7 +719,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 8. Масштаб интерфейса (если не 100%) */}
+        {/* 8. UI scale (if not 100%) */}
         {scaleText && (
           <div className="preset-tag" title={dict.settings.presets.scaleTitle}>
             <Scaling size={12} />
@@ -727,7 +727,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 9. Кастомные бинды (если есть) */}
+        {/* 9. Custom keybindings (if any) */}
         {hotkeyCount> 0 && (
           <div className="preset-tag" title={dict.settings.presets.hotkeysTitle}>
             <Keyboard size={12} />
@@ -735,7 +735,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 10. Язык интерфейса (если сохранён в пресете) */}
+        {/* 10. UI language (if saved in preset) */}
         {data.language && (
           <div className="preset-tag" title={`${dict.settings.general.languageTitle}: ${data.language.toUpperCase()}`}>
             <Globe size={12} />
@@ -743,7 +743,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         )}
 
-        {/* 11. Стиль меню настроек (если сохранён в пресете) */}
+        {/* 11. Settings menu style (if saved in preset) */}
         {data.settingsStyle && (
           <div className="preset-tag" title={`${dict.settings.appearance.settingsWindow.title}: ${data.settingsStyle === "modal" ? dict.settings.appearance.settingsWindow.modal : dict.settings.appearance.settingsWindow.sidebar}`}>
             <PanelsTopLeft size={12} />
@@ -754,7 +754,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     );
   };
 
-  // Единый рендер карточки пресета (как пользовательского, так и встроенного)
+  // Unified preset card renderer (for both user and built-in presets)
   const renderPresetCard = (preset: SettingsPreset) => {
     const isBuiltIn = !!preset.isBuiltIn;
     const isEditing = editingId === preset.id;
@@ -880,7 +880,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
 
   return (
     <div className="presets-container">
-      {/* ── Блок создания нового пресета ── */}
+      {/* ── New preset creation block ── */}
       <div className="presets-creator">
         <div className="presets-creator__header">
           <div className="presets-creator__title">
@@ -915,7 +915,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         </form>
       </div>
 
-      {/* Тост с уведомлением */}
+      {/* Notification toast */}
       {toastMessage && (
         <div
           role="status"
@@ -935,7 +935,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         </div>
       )}
 
-      {/* ── Список 1: Мои сохраненные пресеты ── */}
+      {/* ── List 1: My saved presets ── */}
       <div>
         <div className="presets-section-heading">
           <button
@@ -1004,8 +1004,8 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         </div>
 
         {/*
-          Группа всегда смонтирована: раскрытие идёт плавной складкой
-          collapse-fold (как аккордеон), высота вкладки не прыгает.
+          The group always stays mounted: expansion uses a smooth
+          collapse-fold (like an accordion) so the tab height does not jump.
         */}
         <div id={userPresetsId} className={`collapse-fold ${isUserPresetsOpen ? "collapse-fold--open" : ""}`} inert={!isUserPresetsOpen} aria-hidden={!isUserPresetsOpen}>
           <div className="collapse-fold__inner">
@@ -1028,7 +1028,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         </div>
       </div>
 
-      {/* ── Список 2: Готовые встроенные стили ── */}
+      {/* ── List 2: Built-in preset styles ── */}
       <div>
         <div className="presets-section-heading">
           <button
