@@ -1,3 +1,7 @@
+import { invoke } from "@tauri-apps/api/core";
+import { getSavedControlBarStyle } from "../../../theme/controlBarStyle";
+import { APP_PLAY_ICON_PATHS } from "../../player/controls/AppPlayIcon";
+import { cacheRingSegments, roundedCacheArc } from "./cacheRingGeometry";
 import {
   APP_ICON_GRADIENT_COORDS,
   APP_ICON_PATH_D,
@@ -72,6 +76,7 @@ export interface AnalyticsPngLabels {
 
 interface CanvasTheme {
   isLight: boolean;
+  isCapsule: boolean;
   bgPage: string;
   bgCard: string;
   bgCardAlt: string;
@@ -115,11 +120,13 @@ function resolveCanvasTheme(): CanvasTheme {
   const accent = cs.getPropertyValue("--accent").trim() || "#f3a683";
   const accentRgb = cs.getPropertyValue("--accent-rgb").trim() || "243, 166, 131";
   const isLight = root.getAttribute("data-theme") === "light";
+  const isCapsule = getSavedControlBarStyle() === "capsule";
 
   return {
     isLight,
+    isCapsule,
     bgPage: isLight ? "#eef2f7" : "#0e1218",
-    bgCard: isLight ? "#ffffff" : "#161c24",
+    bgCard: isLight ? "rgba(255, 255, 255, 0.90)" : "rgba(22, 28, 36, 0.86)",
     bgCardAlt: isLight ? "#f4f7fb" : "#1e2632",
     bgTrack: isLight ? "rgba(15, 23, 42, 0.09)" : "rgba(255, 255, 255, 0.09)",
     border: isLight ? "rgba(15, 23, 42, 0.11)" : "rgba(255, 255, 255, 0.09)",
@@ -171,19 +178,50 @@ function drawCardShell(
   r = 14,
 ) {
   ctx.save();
-  ctx.shadowColor = theme.isLight ? "rgba(15, 23, 42, 0.06)" : "rgba(0, 0, 0, 0.34)";
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 4;
   roundRectPath(ctx, x, y, w, h, r);
   ctx.fillStyle = theme.bgCard;
   ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  roundRectPath(ctx, x, y, w, h, r);
   ctx.strokeStyle = theme.borderStrong;
   ctx.lineWidth = 1.2;
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawLogoPatternBackground(
+  ctx: CanvasRenderingContext2D,
+  theme: CanvasTheme,
+  width: number,
+  height: number,
+) {
+  const targetStep = 36;
+  const cols = Math.max(1, Math.round(width / targetStep));
+  const rows = Math.max(1, Math.round(height / targetStep));
+  const stepX = width / cols;
+  const stepY = height / rows;
+  const iconSize = 15;
+  const scale = iconSize / 24;
+  const compiled = APP_PLAY_ICON_PATHS.map((item) => ({
+    path: new Path2D(item.d),
+    rule: (item.fillRule ?? "nonzero") as CanvasFillRule,
+  }));
+
+  ctx.save();
+  ctx.fillStyle = theme.accent;
+  ctx.globalAlpha = theme.isLight ? 0.08 : 0.075;
+  for (let r = 0; r < rows; r++) {
+    const gy = stepY * (r + 0.5);
+    for (let c = 0; c < cols; c++) {
+      const gx = stepX * (c + 0.5);
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.scale(scale, scale);
+      ctx.translate(-12, -11);
+      for (const pathItem of compiled) {
+        ctx.fill(pathItem.path, pathItem.rule);
+      }
+      ctx.restore();
+    }
+  }
   ctx.restore();
 }
 
@@ -318,13 +356,13 @@ function drawHeader(
 
   ctx.fillStyle = theme.textPrimary;
   ctx.font = `700 20px ${FONT_SANS}`;
-  ctx.fillText(labels.reportSubtitle, divX + 16, cy - 1);
+  ctx.fillText(labels.reportSubtitle, divX + 16, cy);
+  const wTitle = ctx.measureText(labels.reportSubtitle).width;
 
   const subText = `${labels.dailyTitle} · ${labels.generatedAt}: ${formatDateTimeStamp(null, locale)}`;
   ctx.fillStyle = theme.textSecondary;
   ctx.font = `500 13px ${FONT_SANS}`;
-  ctx.textBaseline = "top";
-  ctx.fillText(subText, divX + 16, cy + 16);
+  ctx.fillText(`·  ${subText}`, divX + 16 + wTitle + 10, cy + 1);
 
   // Правый статус-бейдж
   const firstStr = summary.first_recorded_at
@@ -334,10 +372,10 @@ function drawHeader(
   const pillText = `${statusWord} · ${firstStr}`;
   ctx.font = `650 11px ${FONT_SANS}`;
   const pillW = Math.ceil(ctx.measureText(pillText).width + 16);
-  drawPill(ctx, theme, PAD_X + CONTENT_W - pillW, y + 14, pillText, summary.enabled);
+  drawPill(ctx, theme, PAD_X + CONTENT_W - pillW, cy - 11, pillText, summary.enabled);
   ctx.restore();
 
-  return y + 72;
+  return y + 62;
 }
 
 function drawKpiRow(
@@ -792,23 +830,48 @@ function drawCompactDonutCard(
   const cx = x + w / 2;
   const cy = y + 48 + radius + 8;
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.strokeStyle = theme.bgTrack;
-  ctx.lineWidth = 18;
-  ctx.stroke();
-
-  let startAngle = -Math.PI / 2;
-  merged.forEach((item, idx) => {
-    const frac = totalSec > 0 ? item.seconds / totalSec : 0;
-    const sweep = frac * Math.PI * 2;
+  if (theme.isCapsule) {
+    const capsuleSegments = cacheRingSegments(merged.map((item) => item.seconds));
+    if (capsuleSegments.length === 1) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = theme.palette[capsuleSegments[0].index % theme.palette.length];
+      ctx.lineWidth = 17;
+      ctx.stroke();
+    } else {
+      const ringScale = radius / 75;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-Math.PI / 2);
+      ctx.scale(ringScale, ringScale);
+      ctx.translate(-88, -88);
+      for (const seg of capsuleSegments) {
+        const arcPath = roundedCacheArc(seg.start, seg.size);
+        if (!arcPath) continue;
+        ctx.fillStyle = theme.palette[seg.index % theme.palette.length];
+        ctx.fill(new Path2D(arcPath));
+      }
+      ctx.restore();
+    }
+  } else {
     ctx.beginPath();
-    ctx.arc(cx, cy, radius, startAngle, startAngle + sweep);
-    ctx.strokeStyle = theme.palette[idx % theme.palette.length];
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = theme.bgTrack;
     ctx.lineWidth = 18;
     ctx.stroke();
-    startAngle += sweep;
-  });
+
+    let startAngle = -Math.PI / 2;
+    merged.forEach((item, idx) => {
+      const frac = totalSec > 0 ? item.seconds / totalSec : 0;
+      const sweep = frac * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, startAngle, startAngle + sweep);
+      ctx.strokeStyle = theme.palette[idx % theme.palette.length];
+      ctx.lineWidth = 18;
+      ctx.stroke();
+      startAngle += sweep;
+    });
+  }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -1187,7 +1250,10 @@ export async function exportAnalyticsToPng({
   locale: string;
   labels: AnalyticsPngLabels;
 }): Promise<boolean> {
-  await ensureCanvasFonts();
+  const [, appVersion] = await Promise.all([
+    ensureCanvasFonts(),
+    invoke<string>("get_app_version").catch(() => ""),
+  ]);
   const theme = resolveCanvasTheme();
 
   const resCount = Math.min(5, mergeBreakdownRows(summary.resolutions).merged.length);
@@ -1212,9 +1278,9 @@ export async function exportAnalyticsToPng({
   const row4H = Math.max(84 + langCount * 34, recentMediaH);
 
   const row2H = 304;
-  const totalHeight = 28 + 72 + 104 + GAP + row2H + GAP + row3H + GAP + row4H + GAP + 32;
+  const totalHeight = 28 + 62 + 104 + GAP + row2H + GAP + row3H + GAP + row4H + GAP + 32;
 
-  const scale = 2;
+  const scale = 3;
   const canvas = document.createElement("canvas");
   canvas.width = CARD_WIDTH * scale;
   canvas.height = totalHeight * scale;
@@ -1223,10 +1289,13 @@ export async function exportAnalyticsToPng({
     throw new Error("Не удалось инициализировать Canvas 2D для экспорта PNG");
   }
   ctx.scale(scale, scale);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
-  // Фон и деликатный световой акцент в углу
+  // Фон, равномерная сетка логотипов и деликатный световой акцент в углу
   ctx.fillStyle = theme.bgPage;
   ctx.fillRect(0, 0, CARD_WIDTH, totalHeight);
+  drawLogoPatternBackground(ctx, theme, CARD_WIDTH, totalHeight);
   const glow = ctx.createRadialGradient(CARD_WIDTH * 0.88, 36, 20, CARD_WIDTH * 0.88, 36, 680);
   glow.addColorStop(0, `rgba(${theme.accentRgb}, ${theme.isLight ? 0.13 : 0.08})`);
   glow.addColorStop(1, `rgba(${theme.accentRgb}, 0)`);
@@ -1319,11 +1388,20 @@ export async function exportAnalyticsToPng({
   );
   y += row4H + GAP;
 
+  const versionBadge = appVersion ? ` v${appVersion}` : "";
+  const isRu = locale === "ru";
+  const footerLeft = isRu
+    ? `L-MPV${versionBadge} · Автор: Leo DiSanche · Локальная приватная аналитика`
+    : `L-MPV${versionBadge} · Created by Leo DiSanche · Local Private Analytics`;
+  const footerRight = "github.com/Menely/L-MPV";
+
   ctx.fillStyle = theme.textMuted;
   ctx.font = `500 12px ${FONT_SANS}`;
-  ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("L-MPV · Local Private Analytics", PAD_X, y + 2);
+  ctx.textAlign = "left";
+  ctx.fillText(footerLeft, PAD_X, y + 2);
+  ctx.textAlign = "right";
+  ctx.fillText(footerRight, PAD_X + CONTENT_W, y + 2);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(

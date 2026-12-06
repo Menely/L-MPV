@@ -8,12 +8,14 @@ import {
   EMPTY_SCREEN_BRAND_WIDTH,
 } from "./emptyScreenBrand";
 
-/** Шаг сетки мини-логотипов (мелкий вариант из макета). */
-const GRID_STEP = 38;
-/** Размер иконки у центра кадра, px. */
-const CENTER_ICON = 17;
-/** Размер иконки у краёв кадра, px. */
-const EDGE_ICON = 8;
+/** Опорное меньшее измерение окна для адаптации сетки (1280x750). */
+const BASE_REF_DIM = 750;
+/** Базовый шаг сетки мини-логотипов. */
+const BASE_GRID_STEP = 44;
+/** Базовый размер иконки у центра кадра, px. */
+const BASE_CENTER_ICON = 27;
+/** Базовый размер иконки у краёв кадра, px. */
+const BASE_EDGE_ICON = 7;
 /** Непрозрачность мини-логотипов (затухание к краям даёт CSS-маска). */
 const MARK_OPACITY = 0.3;
 
@@ -62,15 +64,19 @@ export function EmptyScreen() {
 
   const marks = useMemo(() => {
     const { w, h } = size;
+    const scale = Math.max(0.65, Math.min(1.85, Math.min(w, h) / BASE_REF_DIM));
+    const gridStep = Math.round(BASE_GRID_STEP * scale);
+    const centerIcon = BASE_CENTER_ICON * scale;
+    const edgeIcon = BASE_EDGE_ICON * scale;
     const cx = w / 2;
     const cy = h * 0.43;
     const maxDist = Math.hypot(w / 2, h / 2) || 1;
     const items: { x: string; y: string; s: string }[] = [];
-    for (let gy = GRID_STEP / 2; gy < h; gy += GRID_STEP) {
-      for (let gx = GRID_STEP / 2; gx < w; gx += GRID_STEP) {
+    for (let gy = gridStep / 2; gy < h; gy += gridStep) {
+      for (let gx = gridStep / 2; gx < w; gx += gridStep) {
         const d = Math.min(1, Math.hypot(gx - cx, gy - cy) / maxDist);
         const icon =
-          CENTER_ICON - (CENTER_ICON - EDGE_ICON) * Math.pow(d, 0.9);
+          centerIcon - (centerIcon - edgeIcon) * Math.pow(d, 0.8);
         items.push({
           x: gx.toFixed(1),
           y: gy.toFixed(1),
