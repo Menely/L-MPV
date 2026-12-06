@@ -117,12 +117,21 @@ function dispatchGlassConfig(
   pump();
 }
 
-function measureEffectiveOpacity(el: HTMLElement, root: HTMLElement): number {
+function measureEffectiveOpacity(
+  el: HTMLElement,
+  root: HTMLElement,
+  opacityCache?: WeakMap<HTMLElement, number>,
+): number {
   let opacity = 1;
   let current: HTMLElement | null = el;
   while (current) {
-    const raw = parseFloat(getComputedStyle(current).opacity);
-    opacity *= Number.isFinite(raw) ? raw : 1;
+    let localOpacity = opacityCache?.get(current);
+    if (localOpacity === undefined) {
+      const raw = parseFloat(getComputedStyle(current).opacity);
+      localOpacity = Number.isFinite(raw) ? raw : 1;
+      opacityCache?.set(current, localOpacity);
+    }
+    opacity *= localOpacity;
     if (opacity <= 0.005 || current === root) break;
     current = current.parentElement;
   }
@@ -141,6 +150,7 @@ function collectElementSurface(
   frost: number,
   dockedBottom = false,
   clipRect?: DOMRect | null,
+  opacityCache?: WeakMap<HTMLElement, number>,
 ): CollectedElementSurface | null {
   if (!(el instanceof HTMLElement)) return null;
   const style = getComputedStyle(el);
@@ -161,7 +171,7 @@ function collectElementSurface(
   const height = bottom - top;
   if (width <= 1 || height <= 1) return null;
 
-  const opacity = measureEffectiveOpacity(el, root);
+  const opacity = measureEffectiveOpacity(el, root, opacityCache);
   if (opacity <= 0.005) return null;
 
   const vw = Math.max(1, window.innerWidth);
@@ -185,6 +195,7 @@ function collectElementSurface(
 
 function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassSurfaces {
   const root = appContainer ?? document.body;
+  const opacityCache = new WeakMap<HTMLElement, number>();
   const surfaces: SurfaceRect[] = [];
   const targets: SurfaceTarget[] = [];
   const push = (
@@ -194,7 +205,7 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     clipRect?: DOMRect | null,
   ) => {
     if (surfaces.length >= MAX_SLOTS) return;
-    const item = collectElementSurface(el, root, frost, dockedBottom, clipRect);
+    const item = collectElementSurface(el, root, frost, dockedBottom, clipRect, opacityCache);
     if (item) {
       surfaces.push(item.surface);
       targets.push({
@@ -879,20 +890,48 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       return false;
     };
 
+    // Ignore inner-content mutations inside already-tracked glass surfaces that only scroll
+    // or toggle local controls without changing outer window bounds directly.
+    const isInnerScrollContentMutation = (record: MutationRecord): boolean => {
+      const target = record.target instanceof HTMLElement ? record.target : record.target.parentElement;
+      if (!target) return false;
+      return Boolean(
+        target.closest(
+          ".settings-accordion__body, .cmenu-editor__list, .cmenu-editor__available-list, .chapters-list, .subtitles-search-card__list, .playlist-drawer__content, .explorer-panel__entries, .saved-playlists__entries",
+        ),
+      );
+    };
+
     const mutationObserver = new MutationObserver((records) => {
-      const hasRealMutation = records.some((record) => {
+      let needsAnimationTrack = false;
+      let needsSingleFrameSync = false;
+      for (const record of records) {
         if (
           record.type === "attributes" &&
           record.attributeName === "style" &&
           selfStyledNodes.has(record.target)
         ) {
-          return false;
+          continue;
         }
-        return !isHighFrequencyPlaybackMutation(record);
-      });
-      if (!hasRealMutation) return;
-      syncNow();
-      scheduleFrame(ANIMATION_TRACK_MS);
+        if (isHighFrequencyPlaybackMutation(record)) {
+          continue;
+        }
+        if (isInnerScrollContentMutation(record)) {
+          // Attribute changes inside inner settings/list bodies do not shift outer glass shells;
+          // childList changes schedule at most a single next-frame bounds check without a 400ms rAF storm.
+          if (record.type === "childList") {
+            needsSingleFrameSync = true;
+          }
+          continue;
+        }
+        needsAnimationTrack = true;
+        break;
+      }
+      if (needsAnimationTrack) {
+        scheduleFrame(ANIMATION_TRACK_MS);
+      } else if (needsSingleFrameSync) {
+        scheduleFrame(0);
+      }
     });
     const observeRoot = appContainer ?? wrapper;
     if (observeRoot) {

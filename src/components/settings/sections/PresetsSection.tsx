@@ -112,6 +112,10 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
   // выбор запоминается и переживает перезапуски.
   const [isUserPresetsOpen, setIsUserPresetsOpen] = useState<boolean>(() => readGroupOpen(PRESETS_USER_OPEN_KEY, false));
   const [isBuiltInPresetsOpen, setIsBuiltInPresetsOpen] = useState<boolean>(() => readGroupOpen(PRESETS_BUILTIN_OPEN_KEY, false));
+  const [hasUserPresetsOpened, setHasUserPresetsOpened] = useState<boolean>(isUserPresetsOpen);
+  const [hasBuiltInPresetsOpened, setHasBuiltInPresetsOpened] = useState<boolean>(isBuiltInPresetsOpen);
+  if (isUserPresetsOpen && !hasUserPresetsOpened) setHasUserPresetsOpened(true);
+  if (isBuiltInPresetsOpen && !hasBuiltInPresetsOpened) setHasBuiltInPresetsOpened(true);
 
   const isMountedRef = useRef<boolean>(true);
   const toastTimerRef = useRef<number | null>(null);
@@ -1006,16 +1010,18 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         <div id={userPresetsId} className={`collapse-fold ${isUserPresetsOpen ? "collapse-fold--open" : ""}`} inert={!isUserPresetsOpen} aria-hidden={!isUserPresetsOpen}>
           <div className="collapse-fold__inner">
             <div className="collapse-fold__body mt-4">
-              {userPresets.length === 0 ? (
-                <EmptyState
-                  icon={<Palette size={24} />}
-                  title={dict.settings.presets.noPresetsTitle}
-                  desc={dict.settings.presets.noPresetsDesc}
-                />
-              ) : (
-                <div className="presets-list">
-                  {userPresets.map((preset) => renderPresetCard(preset))}
-                </div>
+              {(isUserPresetsOpen || hasUserPresetsOpened) && (
+                userPresets.length === 0 ? (
+                  <EmptyState
+                    icon={<Palette size={24} />}
+                    title={dict.settings.presets.noPresetsTitle}
+                    desc={dict.settings.presets.noPresetsDesc}
+                  />
+                ) : (
+                  <div className="presets-list">
+                    {userPresets.map((preset) => renderPresetCard(preset))}
+                  </div>
+                )
               )}
             </div>
           </div>
@@ -1050,9 +1056,11 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         <div id={builtInPresetsId} className={`collapse-fold ${isBuiltInPresetsOpen ? "collapse-fold--open" : ""}`} inert={!isBuiltInPresetsOpen} aria-hidden={!isBuiltInPresetsOpen}>
           <div className="collapse-fold__inner">
             <div className="collapse-fold__body mt-4">
-              <div className="presets-list">
-                {BUILT_IN_PRESETS.map((preset) => renderPresetCard(preset))}
-              </div>
+              {(isBuiltInPresetsOpen || hasBuiltInPresetsOpened) && (
+                <div className="presets-list">
+                  {BUILT_IN_PRESETS.map((preset) => renderPresetCard(preset))}
+                </div>
+              )}
             </div>
           </div>
         </div>

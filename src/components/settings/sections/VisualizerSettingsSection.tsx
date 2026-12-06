@@ -29,7 +29,9 @@ import {
 
 interface VisualizerSettingsSectionProps {
   isOpen: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
+  sectionId?: string;
+  onToggleSection?: (id: string) => void;
 }
 
 import {
@@ -43,9 +45,11 @@ import { VisualizerPreviewCard } from "../components/VisualizerPreviewCard";
 /**
  * Изолированная секция настроек аудио-визуализатора для окна настроек (SettingsModal).
  */
-export const VisualizerSettingsSection: React.FC<VisualizerSettingsSectionProps> = ({
+export const VisualizerSettingsSection: React.FC<VisualizerSettingsSectionProps> = React.memo(({
   isOpen,
   onToggle,
+  sectionId,
+  onToggleSection,
 }) => {
   const { dict } = useTranslation();
   const [visualizerConfig, setVisualizerConfig] = useState<VisualizerConfig>(() =>
@@ -87,6 +91,8 @@ export const VisualizerSettingsSection: React.FC<VisualizerSettingsSectionProps>
     <AccordionSection
       isOpen={isOpen}
       onToggle={onToggle}
+      sectionId={sectionId}
+      onToggleSection={onToggleSection}
       icon={<AudioWaveform size={18} />}
       title={dict.settings.appearance.controlButtons.visualizer}
     >
@@ -326,4 +332,4 @@ export const VisualizerSettingsSection: React.FC<VisualizerSettingsSectionProps>
       </div>
     </AccordionSection>
   );
-};
+});

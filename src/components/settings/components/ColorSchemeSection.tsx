@@ -81,7 +81,7 @@ const GLOW_OPTIONS = [
  * - акцентные палитры (пастельные, стандартные, системный цвет Windows, добавление своих цветов);
  * - настройка интенсивности неонового свечения.
  */
-export const ColorSchemeSection: React.FC<ColorSchemeSectionProps> = ({
+export const ColorSchemeSection: React.FC<ColorSchemeSectionProps> = React.memo(({
   onAccentChange,
 }) => {
   const { dict } = useTranslation();
@@ -478,4 +478,4 @@ export const ColorSchemeSection: React.FC<ColorSchemeSectionProps> = ({
       </AnimatePresence>
     </>
   );
-};
+});

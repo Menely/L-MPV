@@ -88,6 +88,17 @@ interface HotkeyConflict {
   reserved?: boolean;
 }
 
+const CATEGORY_ICONS = {
+  playback: Play,
+  seeking: FastForward,
+  audio: Volume2,
+  subtitles: Subtitles,
+  speed: Gauge,
+  interface: PanelsTopLeft,
+  playlist: ListVideo,
+  upscaling: Scaling,
+} as const;
+
 /** Группировка статична — считаем один раз на модуль, а не на каждый рендер. */
 const CATEGORIZED_HOTKEYS: Record<string, typeof HOTKEY_ACTIONS> = HOTKEY_ACTIONS.reduce(
   (acc, item) => {
@@ -409,14 +420,14 @@ export function HotkeysSettingsTab({
           const secKey = `hk_${category}`;
           const isOpen = !!openSections[secKey];
           const categoryTitle = dict.settings.hotkeys.categories[category] || category;
-          const categoryIcons = { playback: Play, seeking: FastForward, audio: Volume2, subtitles: Subtitles, speed: Gauge, interface: PanelsTopLeft, playlist: ListVideo, upscaling: Scaling };
-          const CategoryIcon = categoryIcons[category as keyof typeof categoryIcons] || Keyboard;
+          const CategoryIcon = CATEGORY_ICONS[category as keyof typeof CATEGORY_ICONS] || Keyboard;
 
           return (
             <AccordionSection
               key={category}
               isOpen={isOpen}
-              onToggle={() => onToggleSection(secKey)}
+              sectionId={secKey}
+              onToggleSection={onToggleSection}
               icon={<CategoryIcon size={18} />}
               title={categoryTitle}
               badge={

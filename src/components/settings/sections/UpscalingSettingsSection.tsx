@@ -100,6 +100,8 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     }
   });
   const [isModelsListOpen, setIsModelsListOpen] = useState(false);
+  const [hasModelsListOpened, setHasModelsListOpened] = useState(false);
+  if (isModelsListOpen && !hasModelsListOpened) setHasModelsListOpened(true);
 
   // Избранная модель по умолчанию (звездочка, issue #7): хранится по имени файла,
   // поэтому переживает переупорядочивание списка.
@@ -742,81 +744,83 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
         <div id={modelListId} className={`collapse-fold ${isModelsListOpen ? "collapse-fold--open" : ""}`} inert={!isModelsListOpen} aria-hidden={!isModelsListOpen}>
           <div className="collapse-fold__inner">
             <div className="collapse-fold__body">
-              <div
-                style={{
-                  maxHeight: 220,
-                  minHeight: 80,
-                  overflowY: "auto",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "var(--space-3)",
-                  padding: "5px 6px",
-                  margin: "2px -6px 0",
-                  boxSizing: "border-box",
-                }}
-                >
-                {loading && !status ? (
-                  <EmptyState loading title={dict.settings.upscaling.loadingModels} />
-                ) : status?.models && status.models.length> 0 ? (
-                  <DndContext
-                    sensors={sensors}
-                    collisionDetection={closestCenter}
-                    measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging, frequency: 32 } }}
-                    onDragEnd={handleDragEnd}
-                    >
-                    <SortableContext
-                      items={status.models.slice(0, 9).map((m) => m.filename)}
-                      strategy={verticalListSortingStrategy}
+              {(isModelsListOpen || hasModelsListOpened) && (
+                <div
+                  style={{
+                    maxHeight: 220,
+                    minHeight: 80,
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "var(--space-3)",
+                    padding: "5px 6px",
+                    margin: "2px -6px 0",
+                    boxSizing: "border-box",
+                  }}
+                  >
+                  {loading && !status ? (
+                    <EmptyState loading title={dict.settings.upscaling.loadingModels} />
+                  ) : status?.models && status.models.length> 0 ? (
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging, frequency: 32 } }}
+                      onDragEnd={handleDragEnd}
                       >
-                      {status.models.slice(0, 9).map((model, idx) => {
-                        const actionId = `upscaleNet${idx + 1}`;
-                        return (
-                          <ModelListItem
-                            key={model.filename}
-                            model={model}
-                            idx={idx}
-                            isSelected={settings.active_slot === model.slot || settings.selected_model === model.filename}
-                            isFavorite={favoriteModel === model.filename}
-                            onToggleFavorite={() => handleToggleFavorite(model.filename)}
-                            hideModelNames={hideModelNames}
-                            customHotkeys={customHotkeys}
-                            recordingActionId={recordingActionId}
-                            supportsTensorrt={!!status.gpu_info?.supports_tensorrt}
-                            compilingModel={compilingModel}
-                            compileProgressItem={compileProgress[model.filename]}
-                            onSelect={() => updateSettings({ active_slot: model.slot, selected_model: model.filename })}
-                            onPrecompile={() => handlePrecompileModel(model)}
-                            onStartRecordKey={() => handleStartRecordKey(actionId)}
-                            onKeyRecord={(e) => handleKeyRecord(e, actionId)}
-                            onMouseRecord={(e) => handleMouseRecord(e, actionId)}
-                          />
-                        );
-                      })}
-                    </SortableContext>
-                  </DndContext>
-                ) : (
-                  <EmptyState
-                    icon={<Layers size={24} />}
-                    title={dict.settings.upscaling.noModelsTitle}
-                    desc={dict.settings.upscaling.noModelsDesc}
-                    action={
-                      <button
-                        type="button"
-                        className="btn btn--secondary btn--sm"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleOpenModelsFolder();
-                }}
-                >
-                        <FolderOpen size={14} /> {dict.settings.upscaling.btnOpenFolder}
-                      </button>
-                    }
-                  />
-                )}
+                      <SortableContext
+                        items={status.models.slice(0, 9).map((m) => m.filename)}
+                        strategy={verticalListSortingStrategy}
+                        >
+                        {status.models.slice(0, 9).map((model, idx) => {
+                          const actionId = `upscaleNet${idx + 1}`;
+                          return (
+                            <ModelListItem
+                              key={model.filename}
+                              model={model}
+                              idx={idx}
+                              isSelected={settings.active_slot === model.slot || settings.selected_model === model.filename}
+                              isFavorite={favoriteModel === model.filename}
+                              onToggleFavorite={() => handleToggleFavorite(model.filename)}
+                              hideModelNames={hideModelNames}
+                              customHotkeys={customHotkeys}
+                              recordingActionId={recordingActionId}
+                              supportsTensorrt={!!status.gpu_info?.supports_tensorrt}
+                              compilingModel={compilingModel}
+                              compileProgressItem={compileProgress[model.filename]}
+                              onSelect={() => updateSettings({ active_slot: model.slot, selected_model: model.filename })}
+                              onPrecompile={() => handlePrecompileModel(model)}
+                              onStartRecordKey={() => handleStartRecordKey(actionId)}
+                              onKeyRecord={(e) => handleKeyRecord(e, actionId)}
+                              onMouseRecord={(e) => handleMouseRecord(e, actionId)}
+                            />
+                          );
+                        })}
+                      </SortableContext>
+                    </DndContext>
+                  ) : (
+                    <EmptyState
+                      icon={<Layers size={24} />}
+                      title={dict.settings.upscaling.noModelsTitle}
+                      desc={dict.settings.upscaling.noModelsDesc}
+                      action={
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleOpenModelsFolder();
+                  }}
+                  >
+                          <FolderOpen size={14} /> {dict.settings.upscaling.btnOpenFolder}
+                        </button>
+                      }
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
-      </div>
       </div>
     </div>
   );

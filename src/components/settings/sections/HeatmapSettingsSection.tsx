@@ -57,7 +57,9 @@ import {
 
 interface HeatmapSettingsSectionProps {
   isOpen: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
+  sectionId?: string;
+  onToggleSection?: (id: string) => void;
 }
 
 // Генерация демонстрационных сэмплов для живого превью в настройках
@@ -79,9 +81,11 @@ const PREVIEW_VIDEO_DATA: HeatmapDataResponse = {
   } },
 };
 
-export const HeatmapSettingsSection: React.FC<HeatmapSettingsSectionProps> = ({
+export const HeatmapSettingsSection: React.FC<HeatmapSettingsSectionProps> = React.memo(({
   isOpen,
   onToggle,
+  sectionId,
+  onToggleSection,
 }) => {
   const { dict } = useTranslation();
   const [config, setConfig] = useState<HeatmapConfig>(() => getHeatmapConfig());
@@ -457,6 +461,8 @@ export const HeatmapSettingsSection: React.FC<HeatmapSettingsSectionProps> = ({
     <AccordionSection
       isOpen={isOpen}
       onToggle={onToggle}
+      sectionId={sectionId}
+      onToggleSection={onToggleSection}
       icon={<ChartColumnIncreasing size={18} />}
       title={
         dict.settings.appearance.heatmap?.sectionTitle ||
@@ -989,4 +995,4 @@ export const HeatmapSettingsSection: React.FC<HeatmapSettingsSectionProps> = ({
       </div>
     </AccordionSection>
   );
-};
+});

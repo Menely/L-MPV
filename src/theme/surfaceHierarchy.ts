@@ -20,6 +20,7 @@ const CARDS = [
 
 /** Wrappers do not add depth; an independent overlay always starts a new stack. */
 export function assignSurfaceDepths(root: Element, inheritedDepth = 0): void {
+  if (root instanceof SVGElement) return;
   const isRoot = root.matches(ROOTS);
   const isCard = root.matches(CARDS);
   const depth = isRoot ? 0 : isCard ? Math.min(MAX_SURFACE_DEPTH, inheritedDepth + 1) : inheritedDepth;
@@ -28,24 +29,81 @@ export function assignSurfaceDepths(root: Element, inheritedDepth = 0): void {
   } else if (root.hasAttribute("data-surface-depth")) {
     root.removeAttribute("data-surface-depth");
   }
-  for (const child of Array.from(root.children)) assignSurfaceDepths(child, depth);
+  for (let child = root.firstElementChild; child; child = child.nextElementSibling) {
+    assignSurfaceDepths(child, depth);
+  }
+}
+
+function resolveInheritedDepth(element: Element): number {
+  let current = element.parentElement;
+  while (current) {
+    if (current.matches(ROOTS)) return 0;
+    const raw = current.getAttribute("data-surface-depth");
+    if (raw !== null) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    current = current.parentElement;
+  }
+  return 0;
 }
 
 /** Observe structural/card-class changes only; clocks and theme tokens cost no scan. */
 export function initSurfaceHierarchy(root: Element = document.body): () => void {
   assignSurfaceDepths(root);
-  let queued = false, disposed = false;
+  let queued = false;
+  let disposed = false;
+  const pendingTargets = new Set<Element>();
+
   const observer = new MutationObserver(records => {
-    const structural = records.some(record => record.type === "childList"
-      ? [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(node => node.nodeType === 1)
-      : (record.target as Element).hasAttribute("data-surface-depth") || (record.target as Element).matches(`${ROOTS}, ${CARDS}`));
-    if (!structural || queued) return;
+    let changed = false;
+    for (const record of records) {
+      if (record.type === "childList") {
+        for (const added of record.addedNodes) {
+          if (added instanceof Element && !(added instanceof SVGElement)) {
+            pendingTargets.add(added);
+            changed = true;
+          }
+        }
+      } else {
+        const target = record.target;
+        if (
+          target instanceof Element
+          && !(target instanceof SVGElement)
+          && (target.hasAttribute("data-surface-depth") || target.matches(`${ROOTS}, ${CARDS}`))
+        ) {
+          pendingTargets.add(target);
+          changed = true;
+        }
+      }
+    }
+    if (!changed || queued) return;
     queued = true;
     queueMicrotask(() => {
       queued = false;
-      if (!disposed) assignSurfaceDepths(root);
+      if (disposed) {
+        pendingTargets.clear();
+        return;
+      }
+      const targets = Array.from(pendingTargets).filter(target => {
+        if (!root.contains(target)) return false;
+        let parent = target.parentElement;
+        while (parent) {
+          if (pendingTargets.has(parent)) return false;
+          parent = parent.parentElement;
+        }
+        return true;
+      });
+      pendingTargets.clear();
+      for (const target of targets) {
+        assignSurfaceDepths(target, target === root ? 0 : resolveInheritedDepth(target));
+      }
     });
   });
   observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-  return () => { disposed = true; observer.disconnect(); };
+  return () => {
+    disposed = true;
+    pendingTargets.clear();
+    observer.disconnect();
+  };
 }

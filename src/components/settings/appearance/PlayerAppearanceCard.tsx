@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 import { PanelBottom } from "lucide-react";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { SelectionRail } from "../../motion/SelectionRail";
@@ -13,7 +13,7 @@ import "../../../styles/modals/settings/player-appearance-settings.css";
 
 const getGlassStyle = () => getSavedControlBarStyle("glass");
 
-export function PlayerAppearanceCard(props: PlayerAppearanceProps) {
+export const PlayerAppearanceCard = memo(function PlayerAppearanceCard(props: PlayerAppearanceProps) {
   const { dict } = useTranslation();
   const { controlBarStyle, setControlBarStyle, saveControlBarStyle } = props;
   const theme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
@@ -82,4 +82,4 @@ export function PlayerAppearanceCard(props: PlayerAppearanceProps) {
       </div>
     </section>
   );
-}
+});

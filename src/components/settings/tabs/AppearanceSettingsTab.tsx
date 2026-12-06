@@ -130,13 +130,31 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
     }
   }, []);
 
+  const handleButtonVisibilityChange = useCallback((id: string, enabled: boolean) => {
+    const updated = { ...visibleButtons, [id]: enabled };
+    setVisibleButtons(updated);
+    localStorage.setItem("l-mpv-visible-buttons", JSON.stringify(updated));
+    window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  }, [setVisibleButtons, visibleButtons]);
+
+  const handleSeekStepChange = useCallback((value: number) => {
+    setSeekStepSeconds(value);
+    if (value > 0) saveSeekStepSeconds(value);
+  }, [setSeekStepSeconds]);
+
+  const handleSkipOpeningChange = useCallback((value: number) => {
+    setSkipOpeningSeconds(value);
+    if (value > 0) saveSkipOpeningSeconds(value);
+  }, [setSkipOpeningSeconds]);
+
   return (
     <>
                   <div className="modal__section settings-stack">
               {/* 1. Цветовое оформление (Единая категория: цвет плеера, акценты, свечение) */}
               <AccordionSection
                 isOpen={!!openSections["app_color_scheme"]}
-                onToggle={() => toggleSection("app_color_scheme")}
+                sectionId="app_color_scheme"
+                onToggleSection={toggleSection}
                 icon={<Palette size={18} />}
                 title={dict.settings.appearance.appearanceSection}
                 >
@@ -146,7 +164,8 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
               {/* 2.1 Настройки интерфейса (Единая категория: скругление, масштаб, прозрачность) */}
               <AccordionSection
                 isOpen={!!openSections["app_interface"]}
-                onToggle={() => toggleSection("app_interface")}
+                sectionId="app_interface"
+                onToggleSection={toggleSection}
                 icon={<SlidersHorizontal size={18} />}
                 title={dict.settings.appearance.interfaceSection}
                 >
@@ -530,53 +549,47 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
               {/* 3. Иконка приложения (10 градиентных расцветок логотипа L-MPV) */}
               <AppIconSettingsSection
                 isOpen={!!openSections["app_icon"]}
-                onToggle={() => toggleSection("app_icon")}
+                sectionId="app_icon"
+                onToggleSection={toggleSection}
               />
 
               {/* 4. Тепловая карта таймлайна (Activity Heatmap) */}
               <HeatmapSettingsSection
                 isOpen={!!openSections["app_heatmap"]}
-                onToggle={() => toggleSection("app_heatmap")}
+                sectionId="app_heatmap"
+                onToggleSection={toggleSection}
               />
 
               {/* 6. Аудио-визуалайзер на панели управления */}
               <VisualizerSettingsSection
                 isOpen={!!openSections["app_visualizer"]}
-                onToggle={() => toggleSection("app_visualizer")}
+                sectionId="app_visualizer"
+                onToggleSection={toggleSection}
               />
 
               {/* 6. Видимость кнопок панели управления */}
               <AccordionSection
                 isOpen={!!openSections["app_control_buttons"]}
-                onToggle={() => toggleSection("app_control_buttons")}
+                sectionId="app_control_buttons"
+                onToggleSection={toggleSection}
                 icon={<Eye size={18} />}
                 title={dict.settings.appearance.visibilitySection}
                 >
                 <ControlButtonsSettings
                   visibleButtons={visibleButtons}
-                  onVisibilityChange={(id, enabled) => {
-                    const updated = { ...visibleButtons, [id]: enabled };
-                    setVisibleButtons(updated);
-                    localStorage.setItem("l-mpv-visible-buttons", JSON.stringify(updated));
-                    window.dispatchEvent(new Event("l-mpv-settings-changed"));
-                  }}
+                  onVisibilityChange={handleButtonVisibilityChange}
                   seekStepSeconds={seekStepSeconds}
-                  onSeekStepChange={value => {
-                    setSeekStepSeconds(value);
-                    if (value > 0) saveSeekStepSeconds(value);
-                  }}
+                  onSeekStepChange={handleSeekStepChange}
                   skipOpeningSeconds={skipOpeningSeconds}
-                  onSkipOpeningChange={value => {
-                    setSkipOpeningSeconds(value);
-                    if (value > 0) saveSkipOpeningSeconds(value);
-                  }}
+                  onSkipOpeningChange={handleSkipOpeningChange}
                 />
               </AccordionSection>
 
               {/* 6. Размытие чёрных полос (Ambient / AmbiLight) */}
               <AmbientSettingsSection
                 isOpen={!!openSections["app_ambient"]}
-                onToggle={() => toggleSection("app_ambient")}
+                sectionId="app_ambient"
+                onToggleSection={toggleSection}
                 ambientSettings={ambientSettings}
                 updateAmbient={updateAmbient}
               />

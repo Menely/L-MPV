@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { ControlButtonsPreviewCard } from "./ControlButtonsPreviewCard";
 import { SecondsInput } from "./SecondsInput";
@@ -12,7 +13,7 @@ interface Props {
   onSkipOpeningChange: (value: number) => void;
 }
 
-export function ControlButtonsSettings({ visibleButtons, onVisibilityChange, seekStepSeconds,
+export const ControlButtonsSettings = memo(function ControlButtonsSettings({ visibleButtons, onVisibilityChange, seekStepSeconds,
   onSeekStepChange, skipOpeningSeconds, onSkipOpeningChange }: Props) {
   const { dict } = useTranslation();
   const text = dict.settings.appearance;
@@ -59,4 +60,4 @@ export function ControlButtonsSettings({ visibleButtons, onVisibilityChange, see
       </fieldset>)}
     </div>
   </div>;
-}
+});

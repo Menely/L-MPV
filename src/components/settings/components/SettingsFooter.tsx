@@ -60,7 +60,7 @@ interface SettingsFooterProps {
 /**
  * Единый нижний футер настроек для стилей «Капсула» и «Классический / Модерн».
  */
-export function SettingsFooter({
+export const SettingsFooter = React.memo(function SettingsFooter({
   isCapsule,
   appVersion,
   isLoadingVersionInfo,
@@ -188,4 +188,4 @@ export function SettingsFooter({
       {editionNode}
     </div>
   );
-}
+});

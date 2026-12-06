@@ -133,12 +133,11 @@ html[data-interface-theme="glass"] .settings-footer__btn--update:hover:not(:disa
   color: var(--accent-text);
 }
 
-/* Аккордеоны и вложенные карточки секций: лёгкое матовое стекло с усиленным размытием без теней */
+/* Nested accordions and option cards rely on the outer GLSL/backdrop glass layer
+   rather than stacking dozens of per-card Chromium backdrop-filter passes. */
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.14);
   border-color: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
   box-shadow: none;
 }
 
@@ -184,8 +183,6 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
 ) {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.17);
   border-color: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(20px) saturate(145%);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
   box-shadow: none;
 }
 
@@ -202,8 +199,6 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
 ) {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.15);
   border-color: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
   box-shadow: none;
 }
 
@@ -221,8 +216,6 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
 ) {
   background: linear-gradient(var(--surface-accent-subtle), var(--surface-accent-subtle)), rgba(var(--glass-tint-rgb, 20, 22, 28), 0.22);
   border-color: transparent !important;
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
 
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :is(
@@ -251,8 +244,6 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel, .
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.24) !important;
   border-color: rgba(255, 255, 255, 0.16) !important;
   color: #ffffff !important;
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
 
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel, .color-picker-modal) :is(
@@ -313,15 +304,11 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .control-buttons-builder__canvas {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.16);
   border-color: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
 }
 
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .control-buttons-builder__card {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.20);
   border-color: rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
   box-shadow: none;
 }
 
@@ -392,8 +379,6 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.22);
   border-color: rgba(255, 255, 255, 0.15);
   color: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
 
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .system-diagnostics__btn:not(.system-diagnostics__btn--primary):not(.system-diagnostics__btn--copied):hover:not(:disabled) {
@@ -406,8 +391,6 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   background: var(--surface-accent-subtle);
   border-color: transparent;
   color: var(--accent-text);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
 }
 
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .system-diagnostics__btn--primary:hover:not(:disabled) {

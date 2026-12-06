@@ -1,19 +1,23 @@
-import { useEffect, useId, useState } from "react";
+import { memo, useCallback, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { SettingsIcon } from "./SettingsIcon";
 
 export interface AccordionSectionProps {
   isOpen: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
+  sectionId?: string;
+  onToggleSection?: (id: string) => void;
   icon: React.ReactNode;
   title: React.ReactNode;
   badge?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export function AccordionSection({
+export const AccordionSection = memo(function AccordionSection({
   isOpen,
   onToggle,
+  sectionId,
+  onToggleSection,
   icon,
   title,
   badge,
@@ -21,16 +25,25 @@ export function AccordionSection({
 }: AccordionSectionProps) {
   const contentId = useId();
   const [hasOpened, setHasOpened] = useState(isOpen);
-  useEffect(() => {
-    if (isOpen) setHasOpened(true);
-  }, [isOpen]);
+  if (isOpen && !hasOpened) {
+    // Latch synchronously during render so children mount in the same commit as the CSS expand transition.
+    setHasOpened(true);
+  }
+
+  const handleToggle = useCallback(() => {
+    if (onToggleSection && sectionId !== undefined) {
+      onToggleSection(sectionId);
+      return;
+    }
+    onToggle?.();
+  }, [onToggle, onToggleSection, sectionId]);
 
   return (
     <div className={`settings-accordion ${isOpen ? "settings-accordion--open" : ""}`}>
       <button
         type="button"
         className="settings-accordion__header"
-        onClick={onToggle}
+        onClick={handleToggle}
         aria-expanded={isOpen}
         aria-controls={contentId}
         >
@@ -55,4 +68,4 @@ export function AccordionSection({
       </div>
     </div>
   );
-}
+});

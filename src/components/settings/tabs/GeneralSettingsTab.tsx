@@ -38,6 +38,19 @@ const DEBAND_PRESET_OPTIONS = ["light", "balanced", "strong"] as const;
 
 const DEMUXER_CACHE_OPTIONS = [50, 150, 500, 1024] as const;
 
+// Card tone follows its surface depth in the active theme.
+const CARD_STYLE: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--space-4)",
+  padding: "var(--padding-card)",
+  background: "var(--surface-card)",
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--border)",
+  boxShadow: "var(--shadow-card)",
+  transition: "border-color var(--t-fast) var(--ease-smooth), box-shadow var(--t-fast) var(--ease-smooth)",
+};
+
 interface GeneralSettingsTabProps {
   multiInstance: boolean;
   setMultiInstance: (v: boolean) => void;
@@ -259,18 +272,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     [audioLatencyFix, runSetting],
   );
 
-  // Собственный тон карточки определяется её глубиной в текущей теме.
-  const cardStyle: React.CSSProperties = {
-    display: "flex",
-    flexDirection: "column",
-    gap: "var(--space-4)",
-    padding: "var(--padding-card)",
-    background: "var(--surface-card)",
-    borderRadius: "var(--radius-md)",
-    border: "1px solid var(--border)",
-    boxShadow: "var(--shadow-card)",
-    transition: "border-color var(--t-fast) var(--ease-smooth), box-shadow var(--t-fast) var(--ease-smooth)",
-  };
+  const cardStyle = CARD_STYLE;
 
   return (
     <div className="modal__section settings-stack">
@@ -278,7 +280,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
       {/* ── 0. Язык интерфейса ── */}
       <AccordionSection
         isOpen={openSections["gen_language"] === true}
-        onToggle={() => toggleSection("gen_language")}
+        sectionId="gen_language"
+        onToggleSection={toggleSection}
         icon={<Globe size={18} />}
         title={dict.settings.general.languageSection}
         >
@@ -372,7 +375,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
       {/* ── 1. Скриншоты и медиатека ── */}
       <AccordionSection
         isOpen={openSections["gen_screenshots"] === true}
-        onToggle={() => toggleSection("gen_screenshots")}
+        sectionId="gen_screenshots"
+        onToggleSection={toggleSection}
         icon={<Camera size={18} />}
         title={dict.settings.general.screenshotsSection}
         >
@@ -452,7 +456,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
       {/* ── 2. Воспроизведение и окна ── */}
       <AccordionSection
         isOpen={openSections["gen_playback"] === true}
-        onToggle={() => toggleSection("gen_playback")}
+        sectionId="gen_playback"
+        onToggleSection={toggleSection}
         icon={<Play size={18} />}
         title={dict.settings.general.playbackSection}
         >
@@ -601,7 +606,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
       {/* ── 3. Аудиодорожки и субтитры ── */}
       <AccordionSection
         isOpen={openSections["gen_tracks"] === true}
-        onToggle={() => toggleSection("gen_tracks")}
+        sectionId="gen_tracks"
+        onToggleSection={toggleSection}
         icon={<AudioLines size={18} />}
         title={dict.settings.general.tracksSection}
         >
@@ -824,7 +830,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
       {/* ── 4. Настройки видео и звука ── */}
       <AccordionSection
         isOpen={openSections["gen_video_audio"] === true}
-        onToggle={() => toggleSection("gen_video_audio")}
+        sectionId="gen_video_audio"
+        onToggleSection={toggleSection}
         icon={<Clapperboard size={18} />}
         title={dict.settings.general.videoAudioSection}
         >
@@ -983,7 +990,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
       {/* ── 5. Настройка контекстного меню (ПКМ) ── */}
       <AccordionSection
         isOpen={openSections["gen_context_menu"] === true}
-        onToggle={() => toggleSection("gen_context_menu")}
+        sectionId="gen_context_menu"
+        onToggleSection={toggleSection}
         icon={<MousePointerClick size={18} />}
         title={dict.settings.general.contextMenuSection}
         >

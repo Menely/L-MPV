@@ -2,7 +2,6 @@ import { SettingsFooter } from "./components/SettingsFooter";
 import { MotionSurface } from "../motion/MotionSurface";
 import { SelectionRail } from "../motion/SelectionRail";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
-import { notifyLiquidGlassAnimation } from "../../theme/liquidGlass/LiquidGlassSync";
 import { applyAmbientPreview, saveAmbientSettings } from "../../utils/ambientPreviewQueue";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -484,7 +483,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
   }, []);
 
   const toggleSection = useCallback((id: string) => {
-    notifyLiquidGlassAnimation(280);
+    // Side panel outer bounds are viewport-anchored and do not resize when inner accordions expand.
     setOpenSections((prev) => {
       if (prev[id]) {
         return {};

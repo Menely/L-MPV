@@ -21,7 +21,9 @@ export interface AmbientSettingsSectionProps {
   /** Флаг раскрытия секции аккордеона */
   isOpen: boolean;
   /** Обработчик переключения аккордеона */
-  onToggle: () => void;
+  onToggle?: () => void;
+  sectionId?: string;
+  onToggleSection?: (id: string) => void;
   /** Текущие настройки подсветки */
   ambientSettings: AmbientSettings;
   /** Обновление настроек с мгновенным предпросмотром или сохранением на диск */
@@ -35,6 +37,8 @@ export interface AmbientSettingsSectionProps {
 export const AmbientSettingsSection = memo(function AmbientSettingsSection({
   isOpen,
   onToggle,
+  sectionId,
+  onToggleSection,
   ambientSettings,
   updateAmbient,
 }: AmbientSettingsSectionProps) {
@@ -51,6 +55,8 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
     <AccordionSection
       isOpen={isOpen}
       onToggle={onToggle}
+      sectionId={sectionId}
+      onToggleSection={onToggleSection}
       icon={<Sun size={18} />}
       title={dict.settings.appearance.ambientSection}
     >

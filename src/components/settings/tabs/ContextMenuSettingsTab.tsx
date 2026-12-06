@@ -3,7 +3,7 @@ import { getActiveUiScale } from "../../../theme/tokens";
 import { ContextMenuDragPreview } from "../components/ContextMenuDragPreview";
 import { SettingsIcon } from "../components/SettingsIcon";
 import { useTranslation } from "../../../i18n/LanguageContext";
-import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { memo, useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   DndContext,
   closestCenter,
@@ -124,7 +124,7 @@ function ScrollSync({
 
 // ─── Основной компонент конфигуратора ───────────────────────────────────────
 
-export function ContextMenuSettingsTab() {
+export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
   const { dict } = useTranslation();
   const [entries, setEntries] = useState<KeyedEntry[]>(() =>
     attachKeys(getSavedLayout()),
@@ -153,7 +153,7 @@ export function ContextMenuSettingsTab() {
         isSelfUpdateRef.current = false;
         return;
       }
-      const currentEntriesJson = JSON.stringify(entries.map((e) => e.entry));
+      const currentEntriesJson = JSON.stringify(entriesRef.current.map((e) => e.entry));
       const saved = getSavedLayout();
       if (JSON.stringify(saved) !== currentEntriesJson) {
         setEntries(attachKeys(saved));
@@ -163,7 +163,7 @@ export function ContextMenuSettingsTab() {
     return () => {
       window.removeEventListener(LAYOUT_CHANGED_EVENT, handleLayoutChanged);
     };
-  }, [entries]);
+  }, []);
 
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -523,4 +523,4 @@ export function ContextMenuSettingsTab() {
       </div>
     </div>
   );
-}
+});
