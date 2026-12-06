@@ -89,9 +89,11 @@ function readBand(spectrum: number[], index: number): number {
 
 /** 1. Waveform: organic spectral wave. */
 function renderWaveform(f: FrameContext): void {
-  const { ctx, w, h, state, spectrum, isPaused, gradient, palette } = f;
+  const { ctx, w, h, placement, state, spectrum, isPaused, gradient, palette } = f;
   const centerY = h / 2;
-  const baseAmp = state.currentAmp * centerY * 0.92;
+  const pad = placement === "inside_timeline" ? 1.5 : 4;
+  const maxAmp = Math.max(3, centerY - pad);
+  const baseAmp = state.currentAmp * maxAmp;
 
   if (state.currentAmp > 0.04) {
     ctx.beginPath();
@@ -99,11 +101,12 @@ function renderWaveform(f: FrameContext): void {
     for (let i = 0; i <= segs; i++) {
       const p = i / segs;
       const bandVal = readBand(spectrum, Math.min(31, Math.floor(p * VISUALIZER_BANDS_COUNT)));
-      const wave =
+      const rawWave =
         Math.sin(p * 6.5 - state.phase * 1.2) * 0.45 +
         Math.cos(p * 12.0 + state.phase * 1.6) * 0.25 +
         bandVal * 0.65;
-      const y = centerY + wave * baseAmp * 0.7 * Math.sin(p * Math.PI);
+      const normWave = Math.max(-1, Math.min(1, rawWave / 1.35));
+      const y = centerY + normWave * baseAmp * 0.72 * Math.sin(p * Math.PI);
       if (i === 0) ctx.moveTo(p * w, y);
       else ctx.lineTo(p * w, y);
     }
@@ -118,11 +121,12 @@ function renderWaveform(f: FrameContext): void {
   for (let i = 0; i <= mainSegs; i++) {
     const p = i / mainSegs;
     const bandVal = readBand(spectrum, Math.min(31, Math.floor(p * VISUALIZER_BANDS_COUNT)));
-    const harmonic =
+    const rawHarmonic =
       Math.sin(p * 8.0 + state.phase * 1.8) * 0.45 +
       Math.sin(p * 15.0 - state.phase * 1.1) * 0.25 +
       bandVal * 0.85;
-    const y = centerY + harmonic * baseAmp * Math.sin(p * Math.PI);
+    const normHarmonic = Math.max(-1, Math.min(1, rawHarmonic / 1.55));
+    const y = centerY + normHarmonic * baseAmp * Math.sin(p * Math.PI);
     if (i === 0) ctx.moveTo(p * w, y);
     else ctx.lineTo(p * w, y);
   }
@@ -131,7 +135,7 @@ function renderWaveform(f: FrameContext): void {
   ctx.strokeStyle = gradient;
   ctx.lineWidth = isPaused ? 1.0 : 2.2;
   ctx.shadowColor = palette.glow;
-  ctx.shadowBlur = isPaused ? 0 : 9;
+  ctx.shadowBlur = isPaused ? 0 : 8;
   ctx.stroke();
 }
 
@@ -141,16 +145,18 @@ function renderSpectrum(f: FrameContext): void {
   const barCount = placement === "toolbar" ? 14 : Math.min(36, Math.max(18, Math.floor(w / 16)));
   const gap = 2.5;
   const barWidth = Math.max(2, (w - gap * (barCount - 1)) / barCount);
-  const maxHeight = h * 0.94;
+  const topPad = placement === "inside_timeline" ? 1.5 : 5;
+  const baseY = h - 2;
+  const maxHeight = Math.max(4, baseY - topPad - 3);
   const dtClamp = Math.min(1.0, dt);
 
   ctx.beginPath();
   for (let i = 0; i < barCount; i++) {
     const val = readBand(spectrum, Math.min(31, Math.floor((i / barCount) * VISUALIZER_BANDS_COUNT)));
-    const targetH = isAudible ? Math.min(maxHeight, Math.max(2, val * maxHeight * 1.2)) : 2;
-    const prevH = state.bars[i] || 2;
+    const targetH = isAudible ? Math.min(maxHeight, Math.max(2, val * maxHeight * 1.15)) : 2;
+    const prevH = Math.min(maxHeight, state.bars[i] || 2);
     const attackSpeed = targetH > prevH ? 26.0 : 13.0;
-    const curH = prevH + (targetH - prevH) * Math.min(1.0, dtClamp * attackSpeed);
+    const curH = Math.min(maxHeight, prevH + (targetH - prevH) * Math.min(1.0, dtClamp * attackSpeed));
     state.bars[i] = curH;
 
     if (curH >= (state.peaks[i] || 0)) {
@@ -158,23 +164,24 @@ function renderSpectrum(f: FrameContext): void {
       state.peakVels[i] = 0;
     } else {
       state.peakVels[i] = (state.peakVels[i] || 0) + dt * 40.0;
-      state.peaks[i] = Math.max(2, (state.peaks[i] || 0) - state.peakVels[i] * dt);
+      state.peaks[i] = Math.max(2, Math.min(maxHeight, (state.peaks[i] || 0) - state.peakVels[i] * dt));
     }
 
-    appendRoundedRectPath(ctx, i * (barWidth + gap), h - curH, barWidth, curH, [3, 3, 1, 1]);
+    appendRoundedRectPath(ctx, i * (barWidth + gap), baseY - curH, barWidth, curH, [3, 3, 1, 1]);
   }
 
   ctx.fillStyle = gradient;
   ctx.globalAlpha = isPaused ? 0.3 : 0.88;
   ctx.shadowColor = palette.glow;
-  ctx.shadowBlur = isPaused ? 0 : 7;
+  ctx.shadowBlur = isPaused ? 0 : 6;
   ctx.fill();
 
   if (!isPaused) {
     ctx.beginPath();
     for (let i = 0; i < barCount; i++) {
       if (state.peaks[i] > 3) {
-        ctx.rect(i * (barWidth + gap), Math.max(0, h - state.peaks[i] - 2.5), barWidth, 1.8);
+        const peakY = Math.max(topPad, baseY - state.peaks[i] - 2.5);
+        ctx.rect(i * (barWidth + gap), peakY, barWidth, 1.8);
       }
     }
     ctx.shadowBlur = 0;
@@ -191,14 +198,15 @@ function renderBars(f: FrameContext): void {
   const gap = 3;
   const barWidth = Math.max(3, (w - gap * (barCount - 1)) / barCount);
   const centerY = h / 2;
-  const maxHalfH = Math.max(4, centerY * 0.92);
+  const topPad = placement === "inside_timeline" ? 1.5 : 4;
+  const maxHalfH = Math.max(3, centerY - topPad);
   const safeDt = Math.max(0.001, Math.min(0.064, Number.isFinite(dt) ? dt : 0.016));
 
   ctx.beginPath();
   for (let i = 0; i < barCount; i++) {
     const val = readBand(spectrum, Math.min(31, Math.floor((i / barCount) * VISUALIZER_BANDS_COUNT)));
-    const targetHalfH = isAudible ? Math.min(maxHalfH, Math.max(2, val * maxHalfH * 1.2)) : 2;
-    const prevHalfH = Number.isFinite(state.bars[i]) && state.bars[i] > 0 ? state.bars[i] : 2;
+    const targetHalfH = isAudible ? Math.min(maxHalfH, Math.max(2, val * maxHalfH * 1.15)) : 2;
+    const prevHalfH = Number.isFinite(state.bars[i]) && state.bars[i] > 0 ? Math.min(maxHalfH, state.bars[i]) : 2;
     const attackSpeed = targetHalfH > prevHalfH ? 24.0 : 13.0;
     const nextHalf = prevHalfH + (targetHalfH - prevHalfH) * Math.min(1.0, safeDt * attackSpeed);
     const curHalfH = Math.max(2, Math.min(maxHalfH, nextHalf));
@@ -212,7 +220,7 @@ function renderBars(f: FrameContext): void {
   ctx.fillStyle = gradient;
   ctx.globalAlpha = isPaused ? 0.35 : 0.92;
   ctx.shadowColor = palette.glow;
-  ctx.shadowBlur = isPaused ? 0 : 7;
+  ctx.shadowBlur = isPaused ? 0 : 6;
   ctx.fill();
 }
 
@@ -221,13 +229,16 @@ function renderMatrix(f: FrameContext): void {
   const { ctx, w, h, placement, state, spectrum, dt, isAudible, isPaused, gradient, palette } = f;
   const barCount = placement === "toolbar" ? 14 : Math.min(48, Math.max(16, Math.floor(w / 14)));
   const barWidth = Math.max(2, (w - MATRIX_DOT_GAP_X * (barCount - 1)) / barCount);
+  const topPad = placement === "inside_timeline" ? 1 : 4;
+  const baseY = h - 2;
+  const availH = Math.max(6, baseY - topPad);
   const dotHeight = Math.max(2, Math.min(barWidth, 4.0));
-  const numDots = Math.max(3, Math.floor((h - MATRIX_DOT_GAP_Y) / (dotHeight + MATRIX_DOT_GAP_Y)));
+  const numDots = Math.max(3, Math.floor((availH - MATRIX_DOT_GAP_Y) / (dotHeight + MATRIX_DOT_GAP_Y)));
   const radius = Math.min(1.5, dotHeight / 2);
 
   for (let i = 0; i < barCount; i++) {
     const val = readBand(spectrum, Math.min(31, Math.floor((i / barCount) * VISUALIZER_BANDS_COUNT)));
-    const targetVal = isAudible ? Math.min(1.0, val * 1.25) : 0.05;
+    const targetVal = isAudible ? Math.min(1.0, val * 1.2) : 0.05;
     const prevVal = state.bars[i] || 0;
     const attackSpeed = targetVal > prevVal ? 26.0 : 13.0;
     state.bars[i] = prevVal + (targetVal - prevVal) * Math.min(1.0, dt * attackSpeed);
@@ -239,7 +250,7 @@ function renderMatrix(f: FrameContext): void {
     const activeDots = Math.min(numDots, Math.max(0, Math.round(state.bars[i] * numDots)));
     const x = i * (barWidth + MATRIX_DOT_GAP_X);
     for (let d = activeDots; d < numDots; d++) {
-      const y = h - (d + 1) * (dotHeight + MATRIX_DOT_GAP_Y);
+      const y = baseY - (d + 1) * (dotHeight + MATRIX_DOT_GAP_Y);
       appendRoundedRectPath(ctx, x, y, barWidth, dotHeight, radius);
     }
   }
@@ -254,7 +265,7 @@ function renderMatrix(f: FrameContext): void {
     const activeDots = Math.min(numDots, Math.max(0, Math.round(state.bars[i] * numDots)));
     const x = i * (barWidth + MATRIX_DOT_GAP_X);
     for (let d = 0; d < activeDots; d++) {
-      const y = h - (d + 1) * (dotHeight + MATRIX_DOT_GAP_Y);
+      const y = baseY - (d + 1) * (dotHeight + MATRIX_DOT_GAP_Y);
       appendRoundedRectPath(ctx, x, y, barWidth, dotHeight, radius);
     }
   }
@@ -267,23 +278,27 @@ function renderMatrix(f: FrameContext): void {
 
 /** 5. Ribbon: liquid filled ribbon with reusable coordinate buffers. */
 function renderRibbon(f: FrameContext): void {
-  const { ctx, w, h, state, spectrum, isPaused, gradient, palette } = f;
+  const { ctx, w, h, placement, state, spectrum, isPaused, gradient, palette } = f;
   const segs = Math.min(MAX_RIBBON_POINTS - 1, Math.max(24, Math.floor(w / 10)));
+  const topPad = placement === "inside_timeline" ? 1.5 : 4.5;
+  const baseY = h - 2;
+  const maxWaveH = Math.max(4, baseY - topPad);
 
   for (let i = 0; i <= segs; i++) {
     const p = i / segs;
     const bandVal = readBand(spectrum, Math.min(31, Math.floor(p * VISUALIZER_BANDS_COUNT)));
-    const wave =
-      Math.sin(p * 7.5 + state.phase * 2.0) * 0.4 +
-      Math.cos(p * 14.0 - state.phase * 1.4) * 0.25 +
+    const rawWave =
+      Math.sin(p * 7.5 + state.phase * 2.0) * 0.35 +
+      Math.cos(p * 14.0 - state.phase * 1.4) * 0.20 +
       bandVal * 0.85;
-    const curH = Math.max(1, wave * (h * 0.88) * state.currentAmp * Math.sin(p * Math.PI));
+    const normWave = Math.max(0.04, Math.min(1, (rawWave + 0.55) / 1.95));
+    const curH = Math.max(1.5, normWave * maxWaveH * state.currentAmp * Math.sin(p * Math.PI));
     ribbonXs[i] = p * w;
-    ribbonYs[i] = h - curH;
+    ribbonYs[i] = Math.max(topPad, baseY - curH);
   }
 
   ctx.beginPath();
-  ctx.moveTo(0, h);
+  ctx.moveTo(0, baseY);
   ctx.lineTo(ribbonXs[0], ribbonYs[0]);
   for (let i = 0; i < segs; i++) {
     const xc = (ribbonXs[i] + ribbonXs[i + 1]) * 0.5;
@@ -291,12 +306,12 @@ function renderRibbon(f: FrameContext): void {
     ctx.quadraticCurveTo(ribbonXs[i], ribbonYs[i], xc, yc);
   }
   ctx.lineTo(ribbonXs[segs], ribbonYs[segs]);
-  ctx.lineTo(w, h);
+  ctx.lineTo(w, baseY);
   ctx.closePath();
 
-  const ribbonGrad = ctx.createLinearGradient(0, 0, 0, h);
+  const ribbonGrad = ctx.createLinearGradient(0, topPad, 0, baseY);
   ribbonGrad.addColorStop(0, palette.primary);
-  ribbonGrad.addColorStop(0.5, palette.secondary);
+  ribbonGrad.addColorStop(0.55, palette.secondary);
   ribbonGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = ribbonGrad;
   ctx.globalAlpha = isPaused ? 0.2 : 0.65;
@@ -314,20 +329,14 @@ function renderRibbon(f: FrameContext): void {
   ctx.lineWidth = isPaused ? 1.0 : 2.0;
   ctx.globalAlpha = isPaused ? 0.35 : 0.95;
   ctx.shadowColor = palette.glow;
-  ctx.shadowBlur = isPaused ? 0 : 8;
+  ctx.shadowBlur = isPaused ? 0 : 7;
   ctx.stroke();
 }
 
 /** 6. Particles: starburst particle salute. */
 function renderParticles(f: FrameContext): void {
   const { ctx, w, h, state, spectrum, dt, isAudible, isPaused, totalAudioEnergy, palette } = f;
-  ctx.beginPath();
-  ctx.moveTo(0, h - 1);
-  ctx.lineTo(w, h - 1);
-  ctx.strokeStyle = palette.primary;
-  ctx.globalAlpha = 0.25;
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  const baseY = h - 2;
 
   if (isAudible && state.particles.length < 50 && Math.random() < totalAudioEnergy * 1.8 + 0.3) {
     const bandIdx = Math.floor(Math.random() * VISUALIZER_BANDS_COUNT);
@@ -337,10 +346,10 @@ function renderParticles(f: FrameContext): void {
       const colorRoll = Math.random();
       state.particles.push({
         x: (bandIdx / VISUALIZER_BANDS_COUNT) * w + (Math.random() - 0.5) * (w / VISUALIZER_BANDS_COUNT),
-        y: h - 2,
+        y: baseY - 1,
         vx: (Math.random() - 0.5) * 24,
-        vy: -(Math.random() * 22 + bandVal * 45 + 14),
-        size: Math.random() * 2.2 + 1.2,
+        vy: -(Math.random() * 20 + bandVal * 38 + 12),
+        size: Math.random() * 2.0 + 1.2,
         alpha: 1.0,
         life: 0,
         maxLife: Math.random() * 0.7 + 0.5,
@@ -354,7 +363,7 @@ function renderParticles(f: FrameContext): void {
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const p = state.particles[i];
     p.life += dt;
-    if (p.life >= p.maxLife || p.y < 0) {
+    if (p.life >= p.maxLife || p.y < 3) {
       state.particles.splice(i, 1);
       continue;
     }
@@ -376,12 +385,13 @@ function renderCircular(f: FrameContext): void {
   const ringCount = placement === "toolbar" ? 1 : Math.max(1, Math.min(5, Math.floor(w / 140)));
   const rayCount = 24;
   const cy = h / 2;
-  const baseR = placement === "toolbar" ? Math.max(6, Math.min(h * 0.32, 11)) : Math.max(3, Math.min(h * 0.35, 16));
-  const maxRay = placement === "toolbar" ? Math.max(5, Math.min(h * 0.38, 12)) : Math.max(2, Math.min(h * 0.45, 18));
+  const maxTotalR = Math.max(6, Math.min(w / ringCount, h) / 2 - 2.5);
+  const baseR = maxTotalR * 0.42;
+  const maxRay = Math.max(2, maxTotalR - baseR - 1);
 
   for (let rIdx = 0; rIdx < ringCount; rIdx++) {
     const cx = ringCount === 1 ? w / 2 : (rIdx + 0.5) * (w / ringCount);
-    const pulseR = baseR * (0.6 + bassEnergy * 0.4);
+    const pulseR = baseR * (0.6 + bassEnergy * 0.38);
 
     ctx.beginPath();
     ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
@@ -402,7 +412,7 @@ function renderCircular(f: FrameContext): void {
     for (let j = 0; j < rayCount; j++) {
       const angle = (j / rayCount) * Math.PI * 2 + state.phase * 0.6;
       const val = readBand(spectrum, Math.min(31, Math.floor((j / rayCount) * VISUALIZER_BANDS_COUNT)));
-      const rayLen = isAudible ? val * maxRay * 1.3 : 1;
+      const rayLen = isAudible ? Math.min(maxRay, val * maxRay * 1.15) : 1;
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
       ctx.moveTo(cx + cosA * (baseR + 1), cy + sinA * (baseR + 1));
@@ -420,8 +430,8 @@ function renderBlob(f: FrameContext): void {
   const { ctx, w, h, placement, state, spectrum, isPaused, gradient, palette } = f;
   const blobCount = placement === "toolbar" ? 1 : Math.max(1, Math.min(3, Math.floor(w / 220)));
   const cy = h / 2;
-  const baseR = placement === "toolbar" ? Math.max(7, Math.min(h * 0.38, 12)) : Math.max(4, Math.min(h * 0.4, 20));
-  const maxR = h / 2 - 1.5;
+  const maxR = Math.max(6, Math.min(w / blobCount, h) / 2 - 3);
+  const baseR = maxR * 0.56;
 
   for (let b = 0; b < blobCount; b++) {
     const cx = blobCount === 1 ? w / 2 : (b + 0.5) * (w / blobCount);
@@ -454,7 +464,7 @@ function renderBlob(f: FrameContext): void {
     ctx.fillStyle = gradient;
     ctx.globalAlpha = isPaused ? 0.25 : 0.55;
     ctx.shadowColor = palette.glow;
-    ctx.shadowBlur = isPaused ? 0 : 8;
+    ctx.shadowBlur = isPaused ? 0 : 7;
     ctx.fill();
 
     ctx.strokeStyle = palette.primary;
@@ -470,16 +480,18 @@ function renderStrings(f: FrameContext): void {
   const highEnergy = Math.max(readBand(spectrum, 18), readBand(spectrum, 24), readBand(spectrum, 28));
   const segs = Math.max(24, Math.floor(w / 10));
 
-  const yRels = [0.26, 0.5, 0.74];
+  const topPad = 4;
+  const yRels = [0.28, 0.5, 0.72];
   const energies = [highEnergy, midEnergy, bassEnergy];
   const colors = [palette.tertiary, palette.secondary, palette.primary];
   const freqs = [16.0, 10.0, 5.5];
   const speeds = [2.2, 1.6, 1.1];
   const widths = [1.4, 1.8, 2.2];
+  const maxSafeAmp = Math.max(2, h * 0.28 - topPad);
 
   for (let s = 0; s < 3; s++) {
     const centerY = h * yRels[s];
-    const amp = isAudible ? Math.min(h * 0.32, energies[s] * (h * 0.38) * 1.3 + 1.5) : 1;
+    const amp = isAudible ? Math.min(maxSafeAmp, energies[s] * maxSafeAmp * 1.15 + 1.2) : 1;
 
     ctx.beginPath();
     for (let i = 0; i <= segs; i++) {
@@ -496,7 +508,7 @@ function renderStrings(f: FrameContext): void {
     ctx.lineWidth = isPaused ? 1.0 : widths[s];
     ctx.globalAlpha = isPaused ? 0.3 : 0.92;
     ctx.shadowColor = palette.glow;
-    ctx.shadowBlur = isPaused ? 0 : 7;
+    ctx.shadowBlur = isPaused ? 0 : 6;
     ctx.stroke();
   }
 }

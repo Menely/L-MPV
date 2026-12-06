@@ -147,7 +147,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
           <span
             style={{
               fontSize: "var(--fs-sm)",
-              fontWeight: 700,
+              fontWeight: 600,
               color: !config.enabled ? "var(--text-muted)" : themeColors.primary,
               textShadow: !config.enabled ? "none" : `0 0 10px ${themeColors.glow}`,
               transition:
@@ -172,24 +172,25 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
         </span>
       </div>
 
-      {/* Clean visualizer preview without extra control buttons */}
+      {/* Mini player bar preview matching current borderless visualizer design */}
       <div
         className="settings-preview-card__mini-player"
         style={{
           background: "var(--bg-pill)",
           border: "1px solid var(--border-pill)",
           borderRadius: "var(--radius-controls, 16px)",
-          padding: "0 24px",
-          height: 60,
+          padding: "0 20px",
+          height: 58,
           boxSizing: "border-box",
           boxShadow: "var(--shadow-pill, 0 4px 20px rgba(0, 0, 0, 0.45))",
-          transition: "background-color var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth), border-radius var(--t-fast) var(--ease-smooth), box-shadow var(--t-fast) var(--ease-smooth)",
+          transition:
+            "background-color var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth), border-radius var(--t-fast) var(--ease-smooth), box-shadow var(--t-fast) var(--ease-smooth)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           flexShrink: 0,
         }}
-        >
+      >
         <div
           style={{
             width: 120,
@@ -199,21 +200,19 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
             overflow: "hidden",
             flexShrink: 0,
             position: "relative",
-            transition: "width var(--t-fast) var(--ease-smooth)",
           }}
-          >
+        >
           {/* 1. Above timeline */}
           {config.enabled && config.placement === "above_timeline" && (
-            <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: "var(--space-3)" }}>
+            <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: "var(--space-2)" }}>
               <div
                 style={{
                   width: "100%",
-                  height: 32,
-                  borderRadius: "var(--radius-control)",
+                  height: 30,
                   overflow: "hidden",
                   display: "flex",
                 }}
-                >
+              >
                 <canvas ref={bindCanvas} style={{ width: "100%", height: "100%", display: "block" }} />
               </div>
               <div
@@ -221,11 +220,10 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
                   position: "relative",
                   width: "100%",
                   height: 4,
-                  background: "rgba(255, 255, 255, 0.15)",
-                  borderRadius: 4,
-                  overflow: "hidden",
+                  background: "rgba(255, 255, 255, 0.14)",
+                  borderRadius: 999,
                 }}
-                >
+              >
                 <div
                   style={{
                     position: "absolute",
@@ -234,7 +232,7 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
                     bottom: 0,
                     width: "55%",
                     background: themeColors.primary,
-                    borderRadius: 4,
+                    borderRadius: 999,
                     boxShadow: `0 0 6px ${themeColors.glow}`,
                   }}
                 />
@@ -248,12 +246,12 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
               style={{
                 position: "relative",
                 width: "100%",
-                height: 32,
+                height: 22,
                 background: "var(--surface-level-3-hover)",
-                borderRadius: "var(--radius-control)",
+                borderRadius: "var(--radius-sm, 6px)",
                 overflow: "hidden",
               }}
-              >
+            >
               <canvas
                 ref={bindCanvas}
                 style={{
@@ -272,30 +270,26 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
                   top: 0,
                   bottom: 0,
                   width: "55%",
-                  background: `linear-gradient(90deg, ${themeColors.glow}40 0%, ${themeColors.glow}10 100%)`,
+                  background: `linear-gradient(90deg, ${themeColors.glow}38 0%, ${themeColors.glow}0d 100%)`,
                   borderRight: `2px solid ${themeColors.primary}`,
-                  boxShadow: `0 0 8px ${themeColors.glow}`,
                   pointerEvents: "none",
                 }}
               />
             </div>
           )}
 
-          {/* 3. Toolbar mode */}
+          {/* 3. Borderless toolbar mode inside player bar */}
           {config.enabled && config.placement === "toolbar" && (
             <div
               style={{
                 width: 120,
                 height: 36,
-                borderRadius: "var(--radius-control)",
-                overflow: "hidden",
                 display: "flex",
-                background: "rgba(0, 0, 0, 0.35)",
-                border: `1px solid ${themeColors.primary}44`,
-                boxShadow: `0 0 8px ${themeColors.glow}20`,
+                alignItems: "center",
                 flexShrink: 0,
+                overflow: "hidden",
               }}
-              >
+            >
               <canvas ref={bindCanvas} style={{ width: "100%", height: "100%", display: "block" }} />
             </div>
           )}
@@ -307,11 +301,11 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
                 position: "relative",
                 width: "100%",
                 height: 4,
-                background: "rgba(255, 255, 255, 0.15)",
-                borderRadius: 4,
+                background: "rgba(255, 255, 255, 0.14)",
+                borderRadius: 999,
                 overflow: "hidden",
               }}
-              >
+            >
               <div
                 style={{
                   position: "absolute",
@@ -319,11 +313,9 @@ export const VisualizerPreviewCard: React.FC<VisualizerPreviewCardProps> = ({
                   top: 0,
                   bottom: 0,
                   width: "55%",
-                  background: "rgba(255, 255, 255, 0.4)",
-                  borderRadius: 4,
+                  background: "rgba(255, 255, 255, 0.38)",
+                  borderRadius: 999,
                   boxShadow: "none",
-                  transition:
-                    "background-color var(--t-fast) var(--ease-smooth), box-shadow var(--t-fast) var(--ease-smooth)",
                 }}
               />
             </div>

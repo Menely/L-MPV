@@ -262,14 +262,14 @@
   border-radius: var(--radius-control);
 }
 
-/* Toolbar visualizer: increased 30px height for ideal balance */
+/* Toolbar visualizer: borderless 34px height for headroom and clean balance */
 .player-controls--docked .audio-visualizer--toolbar {
   margin-left: 10px;
-  height: 30px !important;
-  border-radius: var(--radius-control);
+  height: 34px !important;
+  border-radius: 0;
   flex-shrink: 0;
-  min-width: 60px;
-  max-width: 80px;
+  min-width: 64px;
+  max-width: 84px;
 }
 
 .app-container--idle .player-controls-wrapper--docked,

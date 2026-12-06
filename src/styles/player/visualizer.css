@@ -31,49 +31,48 @@
   opacity: 0.65;
 }
 
-/* ─── Variant 2: Compact widget in toolbar ─────────────────── */
+/* ─── Variant 2: Borderless compact widget in toolbar ────────── */
 .audio-visualizer--toolbar {
-  width: 80px;
+  width: 84px;
   min-width: 64px;
   max-width: 100px;
-  height: 30px;
-  padding: 2px 6px;
-  border-radius: var(--radius-control, 8px);
-  background: var(--surface-level-3);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  height: 34px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   cursor: pointer;
   user-select: none;
   flex-shrink: 0;
-  transition: background-color var(--t-fast) var(--ease-smooth),
-              border-color var(--t-fast) var(--ease-smooth),
-              box-shadow var(--t-fast) var(--ease-smooth),
-              filter var(--t-fast) var(--ease-smooth);
+  transition: filter var(--t-fast) var(--ease-smooth),
+              opacity var(--t-fast) var(--ease-smooth);
 }
 
 .audio-visualizer--toolbar:hover {
-  background: var(--hover-veil);
-  border-color: var(--border-pill-hover);
-  box-shadow: 0 0 10px var(--accent-glow, var(--surface-accent-glow));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  filter: brightness(1.12);
 }
 
 .audio-visualizer--toolbar:active {
   filter: brightness(0.92);
 }
 
-/* Borderless LARGE view for radial and plasma visualizers in the toolbar */
+/* Borderless view for radial and plasma visualizers in the toolbar */
 .audio-visualizer--toolbar.audio-visualizer--mode-circular,
 .audio-visualizer--toolbar.audio-visualizer--mode-blob {
   background: transparent;
   border-color: transparent;
   padding: 0;
-  width: 80px;
+  width: 84px;
   min-width: 64px;
   max-width: 100px;
-  height: 40px;
-  margin-top: -8px;
-  margin-bottom: -8px;
+  height: 36px;
+  margin-top: 0;
+  margin-bottom: 0;
   box-shadow: none;
-  overflow: visible;
 }
 
 .audio-visualizer--toolbar.audio-visualizer--mode-circular:hover,

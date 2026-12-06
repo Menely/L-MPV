@@ -310,24 +310,30 @@ button.controls-island--time,
   padding-right: 8px;
 }
 
-/* Island 3: Audio visualizer (standalone card) */
-.controls-island--visualizer {
+/* Island 3: Audio visualizer (borderless without card chrome) */
+.controls-island--visualizer,
+.controls-islands-row .controls-island--visualizer {
   justify-content: center;
-  padding: 0 8px;
+  padding: 0 4px !important;
   min-width: 0;
   flex-shrink: 0;
   cursor: pointer;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .player-controls--capsule .controls-island--visualizer .audio-visualizer--toolbar {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  height: 26px;
+  height: 36px;
   padding: 0;
-  width: 64px;
-  min-width: 48px;
-  max-width: 80px;
+  width: 76px;
+  min-width: 56px;
+  max-width: 92px;
 }
 
 /* Island 4: Center transport (Play/Pause/Seek) — strictly centered */
