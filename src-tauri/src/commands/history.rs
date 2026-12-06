@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tauri::State;
 
 /// Максимальное количество хранимых записей истории просмотра.
-const MAX_HISTORY_ENTRIES: usize = 300;
+const MAX_HISTORY_ENTRIES: usize = 1000;
 
 static HISTORY_FILE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
@@ -274,13 +274,15 @@ pub fn update_history_position(
             },
         );
 
-        if map.len() > 300 {
+        while map.len() > MAX_HISTORY_ENTRIES {
             if let Some(oldest_key) = map
                 .iter()
-                .min_by_key(|(_, v)| v.timestamp)
+                .min_by_key(|(_, v)| (v.timestamp, v.timestamp_subsec_nanos))
                 .map(|(k, _)| k.clone())
             {
                 map.remove(&oldest_key);
+            } else {
+                break;
             }
         }
     }

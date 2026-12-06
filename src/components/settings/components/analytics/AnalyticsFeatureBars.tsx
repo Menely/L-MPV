@@ -8,6 +8,7 @@ export interface AnalyticsFeaturesLabels {
   cpuShort: string;
   aiUpscale: string;
   subtitles: string;
+  lmpvTheme: string;
   liquidGlass: string;
   ofTotal: string;
 }
@@ -26,6 +27,14 @@ export const AnalyticsFeatureBars = memo(function AnalyticsFeatureBars({
   const subPct =
     summary.total_watch_sec > 0
       ? Math.min(100, (summary.subtitles_watch_sec / summary.total_watch_sec) * 100)
+      : 0;
+  const lmpvSec = Math.max(
+    0,
+    summary.lmpv_theme_sec ?? summary.total_playback_sec - summary.liquid_glass_sec,
+  );
+  const lmpvPct =
+    summary.total_playback_sec > 0
+      ? Math.min(100, (lmpvSec / summary.total_playback_sec) * 100)
       : 0;
   const glassPct =
     summary.total_playback_sec > 0
@@ -56,6 +65,13 @@ export const AnalyticsFeatureBars = memo(function AnalyticsFeatureBars({
       right: `${formatAnalyticsDuration(summary.subtitles_watch_sec, locale)} (${Math.round(subPct)}%)`,
       pct: subPct,
       color: "#34d399",
+    },
+    {
+      id: "lmpv",
+      title: labels.lmpvTheme,
+      right: `${formatAnalyticsDuration(lmpvSec, locale)} (${Math.round(lmpvPct)}%)`,
+      pct: lmpvPct,
+      color: "#fbbf24",
     },
     {
       id: "glass",

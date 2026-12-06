@@ -21,7 +21,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 const ANALYTICS_FILE_NAME: &str = "analytics.json";
 const AUTO_FLUSH_INTERVAL_SECS: u64 = 30;
 const MAX_DAILY_ENTRIES: usize = 365;
-const MAX_MEDIA_ITEMS: usize = 120;
+const MAX_MEDIA_ITEMS: usize = 200;
 const MAX_DELTA_TICK_SECS: f64 = 2.0;
 const HWDEC_PROBE_INTERVAL_SECS: u64 = 8;
 const COMPLETION_THRESHOLD_RATIO: f64 = 0.80;
@@ -324,14 +324,14 @@ fn prune_store_limits(store: &mut AnalyticsStore) {
         }
     }
     if store.media_items.len() > MAX_MEDIA_ITEMS {
-        let mut keys_by_score: Vec<(String, f64)> = store
+        let mut keys_by_score: Vec<(String, u64, f64)> = store
             .media_items
             .iter()
-            .map(|(k, v)| (k.clone(), v.watch_sec))
+            .map(|(k, v)| (k.clone(), v.last_played_at, v.watch_sec))
             .collect();
-        keys_by_score.sort_by(|a, b| a.1.total_cmp(&b.1));
+        keys_by_score.sort_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.1.cmp(&b.1)));
         let remove_count = store.media_items.len() - MAX_MEDIA_ITEMS;
-        for (key, _) in keys_by_score.into_iter().take(remove_count) {
+        for (key, _, _) in keys_by_score.into_iter().take(remove_count) {
             store.media_items.remove(&key);
         }
     }
@@ -990,9 +990,10 @@ fn build_summary_from_store(store: &AnalyticsStore, date_keys: Vec<String>) -> A
         b.watch_sec
             .total_cmp(&a.watch_sec)
             .then_with(|| b.plays.cmp(&a.plays))
+            .then_with(|| b.last_played_at.cmp(&a.last_played_at))
     });
-    top_refs.truncate(8);
     let top_media = top_refs.into_iter().cloned().collect();
+    let lmpv_theme_sec = (total_playback_sec - store.liquid_glass_sec).max(0.0);
 
     AnalyticsSummary {
         enabled: store.enabled,
@@ -1012,6 +1013,7 @@ fn build_summary_from_store(store: &AnalyticsStore, date_keys: Vec<String>) -> A
         hwdec_share_pct,
         subtitles_watch_sec: store.subtitles_watch_sec,
         liquid_glass_sec: store.liquid_glass_sec,
+        lmpv_theme_sec,
         total_dropped_frames: store.total_dropped_frames,
         average_speed,
         daily_series,

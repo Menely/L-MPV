@@ -132,6 +132,10 @@ pub(crate) fn migrate(app: &Path) -> Result<(), String> {
         }
         merge(&old, &new).map_err(|e| e.to_string())?;
     }
+    let watch_later = app.join("data/cache/watch_later");
+    if safe(app, &watch_later) {
+        let _ = fs::remove_dir(watch_later);
+    }
     Ok(())
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,19 +147,17 @@ pub enum CacheCategory {
     Shaders,
     Icc,
     LiquidGlass,
-    WatchLater,
     Ebu128,
     Other,
     Browser,
 }
-const CATEGORIES: [CacheCategory; 10] = [
+const CATEGORIES: [CacheCategory; 9] = [
     CacheCategory::Thumbnails,
     CacheCategory::Waveforms,
     CacheCategory::Subtitles,
     CacheCategory::Shaders,
     CacheCategory::Icc,
     CacheCategory::LiquidGlass,
-    CacheCategory::WatchLater,
     CacheCategory::Ebu128,
     CacheCategory::Other,
     CacheCategory::Browser,
@@ -169,7 +171,6 @@ impl CacheCategory {
             Self::Shaders => "shaders",
             Self::Icc => "icc",
             Self::LiquidGlass => "liquid_glass",
-            Self::WatchLater => "watch_later",
             Self::Ebu128 => "ebu128",
             Self::Other => "other",
             Self::Browser => "browser",
@@ -275,7 +276,6 @@ fn entries(app: &Path) -> Vec<(String, Vec<PathBuf>)> {
         "shaders",
         "icc",
         "liquid_glass",
-        "watch_later",
         "ebu128",
     ] {
         rows.push((name.into(), {
@@ -299,7 +299,6 @@ fn entries(app: &Path) -> Vec<(String, Vec<PathBuf>)> {
                 "shaders",
                 "icc",
                 "liquid_glass",
-                "watch_later",
                 "ebu128",
             ]
             .iter()

@@ -10,7 +10,8 @@ import { AnalyticsActivityChart } from "./analytics/AnalyticsActivityChart";
 import { AnalyticsDonutCard } from "./analytics/AnalyticsDonutCard";
 import { AnalyticsFeatureBars } from "./analytics/AnalyticsFeatureBars";
 import { AnalyticsLanguagesCard } from "./analytics/AnalyticsLanguagesCard";
-import { AnalyticsTables } from "./analytics/AnalyticsTables";
+import { AnalyticsFormatsCard } from "./analytics/AnalyticsFormatsCard";
+import { AnalyticsMediaCard } from "./analytics/AnalyticsMediaCard";
 import {
   formatVideoCodecLabel,
   loadAnalyticsSummary,
@@ -18,6 +19,7 @@ import {
   setAnalyticsEnabled,
   type AnalyticsSummary,
 } from "../lib/analytics";
+import { sortMediaByTab } from "../lib/analyticsMedia";
 
 const PERIOD_OPTIONS = [7, 14, 30] as const;
 
@@ -122,6 +124,8 @@ export function AnalyticsSettingsSection({
     try {
       await setAnalyticsEnabled(nextEnabled);
       await refresh(days, false);
+    } catch (err) {
+      console.error("Failed to toggle analytics state:", err);
     } finally {
       if (mountedRef.current) setBusy(false);
     }
@@ -142,6 +146,8 @@ export function AnalyticsSettingsSection({
     try {
       await resetAnalyticsData();
       await refresh(days, false);
+    } catch (err) {
+      console.error("Failed to reset analytics data:", err);
     } finally {
       if (mountedRef.current) setBusy(false);
     }
@@ -150,12 +156,27 @@ export function AnalyticsSettingsSection({
   const handleExportJson = async () => {
     if (!summary) return;
     try {
+      const lmpvSec = Math.max(
+        0,
+        summary.lmpv_theme_sec ?? summary.total_playback_sec - summary.liquid_glass_sec,
+      );
+      const totalPlayback = summary.total_playback_sec;
+      const exportPayload = {
+        ...summary,
+        exported_at: new Date().toISOString(),
+        period_days: days,
+        lmpv_theme_sec: lmpvSec,
+        lmpv_theme_share_pct: totalPlayback > 0 ? Math.min(100, (lmpvSec / totalPlayback) * 100) : 0,
+        liquid_glass_share_pct:
+          totalPlayback > 0 ? Math.min(100, (summary.liquid_glass_sec / totalPlayback) * 100) : 0,
+        recent_media: sortMediaByTab(summary.top_media, "recent"),
+      };
       const savedPath = await saveTextWithDialog({
         title: labels.btnExport,
         defaultFileName: `l-mpv-analytics-${new Date().toISOString().slice(0, 10)}.json`,
         filterName: "JSON (*.json)",
         extensions: ["json"],
-        content: JSON.stringify(summary, null, 2),
+        content: JSON.stringify(exportPayload, null, 2),
       });
       if (!savedPath || !mountedRef.current) return;
       setExportedJson(true);
@@ -210,6 +231,7 @@ export function AnalyticsSettingsSection({
           gpuShort: labels.gpuShort,
           cpuShort: labels.cpuShort,
           subtitlesLabel: labels.subtitlesLabel,
+          lmpvThemeLabel: labels.lmpvThemeLabel,
           liquidGlassLabel: labels.liquidGlassLabel,
           formatsTitle: labels.formatsTableTitle,
           colFormat: labels.colFormat,
@@ -217,6 +239,7 @@ export function AnalyticsSettingsSection({
           colTime: labels.colTime,
           colShare: labels.colShare,
           topMediaTitle: labels.topMediaTitle,
+          recentMediaTitle: labels.mediaTabRecent,
           colFile: labels.colFile,
           colPlays: labels.colPlays,
           emptyTable: labels.noActivity,
@@ -269,22 +292,36 @@ export function AnalyticsSettingsSection({
       cpuShort: labels.cpuShort,
       aiUpscale: labels.upscaleLabel,
       subtitles: labels.subtitlesLabel,
+      lmpvTheme: labels.lmpvThemeLabel,
       liquidGlass: labels.liquidGlassLabel,
       ofTotal: labels.totalLabel,
     }),
     [labels],
   );
 
-  const tableLabels = useMemo(
+  const formatsLabels = useMemo(
     () => ({
       formatsTitle: labels.formatsTableTitle,
       colFormat: labels.colFormat,
       colOpened: labels.colOpened,
       colTime: labels.colTime,
       colShare: labels.colShare,
+      emptyTable: labels.noActivity,
+    }),
+    [labels],
+  );
+
+  const mediaLabels = useMemo(
+    () => ({
       topMediaTitle: labels.topMediaTitle,
+      mediaTabFrequent: labels.mediaTabFrequent,
+      mediaTabRecent: labels.mediaTabRecent,
+      paginationPrev: labels.paginationPrev,
+      paginationNext: labels.paginationNext,
+      paginationRange: labels.paginationRange,
       colFile: labels.colFile,
       colPlays: labels.colPlays,
+      colTime: labels.colTime,
       emptyTable: labels.noActivity,
     }),
     [labels],
@@ -469,11 +506,18 @@ export function AnalyticsSettingsSection({
               />
             </div>
 
-            <AnalyticsFeatureBars
-              summary={summary}
-              locale={locale}
-              labels={featureLabels}
-            />
+            <div className="system-analytics-features-formats-grid">
+              <AnalyticsFeatureBars
+                summary={summary}
+                locale={locale}
+                labels={featureLabels}
+              />
+              <AnalyticsFormatsCard
+                containers={summary.containers}
+                locale={locale}
+                labels={formatsLabels}
+              />
+            </div>
 
             <AnalyticsLanguagesCard
               audioLanguages={summary.audio_languages}
@@ -482,11 +526,10 @@ export function AnalyticsSettingsSection({
               labels={languageLabels}
             />
 
-            <AnalyticsTables
-              containers={summary.containers}
+            <AnalyticsMediaCard
               topMedia={summary.top_media}
               locale={locale}
-              labels={tableLabels}
+              labels={mediaLabels}
             />
           </>
         )}

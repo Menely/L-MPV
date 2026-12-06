@@ -30,8 +30,6 @@ export function CacheUsageRing({
   const positive = slices.filter((slice) => slice.bytes > 0);
   const capsule = cacheRingSegments(positive.map((slice) => slice.bytes));
 
-  const POP_OUT_DISTANCE = 5;
-
   const activeSlice = positive.find((s) => s.id === hoveredId);
   const hasHover = Boolean(activeSlice);
 
@@ -61,13 +59,7 @@ export function CacheUsageRing({
             const proportional = total > 0 ? (slice.bytes / total) * poolPct : 0;
             const size = count > 1 ? minPct + proportional : 100;
             ringOffset += size;
-
-            const midPercent = start + size / 2;
-            const midAngleDeg = (midPercent / 100) * 360;
-            const rad = (midAngleDeg * Math.PI) / 180;
             const isPopped = hoveredId === slice.id;
-            const dx = isPopped ? Math.cos(rad) * POP_OUT_DISTANCE : 0;
-            const dy = isPopped ? Math.sin(rad) * POP_OUT_DISTANCE : 0;
 
             return (
               <circle
@@ -83,8 +75,6 @@ export function CacheUsageRing({
                     stroke: slice.color,
                     "--segment-size": size,
                     "--segment-offset": start,
-                    "--pop-color": slice.color,
-                    transform: isPopped ? `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)` : undefined,
                   } as CSSProperties
                 }
               />
@@ -96,12 +86,7 @@ export function CacheUsageRing({
         {capsule.map((segment) => {
           const slice = positive[segment.index];
           if (!slice) return null;
-
-          const midAngleDeg = segment.start + segment.size / 2;
-          const rad = (midAngleDeg * Math.PI) / 180;
           const isPopped = hoveredId === slice.id;
-          const dx = isPopped ? Math.cos(rad) * POP_OUT_DISTANCE : 0;
-          const dy = isPopped ? Math.sin(rad) * POP_OUT_DISTANCE : 0;
 
           return capsule.length === 1 ? (
             <circle
@@ -112,12 +97,6 @@ export function CacheUsageRing({
               r="75"
               stroke={slice.color}
               onMouseEnter={() => onHoverSlice?.(slice.id)}
-              style={
-                {
-                  "--pop-color": slice.color,
-                  transform: isPopped ? `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)` : undefined,
-                } as CSSProperties
-              }
             />
           ) : (
             <path
@@ -126,12 +105,6 @@ export function CacheUsageRing({
               d={roundedCacheArc(segment.start, segment.size)}
               fill={slice.color}
               onMouseEnter={() => onHoverSlice?.(slice.id)}
-              style={
-                {
-                  "--pop-color": slice.color,
-                  transform: isPopped ? `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)` : undefined,
-                } as CSSProperties
-              }
             />
           );
         })}

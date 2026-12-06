@@ -11,7 +11,6 @@ const colors: Record<string, string> = {
   shaders: "#eab308",
   icc: "#ec4899",
   liquid_glass: "#06b6d4",
-  watch_later: "#84cc16",
   ebu128: "#f43f5e",
   browser: "#3b82f6",
   other: "#94a3b8",

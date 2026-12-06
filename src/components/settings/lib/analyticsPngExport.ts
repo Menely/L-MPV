@@ -18,6 +18,7 @@ import {
   type AnalyticsSummary,
   type MediaConsumptionItem,
 } from "./analytics";
+import { formatLastOpenedShort, sortMediaByTab } from "./analyticsMedia";
 
 export interface AnalyticsPngLabels {
   reportSubtitle: string;
@@ -53,6 +54,7 @@ export interface AnalyticsPngLabels {
   gpuShort: string;
   cpuShort: string;
   subtitlesLabel: string;
+  lmpvThemeLabel: string;
   liquidGlassLabel: string;
   formatsTitle: string;
   colFormat: string;
@@ -60,6 +62,7 @@ export interface AnalyticsPngLabels {
   colTime: string;
   colShare: string;
   topMediaTitle: string;
+  recentMediaTitle: string;
   colFile: string;
   colPlays: string;
   emptyTable: string;
@@ -661,6 +664,14 @@ function drawFeaturesPanel(
     summary.total_watch_sec > 0
       ? Math.min(100, (summary.subtitles_watch_sec / summary.total_watch_sec) * 100)
       : 0;
+  const lmpvSec = Math.max(
+    0,
+    summary.lmpv_theme_sec ?? summary.total_playback_sec - summary.liquid_glass_sec,
+  );
+  const lmpvPct =
+    summary.total_playback_sec > 0
+      ? Math.min(100, (lmpvSec / summary.total_playback_sec) * 100)
+      : 0;
   const glassPct =
     summary.total_playback_sec > 0
       ? Math.min(100, (summary.liquid_glass_sec / summary.total_playback_sec) * 100)
@@ -689,6 +700,12 @@ function drawFeaturesPanel(
       color: "#34d399",
     },
     {
+      title: labels.lmpvThemeLabel,
+      right: `${formatAnalyticsDuration(lmpvSec, locale)} (${Math.round(lmpvPct)}%)`,
+      pct: lmpvPct,
+      color: "#fbbf24",
+    },
+    {
       title: labels.liquidGlassLabel,
       right: `${formatAnalyticsDuration(summary.liquid_glass_sec, locale)} (${Math.round(glassPct)}%)`,
       pct: glassPct,
@@ -698,7 +715,7 @@ function drawFeaturesPanel(
 
   const innerW = w - 36;
   bars.forEach((b, idx) => {
-    const by = y + 48 + idx * 45;
+    const by = y + 46 + idx * 42;
     ctx.fillStyle = theme.textSecondary;
     ctx.font = `600 12px ${FONT_SANS}`;
     ctx.textAlign = "left";
@@ -709,13 +726,13 @@ function drawFeaturesPanel(
     ctx.textAlign = "right";
     ctx.fillText(b.right, x + 18 + innerW, by);
 
-    roundRectPath(ctx, x + 18, by + 20, innerW, 9, 999);
+    roundRectPath(ctx, x + 18, by + 19, innerW, 8, 999);
     ctx.fillStyle = theme.bgTrack;
     ctx.fill();
 
     if (b.pct > 0) {
-      const fillW = Math.max(9, (Math.min(100, b.pct) / 100) * innerW);
-      roundRectPath(ctx, x + 18, by + 20, fillW, 9, 999);
+      const fillW = Math.max(8, (Math.min(100, b.pct) / 100) * innerW);
+      roundRectPath(ctx, x + 18, by + 19, fillW, 8, 999);
       ctx.fillStyle = b.color;
       ctx.fill();
     }
@@ -931,26 +948,27 @@ function drawCompactFormatsCard(
   ctx.restore();
 }
 
-function drawTopMediaCard(
+function drawMediaListCard(
   ctx: CanvasRenderingContext2D,
   theme: CanvasTheme,
-  media: MediaConsumptionItem[],
+  title: string,
+  rows: MediaConsumptionItem[],
   locale: string,
   labels: AnalyticsPngLabels,
   x: number,
   y: number,
   w: number,
   h: number,
+  showLastOpened: boolean,
 ) {
   drawCardShell(ctx, theme, x, y, w, h, 14);
-  const rows = media.slice(0, 5);
 
   ctx.save();
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   ctx.fillStyle = theme.textPrimary;
   ctx.font = `700 14.5px ${FONT_SANS}`;
-  ctx.fillText(labels.topMediaTitle, x + 18, y + 16);
+  ctx.fillText(title, x + 18, y + 16);
 
   if (rows.length === 0) {
     ctx.fillStyle = theme.textMuted;
@@ -997,7 +1015,13 @@ function drawTopMediaCard(
       bx += drawPill(ctx, theme, bx, ry + 24, item.resolution, false) + 6;
     }
     if (item.used_upscale) {
-      drawPill(ctx, theme, bx, ry + 24, "AI", true);
+      bx += drawPill(ctx, theme, bx, ry + 24, "AI", true) + 6;
+    }
+    if (showLastOpened) {
+      const openedLabel = formatLastOpenedShort(item.last_played_at, locale);
+      if (openedLabel && bx + 90 < xPlays - 10) {
+        drawPill(ctx, theme, bx, ry + 24, openedLabel, false);
+      }
     }
 
     ctx.textBaseline = "middle";
@@ -1098,20 +1122,22 @@ function drawLanguagesPanel(
   summary: AnalyticsSummary,
   locale: string,
   labels: AnalyticsPngLabels,
+  x: number,
   y: number,
+  w: number,
   h: number,
-): number {
-  drawCardShell(ctx, theme, PAD_X, y, CONTENT_W, h, 14);
+) {
+  drawCardShell(ctx, theme, x, y, w, h, 14);
   ctx.save();
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
   ctx.fillStyle = theme.textPrimary;
   ctx.font = `700 14.5px ${FONT_SANS}`;
-  ctx.fillText(labels.languagesTitle, PAD_X + 18, y + 16);
+  ctx.fillText(labels.languagesTitle, x + 18, y + 16);
 
-  const colW = (CONTENT_W - 36 - 36) / 2;
-  const colLeftX = PAD_X + 18;
-  const colRightX = colLeftX + colW + 36;
+  const colW = (w - 36 - 28) / 2;
+  const colLeftX = x + 18;
+  const colRightX = colLeftX + colW + 28;
   const contentY = y + 48;
 
   drawLanguageColumn(
@@ -1130,8 +1156,8 @@ function drawLanguagesPanel(
   ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(colLeftX + colW + 18, contentY);
-  ctx.lineTo(colLeftX + colW + 18, y + h - 18);
+  ctx.moveTo(colLeftX + colW + 14, contentY);
+  ctx.lineTo(colLeftX + colW + 14, y + h - 18);
   ctx.stroke();
 
   drawLanguageColumn(
@@ -1146,8 +1172,6 @@ function drawLanguagesPanel(
     colW,
   );
   ctx.restore();
-
-  return y + h + GAP;
 }
 
 /**
@@ -1171,9 +1195,12 @@ export async function exportAnalyticsToPng({
     5,
     mergeBreakdownRows(summary.video_codecs, formatVideoCodecLabel).merged.length,
   );
+  const topMediaRows = summary.top_media.slice(0, 5);
+  const recentMediaRows = sortMediaByTab(summary.top_media, "recent").slice(0, 5);
+
   const donutH = 196 + Math.max(1, resCount, codecCount) * 28;
   const fmtH = 92 + Math.max(1, Math.min(6, summary.containers.length)) * 38;
-  const mediaH = 90 + Math.max(1, Math.min(5, summary.top_media.length)) * 52;
+  const mediaH = 90 + Math.max(1, topMediaRows.length) * 52;
   const row3H = Math.max(326, donutH, fmtH, mediaH);
 
   const langCount = Math.max(
@@ -1181,9 +1208,10 @@ export async function exportAnalyticsToPng({
     Math.min(4, summary.audio_languages.filter((r) => r.seconds > 0).length),
     Math.min(4, summary.subtitle_languages.filter((r) => r.seconds > 0).length),
   );
-  const row4H = 84 + langCount * 34;
+  const recentMediaH = 90 + Math.max(1, recentMediaRows.length) * 52;
+  const row4H = Math.max(84 + langCount * 34, recentMediaH);
 
-  const row2H = 276;
+  const row2H = 304;
   const totalHeight = 28 + 72 + 104 + GAP + row2H + GAP + row3H + GAP + row4H + GAP + 32;
 
   const scale = 2;
@@ -1258,20 +1286,38 @@ export async function exportAnalyticsToPng({
     fmtW,
     row3H,
   );
-  drawTopMediaCard(
+  drawMediaListCard(
     ctx,
     theme,
-    summary.top_media,
+    labels.topMediaTitle,
+    topMediaRows,
     locale,
     labels,
     PAD_X + (donutW + GAP) * 2 + fmtW + GAP,
     y,
     mediaW,
     row3H,
+    false,
   );
   y += row3H + GAP;
 
-  y = drawLanguagesPanel(ctx, theme, summary, locale, labels, y, row4H);
+  const langW = Math.floor((CONTENT_W - GAP) / 2);
+  const recentW = CONTENT_W - langW - GAP;
+  drawLanguagesPanel(ctx, theme, summary, locale, labels, PAD_X, y, langW, row4H);
+  drawMediaListCard(
+    ctx,
+    theme,
+    labels.recentMediaTitle,
+    recentMediaRows,
+    locale,
+    labels,
+    PAD_X + langW + GAP,
+    y,
+    recentW,
+    row4H,
+    true,
+  );
+  y += row4H + GAP;
 
   ctx.fillStyle = theme.textMuted;
   ctx.font = `500 12px ${FONT_SANS}`;

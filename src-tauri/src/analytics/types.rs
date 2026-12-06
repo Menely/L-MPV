@@ -150,6 +150,7 @@ pub struct AnalyticsSummary {
     pub hwdec_share_pct: f64,
     pub subtitles_watch_sec: f64,
     pub liquid_glass_sec: f64,
+    pub lmpv_theme_sec: f64,
     pub total_dropped_frames: u64,
     pub average_speed: f64,
     pub daily_series: Vec<DailyActivityPoint>,

@@ -14,7 +14,7 @@ const labels = {
     done: "Кеш очищен. Он будет заполняться по мере использования плеера.",
     thumbnails: "Предосмотр видео", waveforms: "Тепловые карты таймлайна", subtitles: "Субтитры",
     shaders: "Шейдеры", icc: "Цветовые профили", liquid_glass: "Шейдеры Liquid Glass",
-    watch_later: "Позиции просмотра (mpv)", ebu128: "Замеры громкости (EBU R128)",
+    ebu128: "Замеры громкости (EBU R128)",
     browser: "Кеш WebView", other: "Проверки библиотек и прочий кеш"
   },
   en: {
@@ -24,7 +24,7 @@ const labels = {
     done: "Cache cleared. It will fill as you use the player.",
     thumbnails: "Video previews", waveforms: "Timeline heatmaps", subtitles: "Subtitles",
     shaders: "Shaders", icc: "Colour profiles", liquid_glass: "Liquid Glass shaders",
-    watch_later: "Playback positions (mpv)", ebu128: "Loudness data (EBU R128)",
+    ebu128: "Loudness data (EBU R128)",
     browser: "WebView cache", other: "Library verification and other cache"
   },
 };

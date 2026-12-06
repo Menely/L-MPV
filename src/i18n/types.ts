@@ -1029,6 +1029,7 @@ export interface TranslationDict {
       gpuShort: string;
       cpuShort: string;
       subtitlesLabel: string;
+      lmpvThemeLabel: string;
       liquidGlassLabel: string;
       formatsTableTitle: string;
       colFormat: string;
@@ -1036,6 +1037,11 @@ export interface TranslationDict {
       colTime: string;
       colShare: string;
       topMediaTitle: string;
+      mediaTabFrequent: string;
+      mediaTabRecent: string;
+      paginationPrev: string;
+      paginationNext: string;
+      paginationRange: (from: number, to: number, total: number) => string;
       colFile: string;
       colPlays: string;
     };

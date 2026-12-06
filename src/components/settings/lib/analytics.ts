@@ -45,6 +45,7 @@ export interface AnalyticsSummary {
   hwdec_share_pct: number;
   subtitles_watch_sec: number;
   liquid_glass_sec: number;
+  lmpv_theme_sec: number;
   total_dropped_frames: number;
   average_speed: number;
   daily_series: DailyActivityPoint[];
