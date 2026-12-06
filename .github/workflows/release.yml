@@ -1,5 +1,5 @@
-name: "Автоматический релиз L-MPV"
-run-name: "Релиз ${{ inputs.version_tag != '' && inputs.version_tag || github.ref_name }}"
+name: "L-MPV Automated Release"
+run-name: "Release ${{ inputs.version_tag != '' && inputs.version_tag || github.ref_name }}"
 
 on:
   push:
@@ -8,19 +8,19 @@ on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: 'Тег версии (например, v2.7.0). Если пусто — берётся из package.json'
+        description: 'Version tag (e.g., v2.7.0). If empty, taken from package.json'
         required: false
         default: ''
       include_ffmpeg:
-        description: 'Прикрепить отдельный ffmpeg.exe (для обновления у пользователей)'
+        description: 'Attach standalone ffmpeg.exe (for user auto-updates)'
         type: boolean
         default: false
       include_mediainfo:
-        description: 'Прикрепить отдельный mediainfo.dll (для обновления у пользователей)'
+        description: 'Attach standalone mediainfo.dll (for user auto-updates)'
         type: boolean
         default: false
       include_libmpv:
-        description: 'Прикрепить отдельный libmpv-2.dll (для обновления у пользователей)'
+        description: 'Attach standalone libmpv-2.dll (for user auto-updates)'
         type: boolean
         default: false
 
@@ -31,70 +31,70 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Проверка исходного кода
+      - name: Checkout source code
         uses: actions/checkout@v7
 
-      - name: Настройка Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: 'npm'
 
-      - name: Настройка Rust toolchain
+      - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Кэширование сборок Rust
+      - name: Cache Rust builds
         uses: swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
 
-      - name: Установка npm-зависимостей
+      - name: Install npm dependencies
         run: npm ci
 
-      - name: Python для проверки полученного комплекта deps-v1
+      - name: Setup Python for deps-v1 verification
         uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           architecture: x64
 
-      - name: Загрузка и распаковка внешних библиотек (libmpv-2.dll, ffmpeg.exe, mediainfo.dll)
+      - name: Download and extract external libraries (libmpv-2.dll, ffmpeg.exe, mediainfo.dll)
         shell: pwsh
         run: |
-          Write-Host "Скачивание зависимостей из релиза deps-v1..."
+          Write-Host "Downloading dependencies from deps-v1 release..."
           Invoke-WebRequest -Uri "https://github.com/Menely/L-MPV/releases/download/deps-v1/mpv_libs.zip" -OutFile "mpv_libs.zip"
-          Write-Host "Распаковка в src-tauri/binaries/..."
+          Write-Host "Extracting to src-tauri/binaries/..."
           Expand-Archive -Path mpv_libs.zip -DestinationPath src-tauri/binaries/ -Force
           Remove-Item mpv_libs.zip -Force
 
           # Verify presence, integrity, and update LastWriteTime of all three native components
           $binFiles = @("src-tauri/binaries/libmpv-2.dll", "src-tauri/binaries/ffmpeg.exe", "src-tauri/binaries/mediainfo.dll")
           foreach ($f in $binFiles) {
-            if (-not (Test-Path $f)) { throw "КРИТИЧЕСКАЯ ОШИБКА: Нативные зависимости отсутствуют в каталоге src-tauri/binaries! Нет файла: $f" }
+            if (-not (Test-Path $f)) { throw "CRITICAL ERROR: Native dependency missing in src-tauri/binaries! Missing file: $f" }
             $item = Get-Item $f
-            if ($item.Length -eq 0) { throw "КРИТИЧЕСКАЯ ОШИБКА: файл $f пуст!" }
+            if ($item.Length -eq 0) { throw "CRITICAL ERROR: File $f is empty!" }
             $item.LastWriteTime = Get-Date
           }
           Invoke-WebRequest -Uri "https://github.com/Menely/L-MPV/releases/download/deps-v1/dependency-sources.json" -OutFile "deps-sources.json"
           $sources = Get-Content deps-sources.json -Raw | ConvertFrom-Json
           $pins = Get-Content scripts/animejanai-dependencies.json -Raw | ConvertFrom-Json
           $expectedMpv = "https://github.com/the-database/mpv-winbuild/releases/download/$($pins.mpv_release)/$($pins.mpv_asset)"
-          if ($sources.libmpv -ne $expectedMpv) { throw "deps-v1 содержит другой libmpv. Сначала обновите deps-v1." }
-          if ($sources.ffmpeg -notmatch '/ffmpeg-(\d{4}-\d{2}-\d{2}-git-[a-f0-9]+)-essentials_build\.7z$') { throw "Неверный источник FFmpeg в deps-v1" }
+          if ($sources.libmpv -ne $expectedMpv) { throw "deps-v1 contains a different libmpv. Update deps-v1 first." }
+          if ($sources.ffmpeg -notmatch '/ffmpeg-(\d{4}-\d{2}-\d{2}-git-[a-f0-9]+)-essentials_build\.7z$') { throw "Invalid FFmpeg source in deps-v1" }
           $ffmpegTag = $Matches[1]
-          if ($sources.mediainfo -notmatch '/libmediainfo0/(\d+\.\d+(?:\.\d+)?)/') { throw "Неверный источник MediaInfo в deps-v1" }
+          if ($sources.mediainfo -notmatch '/libmediainfo0/(\d+\.\d+(?:\.\d+)?)/') { throw "Invalid MediaInfo source in deps-v1" }
           $mediaInfoVersion = $Matches[1]
           python scripts/verify-native-dependencies.py src-tauri/binaries --ffmpeg-tag $ffmpegTag --mediainfo-version $mediaInfoVersion
-          if ($LASTEXITCODE -ne 0) { throw "deps-v1 не соответствует версиям/архитектуре текущей сборки" }
-          Write-Host "Все нативные зависимости успешно проверены (libmpv-2.dll с vf_animejanai, ffmpeg.exe, mediainfo.dll)."
+          if ($LASTEXITCODE -ne 0) { throw "deps-v1 does not match the versions/architecture of the current build" }
+          Write-Host "All native dependencies verified successfully (libmpv-2.dll with vf_animejanai, ffmpeg.exe, mediainfo.dll)."
 
-      - name: Синхронизация версии из Git-тега в package.json и Cargo.toml
+      - name: Sync version from Git tag to package.json and Cargo.toml
         shell: pwsh
         run: |
           $inputTag = "${{ github.event.inputs.version_tag }}"
           $tag = if ($inputTag) { $inputTag } else { "${{ github.ref_name }}" }
           $ver = $tag -replace '^v', ''
           if ($ver -match '^\d+\.\d+\.\d+') {
-            Write-Host "Установка версии $ver из тега $tag..."
+            Write-Host "Setting version $ver from tag $tag..."
             $pkg = Get-Content package.json -Raw | ConvertFrom-Json
             $pkg.version = $ver
             $pkg | ConvertTo-Json -Depth 10 | Set-Content package.json
@@ -102,18 +102,18 @@ jobs:
             (Get-Content src-tauri/Cargo.toml) -replace '^version = ".*?"', "version = `"$ver`"" | Set-Content src-tauri/Cargo.toml
           }
 
-      - name: Сборка и публикация релиза Tauri
+      - name: Build and publish Tauri release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
           releaseName: 'L-MPV v__VERSION__'
-          releaseBody: 'Автоматический релиз медиаплеера L-MPV с поддержкой Real-Time 4K AI Upscaling (DirectML / TensorRT).'
+          releaseBody: 'Automated release of the L-MPV media player with Real-Time 4K AI Upscaling support (DirectML / TensorRT).'
           releaseDraft: false
           prerelease: false
 
-      - name: Публикация портативного архива и выбранных компонентов
+      - name: Publish portable archive and selected components
         shell: pwsh
         run: |
           $inputTag = "${{ github.event.inputs.version_tag }}"
@@ -122,7 +122,7 @@ jobs:
             $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
             $tag = "v$ver"
           }
-          Write-Host "Подготовка полноценного портативного дистрибутива..."
+          Write-Host "Preparing full portable distribution..."
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/models/onnx" | Out-Null
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/inference" | Out-Null
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/config/presets" | Out-Null
@@ -147,9 +147,9 @@ jobs:
           $expectedMpvHash = $libmpvJson.files."libmpv-2.dll"
           $exeAscii = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("Portable-L-MPV/l-mpv.exe"))
           if (-not $exeAscii.Contains($expectedMpvHash)) {
-            throw "КРИТИЧЕСКАЯ ОШИБКА ЦЕЛОСТНОСТИ: В скомпилированном l-mpv.exe отсутствует BLAKE3-хэш ($expectedMpvHash) текущего libmpv-2.dll!"
+            throw "CRITICAL INTEGRITY ERROR: Compiled l-mpv.exe does not contain the BLAKE3 hash ($expectedMpvHash) of the current libmpv-2.dll!"
           }
-          Write-Host "Проверка целостности пройдена: l-mpv.exe содержит актуальный хэш libmpv-2.dll ($expectedMpvHash)."
+          Write-Host "Integrity check passed: l-mpv.exe contains the current libmpv-2.dll hash ($expectedMpvHash)."
 
           # Build file list for checksums.json manifest and release upload
           $publishAssets = @("Portable-L-MPV/l-mpv.exe")
@@ -157,9 +157,9 @@ jobs:
           if ($includeMediainfo) { $publishAssets += "Portable-L-MPV/mediainfo.dll" }
           if ($includeLibmpv) { $publishAssets += "Portable-L-MPV/libmpv-2.dll" }
 
-          Write-Host "Файлы, выбранные для автообновления: $($publishAssets -join ', ')"
+          Write-Host "Files selected for auto-update: $($publishAssets -join ', ')"
 
-          Write-Host "Генерация манифеста целостности checksums.json..."
+          Write-Host "Generating checksums.json integrity manifest..."
           Push-Location src-tauri
           $argsList = @("run", "--release", "-q", "--example", "gen_checksums", "--", "-o", "../checksums.json") + ($publishAssets | ForEach-Object { "../$_" })
           & cargo $argsList
@@ -168,16 +168,16 @@ jobs:
           Copy-Item "checksums.json" -Destination "Portable-L-MPV/checksums.json" -Force
 
           $portableZip = "L-MPV-$tag-portable.zip"
-          Write-Host "Создание архива $portableZip..."
+          Write-Host "Creating archive $portableZip..."
           Compress-Archive -Path "Portable-L-MPV/*" -DestinationPath $portableZip -Force
           
-          Write-Host "Загрузка артефактов в релиз $tag..."
+          Write-Host "Uploading artifacts to release $tag..."
           gh release upload $tag $portableZip --clobber
           gh release upload $tag "checksums.json#checksums.json" --clobber
 
           foreach ($assetPath in $publishAssets) {
             $fileName = Split-Path -Leaf $assetPath
-            Write-Host "Загрузка $fileName в релиз..."
+            Write-Host "Uploading $fileName to release..."
             gh release upload $tag "${assetPath}#${fileName}" --clobber
           }
         env:

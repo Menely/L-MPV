@@ -1,4 +1,4 @@
-name: "Загрузка зависимостей (deps-v1)"
+name: "Upload Dependencies (deps-v1)"
 
 on:
   workflow_dispatch:
@@ -15,22 +15,22 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Проверка исходного кода
+      - name: Checkout source code
         uses: actions/checkout@v7
 
-      - name: Python для проверки версий нативных DLL
+      - name: Setup Python for native DLL version checks
         uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           architecture: x64
 
-      - name: Свежие FFmpeg и MediaInfo, libmpv для AnimeJaNai 3.10.0
+      - name: Package latest FFmpeg, MediaInfo, and libmpv for AnimeJaNai 3.10.0
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/package-dependencies.ps1 -Kind Native
 
-      - name: Публикация/Обновление релиза deps-v1 на GitHub
+      - name: Publish/Update deps-v1 release on GitHub
         uses: softprops/action-gh-release@v3
         with:
           tag_name: deps-v1
