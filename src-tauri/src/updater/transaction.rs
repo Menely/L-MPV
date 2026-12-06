@@ -64,38 +64,61 @@ pub(super) fn build_transactional_update_bat(
     staged_files: &[String],
     restart_after: bool,
 ) -> String {
-    let mut script = String::from("@echo off\r\nsetlocal EnableExtensions DisableDelayedExpansion\r\nchcp 65001 > NUL\r\nfor %%I in (\".\") do set \"UPDATE_FOLDER=%%~nxI\"\r\nset \"WAIT_COUNT=0\"\r\n:wait_locks\r\nset /a WAIT_COUNT+=1\r\npowershell.exe -NoProfile -NonInteractive -Command Start-Sleep -Seconds 1 > NUL\r\n");
-    for file in staged_files {
+    let mut script = String::from(
+        "@echo off\r\nsetlocal EnableExtensions DisableDelayedExpansion\r\nchcp 65001 > NUL\r\nfor %%I in (\".\") do set \"UPDATE_FOLDER=%%~nxI\"\r\n",
+    );
+    for (index, file) in staged_files.iter().enumerate() {
         let file = batch_path(file);
-        script.push_str(&format!("if exist \"..\\{file}\" (\r\n(type NUL >> \"..\\{file}\") 2>NUL || (\r\nif %WAIT_COUNT% LSS 30 goto :wait_locks\r\ngoto :lock_timeout\r\n)\r\n)\r\n"));
+        script.push_str(&format!("set \"LOCK_CHECK_{index}=..\\{file}\"\r\n"));
     }
+    // Probe exclusive access (ReadWrite / FileShare.None) without writing bytes to target binaries.
+    // Appending with `type NUL >>` modifies timestamps and can trigger immediate AV scans before copy.
+    script.push_str(
+        "set \"WAIT_COUNT=0\"\r\n:wait_locks\r\nset /a WAIT_COUNT+=1\r\npowershell.exe -NoProfile -NonInteractive -Command \"Start-Sleep -Milliseconds 500; Get-ChildItem Env:LOCK_CHECK_* | ForEach-Object { $p = $_.Value; if (Test-Path -LiteralPath $p) { try { $f = [System.IO.File]::Open($p, 'Open', 'ReadWrite', 'None'); $f.Dispose() } catch { exit 1 } } }; exit 0\" > NUL 2>NUL || (\r\nif %WAIT_COUNT% LSS 60 goto :wait_locks\r\ngoto :lock_timeout\r\n)\r\n",
+    );
     // Validate the whole source set before touching any installed component.
     for file in staged_files {
         let file = batch_path(file);
-        script.push_str(&format!("if not exist \"{file}\" goto :source_invalid\r\nfor %%S in (\"{file}\") do if %%~zS EQU 0 goto :source_invalid\r\n"));
+        script.push_str(&format!(
+            "if not exist \"{file}\" goto :source_invalid\r\nfor %%S in (\"{file}\") do if %%~zS EQU 0 goto :source_invalid\r\n"
+        ));
     }
-    script.push_str("if exist \".backup\" goto :backup_failed\r\nmkdir \".backup\" 2>NUL\r\nif errorlevel 1 goto :backup_failed\r\n");
+    script.push_str(
+        "if exist \".backup\" goto :backup_failed\r\nmkdir \".backup\" 2>NUL\r\nif errorlevel 1 goto :backup_failed\r\n",
+    );
     for (index, file) in staged_files.iter().enumerate() {
         let file = batch_path(file);
-        script.push_str(&format!("if exist \"..\\{file}\" (\r\nset \"EXISTED_{index}=1\"\r\ncopy /y /b \"..\\{file}\" \".backup\\{file}\" > NUL\r\nif errorlevel 1 goto :backup_failed\r\n)\r\n"));
+        script.push_str(&format!(
+            "if not exist \"..\\{file}\" goto :backup_done_{index}\r\nset \"EXISTED_{index}=1\"\r\nset \"BACKUP_TRY_{index}=0\"\r\n:backup_retry_{index}\r\nset /a BACKUP_TRY_{index}+=1\r\ncopy /y /b \"..\\{file}\" \".backup\\{file}\" > NUL 2>NUL\r\nif not errorlevel 1 goto :backup_done_{index}\r\nif %BACKUP_TRY_{index}% GEQ 8 goto :backup_failed\r\npowershell.exe -NoProfile -NonInteractive -Command Start-Sleep -Milliseconds 350 > NUL\r\ngoto :backup_retry_{index}\r\n:backup_done_{index}\r\n"
+        ));
     }
     for (index, file) in staged_files.iter().enumerate() {
         let file = batch_path(file);
-        // Include the currently failing copy in rollback: copy may have truncated its destination.
-        script.push_str(&format!("set \"TOUCHED_{index}=1\"\r\ncopy /y /b \"{file}\" \"..\\{file}\" > NUL\r\nif errorlevel 1 goto :rollback\r\nif not exist \"..\\{file}\" goto :rollback\r\nfor %%S in (\"{file}\") do for %%D in (\"..\\{file}\") do if not \"%%~zS\"==\"%%~zD\" goto :rollback\r\n"));
+        // Include the currently failing copy in rollback and retry transient AV/rundown locks before rolling back.
+        script.push_str(&format!(
+            "set \"TOUCHED_{index}=1\"\r\nset \"COPY_TRY_{index}=0\"\r\n:copy_retry_{index}\r\nset /a COPY_TRY_{index}+=1\r\ncopy /y /b \"{file}\" \"..\\{file}\" > NUL 2>NUL\r\nif not errorlevel 1 if exist \"..\\{file}\" (\r\nfor %%S in (\"{file}\") do for %%D in (\"..\\{file}\") do if \"%%~zS\"==\"%%~zD\" goto :copy_ok_{index}\r\n)\r\nif %COPY_TRY_{index}% GEQ 12 (\r\nset \"FAILED_FILE={file}\"\r\nset \"FAILED_REASON=replace\"\r\ngoto :rollback\r\n)\r\npowershell.exe -NoProfile -NonInteractive -Command Start-Sleep -Milliseconds 350 > NUL\r\ngoto :copy_retry_{index}\r\n:copy_ok_{index}\r\n"
+        ));
     }
     let restart_cmd = if restart_after {
         let exe = batch_path(current_exe_name);
-        format!("start \"\" \"..\\{exe}\"\r\n")
+        format!("if exist \"{exe}\" start \"\" \"{exe}\"\r\n")
     } else {
         String::new()
     };
-    script.push_str(&format!("rmdir /s /q \".backup\" 2>NUL\r\n{restart_cmd}cd ..\r\nstart /b cmd /c \"powershell.exe -NoProfile -NonInteractive -Command Start-Sleep -Seconds 2 > NUL & rmdir /s /q %UPDATE_FOLDER%\"\r\nexit /b 0\r\n:rollback\r\nset \"ROLLBACK_FAILED=0\"\r\n"));
+    // Switch out of the staging directory BEFORE restarting the player or scheduling cleanup,
+    // so neither the relaunched player nor cleanup holds a handle on UPDATE_FOLDER.
+    script.push_str(&format!(
+        "rmdir /s /q \".backup\" 2>NUL\r\ncd ..\r\n{restart_cmd}start /b \"\" powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command \"for ($i = 0; $i -lt 15 -and (Test-Path -LiteralPath $env:UPDATE_FOLDER); $i++) {{ Start-Sleep -Seconds 1; Remove-Item -LiteralPath $env:UPDATE_FOLDER -Recurse -Force -ErrorAction SilentlyContinue }}\" < NUL > NUL 2>NUL\r\nexit /b 0\r\n:rollback\r\nset \"ROLLBACK_FAILED=0\"\r\n"
+    ));
     for (index, file) in staged_files.iter().enumerate().rev() {
         let file = batch_path(file);
-        script.push_str(&format!("if defined TOUCHED_{index} (\r\nif defined EXISTED_{index} (\r\ncopy /y /b \".backup\\{file}\" \"..\\{file}\" > NUL\r\nif errorlevel 1 set \"ROLLBACK_FAILED=1\"\r\n) else (\r\nif exist \"..\\{file}\" del /f /q \"..\\{file}\"\r\nif exist \"..\\{file}\" set \"ROLLBACK_FAILED=1\"\r\n)\r\n)\r\n"));
+        script.push_str(&format!(
+            "if not defined TOUCHED_{index} goto :rb_next_{index}\r\nif not defined EXISTED_{index} goto :rb_del_{index}\r\nset \"RB_TRY_{index}=0\"\r\n:rb_retry_{index}\r\nset /a RB_TRY_{index}+=1\r\ncopy /y /b \".backup\\{file}\" \"..\\{file}\" > NUL 2>NUL\r\nif not errorlevel 1 goto :rb_next_{index}\r\nif %RB_TRY_{index}% GEQ 5 (\r\nset \"ROLLBACK_FAILED=1\"\r\ngoto :rb_next_{index}\r\n)\r\npowershell.exe -NoProfile -NonInteractive -Command Start-Sleep -Milliseconds 250 > NUL\r\ngoto :rb_retry_{index}\r\n:rb_del_{index}\r\nif exist \"..\\{file}\" del /f /q \"..\\{file}\"\r\nif exist \"..\\{file}\" set \"ROLLBACK_FAILED=1\"\r\n:rb_next_{index}\r\n"
+        ));
     }
-    script.push_str("if %ROLLBACK_FAILED% EQU 1 goto :rollback_failed\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\necho [UPDATE ERROR] Update failed; original files restored; staged files preserved. >> \"..\\logs\\error.log\"\r\nexit /b 1\r\n");
+    script.push_str(
+        "if %ROLLBACK_FAILED% EQU 1 goto :rollback_failed\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\nif defined FAILED_FILE (\r\necho [UPDATE ERROR] Update failed on \"%FAILED_FILE%\" ^(%FAILED_REASON%^); original files restored; staged files preserved. >> \"..\\logs\\error.log\"\r\n) else (\r\necho [UPDATE ERROR] Update failed; original files restored; staged files preserved. >> \"..\\logs\\error.log\"\r\n)\r\nexit /b 1\r\n",
+    );
     for (label, message) in [
         (
             "rollback_failed",
@@ -114,7 +137,9 @@ pub(super) fn build_transactional_update_bat(
             "Timed out waiting for player files; staged update preserved.",
         ),
     ] {
-        script.push_str(&format!(":{label}\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\necho [UPDATE ERROR] {message} >> \"..\\logs\\error.log\"\r\nexit /b 1\r\n"));
+        script.push_str(&format!(
+            ":{label}\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\necho [UPDATE ERROR] {message} >> \"..\\logs\\error.log\"\r\nexit /b 1\r\n"
+        ));
     }
     script
 }
@@ -330,7 +355,49 @@ mod tests {
         let files = vec!["l-mpv.exe".to_string()];
         let with_restart = build_transactional_update_bat("l-mpv.exe", &files, true);
         let without_restart = build_transactional_update_bat("l-mpv.exe", &files, false);
-        assert!(with_restart.contains("start \"\" \"..\\l-mpv.exe\""));
-        assert!(!without_restart.contains("start \"\" \"..\\l-mpv.exe\""));
+        let cd_pos = with_restart
+            .find("cd ..")
+            .expect("script must exit staging folder");
+        let start_pos = with_restart
+            .find("if exist \"l-mpv.exe\" start \"\" \"l-mpv.exe\"")
+            .expect("restart command must check exe in install root");
+        assert!(cd_pos < start_pos, "must cd .. before restarting player");
+        assert!(!without_restart.contains("start \"\" \"l-mpv.exe\""));
+    }
+
+    #[test]
+    fn replacement_script_uses_exclusive_probe_retries_and_cleans_staging_dir() {
+        let files = vec!["first.dll".to_string()];
+        let script = build_transactional_update_bat("l-mpv.exe", &files, false);
+        assert!(script.contains("FileShare") || script.contains("'ReadWrite', 'None'"));
+        assert!(!script.contains("type NUL >>"));
+        assert!(script.contains(":copy_retry_0"));
+        assert!(script.contains(":backup_retry_0"));
+
+        let install = TestInstall::new();
+        fs::write(install.0.join("first.dll"), b"original").unwrap();
+        fs::write(install.0.join(".updates/first.dll"), b"replacement").unwrap();
+        let result = install.run(&["first.dll"]);
+        assert!(
+            result.status.success(),
+            "{} {}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert_eq!(
+            fs::read(install.0.join("first.dll")).unwrap(),
+            b"replacement"
+        );
+        // Wait briefly for the detached cleanup process to remove `.updates`.
+        for _ in 0..20 {
+            if !install.0.join(".updates").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        assert!(
+            !install.0.join(".updates").exists(),
+            "staging directory must be deleted after successful apply"
+        );
     }
 }
