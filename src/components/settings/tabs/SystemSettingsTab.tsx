@@ -27,6 +27,7 @@ import { CacheSettingsSection } from "../components/CacheSettingsSection";
 import { LoggingSettingsSection } from "../components/LoggingSettingsSection";
 import { AnalyticsSettingsSection } from "../components/AnalyticsSettingsSection";
 import { SystemDiagnosticsSummary } from "../components/SystemDiagnosticsSummary";
+import { buildDiagnosticsReportText } from "../components/diagnostics/formatDiagnostics";
 import { AccordionSection } from "../components/AccordionSection";
 import "../../../styles/modals/settings/settings-system.css";
 
@@ -115,49 +116,7 @@ export function SystemSettingsTab(): React.ReactElement {
 
   const copyReportToClipboard = useCallback(async () => {
     if (!diag) return;
-    const vramGb = (diag.gpu_vram_mb / 1024).toFixed(1);
-    const report = [
-      "========================================",
-      `=== L-MPV System Diagnostics Report ===`,
-      "========================================",
-      `Application: L-MPV v${diag.app_version} (${diag.app_arch})`,
-      `Mode: ${diag.is_portable ? "Portable" : "Installed"}`,
-      `OS: ${diag.os_name}${diag.os_build ? ` (build ${diag.os_build})` : ""}`,
-      `Exe Directory: ${diag.app_exe_dir}${diag.exe_dir_writable === false ? " [READ-ONLY]" : ""}`,
-      `WebView2: ${diag.webview2_version || "unknown"}`,
-      `Disk: ${diag.disk_free_mb} / ${diag.disk_total_mb} MB free`,
-      `Fonts: ${diag.fonts_builtin} built-in / ${diag.fonts_custom} custom`,
-      "",
-      `[Playback Engine - libmpv]`,
-      `Version: ${diag.libmpv_version}`,
-      `Available: ${diag.libmpv_available ? "YES" : "NO"}`,
-      `vf_animejanai filter: ${diag.libmpv_has_animejanai ? "COMPILED / PRESENT" : "NOT DETECTED"}`,
-      `File Path: ${diag.libmpv_path}`,
-      "",
-      `[Native Utilities]`,
-      `FFmpeg: ${diag.ffmpeg_version} (${diag.ffmpeg_available ? "Ready" : "Missing"})`,
-      `FFmpeg Path: ${diag.ffmpeg_path}`,
-      `MediaInfo: ${diag.mediainfo_version} (${diag.mediainfo_available ? "Ready" : "Missing"})`,
-      `MediaInfo Path: ${diag.mediainfo_path}`,
-      "",
-      `[Installed AI Inference Engines]`,
-      `aji Bridge (aji.dll): ${diag.aji_available ? "YES" : "NO"}`,
-      `TensorRT 11: ${diag.tensorrt_available ? "Installed" : "NO"}`,
-      `DirectML: ${diag.directml_available ? "Installed" : "NO"}`,
-      `ONNX Models in models/onnx: ${diag.models_count}`,
-      `Compiled TensorRT Engines (.engine): ${diag.compiled_engines_count}`,
-      "",
-      `[Graphics Hardware (GPU)]`,
-      `GPU: ${diag.gpu_name} (${diag.gpu_vendor})`,
-      `VRAM: ${diag.gpu_vram_mb} MB (~${vramGb} GB)`,
-      `Compute Architecture: ${diag.gpu_sm_arch}`,
-      `Recommended AI Backend: ${diag.gpu_recommended_backend}`,
-      `TensorRT Acceleration: ${diag.gpu_supports_tensorrt ? "Supported" : "Not supported"}`,
-      "",
-      `[Windows Shell Integration]`,
-      `Explorer Context Menu ("L-MPV MediaInfo"): ${isContextMenuRegistered ? "Registered" : "Not registered"}`,
-      "========================================",
-    ].join("\n");
+    const report = buildDiagnosticsReportText(diag, isContextMenuRegistered);
 
     try {
       await navigator.clipboard.writeText(report);

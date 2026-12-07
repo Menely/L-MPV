@@ -202,10 +202,27 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
   .visual-bar-card:not(.visual-bar-card--active),
   .ambient-choice:not(.ambient-choice--active):not([aria-pressed="true"]),
   .app-icon-option:not(.app-icon-option--active),
-  .player-appearance__style:not([aria-pressed="true"])
+  .player-appearance__style:not([aria-pressed="true"]),
+  .system-quick-folder:not(.system-quick-folder--warn)
 ) {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.15);
   border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :is(
+  .compact-segment-btn:not(:disabled):not(.compact-segment-btn--active):not([aria-pressed="true"]):not([aria-selected="true"]),
+  .ui-font-choice:not(.ui-font-choice--active),
+  .ui-option-btn:not(.ui-option-btn--selected),
+  .visual-bar-card:not(.visual-bar-card--active),
+  .ambient-choice:not(.ambient-choice--active):not([aria-pressed="true"]),
+  .app-icon-option:not(.app-icon-option--active),
+  .player-appearance__style:not([aria-pressed="true"]):not([data-glass-classic-preview]),
+  .system-quick-folder:not(.system-quick-folder--warn)
+):hover {
+  background: linear-gradient(var(--hover-veil-float), var(--hover-veil-float)), rgba(var(--glass-tint-rgb, 20, 22, 28), 0.20);
+  border-color: var(--border-pill-hover);
+  color: #ffffff;
   box-shadow: none;
 }
 
@@ -223,6 +240,23 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
 ) {
   background: linear-gradient(var(--surface-accent-subtle), var(--surface-accent-subtle)), rgba(var(--glass-tint-rgb, 20, 22, 28), 0.22);
   border-color: transparent !important;
+}
+
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :is(
+  .compact-segment-btn--active:not(:disabled),
+  .compact-segment-btn[aria-pressed="true"]:not(:disabled),
+  .compact-segment-btn[aria-selected="true"]:not(:disabled),
+  .ui-font-choice--active,
+  .ui-option-btn--selected,
+  .visual-bar-card--active,
+  .ambient-choice--active,
+  .ambient-choice[aria-pressed="true"],
+  .app-icon-option--active,
+  .player-appearance__style[aria-pressed="true"]
+):hover {
+  background: linear-gradient(var(--surface-accent-hover), var(--surface-accent-hover)), rgba(var(--glass-tint-rgb, 20, 22, 28), 0.26);
+  border-color: transparent !important;
+  color: #ffffff;
 }
 
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :is(
@@ -388,7 +422,26 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   color: rgba(255, 255, 255, 0.92);
 }
 
-html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .system-diagnostics__btn:not(.system-diagnostics__btn--primary):not(.system-diagnostics__btn--copied):hover:not(:disabled) {
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :is(
+  .system-diagnostics__btn:not(.system-diagnostics__btn--primary):not(.system-diagnostics__btn--copied),
+  .btn--secondary,
+  .settings-action-btn--secondary
+):hover:not(:disabled) {
+  background: var(--hover-veil-float);
+  border-color: var(--border-pill-hover);
+  color: #ffffff;
+}
+
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :is(
+  .system-cache-tool,
+  .system-settings__tool,
+  .system-diagnostics__mini-btn
+):hover:not(:disabled) {
+  background: var(--hover-veil-float);
+  color: #ffffff;
+}
+
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .system-log-filter:not([data-active="true"]):hover:not(:disabled) {
   background: var(--hover-veil-float);
   border-color: var(--border-pill-hover);
   color: #ffffff;

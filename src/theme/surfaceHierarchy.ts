@@ -16,6 +16,7 @@ const ROOTS = [
 const CARDS = [
   ".theme-card", ".glass-section", ".glass-tile", ".option-card", ".settings-accordion",
   ".color-column-card", ".settings-preview-card", ".cmenu-entry", ".preset-card",
+  ".system-diagnostics__card",
 ].join(", ");
 
 const isSvgElement = (node: Element): boolean =>

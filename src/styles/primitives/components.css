@@ -358,10 +358,17 @@
   box-shadow: none !important;
 }
 
-.ui-checkbox:hover {
+.ui-checkbox:hover,
+.option-row:hover .ui-checkbox:not(:checked):not(:disabled),
+.option-toggle-row__label:hover .ui-checkbox:not(:checked):not(:disabled) {
   background: var(--hover-veil);
   border-color: var(--border-pill-hover);
   box-shadow: none !important;
+}
+
+.option-row:hover .ui-checkbox:checked:not(:disabled),
+.option-toggle-row__label:hover .ui-checkbox:checked:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 /* Checked checkbox: solid accent without a separate border — the checkmark

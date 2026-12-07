@@ -1,32 +1,22 @@
-import { useState, type ReactNode } from "react";
-import {
-  AppWindow,
-  CheckCircle2,
-  Clapperboard,
-  Cpu,
-  FileSearch,
-  Film,
-  Globe,
-  HardDrive,
-  Layers,
-  Package,
-  Scaling,
-  Type,
-  Zap,
-} from "lucide-react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { Cpu } from "lucide-react";
+import { showOsd } from "../../../hooks/useOsd";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { CopyCheckMorphIcon } from "../../common/CopyCheckMorphIcon";
 import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { DiagnosticsSkeleton } from "../../common/ShimmerSkeleton";
 import type { SystemDiagnosticsInfo } from "../lib/systemDiagnostics";
-import { DiagnosticGroupCard } from "./diagnostics/DiagnosticGroupCard";
-import { DiagnosticRow } from "./diagnostics/DiagnosticRow";
 import {
-  collectAiRuntimes,
-  formatFfmpegVersion,
-  formatLibmpvVersion,
-  formatMediainfoVersion,
-  hasKnownWebViewVersion,
+  DiagnosticsCoreCard,
+  DiagnosticsEnvCard,
+  DiagnosticsGraphicsCard,
+  type QuickFolderItem,
+} from "./diagnostics/DiagnosticsCards";
+import {
+  computeDiskUsagePercent,
+  formatDriveRoot,
+  hasActionablePath,
 } from "./diagnostics/formatDiagnostics";
 
 interface Props {
@@ -40,7 +30,7 @@ interface Props {
 }
 
 /**
- * System components summary grouped into 3 semantic blocks with an actions bar.
+ * System components summary grouped into 3 semantic cards with quick folder shortcuts.
  */
 export function SystemDiagnosticsSummary({
   info,
@@ -55,9 +45,73 @@ export function SystemDiagnosticsSummary({
   const f = dict.settings.systemFields;
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  const installedRuntimes = info ? collectAiRuntimes(info) : [];
-  const ffmpegText = formatFfmpegVersion(info, f);
-  const libmpvText = formatLibmpvVersion(info, f);
+  const openFolder = useCallback(
+    (
+      path?: string,
+      command: "open_path_in_explorer" | "open_logs_folder" = "open_path_in_explorer",
+    ) => {
+      const call =
+        command === "open_logs_folder"
+          ? invoke<void>("open_logs_folder")
+          : path
+          ? invoke<void>("open_path_in_explorer", { path })
+          : null;
+      if (!call) return;
+      void call.catch((error) => {
+        showOsd(f.pathActionError(String(error)), { isError: true });
+      });
+    },
+    [f],
+  );
+
+  const diskLow = Boolean(info && info.disk_total_mb > 0 && info.disk_free_mb < 1024);
+  const diskUsedPct = info ? computeDiskUsagePercent(info.disk_free_mb, info.disk_total_mb) : 0;
+  const driveRoot = info ? formatDriveRoot(info.app_exe_dir) : "";
+  const vramGb = info ? (info.gpu_vram_mb / 1024).toFixed(1) : "0.0";
+
+  const quickFolders = useMemo<QuickFolderItem[]>(() => {
+    if (!info) return [];
+    const cacheDir = info.app_exe_dir ? `${info.app_exe_dir}/data/cache` : "";
+    const candidates: QuickFolderItem[] = [
+      {
+        id: "config",
+        label: f.folderConfig,
+        path: info.config_dir || `${info.app_exe_dir}/config`,
+        warn: false,
+        onClick: () => openFolder(info.config_dir || `${info.app_exe_dir}/config`),
+      },
+      {
+        id: "logs",
+        label: f.folderLogs,
+        path: info.logs_dir || `${info.app_exe_dir}/logs`,
+        warn: Boolean(info.logs_fallback_active),
+        titleExtra: info.logs_fallback_active ? ` · ${f.logsFallbackHint}` : "",
+        onClick: () => openFolder(info.logs_dir, "open_logs_folder"),
+      },
+      {
+        id: "models",
+        label: f.folderModels,
+        path: info.models_dir || `${info.app_exe_dir}/models/onnx`,
+        warn: false,
+        onClick: () => openFolder(info.models_dir || `${info.app_exe_dir}/models/onnx`),
+      },
+      {
+        id: "inference",
+        label: f.folderInference,
+        path: info.inference_dir || `${info.app_exe_dir}/inference`,
+        warn: false,
+        onClick: () => openFolder(info.inference_dir || `${info.app_exe_dir}/inference`),
+      },
+      {
+        id: "cache",
+        label: f.folderCache,
+        path: cacheDir,
+        warn: false,
+        onClick: () => openFolder(cacheDir),
+      },
+    ];
+    return candidates.filter((item) => hasActionablePath(item.path));
+  }, [info, f, openFolder]);
 
   return (
     <section
@@ -82,148 +136,21 @@ export function SystemDiagnosticsSummary({
       ) : (
         info && (
           <div className="system-diagnostics__groups">
-            <DiagnosticGroupCard icon={<Package size={14} />} title={f.groupCoreTitle}>
-              <DiagnosticRow
-                icon={<AppWindow size={14} />}
-                label={f.coreTitle}
-                status={info.exe_dir_writable ? "ok" : "warn"}
-                path={info.app_exe_dir}
-                allowOpenFolder
-              >
-                <span>
-                  v{info.app_version} · {info.app_arch}
-                </span>
-                {info.is_portable && <span className="system-settings__badge">{f.modePortable}</span>}
-                {!info.exe_dir_writable && (
-                  <span className="system-settings__badge system-settings__badge--warn">
-                    {f.exeWritableNo}
-                  </span>
-                )}
-              </DiagnosticRow>
-
-              <DiagnosticRow
-                icon={<Clapperboard size={14} />}
-                label={f.libmpvTitle}
-                status={info.libmpv_available ? "ok" : "bad"}
-                path={info.libmpv_path}
-                allowOpenFolder
-              >
-                <span>{info.libmpv_available ? libmpvText : f.libmpvMissing}</span>
-                {info.libmpv_has_animejanai && (
-                  <span
-                    className="system-settings__badge system-settings__badge--accent"
-                    title={f.animejanaiCompiled}
-                  >
-                    <CheckCircle2 size={11} aria-hidden="true" />
-                    vf_animejanai
-                  </span>
-                )}
-              </DiagnosticRow>
-
-              <DiagnosticRow
-                icon={<Film size={14} />}
-                label={f.ffmpegTitle}
-                status={info.ffmpeg_available ? "ok" : "bad"}
-                path={info.ffmpeg_path}
-                allowOpenFolder
-              >
-                <span>{info.ffmpeg_available ? ffmpegText : f.statusMissing}</span>
-              </DiagnosticRow>
-
-              <DiagnosticRow
-                icon={<FileSearch size={14} />}
-                label={f.mediainfoTitle}
-                status={info.mediainfo_available ? "ok" : "bad"}
-                path={info.mediainfo_path}
-                allowOpenFolder
-              >
-                <span>
-                  {info.mediainfo_available ? formatMediainfoVersion(info) : f.statusMissing}
-                </span>
-              </DiagnosticRow>
-            </DiagnosticGroupCard>
-
-            <DiagnosticGroupCard icon={<Zap size={14} />} title={f.groupGraphicsTitle}>
-              <DiagnosticRow
-                icon={<Cpu size={14} />}
-                label={f.hardwareTitle}
-                status={info.gpu_name ? "ok" : "warn"}
-              >
-                <span>{info.gpu_name}</span>
-                <span className="system-settings__badge">
-                  {(info.gpu_vram_mb / 1024).toFixed(1)} GB VRAM
-                </span>
-                {info.gpu_sm_arch && (
-                  <span className="system-settings__badge">{info.gpu_sm_arch}</span>
-                )}
-              </DiagnosticRow>
-
-              <DiagnosticRow
-                icon={<Scaling size={14} />}
-                label={f.aiInferenceTitle}
-                status={installedRuntimes.length ? "ok" : "warn"}
-              >
-                <span>
-                  {installedRuntimes.length ? installedRuntimes.join(" · ") : f.noAiEngines}
-                </span>
-                {(info.models_count > 0 || info.compiled_engines_count > 0) && (
-                  <span className="system-settings__badge">
-                    {info.models_count} ONNX / {info.compiled_engines_count} .engine
-                  </span>
-                )}
-              </DiagnosticRow>
-            </DiagnosticGroupCard>
-
-            <DiagnosticGroupCard icon={<Layers size={14} />} title={f.groupEnvTitle}>
-              <DiagnosticRow
-                icon={<Globe size={14} />}
-                label={f.webview2Title}
-                status={hasKnownWebViewVersion(info.webview2_version) ? "ok" : "warn"}
-              >
-                <span>
-                  {hasKnownWebViewVersion(info.webview2_version) ? info.webview2_version : "—"}
-                </span>
-              </DiagnosticRow>
-
-              <DiagnosticRow
-                icon={<HardDrive size={14} />}
-                label={f.diskTitle}
-                status={info.disk_total_mb <= 0 || info.disk_free_mb < 1024 ? "warn" : "ok"}
-                path={info.app_exe_dir}
-                allowOpenFolder
-              >
-                <span>
-                  {info.disk_total_mb > 0 ? f.diskFree(info.disk_free_mb, info.disk_total_mb) : "—"}
-                </span>
-              </DiagnosticRow>
-
-              <DiagnosticRow icon={<Type size={14} />} label={f.fontsTitle} status="ok">
-                <span>{f.fontsValue(info.fonts_builtin, info.fonts_custom)}</span>
-              </DiagnosticRow>
-            </DiagnosticGroupCard>
+            <DiagnosticsCoreCard info={info} />
+            <DiagnosticsGraphicsCard info={info} vramGb={vramGb} />
+            <DiagnosticsEnvCard
+              info={info}
+              driveRoot={driveRoot}
+              diskLow={diskLow}
+              diskUsedPct={diskUsedPct}
+              quickFolders={quickFolders}
+            />
           </div>
         )
       )}
 
       <div className="system-diagnostics__tools">
         <div className="system-diagnostics__tools-group">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => {
-              setRefreshTrigger((prev) => prev + 1);
-              onRefresh();
-            }}
-            className="system-diagnostics__btn"
-            title={f.btnRefreshTooltip}
-          >
-            <RefreshMorphIcon
-              spinning={loading}
-              triggerKey={refreshTrigger}
-              size={14}
-            />
-            <span>{f.btnRefresh}</span>
-          </button>
           <button
             type="button"
             disabled={!info || loading}
@@ -235,6 +162,19 @@ export function SystemDiagnosticsSummary({
           >
             <CopyCheckMorphIcon copied={copied} size={14} />
             <span>{copied ? f.reportCopied : f.btnCopyReport}</span>
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setRefreshTrigger((prev) => prev + 1);
+              onRefresh();
+            }}
+            className="system-diagnostics__btn"
+            title={f.btnRefreshTooltip}
+          >
+            <RefreshMorphIcon spinning={loading} triggerKey={refreshTrigger} size={14} />
+            <span>{f.btnRefresh}</span>
           </button>
         </div>
         {actions && (

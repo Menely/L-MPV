@@ -619,6 +619,36 @@ pub struct SystemDiagnosticsInfo {
     /// Whether the player directory is writable
     #[serde(default)]
     pub exe_dir_writable: bool,
+    /// Contract version of the aji inference bridge
+    #[serde(default)]
+    pub aji_version: String,
+    /// Whether libmpv-2.dll differs from the packaged build hash
+    #[serde(default)]
+    pub player_update_required: bool,
+    /// Whether TensorRT runtime stamp matches the current contract and GPU SM
+    #[serde(default)]
+    pub tensorrt_valid: bool,
+    /// Whether TensorRT builder supports the detected GPU SM architecture
+    #[serde(default)]
+    pub tensorrt_sm_supported: bool,
+    /// Whether DirectML runtime stamp matches the current contract
+    #[serde(default)]
+    pub directml_valid: bool,
+    /// Path to configuration directory (config/)
+    #[serde(default)]
+    pub config_dir: String,
+    /// Path to ONNX models directory (models/onnx/)
+    #[serde(default)]
+    pub models_dir: String,
+    /// Path to AI inference libraries directory (inference/)
+    #[serde(default)]
+    pub inference_dir: String,
+    /// Active logs directory
+    #[serde(default)]
+    pub logs_dir: String,
+    /// Whether logs are currently written to a fallback directory
+    #[serde(default)]
+    pub logs_fallback_active: bool,
 }
 
 /// Searches standard locations for the libmpv library path.
@@ -697,8 +727,26 @@ fn collect_libmpv_diagnostics(
     (libmpv_available, libmpv_version, libmpv_has_animejanai, libmpv_path)
 }
 
+struct InferenceDiagnostics {
+    aji_available: bool,
+    aji_trt_available: bool,
+    aji_dml_available: bool,
+    tensorrt_available: bool,
+    directml_available: bool,
+    models_count: usize,
+    compiled_engines_count: usize,
+}
+
+struct RuntimeValidity {
+    aji_version: String,
+    player_update_required: bool,
+    tensorrt_valid: bool,
+    tensorrt_sm_supported: bool,
+    directml_valid: bool,
+}
+
 /// Collects details about inference components, plugins, and ONNX models.
-fn collect_inference_diagnostics() -> (bool, bool, bool, bool, bool, usize, usize) {
+fn collect_inference_diagnostics() -> InferenceDiagnostics {
     let inf_dir = crate::upscale::get_inference_dir();
     let aji_available = inf_dir.join("aji.dll").is_file();
     let aji_trt_available = inf_dir.join("aji_trt.dll").is_file();
@@ -709,33 +757,10 @@ fn collect_inference_diagnostics() -> (bool, bool, bool, bool, bool, usize, usiz
         inf_dir.join("DirectML.dll").is_file() || inf_dir.join("onnxruntime.dll").is_file();
 
     let models_dir = crate::upscale::get_models_dir();
-    let models_count = std::fs::read_dir(&models_dir)
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| {
-                    e.path()
-                        .extension()
-                        .map_or(false, |ext| ext.eq_ignore_ascii_case("onnx"))
-                })
-                .count()
-        })
-        .unwrap_or(0);
+    let models_count = count_files_with_extension(&models_dir, "onnx");
+    let compiled_engines_count = count_files_with_extension(&models_dir, "engine");
 
-    let compiled_engines_count = std::fs::read_dir(&models_dir)
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| {
-                    e.path()
-                        .extension()
-                        .map_or(false, |ext| ext.eq_ignore_ascii_case("engine"))
-                })
-                .count()
-        })
-        .unwrap_or(0);
-
-    (
+    InferenceDiagnostics {
         aji_available,
         aji_trt_available,
         aji_dml_available,
@@ -743,7 +768,52 @@ fn collect_inference_diagnostics() -> (bool, bool, bool, bool, bool, usize, usiz
         directml_available,
         models_count,
         compiled_engines_count,
-    )
+    }
+}
+
+fn count_files_with_extension(dir: &Path, ext: &str) -> usize {
+    std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.path().extension().is_some_and(|v| v.eq_ignore_ascii_case(ext)))
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+fn collect_runtime_validity(
+    root: &Path,
+    gpu: &crate::upscale::GpuHardwareInfo,
+    inf: &InferenceDiagnostics,
+) -> RuntimeValidity {
+    let player_update_required = !crate::upscale::compatibility::native_matches_package(root);
+    let tensorrt_sm_supported = !gpu.supports_tensorrt
+        || crate::upscale::compatibility::runtime_supports_gpu_sm(root, &gpu.sm_architecture);
+    let tensorrt_valid = inf.tensorrt_available
+        && inf.aji_available
+        && inf.aji_trt_available
+        && !player_update_required
+        && crate::upscale::compatibility::runtime_current(root, "TensorRT")
+        && tensorrt_sm_supported;
+    let directml_valid = inf.directml_available
+        && inf.aji_available
+        && inf.aji_dml_available
+        && !player_update_required
+        && crate::upscale::compatibility::runtime_current(root, "DirectML");
+    let aji_version = if inf.aji_available {
+        read_contract_aji_version()
+    } else {
+        String::new()
+    };
+
+    RuntimeValidity {
+        aji_version,
+        player_update_required,
+        tensorrt_valid,
+        tensorrt_sm_supported,
+        directml_valid,
+    }
 }
 
 /// Collects diagnostic information about the FFmpeg utility.
@@ -811,6 +881,26 @@ pub async fn get_system_diagnostics(
         .map_err(|e| format!("System diagnostics failed: {e}"))?
 }
 
+/// Reads the expected aji bridge version from the bundled dependency manifest.
+fn read_contract_aji_version() -> String {
+    serde_json::from_str::<serde_json::Value>(include_str!(
+        "../../scripts/animejanai-dependencies.json"
+    ))
+    .ok()
+    .and_then(|json| json.get("aji").and_then(|v| v.as_str()).map(str::to_string))
+    .unwrap_or_default()
+}
+
+/// Normalizes Windows product name when registry still reports Windows 10 on build >= 22000.
+fn normalize_windows_product_name(product: &str, build: &str) -> String {
+    let build_num = build.trim().parse::<u32>().unwrap_or(0);
+    if build_num >= 22000 && product.contains("Windows 10") {
+        product.replacen("Windows 10", "Windows 11", 1)
+    } else {
+        product.to_string()
+    }
+}
+
 fn collect_system_diagnostics(
     mpv: &crate::mpv_manager::MpvManager,
 ) -> Result<SystemDiagnosticsInfo, String> {
@@ -818,7 +908,11 @@ fn collect_system_diagnostics(
     let app_version = env!("CARGO_PKG_VERSION").to_string();
     let app_arch = std::env::consts::ARCH.to_string();
     let app_exe_dir = root.display().to_string();
-    let is_portable = true;
+    let exe_dir_writable = check_dir_writable(&root);
+    let logging_status = crate::logging::get_logging_status();
+    let is_portable = exe_dir_writable
+        && logging_status.configured_mode == "portable"
+        && !logging_status.is_fallback_active;
 
     let (libmpv_available, libmpv_version, libmpv_has_animejanai, libmpv_path) =
         collect_libmpv_diagnostics(&root, mpv);
@@ -829,31 +923,29 @@ fn collect_system_diagnostics(
         match crate::mediainfo::find_mediainfo_dll() {
             Ok(path) => {
                 let ver = crate::mediainfo::get_mediainfo_version()
-                    .unwrap_or_else(|_| "MediaInfo v24.x (C-API)".to_string());
+                    .unwrap_or_else(|_| "MediaInfo (C-API)".to_string());
                 (true, ver, path.display().to_string())
             }
             Err(_) => (false, "missing".to_string(), "missing".to_string()),
         };
 
-    let (
-        aji_available,
-        aji_trt_available,
-        aji_dml_available,
-        tensorrt_available,
-        directml_available,
-        models_count,
-        compiled_engines_count,
-    ) = collect_inference_diagnostics();
-
+    let inf = collect_inference_diagnostics();
     let gpu = crate::upscale::detect_system_gpu();
     let gpu_vram_mb = gpu.vram_bytes / (1024 * 1024);
+    let validity = collect_runtime_validity(&root, &gpu, &inf);
+
+    let config_dir = root.join("config");
+    if !config_dir.exists() {
+        let _ = std::fs::create_dir_all(&config_dir);
+    }
+    let models_dir = crate::upscale::get_models_dir();
+    let inference_dir = crate::upscale::get_inference_dir();
 
     let context_menu_registered = is_explorer_context_menu_registered().unwrap_or(false);
     let (os_name, os_build) = collect_os_diagnostics();
     let webview2_version = collect_webview2_version();
     let (disk_free_mb, disk_total_mb) = collect_disk_diagnostics(&root);
     let (fonts_builtin, fonts_custom) = collect_fonts_diagnostics(&root);
-    let exe_dir_writable = check_dir_writable(&root);
 
     Ok(SystemDiagnosticsInfo {
         app_version,
@@ -870,13 +962,13 @@ fn collect_system_diagnostics(
         mediainfo_version,
         mediainfo_available,
         mediainfo_path,
-        aji_available,
-        aji_trt_available,
-        aji_dml_available,
-        tensorrt_available,
-        directml_available,
-        models_count,
-        compiled_engines_count,
+        aji_available: inf.aji_available,
+        aji_trt_available: inf.aji_trt_available,
+        aji_dml_available: inf.aji_dml_available,
+        tensorrt_available: inf.tensorrt_available,
+        directml_available: inf.directml_available,
+        models_count: inf.models_count,
+        compiled_engines_count: inf.compiled_engines_count,
         gpu_name: gpu.name,
         gpu_vendor: gpu.vendor,
         gpu_vram_mb,
@@ -892,6 +984,16 @@ fn collect_system_diagnostics(
         fonts_builtin,
         fonts_custom,
         exe_dir_writable,
+        aji_version: validity.aji_version,
+        player_update_required: validity.player_update_required,
+        tensorrt_valid: validity.tensorrt_valid,
+        tensorrt_sm_supported: validity.tensorrt_sm_supported,
+        directml_valid: validity.directml_valid,
+        config_dir: config_dir.display().to_string(),
+        models_dir: models_dir.display().to_string(),
+        inference_dir: inference_dir.display().to_string(),
+        logs_dir: logging_status.active_directory,
+        logs_fallback_active: logging_status.is_fallback_active,
     })
 }
 
@@ -908,8 +1010,9 @@ fn collect_os_diagnostics() -> (String, String) {
                 .get_value::<String, _>("CurrentBuildNumber")
                 .or_else(|_| cv.get_value::<u32, _>("CurrentBuildNumber").map(|n| n.to_string()))
                 .unwrap_or_default();
+            let normalized = normalize_windows_product_name(&product, &build);
             let arch = std::env::consts::ARCH;
-            return (format!("{product} ({arch})"), build);
+            return (format!("{normalized} ({arch})"), build);
         }
     }
     ("Windows (x86_64)".to_string(), String::new())
@@ -1056,5 +1159,31 @@ pub fn open_path_in_explorer(path: String) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         return Err("Только Windows".into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_normalize_windows_product_name() {
+        assert_eq!(
+            normalize_windows_product_name("Windows 10 Pro", "22631"),
+            "Windows 11 Pro"
+        );
+        assert_eq!(
+            normalize_windows_product_name("Windows 10 Pro", "19045"),
+            "Windows 10 Pro"
+        );
+        assert_eq!(
+            normalize_windows_product_name("Windows 11 Home", "26100"),
+            "Windows 11 Home"
+        );
+    }
+
+    #[test]
+    fn test_read_contract_aji_version_not_empty() {
+        assert!(!read_contract_aji_version().is_empty());
     }
 }

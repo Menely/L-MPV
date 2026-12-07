@@ -114,8 +114,9 @@ const MEDIA_INFO_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
 ];
 
 const DIAGNOSTICS_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
-  ["52%", "64%", "48%"],
-  ["60%", "44%", "58%", "50%"],
+  ["56%", "68%", "52%", "48%"],
+  ["64%", "74%"],
+  ["50%", "44%", "62%", "46%", "58%", "70%"],
 ];
 
 const EXPLORER_ROW_WIDTHS = ["72%", "58%", "84%", "64%", "76%", "52%", "68%"] as const;

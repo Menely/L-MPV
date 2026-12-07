@@ -43,6 +43,18 @@ export interface SystemDiagnosticsInfo {
   fonts_builtin: number;
   fonts_custom: number;
   exe_dir_writable: boolean;
+
+  aji_version?: string;
+  player_update_required?: boolean;
+  tensorrt_valid?: boolean;
+  tensorrt_sm_supported?: boolean;
+  directml_valid?: boolean;
+
+  config_dir?: string;
+  models_dir?: string;
+  inference_dir?: string;
+  logs_dir?: string;
+  logs_fallback_active?: boolean;
 }
 
 let diagnosticsCache: SystemDiagnosticsInfo | null = null;
