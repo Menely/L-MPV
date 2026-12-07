@@ -52,6 +52,10 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 - **[mpv-AnimeJaNai](https://github.com/the-database/mpv-AnimeJaNai)** & **[the-database](https://github.com/the-database)** — For the `vf_animejanai` video filter and real-time neural 4K upscaling implementation.
 - **[Tauri](https://tauri.app/)** ([GitHub](https://github.com/tauri-apps/tauri)) — For the lightweight and performant framework powered by Rust and modern web technologies.
 - **[dnd-kit](https://dndkit.com/)** ([GitHub](https://github.com/clauderic/dnd-kit)) — For the flexible and reliable Drag & Drop toolkit for React.
+- **[MediaInfo (MediaInfoLib)](https://mediaarea.net/MediaInfo)** ([GitHub](https://github.com/MediaArea/MediaInfoLib)) — For accurate media container and stream inspection via `mediainfo.dll`.
+- **[FFmpeg](https://ffmpeg.org/)** ([gyan.dev builds](https://www.gyan.dev/ffmpeg/builds/)) — For audio and subtitle stream extraction and container conversion.
+- **[Lucide](https://lucide.dev/)** ([GitHub](https://github.com/lucide-icons/lucide)) — For the crisp vector icon set (`lucide-react`).
+- **[Motion](https://motion.dev/)** ([GitHub](https://github.com/motiondivision/motion)) — For smooth declarative UI animations (`motion`).
 
 ---
 
@@ -839,4 +843,15 @@ Join our Telegram channels and community groups: <br>
 
 ## 📄 License
 
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. For complete terms and conditions, refer to the [LICENSE](./LICENSE) file.
+This project is licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. For complete terms and conditions, refer to the [LICENSE](./LICENSE) file.
+
+### Third-Party Components & Licenses
+
+- **libmpv (`libmpv-2.dll`)**: core `mpv` source code is licensed under **LGPL-2.1-or-later**; the bundled `mpv-winbuild` Windows DLL includes GPL-enabled dependencies and is distributed under GPL terms. See [licenses/libmpv-LICENSE.txt](./licenses/libmpv-LICENSE.txt).
+- **FFmpeg (`ffmpeg.exe`)**: the bundled `gyan.dev essentials_build` binary is built with `--enable-gpl --enable-version3` and distributed under **GPL-3.0-or-later**. See [licenses/FFmpeg-LICENSE.txt](./licenses/FFmpeg-LICENSE.txt).
+- **MediaInfo (`mediainfo.dll`)**: **BSD-2-Clause** (*This product uses MediaInfo library, Copyright (c) 2002-2025 MediaArea.net SARL*). See [licenses/MediaInfo-LICENSE.txt](./licenses/MediaInfo-LICENSE.txt).
+- **Lucide (`lucide-react`)**: **ISC** (with **MIT** for Feather-derived icons). See [licenses/Lucide-LICENSE.txt](./licenses/Lucide-LICENSE.txt).
+- **Motion (`motion`)**: **MIT**. See [licenses/Motion-LICENSE.txt](./licenses/Motion-LICENSE.txt).
+- **dnd-kit (`@dnd-kit/*`)**: **MIT**. See [licenses/dnd-kit-LICENSE.txt](./licenses/dnd-kit-LICENSE.txt).
+
+Both the main [LICENSE](./LICENSE) file and the [licenses/](./licenses) folder are included in the root of every release package and installation directory.

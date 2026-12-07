@@ -128,7 +128,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/config/presets" | Out-Null
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/screenshots" | Out-Null
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/fonts" | Out-Null
+          New-Item -ItemType Directory -Force -Path "Portable-L-MPV/licenses" | Out-Null
           Copy-Item "src/assets/fonts/*" -Destination "Portable-L-MPV/fonts/" -Force
+          Copy-Item "LICENSE" -Destination "Portable-L-MPV/LICENSE" -Force
+          Copy-Item "licenses/*" -Destination "Portable-L-MPV/licenses/" -Force
           
           Copy-Item "src-tauri/target/release/l-mpv.exe" -Destination "Portable-L-MPV/l-mpv.exe" -Force
           Copy-Item "src-tauri/binaries/libmpv-2.dll" -Destination "Portable-L-MPV/libmpv-2.dll" -Force

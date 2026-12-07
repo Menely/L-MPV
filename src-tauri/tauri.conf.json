@@ -62,7 +62,14 @@
     "resources": {
       "binaries/libmpv-2.dll": "libmpv-2.dll",
       "binaries/ffmpeg.exe": "ffmpeg.exe",
-      "binaries/mediainfo.dll": "mediainfo.dll"
+      "binaries/mediainfo.dll": "mediainfo.dll",
+      "../LICENSE": "LICENSE",
+      "../licenses/FFmpeg-LICENSE.txt": "licenses/FFmpeg-LICENSE.txt",
+      "../licenses/Lucide-LICENSE.txt": "licenses/Lucide-LICENSE.txt",
+      "../licenses/MediaInfo-LICENSE.txt": "licenses/MediaInfo-LICENSE.txt",
+      "../licenses/Motion-LICENSE.txt": "licenses/Motion-LICENSE.txt",
+      "../licenses/dnd-kit-LICENSE.txt": "licenses/dnd-kit-LICENSE.txt",
+      "../licenses/libmpv-LICENSE.txt": "licenses/libmpv-LICENSE.txt"
     },
     "icon": [
       "icons/32x32.png",

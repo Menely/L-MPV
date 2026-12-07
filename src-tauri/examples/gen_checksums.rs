@@ -82,9 +82,11 @@ fn collect_files(dir: Option<&Path>, explicit: &[String]) -> Result<Vec<PathBuf>
             Some(name) => name,
             None => continue,
         };
-        // Exclude the manifest itself and auxiliary files from hashing.
+        // Exclude the manifest itself, license files, and auxiliary files from hashing.
         if name.eq_ignore_ascii_case(MANIFEST_NAME)
+            || name.eq_ignore_ascii_case("LICENSE")
             || name.eq_ignore_ascii_case("update.bat")
+            || name.to_ascii_lowercase().ends_with(".txt")
             || name.to_ascii_lowercase().ends_with(".pdb")
         {
             continue;

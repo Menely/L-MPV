@@ -1,0 +1,15 @@
+FFmpeg — ffmpeg.exe
+Website:      https://ffmpeg.org/
+Build source: https://github.com/GyanD/codexffmpeg
+
+The FFmpeg binary bundled with L-MPV (`ffmpeg.exe`, gyan.dev essentials_build)
+is configured with `--enable-gpl --enable-version3` (including GPL-licensed
+libraries such as libx264, libx265, and libxvid) and is therefore distributed
+under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+
+For the complete terms and conditions of the GNU General Public License v3.0,
+see `../LICENSE` in the application root directory.
+
+FFmpeg core source code is also available from https://ffmpeg.org/download.html
+and https://github.com/FFmpeg/FFmpeg under LGPL-2.1-or-later / GPL-2.0-or-later /
+GPL-3.0-or-later depending on build configuration.

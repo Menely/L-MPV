@@ -52,6 +52,10 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
 - **[mpv-AnimeJaNai](https://github.com/the-database/mpv-AnimeJaNai)** & **[the-database](https://github.com/the-database)** — за видеофильтр `vf_animejanai` и реализацию нейросетевого 4K-апскейлинга в реальном времени.
 - **[Tauri](https://tauri.app/)** ([GitHub](https://github.com/tauri-apps/tauri)) — за легковесный и производительный фреймворк на базе Rust и веб-технологий.
 - **[dnd-kit](https://dndkit.com/)** ([GitHub](https://github.com/clauderic/dnd-kit)) — за современный и надежный набор Drag & Drop примитивов для React.
+- **[MediaInfo (MediaInfoLib)](https://mediaarea.net/MediaInfo)** ([GitHub](https://github.com/MediaArea/MediaInfoLib)) — за библиотеку детального анализа медиаконтейнеров и потоков (`mediainfo.dll`).
+- **[FFmpeg](https://ffmpeg.org/)** ([сборки gyan.dev](https://www.gyan.dev/ffmpeg/builds/)) — за извлечение и конвертацию аудио- и субтитровых дорожек.
+- **[Lucide](https://lucide.dev/)** ([GitHub](https://github.com/lucide-icons/lucide)) — за набор векторных иконок интерфейса (`lucide-react`).
+- **[Motion](https://motion.dev/)** ([GitHub](https://github.com/motiondivision/motion)) — за плавные декларативные анимации интерфейса (`motion`).
 
 ---
 
@@ -841,4 +845,15 @@ Vite может предупреждать о размере основного 
 
 ## 📄 Лицензия
 
-Проект распространяется под свободной лицензией **GNU General Public License v3.0 (GPLv3)**. Подробная информация доступна в файле [LICENSE](./LICENSE).
+Проект распространяется под свободной лицензией **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Подробные условия доступны в файле [LICENSE](./LICENSE).
+
+### Сторонние компоненты и их лицензии
+
+- **libmpv (`libmpv-2.dll`)**: исходный код ядра `mpv` распространяется под **LGPL-2.1-or-later**; поставляемая Windows-сборка `mpv-winbuild` включает GPL-зависимости и распространяется на условиях GPL. См. [licenses/libmpv-LICENSE.txt](./licenses/libmpv-LICENSE.txt).
+- **FFmpeg (`ffmpeg.exe`)**: поставляемая сборка `gyan.dev essentials_build` скомпилирована с `--enable-gpl --enable-version3` и распространяется под **GPL-3.0-or-later**. См. [licenses/FFmpeg-LICENSE.txt](./licenses/FFmpeg-LICENSE.txt).
+- **MediaInfo (`mediainfo.dll`)**: **BSD-2-Clause** (*This product uses MediaInfo library, Copyright (c) 2002-2025 MediaArea.net SARL*). См. [licenses/MediaInfo-LICENSE.txt](./licenses/MediaInfo-LICENSE.txt).
+- **Lucide (`lucide-react`)**: **ISC** (и **MIT** для части иконок из Feather). См. [licenses/Lucide-LICENSE.txt](./licenses/Lucide-LICENSE.txt).
+- **Motion (`motion`)**: **MIT**. См. [licenses/Motion-LICENSE.txt](./licenses/Motion-LICENSE.txt).
+- **dnd-kit (`@dnd-kit/*`)**: **MIT**. См. [licenses/dnd-kit-LICENSE.txt](./licenses/dnd-kit-LICENSE.txt).
+
+Основной файл [LICENSE](./LICENSE) и папка [licenses/](./licenses) автоматически включаются в корень дистрибутива и папки установки.

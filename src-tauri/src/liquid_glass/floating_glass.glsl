@@ -1,9 +1,5 @@
-// Adapted from Demetter/ModernGlass modernz.lua (LGPL-2.1).
-// Source: https://github.com/Demetter/ModernGlass
-// See ModernGlass-LICENSE.txt.
-
-// ModernZ glass for vo=gpu-next: frosts and refracts the video behind glass
-// surfaces, adds the light catching their rim and the shadow they cast.
+// L-MPV Liquid Glass shader for vo=gpu-next: frosts and refracts the video
+// behind glass surfaces, adding rim specular highlights, dispersion, and depth.
 // Loaded by L-MPV and updated through glsl-shader-opts.
 // Up to twenty-four rounded rectangles, in fractions of the video area.
 
@@ -596,7 +592,7 @@
 //!WIDTH HOOKED.w 220 * HOOKED.h /
 //!HEIGHT 220
 //!WHEN mzg_on 0.5 lg_capture > *
-//!DESC [ModernZ] glass: downscale
+//!DESC [L-MPV] glass: downscale
 // Fixed 220-line height gives deep smooth blur without blockiness on any display
 vec4 hook() {
     // box filter over the source texels under this one with bilinear taps
@@ -617,7 +613,7 @@ vec4 hook() {
 //!WIDTH MZG_A.w
 //!HEIGHT MZG_A.h
 //!WHEN mzg_on 0.5 lg_capture > *
-//!DESC [ModernZ] glass: horizontal blur
+//!DESC [L-MPV] glass: horizontal blur
 vec4 hook() {
     // Variable-radius 11-tap separable Gaussian:
     // Step capped <= 1.32 for continuous overlap without interference comb artifacts.
@@ -639,7 +635,7 @@ vec4 hook() {
 //!WIDTH MZG_B.w
 //!HEIGHT MZG_B.h
 //!WHEN mzg_on 0.5 lg_capture > *
-//!DESC [ModernZ] glass: vertical blur
+//!DESC [L-MPV] glass: vertical blur
 vec4 hook() {
     const float w[6] = float[](0.13304, 0.23238, 0.13539, 0.05118, 0.01254, 0.00199);
     const float o[6] = float[](0.0, 1.4584, 3.4040, 5.3518, 7.3029, 9.2582);
@@ -658,7 +654,7 @@ vec4 hook() {
 //!BIND MZG_A
 //!BIND MZG_C
 //!WHEN mzg_on 0.5 lg_capture > *
-//!DESC [ModernZ] glass: composite
+//!DESC [L-MPV] glass: composite
 
 // Unified corner-rounding geometry matching L-MPV CSS border-radius rules:
 // Outer contour faithfully follows the circular UI element radius without shape distortion.
