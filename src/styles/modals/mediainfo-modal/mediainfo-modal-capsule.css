@@ -398,26 +398,23 @@
 
 .mediainfo-standalone--capsule .mediainfo-tab-chip__badge,
 .mediainfo-floating-window--capsule .mediainfo-tab-chip__badge {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  height: 17px !important;
-  min-width: 17px !important;
-  padding: 0 5px !important;
-  box-sizing: border-box !important;
-  border-radius: var(--radius-pill, 9999px) !important;
-  font-size: var(--fs-3xs, 9.5px) !important;
-  font-weight: 600 !important;
-  background: rgba(255, 255, 255, 0.07) !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  height: auto !important;
+  min-width: 0 !important;
+  font-size: var(--fs-2xs, 11px) !important;
+  font-weight: 500 !important;
   color: var(--text-muted, #94a3b8) !important;
   line-height: 1 !important;
   font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" !important;
 }
 
 .mediainfo-standalone--capsule .mediainfo-tab-chip--active .mediainfo-tab-chip__badge,
 .mediainfo-floating-window--capsule .mediainfo-tab-chip--active .mediainfo-tab-chip__badge {
-  background: var(--surface-accent-subtle) !important;
-  color: var(--accent-text) !important;
+  background: transparent !important;
+  color: var(--text-muted, #94a3b8) !important;
 }
 
 .mediainfo-standalone--capsule .mediainfo-tab-action-btn,
@@ -499,10 +496,16 @@
 }
 
 .mediainfo-standalone--capsule .mediainfo-section__count-badge {
-  background: var(--surface-level-3) !important;
-  border-radius: var(--radius-xs) !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  height: auto !important;
+  min-width: 0 !important;
   color: var(--text-muted, #94a3b8) !important;
-  font-size: var(--fs-2xs, 10px) !important;
+  font-size: var(--fs-2xs, 11px) !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 .mediainfo-standalone--capsule .mediainfo-section__match-badge {

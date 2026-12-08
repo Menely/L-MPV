@@ -56,7 +56,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-4) 12px;
+  padding: var(--space-4) 8px var(--space-4) 12px;
   background: var(--surface-level-3);
   border-bottom: 1px solid var(--border);
   cursor: grab;
@@ -106,7 +106,7 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: var(--radius-xs);
+  border-radius: max(var(--radius-xs), calc(var(--radius-surface, 16px) - 9px));
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
@@ -883,26 +883,21 @@
 }
 
 .mediainfo-tab-chip__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 16px;
-  min-width: 16px;
-  padding: 0 5px;
-  box-sizing: border-box;
-  font-size: var(--fs-3xs);
-  font-weight: 600;
-  border-radius: var(--radius-pill, 9999px);
-  background: rgba(255, 255, 255, 0.06);
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
   color: var(--text-muted);
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
   user-select: none;
 }
 
 .mediainfo-tab-chip--active .mediainfo-tab-chip__badge {
-  background: var(--surface-accent-subtle);
-  color: var(--accent-text);
+  background: transparent;
+  color: var(--text-muted);
 }
 
 .mediainfo-tabs-divider {
@@ -979,12 +974,15 @@
 }
 
 .mediainfo-section__count-badge {
+  background: transparent;
+  border: none;
+  padding: 0;
   font-size: var(--fs-2xs);
-  font-weight: 400;
+  font-weight: 500;
+  line-height: 1.2;
   color: var(--text-muted);
-  background: var(--surface-level-3);
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
 
 .mediainfo-section__flag-badge {

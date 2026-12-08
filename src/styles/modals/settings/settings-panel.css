@@ -62,7 +62,7 @@
   align-items: center;
   gap: var(--space-1);
   min-height: 54px;
-  padding: var(--space-5) 14px;
+  padding: var(--space-5) 11px var(--space-5) 16px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   overflow-x: auto;
@@ -85,6 +85,11 @@
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
+}
+
+.settings-side-panel__nav-title > svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .settings-side-panel__nav-sep {
@@ -168,14 +173,15 @@
   border: 1px solid transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  border-radius: var(--radius-control);
+  /* Outer panel border (1px) + symmetric corner inset (11px) = 12px. */
+  border-radius: max(0px, calc(var(--radius-surface, 16px) - 12px));
   transition: background var(--t-fast) var(--ease-smooth), color var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth), transform var(--t-fast) var(--ease-out);
 }
 
 .settings-side-panel__close:hover {
   background: var(--action-hover-veil);
-  border-color: var(--border-pill-hover);
-  color: var(--text-primary);
+  border-color: transparent;
+  color: var(--accent-text);
 }
 
 .settings-side-panel__close:active {
@@ -187,7 +193,7 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: var(--settings-section-padding) 20px;
+  padding: var(--settings-section-padding) 16px;
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
   scrollbar-gutter: auto !important;
@@ -440,12 +446,18 @@ body.settings-open .player-controls-wrapper--docked {
   .settings-side-panel__nav {
     min-height: 42px;
     padding-block: 5px;
+    padding-inline: 16px 6px;
   }
 
-  .settings-side-panel__nav-btn,
+  .settings-side-panel__nav-btn {
+    width: 30px;
+    height: 30px;
+  }
+
   .settings-side-panel__close {
     width: 30px;
     height: 30px;
+    border-radius: max(0px, calc(var(--radius-surface, 16px) - 7px));
   }
 
   .settings-side-panel .settings-footer {

@@ -49,28 +49,28 @@
 .track-popover__heading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
 .track-popover__title {
   font-size: var(--fs-md);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1;
   color: var(--text-primary);
   white-space: nowrap;
 }
 
 .track-popover__badge {
+  background: transparent;
+  border: none;
+  padding: 1px 0 0 0;
   font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.4;
-  padding: 0 8px;
-  background: var(--surface-level-3-hover);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
 
 .track-popover__header-actions {

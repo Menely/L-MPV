@@ -27,5 +27,5 @@
   .playlist-drawer .playlist-drawer__header-actions .playlist-drawer__action-btn,
   .playlist-drawer .playlist-drawer__header-actions .playlist-drawer__close { width: 24px; }
   .playlist-drawer .navigation-panel__tab { padding-inline: 5px; gap: 4px; }
-  .playlist-drawer .playlist-drawer__badge { padding-inline: 4px; }
+  .playlist-drawer .playlist-drawer__badge { padding-inline: 0; }
 }

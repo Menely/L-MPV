@@ -33,14 +33,17 @@
     border-radius: var(--radius-surface);
   }
   .modal__header {
-    padding: var(--space-5) 14px;
+    padding: var(--space-5) 12px var(--space-5) 14px;
+  }
+  .modal--settings .modal__header {
+    padding: 0 7px 0 14px;
   }
   .modal__body {
     padding: var(--space-6) 14px;
   }
   .settings-tabs {
-    padding: var(--space-3) 8px !important;
-    gap: var(--space-1) !important;
+    padding: 6px 14px !important;
+    gap: var(--space-2) !important;
     overflow-x: auto;
     scrollbar-width: none;
   }

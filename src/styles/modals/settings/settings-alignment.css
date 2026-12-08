@@ -32,8 +32,8 @@
   height: var(--settings-glyph-size);
   flex-shrink: 0;
 }
-/* The triangular Play glyph has less visual mass on its right side. */
-.settings-icon > .lucide-play { transform: translateX(1px); }
+/* Center Play inside the shared icon slot rather than nudging off the column axis. */
+.settings-icon > .lucide-play { transform: none; }
 /* Flame's rounded bowl carries more weight below its geometric center. */
 .settings-icon > .lucide-flame { transform: translateY(-0.5px); }
 /* Eye glyph is vertically compact (14/24 viewBox); small nudge matches cap-height center. */

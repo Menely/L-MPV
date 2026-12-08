@@ -820,7 +820,7 @@ html.no-animations .color-circle--palette { will-change: auto; }
 
 /* ─── Settings Footer ────────────────────────────────── */
 .settings-footer {
-  padding: 0 14px;
+  padding: 0 16px;
   border-top: 1px solid var(--border);
   background: rgba(0, 0, 0, 0.25);
   display: flex;
@@ -841,7 +841,7 @@ html.no-animations .color-circle--palette { will-change: auto; }
 
 /* Settings modal header (Classic / Modern) matches the bottom footer height */
 .modal--settings .modal__header {
-  padding: 0 14px;
+  padding: 0 7px 0 16px;
   min-height: 44px;
   height: 44px;
   box-sizing: border-box;
@@ -854,15 +854,22 @@ html.no-animations .color-circle--palette { will-change: auto; }
   margin: 0;
 }
 
+.modal--settings .modal__header .modal__title > svg {
+  display: block;
+  flex-shrink: 0;
+}
+
 .modal--settings .modal__header .modal__close {
   width: 30px;
   height: 30px;
+  /* Outer modal border (1px) + header top/right inset (7px) = 8px. */
+  border-radius: max(0px, calc(var(--radius-surface, 16px) - 8px));
 }
 
 .settings-footer__left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: nowrap;
   min-width: 0;
 }
@@ -871,32 +878,30 @@ html.no-animations .color-circle--palette { will-change: auto; }
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-inline: -2px;
   flex-shrink: 0;
 }
 
 .settings-footer__version-group {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin-left: -7px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .settings-footer__version-group .settings-card-btn--version {
   height: 30px;
-  padding: 0 7px;
+  padding: 0 8px;
 }
 
 .settings-footer__version-group .settings-footer__btn {
   height: 30px;
-  padding: 0 7px;
+  padding: 0 8px;
   gap: 6px;
 }
 
 .settings-footer__icon-btn {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   background: transparent !important;
   border: none;
   padding: 0;
@@ -967,7 +972,7 @@ html.no-animations .color-circle--palette { will-change: auto; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: max(0px, calc(var(--radius-controls, 16px) - 5px));
+  border-radius: var(--radius-control);
   cursor: pointer;
   outline: none;
   border: 1px solid transparent;
@@ -1022,6 +1027,29 @@ html.no-animations .color-circle--palette { will-change: auto; }
   color: var(--accent-text);
 }
 
+.settings-footer__btn .settings-card-btn__icon {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.settings-footer__btn .settings-card-btn__text {
+  line-height: 1.15;
+}
+
+@supports (text-box-trim: trim-both) {
+  .settings-footer__btn .settings-card-btn__text,
+  .settings-card-btn--version .settings-card-btn__label,
+  .settings-card-btn--version .settings-card-btn__val,
+  .settings-footer__edition {
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+}
+
 .settings-footer__edition {
   display: inline-flex;
   align-items: center;
@@ -1048,7 +1076,8 @@ html.no-animations .color-circle--palette { will-change: auto; }
 .settings-accordion {
   background: var(--surface-card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 12px);
+  /* Cap section rounding so 48px collapsed rows stay cards instead of ovals at r=22/30. */
+  border-radius: min(16px, var(--radius-lg, 14px));
   margin-bottom: var(--settings-section-gap);
   overflow: hidden;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32), 0 1px 3px rgba(0, 0, 0, 0.24);
@@ -1226,10 +1255,10 @@ html.no-animations .color-circle--palette { will-change: auto; }
   grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
   border-bottom: 1px solid var(--border);
-  padding: 4px 6px;
+  padding: 6px 16px;
   background: rgba(0, 0, 0, 0.15);
   flex-shrink: 0;
-  gap: var(--space-2);
+  gap: var(--space-3);
   overflow-x: auto;
 }
 
@@ -1239,8 +1268,9 @@ html.no-animations .color-circle--palette { will-change: auto; }
   justify-content: center;
   flex: 1 1 0;
   min-width: 0;
-  gap: 4px;
-  padding: 4px 3px;
+  min-height: 30px;
+  gap: 6px;
+  padding: 5px 6px;
   background: transparent;
   /* Border is always an integer 1px: toggling active
      does not alter geometry and ensures crisp subpixel corner antialiasing. */
@@ -1261,10 +1291,10 @@ html.no-animations .color-circle--palette { will-change: auto; }
 }
 
 .settings-tab-icon {
-  width: 15px;
-  height: 15px;
-  min-width: 15px;
-  min-height: 15px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
   display: block;
   flex-shrink: 0;
 }
@@ -1273,8 +1303,15 @@ html.no-animations .color-circle--palette { will-change: auto; }
   min-width: 0;
   white-space: normal;
   overflow-wrap: normal;
-  line-height: 1.2;
+  line-height: 1.15;
   text-align: center;
+}
+
+@supports (text-box-trim: trim-both) {
+  .settings-tab-label {
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
 }
 
 /* Tabs — exception to the hover contract: background only, no border.
@@ -1634,9 +1671,21 @@ html.no-animations .color-circle--palette { will-change: auto; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
+  gap: 7px;
+  padding: 0 11px;
   flex: 0 0 auto;
+}
+
+.modal--settings-capsule .settings-card--footer-socials .settings-footer__icon-btn,
+.settings-side-panel--capsule .settings-card--footer-socials .settings-footer__icon-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.modal--settings-capsule .settings-card--footer-socials .settings-footer__icon-btn > svg,
+.settings-side-panel--capsule .settings-card--footer-socials .settings-footer__icon-btn > svg {
+  width: 20px;
+  height: 20px;
 }
 
 .modal--settings-capsule .settings-card--footer-version,
@@ -1659,7 +1708,7 @@ html.no-animations .color-circle--palette { will-change: auto; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: max(0px, calc(var(--radius-controls, 16px) - 5px));
+  border-radius: var(--radius-control);
   background: transparent;
   border: 1px solid transparent;
   box-shadow: none;
@@ -1799,6 +1848,11 @@ html.no-animations .color-circle--palette { will-change: auto; }
 }
 
 
+.settings-card--footer-version .settings-card-btn--version,
+.settings-card--footer-version .settings-footer__btn {
+  border-radius: max(0px, calc(var(--radius-controls, 16px) - 5px));
+}
+
 .modal--settings-capsule .settings-card--footer-edition,
 .settings-side-panel--capsule .settings-card--footer-edition {
   height: 42px;
@@ -1814,6 +1868,13 @@ html.no-animations .color-circle--palette { will-change: auto; }
 
 .modal--settings-capsule .settings-card--footer-edition .settings-footer__edition,
 .settings-side-panel--capsule .settings-card--footer-edition .settings-footer__edition {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: -0.01em;
+}
+
+.settings-footer__edition {
   font-size: 14px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -2089,6 +2150,7 @@ html.no-animations .color-circle--palette { will-change: auto; }
   gap: var(--space-3);
   font-size: var(--fs-sm);
   font-weight: 600;
+  line-height: 1.2;
   color: var(--text-primary);
   padding: 0 0 8px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
@@ -2101,12 +2163,14 @@ html.no-animations .color-circle--palette { will-change: auto; }
 .cmenu-editor__count {
   margin-left: auto;
   font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--accent-text);
-  background: var(--accent-glass);
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-pill);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  padding: 0;
 }
 
 /* Left column */

@@ -59,7 +59,12 @@ html[data-interface-theme="glass"] .timeline__pulse {
   box-shadow: none !important;
 }
 
-html[data-interface-theme="glass"] .player-controls-wrapper .track-popover__badge,
+html[data-interface-theme="glass"] .player-controls-wrapper .track-popover__badge {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.68);
+}
+
 html[data-interface-theme="glass"] .player-controls-wrapper .track-badge-ext,
 html[data-interface-theme="glass"] .context-menu .track-badge-ext {
   background: rgba(255, 255, 255, 0.14);

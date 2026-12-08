@@ -94,7 +94,7 @@ export const SettingsFooter = React.memo(function SettingsFooter({
         title={dict.settings.integration.githubTooltip}
         aria-label={dict.settings.integration.githubTooltip}
       >
-        <GithubIcon size={20} />
+        <GithubIcon size={19} />
       </button>
 
       <button
@@ -104,7 +104,7 @@ export const SettingsFooter = React.memo(function SettingsFooter({
         title={dict.settings.integration.telegramTooltip}
         aria-label={dict.settings.integration.telegramTooltip}
       >
-        <TelegramIcon size={20} />
+        <TelegramIcon size={19} />
       </button>
     </>
   );

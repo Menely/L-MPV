@@ -463,7 +463,7 @@ html.no-animations .ui-skeleton::after {
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: var(--radius-card, 10px);
+  border-radius: var(--radius-md);
   background: var(--surface-level-2, rgba(255, 255, 255, 0.03));
   border: 1px solid var(--border-pill, rgba(255, 255, 255, 0.07));
 }

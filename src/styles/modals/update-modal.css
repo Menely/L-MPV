@@ -68,7 +68,7 @@
 
 .update-modal-card.update-modal--docked {
   border-color: var(--border);
-  border-radius: min(var(--radius-surface, 16px), 12px);
+  border-radius: var(--radius-surface, 16px);
   box-shadow: var(--shadow-modal), inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
@@ -167,7 +167,7 @@
 }
 
 .update-modal--docked .version-picker-popover {
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-surface, var(--radius-controls, 16px));
   background: var(--bg-elevated);
 }
 
@@ -686,6 +686,7 @@
 }
 .update-modal-card .update-modal-heading {
   padding-block: 10px;
+  padding-inline: clamp(12px, 5cqi, 22px) 12px;
   /* Scroll elevation shadow disabled: there should be no darkening under the header.
      (The header received the modal__header class, whose scroll-driven animation
      could pick up a foreign scroll context when opened on top of settings.) */
@@ -695,6 +696,7 @@
 .update-modal-card .update-modal-window-actions .modal__close {
   width: 28px;
   height: 28px;
+  border-radius: max(var(--radius-xs), calc(var(--radius-surface, 16px) - 13px));
 }
 .update-modal-footer { min-width: 0; flex-wrap: wrap; }
 .update-modal-footer .update-modal-actions { display: flex; align-items: center; justify-content: flex-end; flex: 1 1 auto; min-width: 0; gap: var(--space-4); flex-wrap: wrap; }

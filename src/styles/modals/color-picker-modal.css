@@ -37,11 +37,16 @@
 /* Header and footer for Modern and Docked styles */
 .color-picker-modal--modern .modal__header,
 .color-picker-modal--docked .modal__header {
-  padding: 12px 16px;
+  padding: 12px 12px 12px 16px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.color-picker-modal--modern .modal__close,
+.color-picker-modal--docked .modal__close {
+  border-radius: max(var(--radius-xs), calc(var(--radius-surface, 16px) - 13px));
 }
 
 .color-picker-modal--modern .modal__body,

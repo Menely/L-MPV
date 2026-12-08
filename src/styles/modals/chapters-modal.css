@@ -46,14 +46,13 @@
 }
 
 .chapters-modal-badge {
+  background: transparent;
+  border: none;
+  padding: 1px 0 0 0;
   font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.4;
-  padding: 0 8px;
-  background: var(--surface-level-3-hover);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
   flex-shrink: 0;
@@ -65,9 +64,14 @@
   flex: 0 0 auto;
 }
 
+.chapters-modal-card:not(.chapters-modal-card--capsule) .chapters-modal__close {
+  border-radius: max(var(--radius-control), calc(var(--radius-controls, 16px) - 17px));
+}
+
 .chapters-modal-title {
   font-size: var(--fs-lg);
   font-weight: 600;
+  line-height: 1;
   color: var(--text-primary);
   letter-spacing: 0.3px;
   margin: 0;
@@ -299,7 +303,7 @@
 .chapters-modal-card--capsule .chapters-modal-title {
   font-size: var(--fs-md);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1;
   letter-spacing: 0.2px;
 }
 

@@ -123,14 +123,23 @@ html[data-interface-theme="glass"] .playlist-drawer .playlist-drawer__search-inp
 
 html[data-interface-theme="glass"] .playlist-drawer .playlist-drawer__badge,
 html[data-interface-theme="glass"] .chapters-modal-card .chapters-modal-badge {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: rgba(255, 255, 255, 0.88);
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+html[data-interface-theme="glass"] .playlist-drawer .navigation-panel__tab:hover {
+  border-color: transparent !important;
 }
 
 html[data-interface-theme="glass"] .playlist-drawer .navigation-panel__tab:hover:not([aria-selected="true"]) {
   color: var(--accent-text) !important;
-  border-color: transparent !important;
+}
+
+html[data-interface-theme="glass"] .media-info-overlay:not(.media-info-overlay--capsule) .media-info__tabs,
+html[data-interface-theme="glass"] .subtitles-search-card:not(.subtitles-search-card--capsule) .subtitles-search-card__mode-switch {
+  background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.16);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 html[data-interface-theme="glass"] .playlist-drawer .playlist-drawer__action-btn,
