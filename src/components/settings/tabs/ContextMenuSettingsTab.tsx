@@ -30,7 +30,6 @@ import {
 import {
   Plus,
   RotateCcw,
-  MousePointerClick,
   ChevronRight,
   Check,
   SlidersHorizontal,
@@ -129,7 +128,6 @@ export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
   const [entries, setEntries] = useState<KeyedEntry[]>(() =>
     attachKeys(getSavedLayout()),
   );
-  const [saved, setSaved] = useState(true);
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const dragScaleRef = useRef(1);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -142,7 +140,6 @@ export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
     setEntries(next);
     isSelfUpdateRef.current = true;
     saveLayout(next.map((entry) => entry.entry));
-    setSaved(true);
   }, []);
 
   // Sync layout when loaded in background from config/context_menu.json
@@ -340,19 +337,12 @@ export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
     commitEntries([...entriesRef.current, newEntry]);
   }, [commitEntries]);
 
-  // ── Save / Reset ─────────────────────────────────────────────────────────
-
-  const handleSave = useCallback(() => {
-    isSelfUpdateRef.current = true;
-    saveLayout(entries.map((e) => e.entry));
-    setSaved(true);
-  }, [entries]);
+  // ── Reset ────────────────────────────────────────────────────────────────
 
   const handleReset = useCallback(() => {
     isSelfUpdateRef.current = true;
     const layout = resetLayout();
     setEntries(attachKeys(layout));
-    setSaved(true);
   }, []);
 
   // ── Data for DragOverlay ─────────────────────────────────────────────────
@@ -370,32 +360,6 @@ export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
 
   return (
     <div className="cmenu-editor">
-      {/* ── Header with action buttons ── */}
-      <div className="cmenu-editor__header">
-        <span className="cmenu-editor__title">
-          <SettingsIcon><MousePointerClick size={14} className="t-accent" /></SettingsIcon>
-          {dict.settings.contextMenuConfig.cmenuConfigTitle}
-        </span>
-        <div className="cmenu-editor__actions">
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            onClick={handleReset}
-
-            >
-            <RotateCcw size={13} strokeWidth={2.55} /> {dict.settings.contextMenuConfig.btnReset}
-          </button>
-          <button
-            type="button"
-            className={`btn btn--sm ${saved ? "btn--secondary" : "btn--accent"}`}
-            onClick={handleSave}
-            title={dict.settings.contextMenuConfig.btnSaveTitle}
-            >
-            <Check size={13} /> {dict.settings.contextMenuConfig.btnSaved}
-          </button>
-        </div>
-      </div>
-
       {/* ── Two-column area ── */}
       <div className="cmenu-editor__body">
         {/* Left column — current menu */}
@@ -469,14 +433,25 @@ export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
               </DragOverlay>, document.body)}
           </DndContext>
 
-          {/* Button to append a divider at the end */}
-          <button
-            type="button"
-            className="cmenu-editor__add-divider-btn"
-            onClick={addDividerAtEnd}
+          {/* Footer actions: add divider + reset layout */}
+          <div className="cmenu-editor__footer-actions">
+            <button
+              type="button"
+              className="cmenu-editor__add-divider-btn"
+              onClick={addDividerAtEnd}
             >
-            <Plus size={12} /> {dict.settings.contextMenuConfig.btnAddDivider}
-          </button>
+              <Plus size={12} /> {dict.settings.contextMenuConfig.btnAddDivider}
+            </button>
+            <button
+              type="button"
+              className="cmenu-editor__reset-btn"
+              onClick={handleReset}
+              title={dict.settings.contextMenuConfig.btnReset}
+              aria-label={dict.settings.contextMenuConfig.btnReset}
+            >
+              <RotateCcw size={13} strokeWidth={2.3} />
+            </button>
+          </div>
         </div>
 
         {/* Right column — available items */}

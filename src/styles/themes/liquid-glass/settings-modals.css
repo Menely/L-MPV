@@ -184,7 +184,6 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
   .app-icon-card,
   .control-buttons-preview,
   .system-diagnostics__card,
-  .cmenu-editor__header,
   .cmenu-editor__current,
   .cmenu-editor__available
 ) {

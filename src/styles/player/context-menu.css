@@ -167,7 +167,7 @@
 .context-menu__submenu {
   position: absolute;
   left: calc(100% + 10px);
-  top: -6px;
+  top: -5px;
   min-width: 210px;
   width: max-content;
   max-width: 320px;
@@ -287,16 +287,6 @@
   left: auto;
   right: calc(100% + 10px);
   transform-origin: top right;
-}
-
-.context-menu__submenu--bottom {
-  top: auto;
-  bottom: -6px;
-  transform-origin: bottom left;
-}
-
-.context-menu__submenu--left.context-menu__submenu--bottom {
-  transform-origin: bottom right;
 }
 
 .context-menu__submenu--tracks {

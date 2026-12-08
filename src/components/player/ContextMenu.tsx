@@ -953,25 +953,41 @@ export function ContextMenu({
 
   useLayoutEffect(() => {
     if (!positioned) return;
-    // Guarantee that an open submenu also never overlaps the top Titlebar or bottom control bar
-    const submenuEl = menuRef.current?.querySelector<HTMLElement>(".context-menu__submenu");
-    if (submenuEl) {
-      submenuEl.style.transform = "";
+    // Align every open submenu to the active item top by default; when it would clip
+    // below the safe vertical bounds, shift it up to fit and cap height if needed.
+    const submenus = menuRef.current?.querySelectorAll<HTMLElement>(".context-menu__submenu");
+    if (submenus && submenus.length > 0) {
+      submenus.forEach((el) => {
+        el.style.transform = "";
+        el.style.maxHeight = "";
+        el.style.overflowY = "";
+      });
       const zoom = getUiScale();
       const { minY, maxY } = getSafeVerticalBounds(zoom);
-      const subRect = submenuEl.getBoundingClientRect();
-      const subTopCss = subRect.top / zoom;
-      const subBottomCss = subRect.bottom / zoom;
-      let shiftY = 0;
-      if (subBottomCss > maxY) {
-        shiftY = maxY - subBottomCss;
-      }
-      if (subTopCss + shiftY < minY) {
-        shiftY = minY - subTopCss;
-      }
-      if (Math.abs(shiftY) > 0.5) {
-        submenuEl.style.transform = `translateY(${Math.round(shiftY)}px)`;
-      }
+      const maxAvailableHeight = Math.max(120, Math.floor(maxY - minY));
+      submenus.forEach((submenuEl) => {
+        const subRect = submenuEl.getBoundingClientRect();
+        const subTopCss = subRect.top / zoom;
+        const subBottomCss = subRect.bottom / zoom;
+        const subHeightCss = subBottomCss - subTopCss;
+        if (subHeightCss > maxAvailableHeight && !submenuEl.classList.contains("context-menu__submenu--has-nested")) {
+          submenuEl.style.maxHeight = `${maxAvailableHeight}px`;
+          submenuEl.style.overflowY = "auto";
+        }
+        const boundedRect = submenuEl.getBoundingClientRect();
+        const curTopCss = boundedRect.top / zoom;
+        const curBottomCss = boundedRect.bottom / zoom;
+        let shiftY = 0;
+        if (curBottomCss > maxY) {
+          shiftY = maxY - curBottomCss;
+        }
+        if (curTopCss + shiftY < minY) {
+          shiftY = minY - curTopCss;
+        }
+        if (Math.abs(shiftY) > 0.5) {
+          submenuEl.style.transform = `translateY(${Math.round(shiftY)}px)`;
+        }
+      });
     }
     notifyLiquidGlassSync();
     notifyLiquidGlassAnimation(180);
@@ -981,7 +997,7 @@ export function ContextMenu({
         notifyLiquidGlassAnimation(180);
       });
     };
-  }, [positioned, activeSubmenu, playerTheme, controlBarStyle, adjustedPos.x, adjustedPos.y, menuItems.length]);
+  }, [positioned, activeSubmenu, activeNestedSubmenu, playerTheme, controlBarStyle, adjustedPos.x, adjustedPos.y, menuItems.length]);
 
   // Check proximity to right edge to flip submenu leftward.
   // Menu width is measured (not a constant), submenu width is estimated at 220.
@@ -1010,15 +1026,9 @@ export function ContextMenu({
     return `${vertical} ${horizontal}`;
   }, [adjustedPos.x, adjustedPos.y, x, y]);
 
-  const interactiveItemCount = useMemo(
-    () => menuItems.filter((it) => it.type !== "divider" && it.type !== "header").length,
-    [menuItems],
-  );
-
   // ─── Render menu item ─────────────────────────────
   const renderItem = useCallback(
-    (item: MenuItem, index: number, depth: number = 0, currentInteractiveCount?: number) => {
-      const activeItemCount = currentInteractiveCount ?? interactiveItemCount;
+    (item: MenuItem, index: number, depth: number = 0) => {
       if (item.type === "divider") {
         return (
           <div
@@ -1185,7 +1195,6 @@ export function ContextMenu({
       if (item.type === "submenu") {
         const isNestedSubmenu = depth > 0;
         const submenuId = item.id || (isNestedSubmenu ? `nested-submenu-${index}` : `submenu-${index}`);
-        const isBottomHalf = index > activeItemCount / 2;
         const isSubmenuOpen = isNestedSubmenu
           ? activeNestedSubmenu === submenuId
           : activeSubmenu === submenuId;
@@ -1313,9 +1322,7 @@ export function ContextMenu({
                     : "context-menu__submenu--solid"
                 } ${
                   item.submenuClassName || ""
-                } ${isLeftPosition ? "context-menu__submenu--left" : ""} ${
-                  isBottomHalf ? "context-menu__submenu--bottom" : ""
-                }`}
+                } ${isLeftPosition ? "context-menu__submenu--left" : ""}`}
                 onMouseEnter={() => {
                   if (closeTimerRef.current !== null) {
                     window.clearTimeout(closeTimerRef.current);
@@ -1348,10 +1355,10 @@ export function ContextMenu({
                             {group.header}
                           </div>
                         )}
-                        {group.items.map((child, ci) => renderItem(child, ci, depth + 1, group.items.length))}
+                        {group.items.map((child, ci) => renderItem(child, ci, depth + 1))}
                       </div>
                     ))
-                  : item.children.map((child, ci) => renderItem(child, ci, depth + 1, item.children!.length))}
+                  : item.children.map((child, ci) => renderItem(child, ci, depth + 1))}
               </div>
             )}
           </div>
@@ -1436,7 +1443,7 @@ export function ContextMenu({
         </button>
       );
     },
-    [activeSubmenu, activeNestedSubmenu, isRightScreenEdge, isRightScreenEdgeForNested, interactiveItemCount, dict.controls.downloadAudio, controlBarStyle]
+    [activeSubmenu, activeNestedSubmenu, isRightScreenEdge, isRightScreenEdgeForNested, dict.controls.downloadAudio, controlBarStyle]
   );
 
   const isCapsule = controlBarStyle === "capsule";
