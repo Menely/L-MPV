@@ -281,9 +281,22 @@ export function extractSectionStreamTitle(
   return undefined;
 }
 
+export interface ParseMediaInfoOptions {
+  /** Raw MediaInfo keys (or localized labels) to omit from parsed output. */
+  hiddenKeys?: readonly string[];
+}
+
 /** Parses and structures MediaInfo report lines */
-export function parseMediaInfoLines(rawText: string, useRussian: boolean): ParsedMediaInfoReport {
+export function parseMediaInfoLines(
+  rawText: string,
+  useRussian: boolean,
+  options?: ParseMediaInfoOptions
+): ParsedMediaInfoReport {
   if (!rawText) return { rawText: "", cleanText: "", lines: [], sections: [] };
+
+  const hiddenKeySet = options?.hiddenKeys?.length
+    ? new Set(options.hiddenKeys.map((k) => k.trim().toLowerCase()))
+    : null;
 
   const rawLines = rawText.split("\n");
   const linesOut: ParsedMediaInfoLine[] = [];
@@ -332,6 +345,12 @@ export function parseMediaInfoLines(rawText: string, useRussian: boolean): Parse
       if (!rawKey && !rawVal) continue;
 
       const key = useRussian ? KEY_TRANSLATIONS[rawKey] || rawKey : rawKey;
+      if (
+        hiddenKeySet &&
+        (hiddenKeySet.has(rawKey.toLowerCase()) || hiddenKeySet.has(key.toLowerCase()))
+      ) {
+        continue;
+      }
       const val = useRussian ? translateValue(rawVal) : rawVal;
 
       const formattedLine = `${key.padEnd(38)} : ${val}`;

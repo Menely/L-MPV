@@ -308,7 +308,9 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
   // Parse and structure report into sections
   const baseReport = useMemo(() => {
     if (!data?.text) return { rawText: "", cleanText: "", lines: [], sections: [] };
-    return parseMediaInfoLines(data.text, useRussian);
+    return parseMediaInfoLines(data.text, useRussian, {
+      hiddenKeys: ["Maximum bit rate"],
+    });
   }, [data?.text, useRussian]);
 
   // List of available interactive category filter chips (non-empty only)

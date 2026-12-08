@@ -25,8 +25,14 @@ export interface MediaInfo {
   frame: number;
   frame_count: number;
   fps: number;
+  /** Actual video output width after filters and aspect correction. */
   width: number;
+  /** Actual video output height after filters and aspect correction. */
   height: number;
+  /** Raw encoded video stream width matching MediaInfo (`video-params/w`). */
+  source_width?: number;
+  /** Raw encoded video stream height matching MediaInfo (`video-params/h`). */
+  source_height?: number;
   video_track?: boolean;
   has_video: boolean;
   video_ready: boolean;
@@ -61,6 +67,8 @@ export interface PlaybackState {
   path: string;
   video_width: number;
   video_height: number;
+  source_video_width?: number;
+  source_video_height?: number;
   video_track?: boolean;
   has_video: boolean;
   video_ready: boolean;
@@ -264,6 +272,14 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
           latestInfo.width > 0 ? latestInfo.width : (prev?.width ?? 0);
         const effectiveHeight =
           latestInfo.height > 0 ? latestInfo.height : (prev?.height ?? 0);
+        const effectiveSourceWidth =
+          (latestInfo.source_width ?? 0) > 0
+            ? latestInfo.source_width
+            : (prev?.source_width ?? 0);
+        const effectiveSourceHeight =
+          (latestInfo.source_height ?? 0) > 0
+            ? latestInfo.source_height
+            : (prev?.source_height ?? 0);
         const hasVideoDimensions = effectiveWidth > 0 && effectiveHeight > 0;
         const next: MediaInfo = {
           ...(prev ?? latestInfo),
@@ -272,6 +288,8 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             latestInfo.duration > 0 ? latestInfo.duration : (prev?.duration ?? 0),
           width: effectiveWidth,
           height: effectiveHeight,
+          source_width: effectiveSourceWidth,
+          source_height: effectiveSourceHeight,
           video_ready: Boolean(
             (latestInfo.video_ready || prev?.video_ready) && hasVideoDimensions
           ),
@@ -759,11 +777,25 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
               dynState.video_height> 0
                 ? dynState.video_height
                 : currentMedia.height;
+            const dynSourceWidth = dynState.source_video_width ?? 0;
+            const dynSourceHeight = dynState.source_video_height ?? 0;
+            const targetSourceWidth =
+              dynSourceWidth > 0
+                ? dynSourceWidth
+                : (currentMedia.source_width ?? 0);
+            const targetSourceHeight =
+              dynSourceHeight > 0
+                ? dynSourceHeight
+                : (currentMedia.source_height ?? 0);
             const isSizeChanged =
               (dynState.video_width> 0 &&
                 dynState.video_width !== currentMedia.width) ||
               (dynState.video_height> 0 &&
-                dynState.video_height !== currentMedia.height);
+                dynState.video_height !== currentMedia.height) ||
+              (dynSourceWidth > 0 &&
+                dynSourceWidth !== (currentMedia.source_width ?? 0)) ||
+              (dynSourceHeight > 0 &&
+                dynSourceHeight !== (currentMedia.source_height ?? 0));
 
             const nextVideoTrack =
               dynState.video_track !== undefined
@@ -789,6 +821,8 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
                 volume: pendingVolumeRef.current ?? dynState.volume,
                 width: targetWidth,
                 height: targetHeight,
+                source_width: targetSourceWidth,
+                source_height: targetSourceHeight,
                 video_track: nextVideoTrack,
                 has_video: dynState.has_video,
                 video_ready: Boolean(

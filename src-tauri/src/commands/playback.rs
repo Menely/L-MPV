@@ -870,6 +870,8 @@ pub fn get_media_info(
             .unwrap_or(0.0),
         width: output_status.width,
         height: output_status.height,
+        source_width: output_status.source_width,
+        source_height: output_status.source_height,
         video_track: output_status.video_track,
         has_video: output_status.has_video,
         video_ready: output_status.ready,

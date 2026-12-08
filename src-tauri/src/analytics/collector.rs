@@ -1100,6 +1100,8 @@ mod tests {
             path: path.to_string(),
             video_width: 1920,
             video_height: 1080,
+            source_video_width: 1920,
+            source_video_height: 1080,
             video_track: Some(true),
             has_video: true,
             video_ready: true,

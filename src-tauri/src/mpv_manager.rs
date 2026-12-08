@@ -82,6 +82,10 @@ pub struct VideoOutputStatus {
     pub width: i64,
     /// Actual video output height after filters and aspect ratio correction.
     pub height: i64,
+    /// Raw encoded video stream width (`video-params/w` / `width`) without SAR or filter scaling.
+    pub source_width: i64,
+    /// Raw encoded video stream height (`video-params/h` / `height`) without SAR or filter scaling.
+    pub source_height: i64,
     /// Whether a video track exists in the track list (`None` — list is still empty).
     pub video_track: Option<bool>,
     /// Whether a video track is selected (`vid` is not `no`).
@@ -92,10 +96,17 @@ pub struct VideoOutputStatus {
 
 fn positive_video_dimension(value: f64) -> i64 {
     if value.is_finite() && value > 0.0 {
-        value as i64
+        value.round() as i64
     } else {
         0
     }
+}
+
+fn video_paths_match(expected_path: &str, observed_path: &str) -> bool {
+    let norm_expected = expected_path.replace('\\', "/");
+    let norm_observed = observed_path.replace('\\', "/");
+    !norm_expected.trim().is_empty()
+        && norm_observed.trim().eq_ignore_ascii_case(norm_expected.trim())
 }
 
 fn video_output_status_from_properties(
@@ -105,19 +116,25 @@ fn video_output_status_from_properties(
     video_track: &str,
     output_width: f64,
     output_height: f64,
+    source_width: i64,
+    source_height: i64,
 ) -> VideoOutputStatus {
     let normalized_track = video_track.trim();
     let has_video =
         !normalized_track.is_empty() && normalized_track != "no";
-    let norm_expected = expected_path.replace('\\', "/");
-    let norm_observed = observed_path.replace('\\', "/");
-    let path_matches = !norm_expected.trim().is_empty()
-        && norm_observed.trim().eq_ignore_ascii_case(norm_expected.trim());
+    let path_matches = video_paths_match(expected_path, observed_path);
     let width = positive_video_dimension(output_width);
     let height = positive_video_dimension(output_height);
+    let (src_w, src_h) = if path_matches && source_width > 0 && source_height > 0 {
+        (source_width, source_height)
+    } else {
+        (0, 0)
+    };
     VideoOutputStatus {
         width,
         height,
+        source_width: src_w,
+        source_height: src_h,
         video_track: video_track_present,
         has_video,
         ready: path_matches
@@ -1113,6 +1130,8 @@ impl MpvManager {
             );
             let (output_width, output_height) =
                 Self::resolve_video_output_dimensions(&self.api, handle);
+            let (source_width, source_height) =
+                Self::resolve_video_source_dimensions(&self.api, handle);
             Ok(video_output_status_from_properties(
                 expected_path,
                 &observed_path,
@@ -1120,11 +1139,15 @@ impl MpvManager {
                 video_track,
                 output_width,
                 output_height,
+                source_width,
+                source_height,
             ))
         })
         .unwrap_or(VideoOutputStatus {
             width: 0,
             height: 0,
+            source_width: 0,
+            source_height: 0,
             video_track: None,
             has_video: false,
             ready: false,
@@ -1316,6 +1339,24 @@ impl MpvManager {
         }
 
         (width, height)
+    }
+
+    /// Resolves the raw encoded video stream dimensions (without SAR/DAR scaling,
+    /// aspect overrides, video filters such as AI upscaling, or rotation swaps).
+    #[inline]
+    unsafe fn resolve_video_source_dimensions(api: &MpvApi, handle: *mut MpvHandle) -> (i64, i64) {
+        let mut width = Self::get_double_raw(api, handle, c"video-params/w");
+        let mut height = Self::get_double_raw(api, handle, c"video-params/h");
+
+        if width <= 0.0 || height <= 0.0 {
+            width = Self::get_double_raw(api, handle, c"width");
+            height = Self::get_double_raw(api, handle, c"height");
+        }
+
+        (
+            positive_video_dimension(width),
+            positive_video_dimension(height),
+        )
     }
 
     #[inline]
@@ -1545,6 +1586,8 @@ impl MpvManager {
             );
             let (output_width, output_height) =
                 Self::resolve_video_output_dimensions(&self.api, handle);
+            let (source_width, source_height) =
+                Self::resolve_video_source_dimensions(&self.api, handle);
             let output_status = video_output_status_from_properties(
                 &path,
                 &path,
@@ -1552,6 +1595,8 @@ impl MpvManager {
                 video_track,
                 output_width,
                 output_height,
+                source_width,
+                source_height,
             );
 
             Ok(crate::commands::PlaybackState {
@@ -1568,6 +1613,8 @@ impl MpvManager {
                 path,
                 video_width: output_status.width,
                 video_height: output_status.height,
+                source_video_width: output_status.source_width,
+                source_video_height: output_status.source_height,
                 video_track: output_status.video_track,
                 has_video: output_status.has_video,
                 video_ready: output_status.ready,
@@ -2226,28 +2273,33 @@ mod tests {
             "1",
             1920.0,
             1080.0,
+            1440,
+            1080,
         );
         assert_eq!(
             ready,
             VideoOutputStatus {
                 width: 1920,
                 height: 1080,
+                source_width: 1440,
+                source_height: 1080,
                 video_track: Some(true),
                 has_video: true,
                 ready: true,
             }
         );
-        assert!(
-            !video_output_status_from_properties(
-                "movie.mkv",
-                "other.mkv",
-                Some(true),
-                "1",
-                1920.0,
-                1080.0,
-            )
-            .ready
+        let mismatched = video_output_status_from_properties(
+            "movie.mkv",
+            "other.mkv",
+            Some(true),
+            "1",
+            1920.0,
+            1080.0,
+            1440,
+            1080,
         );
+        assert!(!mismatched.ready);
+        assert_eq!((mismatched.source_width, mismatched.source_height), (0, 0));
         assert!(
             !video_output_status_from_properties(
                 "movie.mkv",
@@ -2256,6 +2308,8 @@ mod tests {
                 "no",
                 1920.0,
                 1080.0,
+                1440,
+                1080,
             )
             .ready
         );
@@ -2267,6 +2321,8 @@ mod tests {
                 "1",
                 1920.0,
                 1080.0,
+                1440,
+                1080,
             )
             .ready
         );
@@ -2278,6 +2334,8 @@ mod tests {
                 "1",
                 0.0,
                 1080.0,
+                0,
+                1080,
             )
             .ready
         );
@@ -2289,9 +2347,15 @@ mod tests {
                 "1",
                 f64::NAN,
                 f64::INFINITY,
+                0,
+                0,
             )
             .ready
         );
+        assert_eq!(positive_video_dimension(853.33), 853);
+        assert_eq!(positive_video_dimension(853.67), 854);
+        assert!(video_paths_match(r"D:\Video\Test.mkv", "d:/video/test.mkv"));
+        assert!(!video_paths_match("", "d:/video/test.mkv"));
     }
 
     #[test]

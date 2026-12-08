@@ -672,6 +672,12 @@ pub struct MediaInfo {
     pub width: i64,
     /// Actual video output height after filters and aspect correction.
     pub height: i64,
+    /// Raw encoded video stream width (before SAR/DAR scaling, filters, or rotation).
+    #[serde(default)]
+    pub source_width: i64,
+    /// Raw encoded video stream height (before SAR/DAR scaling, filters, or rotation).
+    #[serde(default)]
+    pub source_height: i64,
     /// Whether a video track exists in the track list (`None` — list not yet populated).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_track: Option<bool>,
@@ -743,6 +749,12 @@ pub struct PlaybackState {
     pub video_width: i64,
     /// Actual video output height after filters and aspect correction.
     pub video_height: i64,
+    /// Raw encoded video stream width (`video-params/w` / `width`) without SAR or filter scaling.
+    #[serde(default)]
+    pub source_video_width: i64,
+    /// Raw encoded video stream height (`video-params/h` / `height`) without SAR or filter scaling.
+    #[serde(default)]
+    pub source_video_height: i64,
     /// Whether a video track exists in the track list (`None` — list not yet populated).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_track: Option<bool>,
