@@ -2,6 +2,7 @@ import React from "react";
 import { Check, X } from "lucide-react";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { DownloadProgressPayload } from "./types";
+import { describeDownloadStage } from "./downloadStage";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { LiquidProgressFill } from "../common/LiquidProgressFill";
 
@@ -30,9 +31,15 @@ export const EngineDownloadProgress: React.FC<EngineDownloadProgressProps> = Rea
 }) => {
   const { dict } = useTranslation();
 
-  const isExtracting =
-    downloadProgress?.stage?.includes("Распаковка") ||
-    downloadProgress?.stage?.toLowerCase().includes("extract");
+  const step = downloadProgress?.step;
+  const isExtracting = step
+    ? step.action === "extract"
+    : downloadProgress?.stage?.includes("Распаковка") ||
+      downloadProgress?.stage?.toLowerCase().includes("extract");
+  const stageText = describeDownloadStage(
+    downloadProgress,
+    dict.settings.upscaling.downloadStage,
+  );
 
   return (
     <div
@@ -104,7 +111,7 @@ export const EngineDownloadProgress: React.FC<EngineDownloadProgressProps> = Rea
               fontWeight: isFinished ? 600 : 500,
             }}
           >
-            {downloadProgress?.stage ||
+            {stageText ||
               downloadProgressText ||
               dict.settings.upscaling.downloadingLibs}
           </span>

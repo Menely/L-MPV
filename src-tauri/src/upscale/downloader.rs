@@ -2,7 +2,9 @@
 
 use super::config::{check_upscale_status_internal, get_inference_dir};
 use super::hardware::detect_system_gpu;
-use super::types::UpscaleDownloadProgress;
+use super::types::{
+    DownloadStep, DownloadStepAction, DownloadStepComponent, UpscaleDownloadProgress,
+};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -228,6 +230,31 @@ pub fn move_nested_animejanai_files(inf_dir: &Path) {
     }
 }
 
+/// Emits a non-streaming stage event (extract, reuse, completion, or failure) to the UI.
+fn emit_stage_event(
+    app: &tauri::AppHandle,
+    engine: &str,
+    stage: impl Into<String>,
+    step: DownloadStep,
+    percent: f64,
+    is_finished: bool,
+    error: Option<String>,
+) {
+    let _ = app.emit(
+        "upscale-download-progress",
+        &UpscaleDownloadProgress {
+            engine: engine.to_string(),
+            stage: stage.into(),
+            step: Some(step),
+            percent,
+            downloaded_bytes: 0,
+            total_bytes: 0,
+            is_finished,
+            error,
+        },
+    );
+}
+
 /// Streams a file download over the network while reporting current percentage and byte count to the frontend
 #[allow(clippy::too_many_arguments)]
 async fn download_file_with_progress(
@@ -237,6 +264,7 @@ async fn download_file_with_progress(
     url: &str,
     dest_path: &Path,
     stage_name: &str,
+    step: DownloadStep,
     start_percent: f64,
     end_percent: f64,
 ) -> Result<u64, String> {
@@ -266,6 +294,7 @@ async fn download_file_with_progress(
         &UpscaleDownloadProgress {
             engine: engine.to_string(),
             stage: stage_name.to_string(),
+            step: Some(step.clone()),
             percent: start_percent,
             downloaded_bytes: 0,
             total_bytes,
@@ -301,6 +330,7 @@ async fn download_file_with_progress(
                 &UpscaleDownloadProgress {
                     engine: engine.to_string(),
                     stage: stage_name.to_string(),
+                    step: Some(step.clone()),
                     percent: (current_percent * 10.0).round() / 10.0,
                     downloaded_bytes,
                     total_bytes,
@@ -321,6 +351,7 @@ async fn download_file_with_progress(
         &UpscaleDownloadProgress {
             engine: engine.to_string(),
             stage: stage_name.to_string(),
+            step: Some(step),
             percent: end_percent,
             downloaded_bytes,
             total_bytes: if total_bytes > 0 { total_bytes } else { downloaded_bytes },
@@ -402,6 +433,7 @@ pub async fn download_inference_engine_impl(
         let aji_url = "https://github.com/Menely/L-MPV/releases/download/inference-v1/aji-windows-x64.zip";
         let aji_zip = inf_dir.join("temp_aji.zip");
 
+        let engine_steps: u8 = if engine.eq_ignore_ascii_case("DirectML") { 3 } else { 4 };
         let aji_end_pct = if engine.eq_ignore_ascii_case("DirectML") { 5.0 } else { 3.0 };
         download_file_with_progress(
             &client,
@@ -409,7 +441,8 @@ pub async fn download_inference_engine_impl(
             &engine,
             aji_url,
             &aji_zip,
-            "Скачивание базовых библиотек aji (1/3)...",
+            &format!("Скачивание базовых библиотек aji (1/{engine_steps})..."),
+            DownloadStep::new(DownloadStepAction::Download, DownloadStepComponent::Aji, 1, engine_steps),
             0.0,
             aji_end_pct,
         )
@@ -420,17 +453,14 @@ pub async fn download_inference_engine_impl(
             &aji_zip,
         ).await?;
 
-        let _ = app.emit(
-            "upscale-download-progress",
-            &UpscaleDownloadProgress {
-                engine: engine.clone(),
-                stage: "Распаковка базовых библиотек aji...".to_string(),
-                percent: aji_end_pct,
-                downloaded_bytes: 0,
-                total_bytes: 0,
-                is_finished: false,
-                error: None,
-            },
+        emit_stage_event(
+            &app,
+            &engine,
+            "Распаковка базовых библиотек aji...",
+            DownloadStep::new(DownloadStepAction::Extract, DownloadStepComponent::Aji, 1, engine_steps),
+            aji_end_pct,
+            false,
+            None,
         );
 
         let aji_zip_clone = aji_zip.clone();
@@ -460,6 +490,7 @@ pub async fn download_inference_engine_impl(
                 &ort_url,
                 &ort_zip,
                 "Скачивание Microsoft.ML.OnnxRuntime.DirectML (2/3)...",
+                DownloadStep::new(DownloadStepAction::Download, DownloadStepComponent::Onnxruntime, 2, 3),
                 5.0,
                 50.0,
             )
@@ -470,17 +501,14 @@ pub async fn download_inference_engine_impl(
                 &ort_zip,
             ).await?;
 
-            let _ = app.emit(
-                "upscale-download-progress",
-                &UpscaleDownloadProgress {
-                    engine: engine.clone(),
-                    stage: "Распаковка библиотек OnnxRuntime...".to_string(),
-                    percent: 50.0,
-                    downloaded_bytes: 0,
-                    total_bytes: 0,
-                    is_finished: false,
-                    error: None,
-                },
+            emit_stage_event(
+                &app,
+                &engine,
+                "Распаковка библиотек OnnxRuntime...",
+                DownloadStep::new(DownloadStepAction::Extract, DownloadStepComponent::Onnxruntime, 2, 3),
+                50.0,
+                false,
+                None,
             );
 
             // Extract only native win-x64 dlls via modular helper
@@ -521,6 +549,7 @@ pub async fn download_inference_engine_impl(
                 &dml_url,
                 &dml_zip,
                 "Скачивание Microsoft.AI.DirectML (3/3)...",
+                DownloadStep::new(DownloadStepAction::Download, DownloadStepComponent::Directml, 3, 3),
                 50.0,
                 95.0,
             )
@@ -531,17 +560,14 @@ pub async fn download_inference_engine_impl(
                 &dml_zip,
             ).await?;
 
-            let _ = app.emit(
-                "upscale-download-progress",
-                &UpscaleDownloadProgress {
-                    engine: engine.clone(),
-                    stage: "Распаковка DirectML.dll...".to_string(),
-                    percent: 95.0,
-                    downloaded_bytes: 0,
-                    total_bytes: 0,
-                    is_finished: false,
-                    error: None,
-                },
+            emit_stage_event(
+                &app,
+                &engine,
+                "Распаковка DirectML.dll...",
+                DownloadStep::new(DownloadStepAction::Extract, DownloadStepComponent::Directml, 3, 3),
+                95.0,
+                false,
+                None,
             );
 
             let dml_zip_clone = dml_zip.clone();
@@ -573,17 +599,14 @@ pub async fn download_inference_engine_impl(
             validate_staged_runtime(&inf_dir, "DirectML")?;
             commit_staged_install(&root, &inf_dir, "DirectML")?;
             super::compatibility::record_runtime(&root, "DirectML")?;
-            let _ = app.emit(
-                "upscale-download-progress",
-                &UpscaleDownloadProgress {
-                    engine: engine.clone(),
-                    stage: "Установка DirectML успешно завершена!".to_string(),
-                    percent: 100.0,
-                    downloaded_bytes: 0,
-                    total_bytes: 0,
-                    is_finished: true,
-                    error: None,
-                },
+            emit_stage_event(
+                &app,
+                &engine,
+                "Установка DirectML успешно завершена!",
+                DownloadStep::new(DownloadStepAction::Done, DownloadStepComponent::DirectMlEngine, 0, 0),
+                100.0,
+                true,
+                None,
             );
             Ok(msg)
         } else {
@@ -602,17 +625,14 @@ pub async fn download_inference_engine_impl(
                     sm,
                     pins["aji"].as_str().unwrap_or("v0.25.0")
                 );
-                let _ = app.emit(
-                    "upscale-download-progress",
-                    &UpscaleDownloadProgress {
-                        engine: engine.clone(),
-                        stage: "Проверка установленного рантайма TensorRT 11 (дельта-обновление)...".to_string(),
-                        percent: 85.0,
-                        downloaded_bytes: 0,
-                        total_bytes: 0,
-                        is_finished: false,
-                        error: None,
-                    },
+                emit_stage_event(
+                    &app,
+                    &engine,
+                    "Проверка установленного рантайма TensorRT 11 (дельта-обновление)...",
+                    DownloadStep::new(DownloadStepAction::Reuse, DownloadStepComponent::TrtRuntime, 0, 0),
+                    85.0,
+                    false,
+                    None,
                 );
                 if let Ok(entries) = fs::read_dir(&existing_inf) {
                     for entry in entries.flatten() {
@@ -644,6 +664,7 @@ pub async fn download_inference_engine_impl(
                     trt_runtime_url,
                     &trt_runtime_path,
                     "Скачивание рантайма NVIDIA TensorRT 11 (2/4)...",
+                    DownloadStep::new(DownloadStepAction::Download, DownloadStepComponent::TrtRuntime, 2, 4),
                     3.0,
                     45.0,
                 )
@@ -654,17 +675,14 @@ pub async fn download_inference_engine_impl(
                     &trt_runtime_path,
                 ).await?;
 
-                let _ = app.emit(
-                    "upscale-download-progress",
-                    &UpscaleDownloadProgress {
-                        engine: engine.clone(),
-                        stage: "Распаковка component-trt-runtime.7z с помощью tar.exe...".to_string(),
-                        percent: 48.0,
-                        downloaded_bytes: 0,
-                        total_bytes: 0,
-                        is_finished: false,
-                        error: None,
-                    },
+                emit_stage_event(
+                    &app,
+                    &engine,
+                    "Распаковка component-trt-runtime.7z с помощью tar.exe...",
+                    DownloadStep::new(DownloadStepAction::Extract, DownloadStepComponent::TrtRuntime, 2, 4),
+                    48.0,
+                    false,
+                    None,
                 );
 
                 extract_7z_and_cleanup(&operation, &staging, trt_runtime_path, inf_dir.clone()).await?;
@@ -683,6 +701,7 @@ pub async fn download_inference_engine_impl(
                     conv_url,
                     &conv_zip,
                     "Скачивание нативного конвертера FP16 (3/4)...",
+                    DownloadStep::new(DownloadStepAction::Download, DownloadStepComponent::Converter, 3, 4),
                     45.0,
                     50.0,
                 )
@@ -693,17 +712,14 @@ pub async fn download_inference_engine_impl(
                     &conv_zip,
                 ).await?;
 
-                let _ = app.emit(
-                    "upscale-download-progress",
-                    &UpscaleDownloadProgress {
-                        engine: engine.clone(),
-                        stage: "Распаковка конвертера FP16...".to_string(),
-                        percent: 50.0,
-                        downloaded_bytes: 0,
-                        total_bytes: 0,
-                        is_finished: false,
-                        error: None,
-                    },
+                emit_stage_event(
+                    &app,
+                    &engine,
+                    "Распаковка конвертера FP16...",
+                    DownloadStep::new(DownloadStepAction::Extract, DownloadStepComponent::Converter, 3, 4),
+                    50.0,
+                    false,
+                    None,
                 );
 
                 let conv_zip_clone = conv_zip.clone();
@@ -731,6 +747,7 @@ pub async fn download_inference_engine_impl(
                     &sm_url,
                     &sm_path,
                     &sm_stage,
+                    DownloadStep::new(DownloadStepAction::Download, DownloadStepComponent::TrtBuilder, 4, 4).with_arch(sm),
                     52.0,
                     95.0,
                 )
@@ -751,6 +768,7 @@ pub async fn download_inference_engine_impl(
                         ptx_url,
                         &ptx_path,
                         "Скачивание универсального билдера TensorRT (ptx) (4/4)...",
+                        DownloadStep::new(DownloadStepAction::Download, DownloadStepComponent::TrtBuilder, 4, 4).with_arch("ptx"),
                         52.0,
                         95.0,
                     )
@@ -760,6 +778,15 @@ pub async fn download_inference_engine_impl(
                         "component-trt-ptx.7z",
                         &ptx_path,
                     ).await?;
+                    emit_stage_event(
+                        &app,
+                        &engine,
+                        "Распаковка универсального билдера TensorRT (ptx)...",
+                        DownloadStep::new(DownloadStepAction::Extract, DownloadStepComponent::TrtBuilder, 4, 4).with_arch("ptx"),
+                        95.0,
+                        false,
+                        None,
+                    );
 
                     extract_7z_and_cleanup(&operation, &staging, ptx_path, inf_dir.clone()).await?;
                 } else {
@@ -768,17 +795,14 @@ pub async fn download_inference_engine_impl(
                         &sm_archive_name,
                         &sm_path,
                     ).await?;
-                    let _ = app.emit(
-                        "upscale-download-progress",
-                        &UpscaleDownloadProgress {
-                            engine: engine.clone(),
-                            stage: format!("Распаковка билдера TensorRT ({})...", sm),
-                            percent: 95.0,
-                            downloaded_bytes: 0,
-                            total_bytes: 0,
-                            is_finished: false,
-                            error: None,
-                        },
+                    emit_stage_event(
+                        &app,
+                        &engine,
+                        format!("Распаковка билдера TensorRT ({})...", sm),
+                        DownloadStep::new(DownloadStepAction::Extract, DownloadStepComponent::TrtBuilder, 4, 4).with_arch(sm),
+                        95.0,
+                        false,
+                        None,
                     );
 
                     extract_7z_and_cleanup(&operation, &staging, sm_path, inf_dir.clone()).await?;
@@ -822,17 +846,21 @@ pub async fn download_inference_engine_impl(
                 gpu_info.name, sm
             );
 
-            let _ = app.emit(
-                "upscale-download-progress",
-                &UpscaleDownloadProgress {
-                    engine: engine.clone(),
-                    stage: msg.clone(),
-                    percent: 100.0,
-                    downloaded_bytes: 0,
-                    total_bytes: 0,
-                    is_finished: true,
-                    error: None,
-                },
+            emit_stage_event(
+                &app,
+                &engine,
+                msg.clone(),
+                DownloadStep::new(
+                    DownloadStepAction::Done,
+                    DownloadStepComponent::TensorRtEngine,
+                    0,
+                    0,
+                )
+                .with_arch(sm)
+                .with_gpu(&gpu_info.name),
+                100.0,
+                true,
+                None,
             );
 
             Ok(msg)
@@ -855,17 +883,19 @@ pub async fn download_inference_engine_impl(
                 }
             }
 
-            let _ = app.emit(
-                "upscale-download-progress",
-                &UpscaleDownloadProgress {
-                    engine: engine.clone(),
-                    stage: "Ошибка загрузки движка".to_string(),
-                    percent: 0.0,
-                    downloaded_bytes: 0,
-                    total_bytes: 0,
-                    is_finished: true,
-                    error: Some(err_msg.clone()),
-                },
+            let engine_component = if engine.eq_ignore_ascii_case("DirectML") {
+                DownloadStepComponent::DirectMlEngine
+            } else {
+                DownloadStepComponent::TensorRtEngine
+            };
+            emit_stage_event(
+                &app,
+                &engine,
+                "Ошибка загрузки движка",
+                DownloadStep::new(DownloadStepAction::Failed, engine_component, 0, 0),
+                0.0,
+                true,
+                Some(err_msg.clone()),
             );
             Err(err_msg)
         }

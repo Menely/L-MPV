@@ -4,7 +4,6 @@
 ; ==============================================================================
 
 !macro REGISTER_EXT EXT PROGID
-  WriteRegStr SHCTX "Software\Classes\${EXT}" "" "${PROGID}"
   WriteRegStr SHCTX "Software\Classes\${EXT}\OpenWithProgids" "${PROGID}" ""
   WriteRegStr SHCTX "Software\L-MPV\Capabilities\FileAssociations" "${EXT}" "${PROGID}"
 !macroend

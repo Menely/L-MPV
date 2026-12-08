@@ -91,13 +91,89 @@ pub struct UpscaleStatus {
     pub gpu_info: GpuHardwareInfo,
 }
 
+/// Logical action performed during an inference engine installation step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DownloadStepAction {
+    Download,
+    Extract,
+    Reuse,
+    Done,
+    Failed,
+}
+
+/// Component or engine identifier associated with an installation step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DownloadStepComponent {
+    Aji,
+    Onnxruntime,
+    Directml,
+    TrtRuntime,
+    Converter,
+    TrtBuilder,
+    #[serde(rename = "DirectML")]
+    DirectMlEngine,
+    #[serde(rename = "TensorRT")]
+    TensorRtEngine,
+}
+
+/// Structured stage descriptor for frontend localization; `stage` remains the backend log message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadStep {
+    pub action: DownloadStepAction,
+    pub component: DownloadStepComponent,
+    /// 1-based step index among downloads for this engine (`0` when non-indexed).
+    pub index: u8,
+    /// Total download steps for this engine (`0` when non-indexed).
+    pub count: u8,
+    /// GPU architecture of a TensorRT builder (e.g., `sm75`, `ptx`).
+    pub arch: Option<String>,
+    /// Graphics card name for a completed TensorRT installation.
+    pub gpu: Option<String>,
+}
+
+impl DownloadStep {
+    /// Creates a step descriptor without architecture or GPU metadata.
+    pub fn new(
+        action: DownloadStepAction,
+        component: DownloadStepComponent,
+        index: u8,
+        count: u8,
+    ) -> Self {
+        Self {
+            action,
+            component,
+            index,
+            count,
+            arch: None,
+            gpu: None,
+        }
+    }
+
+    /// Attaches target GPU SM architecture (e.g., `sm89`, `ptx`).
+    pub fn with_arch(mut self, arch: impl Into<String>) -> Self {
+        self.arch = Some(arch.into());
+        self
+    }
+
+    /// Attaches detected GPU device name for final status reporting.
+    pub fn with_gpu(mut self, gpu: impl Into<String>) -> Self {
+        self.gpu = Some(gpu.into());
+        self
+    }
+}
+
 /// Progress information for inference engine download and extraction
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpscaleDownloadProgress {
     /// Engine name ("DirectML" or "TensorRT")
     pub engine: String,
-    /// Description of the current stage (e.g., "Downloading Microsoft.AI.DirectML (3/3)...")
+    /// Backend log text for the current stage.
     pub stage: String,
+    /// Structured stage descriptor used by the UI for localization.
+    #[serde(default)]
+    pub step: Option<DownloadStep>,
     /// Completion percentage from 0.0 to 100.0
     pub percent: f64,
     /// Downloaded bytes for the current file
@@ -108,6 +184,52 @@ pub struct UpscaleDownloadProgress {
     pub is_finished: bool,
     /// Error description if an error occurred
     pub error: Option<String>,
+}
+
+#[cfg(test)]
+mod download_step_tests {
+    use super::*;
+
+    #[test]
+    fn step_serializes_with_expected_camel_case_contract() {
+        let progress = UpscaleDownloadProgress {
+            engine: "TensorRT".into(),
+            stage: "log".into(),
+            step: Some(
+                DownloadStep::new(
+                    DownloadStepAction::Download,
+                    DownloadStepComponent::TrtBuilder,
+                    4,
+                    4,
+                )
+                .with_arch("sm89"),
+            ),
+            percent: 52.0,
+            downloaded_bytes: 1,
+            total_bytes: 2,
+            is_finished: false,
+            error: None,
+        };
+        let json = serde_json::to_value(&progress).unwrap();
+        assert_eq!(
+            json["step"],
+            serde_json::json!({
+                "action": "download",
+                "component": "trtBuilder",
+                "index": 4,
+                "count": 4,
+                "arch": "sm89",
+                "gpu": null,
+            })
+        );
+    }
+
+    #[test]
+    fn legacy_progress_without_step_deserializes() {
+        let raw = r#"{"engine":"DirectML","stage":"x","percent":0,"downloaded_bytes":0,"total_bytes":0,"is_finished":false,"error":null}"#;
+        let parsed: UpscaleDownloadProgress = serde_json::from_str(raw).unwrap();
+        assert!(parsed.step.is_none());
+    }
 }
 
 /// Progress information for 1080p TensorRT .engine precompilation

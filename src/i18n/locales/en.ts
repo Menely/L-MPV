@@ -940,6 +940,23 @@ export const en: TranslationDict = {
       downloadingProgress: (pct) => `Downloading ${pct}%`,
       btnDownloadEngine: "Download engine",
       downloadingLibs: "Downloading inference libraries…",
+      downloadStage: {
+        component: {
+          aji: "aji bridge libraries",
+          onnxruntime: "ONNX Runtime for DirectML",
+          directml: "Microsoft DirectML",
+          trtRuntime: "NVIDIA TensorRT 11 runtime",
+          converter: "FP16 converter",
+          trtBuilder: (arch) =>
+            arch === "ptx" ? "universal TensorRT builder (ptx)" : `TensorRT builder (${arch})`,
+        },
+        download: (component, index, count) => `Downloading ${component} (${index}/${count})…`,
+        extract: (component) => `Unpacking ${component}…`,
+        reuse: "Checking installed TensorRT 11 runtime…",
+        doneDirectMl: "DirectML engine installed",
+        doneTensorRt: (gpu, arch) => `TensorRT engine installed for ${gpu} (${arch})`,
+        failed: "Engine download failed",
+      },
       extractingArchive: "Extracting archive…",
       errorLabel: "Error",
       recommended: "Recommended",
@@ -1052,7 +1069,7 @@ export const en: TranslationDict = {
     },
     integrationFields: {
       fileAssocTitle: "File Associations (Windows)",
-      fileAssocSubtitle: "Associate video and audio files with L-MPV by default in Explorer",
+      fileAssocSubtitle: "Add L-MPV to “Open with” for video and audio files, then choose it as the default in Windows Settings",
       fileAssocDesc: "Configure video and audio file associations with L-MPV. This allows opening files directly via double-click in Windows Explorer.",
       errReg: (err) => `[ERROR] Failed to register: ${err}`,
       statusLinking: "Linking files…",

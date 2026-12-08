@@ -944,6 +944,23 @@ export const ru: TranslationDict = {
       downloadingProgress: (pct) => `Загрузка ${pct}%`,
       btnDownloadEngine: "Скачать движок",
       downloadingLibs: "Загрузка библиотек инференса…",
+      downloadStage: {
+        component: {
+          aji: "базовых библиотек aji",
+          onnxruntime: "ONNX Runtime для DirectML",
+          directml: "Microsoft DirectML",
+          trtRuntime: "рантайма NVIDIA TensorRT 11",
+          converter: "конвертера FP16",
+          trtBuilder: (arch) =>
+            arch === "ptx" ? "универсального билдера TensorRT (ptx)" : `билдера TensorRT (${arch})`,
+        },
+        download: (component, index, count) => `Скачивание ${component} (${index}/${count})…`,
+        extract: (component) => `Распаковка ${component}…`,
+        reuse: "Проверка установленного рантайма TensorRT 11…",
+        doneDirectMl: "Движок DirectML установлен",
+        doneTensorRt: (gpu, arch) => `Движок TensorRT установлен для ${gpu} (${arch})`,
+        failed: "Не удалось загрузить движок",
+      },
       extractingArchive: "Распаковка архива…",
       errorLabel: "Ошибка",
       recommended: "Рекомендуется",
@@ -1056,7 +1073,7 @@ export const ru: TranslationDict = {
     },
     integrationFields: {
       fileAssocTitle: "Ассоциации файлов (Windows)",
-      fileAssocSubtitle: "Связывание видео- и аудиофайлов с L-MPV по умолчанию в Проводнике",
+      fileAssocSubtitle: "Добавляет L-MPV в «Открыть с помощью» для видео- и аудиофайлов; назначить его приложением по умолчанию можно в параметрах Windows",
       fileAssocDesc: "Настройте ассоциации видео- и аудиофайлов с L-MPV. Это позволит открывать файлы напрямую по двойному клику в Проводнике Windows.",
       errReg: (err) => `[ERROR] Не удалось зарегистрировать: ${err}`,
       statusLinking: "Связывание файлов…",

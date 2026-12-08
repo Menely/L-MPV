@@ -12,8 +12,8 @@ use super::history::{
     save_history_to_disk,
 };
 use super::types::{
-    escape_mpv_path, is_video_extension, natural_cmp,
-    PlayerState, PlaylistItem,
+    escape_mpv_path, is_audio_extension, is_video_extension,
+    natural_cmp, PlayerState, PlaylistItem,
 };
 use crate::mpv_manager::MpvManager;
 use tauri::State;
@@ -212,7 +212,21 @@ pub fn reload_folder_playlist(
     )
 }
 
-/// Automatically populates the playlist with video files from the directory using case-insensitive matching.
+/// Selects extension matcher matching the opened file kind (audio vs video).
+fn sibling_extension_matcher(target_path: &std::path::Path) -> fn(&str) -> bool {
+    let is_audio = target_path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(is_audio_extension);
+    if is_audio {
+        is_audio_extension
+    } else {
+        is_video_extension
+    }
+}
+
+/// Automatically populates the playlist with sibling media files from the directory
+/// (audio files when an audio file is opened, otherwise video files) using natural sorting.
 ///
 /// Directory is read ONCE via shared `list_folder` (no per-file stat syscalls);
 /// subsequent work uses the in-memory list. Safe to run on a background thread:
@@ -234,7 +248,8 @@ pub fn populate_folder_playlist(
     let mut keep_reading = || scan_gate.as_mut().is_none_or(|gate| gate.keep_reading());
     let Some(listing) = list_folder_while(parent, &mut keep_reading) else { return Ok(()); };
 
-    let mut video_files: Vec<std::path::PathBuf> =
+    let extension_matches = sibling_extension_matcher(target_path);
+    let mut media_files: Vec<std::path::PathBuf> =
         listing
             .entries
             .iter()
@@ -242,13 +257,13 @@ pub fn populate_folder_playlist(
                 e.is_file
                     && e.extension_lower
                         .as_deref()
-                        .is_some_and(is_video_extension)
+                        .is_some_and(extension_matches)
             })
             .map(|e| e.path.clone())
             .collect();
 
     // Sort files using natural alphabetical order (Natural Sort)
-    video_files.sort_by(|a, b| {
+    media_files.sort_by(|a, b| {
         let name_a = a
             .file_name()
             .unwrap_or_default()
@@ -260,7 +275,7 @@ pub fn populate_folder_playlist(
         natural_cmp(&name_a, &name_b)
     });
 
-    if video_files.len() > 1 {
+    if media_files.len() > 1 {
         // Case-insensitive comparison of the target filename for reliable Windows behavior
         let target_filename = target_path
             .file_name()
@@ -268,7 +283,7 @@ pub fn populate_folder_playlist(
             .unwrap_or_default();
 
         let target_idx =
-            video_files.iter().position(|p| {
+            media_files.iter().position(|p| {
                 let p_name = p
                     .file_name()
                     .map(|n| {
@@ -292,7 +307,7 @@ pub fn populate_folder_playlist(
             // Generation check on each iteration: a stale task must stop immediately,
             // otherwise its appends would pollute the playlist of a newly opened file.
             for (k, f) in
-                video_files[..idx].iter().enumerate()
+                media_files[..idx].iter().enumerate()
             {
                 let _transition = super::dir_scan::lock_open_transition()?;
                 if current_open_generation() != generation {
@@ -317,7 +332,7 @@ pub fn populate_folder_playlist(
             }
 
             // Files coming AFTER the current one alphabetically are appended to the end of the playlist
-            for f in &video_files[(idx + 1)..] {
+            for f in &media_files[(idx + 1)..] {
                 let _transition = super::dir_scan::lock_open_transition()?;
                 if current_open_generation() != generation {
                     return Ok(());
@@ -340,4 +355,26 @@ pub fn populate_folder_playlist(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sibling_extension_matcher;
+    use std::path::Path;
+
+    #[test]
+    fn audio_target_selects_audio_siblings_only() {
+        let matcher = sibling_extension_matcher(Path::new(r"C:\Music\track01.FLAC"));
+        assert!(matcher("mp3"));
+        assert!(matcher("flac"));
+        assert!(!matcher("mkv"));
+    }
+
+    #[test]
+    fn video_target_selects_video_siblings_only() {
+        let matcher = sibling_extension_matcher(Path::new(r"D:\Anime\episode01.mkv"));
+        assert!(matcher("mp4"));
+        assert!(matcher("mkv"));
+        assert!(!matcher("flac"));
+    }
 }

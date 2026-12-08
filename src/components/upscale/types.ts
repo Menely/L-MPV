@@ -41,9 +41,33 @@ export interface UpscaleSettings {
   selected_model: string;
 }
 
+export type DownloadStepAction = "download" | "extract" | "reuse" | "done" | "failed";
+
+export type DownloadStepComponent =
+  | "aji"
+  | "onnxruntime"
+  | "directml"
+  | "trtRuntime"
+  | "converter"
+  | "trtBuilder"
+  | "DirectML"
+  | "TensorRT";
+
+export interface DownloadStep {
+  action: DownloadStepAction;
+  component: DownloadStepComponent;
+  /** 1-based step index among downloads for this engine (`0` when non-indexed). */
+  index: number;
+  count: number;
+  arch?: string | null;
+  gpu?: string | null;
+}
+
 export interface DownloadProgressPayload {
   engine: string;
   stage: string;
+  /** Structured stage descriptor used by the UI for localization. */
+  step?: DownloadStep | null;
   percent: number;
   downloaded_bytes: number;
   total_bytes: number;

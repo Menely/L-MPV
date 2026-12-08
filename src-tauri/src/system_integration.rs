@@ -36,6 +36,80 @@ fn notify_shell_associations_changed() {
     }
 }
 
+const VIDEO_PROG_ID: &str = "L-MPV.Video";
+const AUDIO_PROG_ID: &str = "L-MPV.Audio";
+const LMPV_PROG_IDS: [&str; 2] = [VIDEO_PROG_ID, AUDIO_PROG_ID];
+
+/// Abstraction over per-extension association entries (`(Default)` and `OpenWithProgids`),
+/// decoupling association rules from live Windows Registry calls for sandbox-safe unit testing.
+trait ExtensionAssociationStore {
+    fn read_default(&self, ext: &str) -> Option<String>;
+    fn delete_default(&mut self, ext: &str);
+    fn add_open_with_progid(&mut self, ext: &str, prog_id: &str) -> std::io::Result<()>;
+    fn remove_open_with_progids(&mut self, ext: &str, prog_ids: &[&str]) -> bool;
+}
+
+#[cfg(target_os = "windows")]
+struct WinRegAssociationStore<'a> {
+    classes: &'a winreg::RegKey,
+}
+
+#[cfg(target_os = "windows")]
+impl ExtensionAssociationStore for WinRegAssociationStore<'_> {
+    fn read_default(&self, ext: &str) -> Option<String> {
+        use winreg::enums::KEY_READ;
+        self.classes
+            .open_subkey_with_flags(ext, KEY_READ)
+            .ok()
+            .and_then(|key| key.get_value::<String, _>("").ok())
+    }
+
+    fn delete_default(&mut self, ext: &str) {
+        use winreg::enums::KEY_ALL_ACCESS;
+        if let Ok(ext_key) = self.classes.open_subkey_with_flags(ext, KEY_ALL_ACCESS) {
+            let _ = ext_key.delete_value("");
+        }
+    }
+
+    fn add_open_with_progid(&mut self, ext: &str, prog_id: &str) -> std::io::Result<()> {
+        let (ext_key, _) = self.classes.create_subkey(ext)?;
+        let (open_with, _) = ext_key.create_subkey("OpenWithProgids")?;
+        open_with.set_value(prog_id, &"")
+    }
+
+    fn remove_open_with_progids(&mut self, ext: &str, prog_ids: &[&str]) -> bool {
+        use winreg::enums::KEY_ALL_ACCESS;
+        let Ok(ext_key) = self.classes.open_subkey_with_flags(ext, KEY_ALL_ACCESS) else {
+            return false;
+        };
+        if let Ok(open_with) = ext_key.open_subkey_with_flags("OpenWithProgids", KEY_ALL_ACCESS) {
+            for prog_id in prog_ids {
+                let _ = open_with.delete_value(prog_id);
+            }
+        }
+        true
+    }
+}
+
+/// Lists L-MPV under "Open with" for `ext` without overwriting the extension key's default value.
+fn offer_for_extension<S: ExtensionAssociationStore>(
+    store: &mut S,
+    ext: &str,
+    prog_id: &str,
+) -> std::io::Result<()> {
+    store.add_open_with_progid(ext, prog_id)
+}
+
+/// Removes L-MPV entries for `ext`, clearing the default value only when it holds an L-MPV ProgID.
+fn withdraw_from_extension<S: ExtensionAssociationStore>(store: &mut S, ext: &str) -> bool {
+    if let Some(current) = store.read_default(ext) {
+        if LMPV_PROG_IDS.contains(&current.as_str()) {
+            store.delete_default(ext);
+        }
+    }
+    store.remove_open_with_progids(ext, &LMPV_PROG_IDS)
+}
+
 /// Retrieves the Windows accent color from DWM registry settings.
 #[tauri::command]
 pub fn get_windows_accent_color() -> Result<String, String> {
@@ -89,8 +163,8 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             }
         };
 
-        let video_prog_id = "L-MPV.Video";
-        let audio_prog_id = "L-MPV.Audio";
+        let video_prog_id = VIDEO_PROG_ID;
+        let audio_prog_id = AUDIO_PROG_ID;
         let active_variant = crate::app_icon::get_saved_app_icon_variant();
         let assoc_icon_spec = crate::app_icon::resolve_assoc_icon_spec(active_variant, &exe_path_str);
         let menu_icon_spec = assoc_icon_spec
@@ -182,51 +256,24 @@ pub fn register_file_associations(locale: Option<String>) -> Result<Vec<String>,
             }
         }
 
-        // 4. Bind video formats
-        for &ext in VIDEO_EXTENSIONS {
-            match classes.create_subkey(ext) {
-                Ok((ext_key, _)) => {
-                    let _ = ext_key.set_value("", &video_prog_id);
-                    if let Ok((open_with, _)) = ext_key.create_subkey("OpenWithProgids") {
-                        let _ = open_with.set_value(video_prog_id, &"");
-                    }
-                    logs.push(if is_ru {
-                        format!("[OK] Привязано видео: {}", ext)
-                    } else {
-                        format!("[OK] Associated video: {}", ext)
-                    });
-                }
-                Err(e) => {
-                    logs.push(if is_ru {
-                        format!("[WARN] Ошибка привязки {}: {}", ext, e)
-                    } else {
-                        format!("[WARN] Failed to associate {}: {}", ext, e)
-                    });
-                }
-            }
-        }
-
-        // 5. Bind audio formats
-        for &ext in AUDIO_EXTENSIONS {
-            match classes.create_subkey(ext) {
-                Ok((ext_key, _)) => {
-                    let _ = ext_key.set_value("", &audio_prog_id);
-                    if let Ok((open_with, _)) = ext_key.create_subkey("OpenWithProgids") {
-                        let _ = open_with.set_value(audio_prog_id, &"");
-                    }
-                    logs.push(if is_ru {
-                        format!("[OK] Привязано аудио: {}", ext)
-                    } else {
-                        format!("[OK] Associated audio: {}", ext)
-                    });
-                }
-                Err(e) => {
-                    logs.push(if is_ru {
-                        format!("[WARN] Ошибка привязки {}: {}", ext, e)
-                    } else {
-                        format!("[WARN] Failed to associate {}: {}", ext, e)
-                    });
-                }
+        // 4-5. Offer L-MPV in "Open with" for video and audio extensions without overwriting existing defaults
+        let mut assoc_store = WinRegAssociationStore { classes: &classes };
+        let offers = VIDEO_EXTENSIONS
+            .iter()
+            .map(|&ext| (ext, video_prog_id))
+            .chain(AUDIO_EXTENSIONS.iter().map(|&ext| (ext, audio_prog_id)));
+        for (ext, prog_id) in offers {
+            match offer_for_extension(&mut assoc_store, ext, prog_id) {
+                Ok(()) => logs.push(if is_ru {
+                    format!("[OK] Добавлено в «Открыть с помощью»: {}", ext)
+                } else {
+                    format!("[OK] Added to 'Open with': {}", ext)
+                }),
+                Err(e) => logs.push(if is_ru {
+                    format!("[WARN] Ошибка привязки {}: {}", ext, e)
+                } else {
+                    format!("[WARN] Failed to associate {}: {}", ext, e)
+                }),
             }
         }
 
@@ -297,17 +344,9 @@ pub fn unregister_file_associations(locale: Option<String>) -> Result<Vec<String
                 "[OK] Removed L-MPV.Video, L-MPV.Audio ProgIDs and MediaInfo menu item".to_string()
             });
 
+            let mut assoc_store = WinRegAssociationStore { classes: &classes };
             for &ext in VIDEO_EXTENSIONS.iter().chain(AUDIO_EXTENSIONS.iter()) {
-                if let Ok(ext_key) = classes.open_subkey_with_flags(ext, KEY_ALL_ACCESS) {
-                    if let Ok(val) = ext_key.get_value::<String, _>("") {
-                        if val == "L-MPV.Video" || val == "L-MPV.Audio" {
-                            let _ = ext_key.delete_value("");
-                        }
-                    }
-                    if let Ok(open_with) = ext_key.open_subkey_with_flags("OpenWithProgids", KEY_ALL_ACCESS) {
-                        let _ = open_with.delete_value("L-MPV.Video");
-                        let _ = open_with.delete_value("L-MPV.Audio");
-                    }
+                if withdraw_from_extension(&mut assoc_store, ext) {
                     logs.push(if is_ru {
                         format!("[OK] Очищено расширение: {}", ext)
                     } else {
@@ -1185,5 +1224,134 @@ mod tests {
     #[test]
     fn test_read_contract_aji_version_not_empty() {
         assert!(!read_contract_aji_version().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod association_tests {
+    use super::*;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    #[derive(Default)]
+    struct ExtEntry {
+        default: Option<String>,
+        open_with: BTreeSet<String>,
+    }
+
+    #[derive(Default)]
+    struct InMemoryAssociationStore {
+        entries: BTreeMap<String, ExtEntry>,
+    }
+
+    impl InMemoryAssociationStore {
+        fn ext_with(&mut self, ext: &str, default: Option<&str>, open_with: &[&str]) {
+            let entry = self.entries.entry(ext.to_string()).or_default();
+            entry.default = default.map(str::to_string);
+            for prog_id in open_with {
+                entry.open_with.insert((*prog_id).to_string());
+            }
+        }
+
+        fn default_of(&self, ext: &str) -> Option<&str> {
+            self.entries.get(ext).and_then(|e| e.default.as_deref())
+        }
+
+        fn open_with_of(&self, ext: &str) -> Vec<String> {
+            self.entries
+                .get(ext)
+                .map(|e| e.open_with.iter().cloned().collect())
+                .unwrap_or_default()
+        }
+    }
+
+    impl ExtensionAssociationStore for InMemoryAssociationStore {
+        fn read_default(&self, ext: &str) -> Option<String> {
+            self.entries.get(ext).and_then(|e| e.default.clone())
+        }
+
+        fn delete_default(&mut self, ext: &str) {
+            if let Some(entry) = self.entries.get_mut(ext) {
+                entry.default = None;
+            }
+        }
+
+        fn add_open_with_progid(&mut self, ext: &str, prog_id: &str) -> std::io::Result<()> {
+            self.entries
+                .entry(ext.to_string())
+                .or_default()
+                .open_with
+                .insert(prog_id.to_string());
+            Ok(())
+        }
+
+        fn remove_open_with_progids(&mut self, ext: &str, prog_ids: &[&str]) -> bool {
+            let Some(entry) = self.entries.get_mut(ext) else {
+                return false;
+            };
+            for prog_id in prog_ids {
+                entry.open_with.remove(*prog_id);
+            }
+            true
+        }
+    }
+
+    #[test]
+    fn offering_keeps_another_programs_default() {
+        let mut store = InMemoryAssociationStore::default();
+        store.ext_with(".ts", Some("VSCode.ts"), &["VSCode.ts"]);
+
+        offer_for_extension(&mut store, ".ts", VIDEO_PROG_ID).unwrap();
+
+        assert_eq!(store.default_of(".ts"), Some("VSCode.ts"));
+        assert_eq!(store.open_with_of(".ts"), ["L-MPV.Video", "VSCode.ts"]);
+    }
+
+    #[test]
+    fn offering_a_new_extension_sets_no_default() {
+        let mut store = InMemoryAssociationStore::default();
+
+        offer_for_extension(&mut store, ".flv", VIDEO_PROG_ID).unwrap();
+
+        assert_eq!(store.default_of(".flv"), None);
+        assert_eq!(store.open_with_of(".flv"), ["L-MPV.Video"]);
+    }
+
+    #[test]
+    fn offer_then_withdraw_leaves_extension_intact() {
+        let mut store = InMemoryAssociationStore::default();
+        store.ext_with(".mp4", Some("VLC.mp4"), &["VLC.mp4", "SomePlayer.mp4"]);
+
+        offer_for_extension(&mut store, ".mp4", VIDEO_PROG_ID).unwrap();
+        assert!(withdraw_from_extension(&mut store, ".mp4"));
+
+        assert_eq!(store.default_of(".mp4"), Some("VLC.mp4"));
+        assert_eq!(store.open_with_of(".mp4"), ["SomePlayer.mp4", "VLC.mp4"]);
+    }
+
+    #[test]
+    fn withdrawing_clears_legacy_lmpv_default() {
+        let mut store = InMemoryAssociationStore::default();
+        store.ext_with(".mp3", Some("L-MPV.Audio"), &["L-MPV.Audio", "VLC.mp3"]);
+
+        assert!(withdraw_from_extension(&mut store, ".mp3"));
+
+        assert_eq!(store.default_of(".mp3"), None);
+        assert_eq!(store.open_with_of(".mp3"), ["VLC.mp3"]);
+    }
+
+    #[test]
+    fn withdrawing_unregistered_extension_is_noop() {
+        let mut store = InMemoryAssociationStore::default();
+
+        assert!(!withdraw_from_extension(&mut store, ".wma"));
+        assert!(!store.entries.contains_key(".wma"));
+    }
+
+    #[test]
+    fn listed_extensions_are_valid_dotted_names() {
+        for ext in VIDEO_EXTENSIONS.iter().chain(AUDIO_EXTENSIONS.iter()) {
+            assert!(ext.starts_with('.') && ext.len() > 1, "{ext}");
+            assert!(!ext.contains(['\\', '/', ' ']), "{ext}");
+        }
     }
 }
