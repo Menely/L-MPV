@@ -55,7 +55,7 @@ export const SubtitlesMorphIcon: React.FC<SubtitlesMorphIconProps> = React.memo(
     <MorphStrokeSvg size={size} strokeWidth={2.05} className={className}>
       <m.g
         initial={false}
-        animate={{ scale: active ? 1.03 : 0.97 }}
+        animate={{ scale: 1 }}
         transition={springTransition}
         style={SVG_CENTER_ORIGIN}
       >

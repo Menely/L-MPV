@@ -22,7 +22,7 @@ export interface VisualizerMorphIconProps {
 }
 
 const WAVE_PATHS = {
-  idle: "M2 13a2 2 0 0 0 2-2V9.5a2 2 0 0 1 4 0v5a2 2 0 0 0 4 0V8.5a2 2 0 0 1 4 0v6.5a2 2 0 0 0 4 0v-2a2 2 0 0 1 2-2",
+  idle: "M2 13a2 2 0 0 0 2-2V8.5a2 2 0 0 1 4 0v7a2 2 0 0 0 4 0V7.5a2 2 0 0 1 4 0v8.5a2 2 0 0 0 4 0v-3a2 2 0 0 1 2-2",
   active: "M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2",
 } as const;
 
@@ -59,7 +59,7 @@ export const VisualizerMorphIcon: React.FC<VisualizerMorphIconProps> = React.mem
   const morphTransition = resolveMorphTransition(motionAllowed, WAVE_MORPH);
 
   return (
-    <MorphStrokeSvg size={size} strokeWidth={2.15} className={className}>
+    <MorphStrokeSvg size={size} strokeWidth={2.15} viewBox="-0.5 -0.5 25 25" className={className}>
       <m.g
         initial="rest"
         animate={controls}

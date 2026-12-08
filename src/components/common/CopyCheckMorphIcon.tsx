@@ -80,8 +80,8 @@ export const CopyCheckMorphIcon: React.FC<CopyCheckMorphIconProps> = React.memo(
       }}
       style={{
         color: copied ? copiedColor : "currentColor",
-        transformOrigin: "12px 12px",
-        transformBox: "view-box",
+        overflow: "visible",
+        transformOrigin: "center",
         transition: "color 0.22s ease",
       }}
       transition={popTransition}

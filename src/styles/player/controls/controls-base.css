@@ -336,7 +336,7 @@ html.no-animations .timeline__pulse {
 .controls-row__left {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 6px;
   justify-self: start;
   min-width: 0;
 }
@@ -344,7 +344,7 @@ html.no-animations .timeline__pulse {
 .controls-row__center {
   display: flex;
   align-items: center;
-  gap: var(--space-6);
+  gap: 6px;
   justify-self: center;
   flex-shrink: 0;
 }
@@ -352,7 +352,7 @@ html.no-animations .timeline__pulse {
 .controls-row__right {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 6px;
   justify-self: end;
   min-width: 0;
 }
@@ -419,11 +419,13 @@ html.no-animations .timeline__pulse {
 }
 
 .control-btn svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 2.25;
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
   display: block;
   flex-shrink: 0;
+  overflow: visible;
+  shape-rendering: geometricPrecision;
   transform-origin: center center;
   transform-box: border-box;
   transition: transform var(--t-fast) var(--ease-smooth),
@@ -502,6 +504,7 @@ html.no-animations .timeline__pulse {
 .control-btn--play svg.control-btn__app-play-icon {
   width: 32px;
   height: 32px;
+  shape-rendering: auto;
 }
 
 .control-btn--play:hover {
@@ -522,11 +525,12 @@ html.no-animations .timeline__pulse {
 
 /* Volume and fullscreen icons with live vector morphing */
 .volume-slider #btn-volume svg {
-  width: 19px;
-  height: 19px;
-  stroke-width: 2.35;
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
   display: block;
   flex-shrink: 0;
+  overflow: visible;
   transform-origin: center center;
 }
 

@@ -127,7 +127,7 @@ export const MorphStrokeSvg: React.FC<MorphStrokeSvgProps> = ({
     shapeRendering="geometricPrecision"
     className={className}
     aria-hidden="true"
-    style={style}
+    style={{ overflow: "visible", ...style }}
   >
     {children}
   </svg>

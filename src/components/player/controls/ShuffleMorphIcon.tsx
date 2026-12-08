@@ -51,7 +51,7 @@ export const ShuffleMorphIcon: React.FC<ShuffleMorphIconProps> = React.memo(({
   const flipped = steps % 2 === 1;
 
   return (
-    <MorphStrokeSvg size={size} strokeWidth={2.05} className={className}>
+    <MorphStrokeSvg size={size} strokeWidth={2.05} viewBox="-1 -1 26 26" className={className}>
       <m.g
         initial={false}
         animate={{ scaleY: flipped ? -1 : 1 }}

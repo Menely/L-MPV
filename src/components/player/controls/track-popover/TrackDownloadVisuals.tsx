@@ -256,7 +256,8 @@ export const TrackDownloadActionButton: React.FC<
         }}
         style={{
           color: isCompleted ? "var(--success-text)" : "currentColor",
-          transformOrigin: "12px 12px",
+          overflow: "visible",
+          transformOrigin: "center",
           transition: "color 0.24s ease",
         }}
         transition={springTransition}

@@ -52,16 +52,16 @@ export const PlaylistMorphIcon: React.FC<PlaylistMorphIconProps> = React.memo(({
       />
       <m.path
         initial={false}
-        animate={{ d: open ? "M18 6H3" : "M16 6H3" }}
+        animate={{ d: open ? "M18.5 5H3" : "M16.5 5H3" }}
         transition={lineTransition}
       />
       <m.path
         initial={false}
-        animate={{ d: open ? "M11 18H3" : "M12 18H3" }}
+        animate={{ d: open ? "M11 19H3" : "M12 19H3" }}
         transition={lineTransition}
       />
       <m.path
-        d="M16 12l5 3-5 3v-6z"
+        d="M15.8 11.6l5.2 3.4-5.2 3.4v-6.8z"
         fill="currentColor"
         initial={false}
         animate={{

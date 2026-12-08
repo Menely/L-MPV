@@ -55,7 +55,7 @@ export const FullscreenMorphIcon: React.FC<FullscreenMorphIconProps> = React.mem
     <MorphStrokeSvg size={size} strokeWidth={2.45} className={className}>
       <m.g
         initial={false}
-        animate={{ scale: isFullscreen ? 0.95 : 1 }}
+        animate={{ scale: 1 }}
         style={SVG_CENTER_ORIGIN}
         transition={springTransition}
       >

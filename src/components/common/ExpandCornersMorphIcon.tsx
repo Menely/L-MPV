@@ -56,7 +56,7 @@ export const ExpandCornersMorphIcon: React.FC<ExpandCornersMorphIconProps> = Rea
     >
       <m.g
         initial={false}
-        animate={{ scale: expanded ? 0.94 : 1 }}
+        animate={{ scale: 1 }}
         transition={springTransition}
         style={SVG_CENTER_ORIGIN}
       >

@@ -377,6 +377,12 @@ html.no-animations .control-btn--play::before {
   }
 }
 
+/* Prevent stroke edge-clipping and keep crisp vector curves on all Lucide icons */
+svg.lucide {
+  overflow: visible;
+  shape-rendering: geometricPrecision;
+}
+
 /* ─── Scroll-Driven Animation: Dynamic header shadow on scroll (Chromium 115+) ─── */
 @keyframes headerScrollElevation {
   from {

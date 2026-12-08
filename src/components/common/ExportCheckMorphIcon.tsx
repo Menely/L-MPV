@@ -68,9 +68,10 @@ export const ExportCheckMorphIcon: React.FC<ExportCheckMorphIconProps> = React.m
         }}
         style={{
           display: "block",
+          overflow: "visible",
           color: exported ? exportedColor : "currentColor",
+          transformOrigin: "center",
           transition: "color 0.22s ease",
-          ...SVG_CENTER_ORIGIN,
         }}
         transition={popTransition}
       >

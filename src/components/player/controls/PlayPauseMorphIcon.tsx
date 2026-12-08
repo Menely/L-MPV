@@ -53,12 +53,13 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}
-      viewBox="-0.5 -0.5 25 25"
+      viewBox="0 0 24 24"
       fill="currentColor"
       stroke="none"
-      shapeRendering="geometricPrecision"
+      shapeRendering="auto"
       className={className}
       aria-hidden="true"
+      style={{ overflow: "visible", shapeRendering: "auto" }}
     >
       {/* Outer arc flows into the core of the left pause bar */}
       <m.path

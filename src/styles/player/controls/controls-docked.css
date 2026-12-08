@@ -127,7 +127,7 @@
 .player-controls--docked .controls-row__left {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   max-width: 100%;
   justify-self: start;
@@ -139,7 +139,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   justify-self: center;
   flex-shrink: 0;
 }
@@ -148,7 +148,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   max-width: 100%;
   justify-self: end;
@@ -163,9 +163,9 @@
 }
 
 .player-controls--docked .control-btn svg {
-  width: 19px;
-  height: 19px;
-  stroke-width: 2.2;
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
 }
 
 /* Main Play / Pause button */

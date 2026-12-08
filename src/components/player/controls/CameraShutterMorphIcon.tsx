@@ -64,7 +64,7 @@ export const CameraShutterMorphIcon: React.FC<CameraShutterMorphIconProps> = Rea
   const controls = useImpulseVariantControls(triggerKey, motionAllowed);
 
   return (
-    <MorphStrokeSvg size={size} strokeWidth={2.15} className={className}>
+    <MorphStrokeSvg size={size} strokeWidth={2.15} viewBox="-0.5 -0.5 25 25" className={className}>
       <m.g
         initial="rest"
         animate={controls}

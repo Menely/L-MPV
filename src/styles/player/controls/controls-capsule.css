@@ -208,8 +208,8 @@ button.controls-island--time,
 
 /* Island 1: Audio tracks and subtitles */
 .controls-island--tracks {
-  gap: var(--space-2);
-  padding: 0 8px;
+  gap: 8px;
+  padding: 0 10px;
   min-width: 0;
   flex-shrink: 1;
 }
@@ -340,8 +340,8 @@ button.controls-island--time,
 .controls-island--transport {
   justify-self: center;
   justify-content: center;
-  gap: 10px;
-  padding: 0 16px;
+  gap: 8px;
+  padding: 0 12px;
   flex-shrink: 0;
   z-index: 2;
   pointer-events: auto;
@@ -350,7 +350,7 @@ button.controls-island--time,
 /* Island 5: Utility buttons (+90s, pin, subtitles, playlist) */
 .controls-island--utilities {
   justify-content: flex-end;
-  gap: var(--space-2);
+  gap: 8px;
   padding: 0 10px;
   min-width: 0;
   flex-shrink: 1;
@@ -385,9 +385,13 @@ button.controls-island--time,
   .player-controls--capsule .controls-island--tracks .control-btn__label {
     max-width: 65px;
   }
+  .controls-island--transport,
+  .controls-island--utilities,
+  .controls-island--tracks {
+    gap: 6px;
+  }
   .controls-island--transport {
-    gap: 8px;
-    padding: 0 12px;
+    padding: 0 10px;
   }
 }
 
@@ -401,9 +405,13 @@ button.controls-island--time,
   .controls-group {
     gap: 5px;
   }
+  .controls-island--transport,
+  .controls-island--utilities,
+  .controls-island--tracks {
+    gap: 5px;
+  }
   .controls-island--transport {
-    gap: 6px;
-    padding: 0 10px;
+    padding: 0 8px;
   }
   /* Compact track buttons mode: text labels hidden, leaving neat 32x32px icons */
   .player-controls--capsule .controls-island--tracks .control-btn__label {
@@ -450,9 +458,13 @@ button.controls-island--time,
   .controls-group {
     gap: 4px;
   }
+  .controls-island--transport,
+  .controls-island--utilities,
+  .controls-island--tracks {
+    gap: 4px;
+  }
   .controls-island--transport {
     padding: 0 6px;
-    gap: 4px;
   }
   .controls-timeline-wrap {
     gap: 6px;

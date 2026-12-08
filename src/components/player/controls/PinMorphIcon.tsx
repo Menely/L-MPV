@@ -50,8 +50,7 @@ export const PinMorphIcon: React.FC<PinMorphIconProps> = React.memo(({
         initial={false}
         animate={{
           rotate: pinned ? 0 : 45,
-          y: pinned ? 0.9 : -0.4,
-          scale: pinned ? 1.05 : 1,
+          y: pinned ? 0.6 : -0.4,
         }}
         style={SVG_CENTER_ORIGIN}
         transition={springTransition}

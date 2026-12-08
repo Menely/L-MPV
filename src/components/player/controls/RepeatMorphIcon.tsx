@@ -54,13 +54,12 @@ export const RepeatMorphIcon: React.FC<RepeatMorphIconProps> = React.memo(({
   const badgeTransition = resolveMorphTransition(motionAllowed, BADGE_SPRING_TRANSITION);
 
   return (
-    <MorphStrokeSvg size={size} strokeWidth={2.05} className={className}>
+    <MorphStrokeSvg size={size} strokeWidth={2.05} viewBox="-1 -1 26 26" className={className}>
       {/* Symmetric cycle arrows */}
       <m.g
         initial={false}
         animate={{
           rotate: cycleTurns * 180,
-          scale: mode !== 0 ? 1 : 0.96,
         }}
         transition={spinTransition}
         style={SVG_CENTER_ORIGIN}

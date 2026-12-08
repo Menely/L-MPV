@@ -238,7 +238,8 @@ export const SettingsUpdateAction: React.FC<SettingsUpdateActionProps> = React.m
         }}
         style={{
           color: isUpToDate ? "var(--success-text)" : "currentColor",
-          transformOrigin: "12px 12px",
+          overflow: "visible",
+          transformOrigin: "center",
           transition: "color 0.24s ease",
         }}
         transition={popTransition}

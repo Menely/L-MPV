@@ -148,9 +148,7 @@
   cursor: pointer;
   border-radius: var(--radius-control);
   transform-origin: center center;
-  transform: translateZ(0) scale(1);
-  will-change: transform;
-  backface-visibility: hidden;
+  transform: none;
   transition: transform var(--t-fast) var(--ease-spring-smooth),
               background-color var(--t-fast) var(--ease-smooth),
               color var(--t-fast) var(--ease-smooth);
@@ -166,7 +164,7 @@
 }
 
 .titlebar__btn:active {
-  transform: translateZ(0) scale(0.92);
+  transform: scale(0.92);
   transition: transform var(--t-fast) var(--ease-spring-smooth);
 }
 

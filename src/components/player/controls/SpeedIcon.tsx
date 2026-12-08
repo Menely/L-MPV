@@ -38,6 +38,7 @@ export const SpeedIcon: React.FC<SpeedIconProps> = ({
   size = 16,
   className,
   strokeWidth = 2,
+  style,
   ...props
 }) => {
   const motionAllowed = useMotionAllowed();
@@ -59,26 +60,27 @@ export const SpeedIcon: React.FC<SpeedIconProps> = ({
       className={className}
       aria-hidden="true"
       {...props}
+      style={{ overflow: "visible", ...style }}
     >
       {/* Even tachometer dial hemisphere and base line */}
-      <path d="M3.8 17.2a8.8 8.8 0 1 1 16.4 0" />
-      <path d="M3.8 17.2h16.4" />
+      <path d="M3 18.2a9 9 0 1 1 18 0" />
+      <path d="M3 18.2h18" />
       {/* Perimeter scale ticks (slow, 1.0x nominal, fast) separated from needle tip */}
-      <line x1="12" y1="6.9" x2="12" y2="8.4" />
-      <line x1="5.8" y1="10.7" x2="7.0" y2="11.6" />
-      <line x1="18.2" y1="10.7" x2="17.0" y2="11.6" />
+      <line x1="12" y1="6.4" x2="12" y2="8.1" />
+      <line x1="5.4" y1="10.8" x2="6.8" y2="11.8" />
+      <line x1="18.6" y1="10.8" x2="17.2" y2="11.8" />
       {/* Central gauge axis pivot */}
-      <circle cx="12" cy="15.1" r="1.75" />
-      {/* Dynamic speedometer needle rotating cleanly around pivot (12, 15.1) */}
+      <circle cx="12" cy="15.8" r="1.85" />
+      {/* Dynamic speedometer needle rotating cleanly around pivot (12, 15.8) */}
       <m.line
         x1={12}
-        y1={13.35}
+        y1={13.95}
         x2={12}
         y2={9.7}
         initial={false}
         animate={{ rotate: needleAngle }}
         transition={needleTransition}
-        style={{ transformOrigin: "12px 15.1px", transformBox: "view-box" }}
+        style={{ transformOrigin: "12px 15.8px", transformBox: "view-box" }}
       />
     </svg>
   );
