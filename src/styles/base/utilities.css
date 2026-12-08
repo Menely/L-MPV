@@ -70,6 +70,8 @@
   width: 16px;
   height: 16px;
   stroke-width: 2.55;
+  transform-origin: center center;
+  transition: transform var(--t-fast) var(--ease-spring-smooth);
 }
 
 .ui-reset-btn > svg * {
@@ -80,6 +82,10 @@
   background: var(--action-hover-veil);
   border-color: transparent;
   color: var(--accent-text);
+}
+
+.ui-reset-btn:hover:not(:disabled) > svg {
+  transform: rotate(-36deg);
 }
 
 .ui-reset-btn:active:not(:disabled) {

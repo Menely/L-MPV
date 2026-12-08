@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../src/components/motion/motionPresets.ts",
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext },
 });
-const { surfacePose, surfaceTransition } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { shouldUseGlassFadeOnly, surfacePose, surfaceTransition } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
 test("settings move on entry and exit without changing glass group opacity", () => {
   const entry = surfacePose("settingsDialog", "initial", true);
@@ -66,4 +66,11 @@ test("fadeOnly mode in Liquid Glass removes all positional offsets across surfac
       assert.equal(exit["--surface-y"], "0px");
     }
   }
+});
+
+test("shouldUseGlassFadeOnly enables fade-only only when GLSL shader renders the surface", () => {
+  assert.equal(shouldUseGlassFadeOnly("lmpv", true, true), false);
+  assert.equal(shouldUseGlassFadeOnly("glass", false, true), false);
+  assert.equal(shouldUseGlassFadeOnly("glass", true, false), false);
+  assert.equal(shouldUseGlassFadeOnly("glass", true, true), true);
 });

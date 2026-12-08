@@ -166,7 +166,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
       {/* Window header: icon and "Speed" title on the left, close cross on the right */}
       <div className="track-popover__header">
         <div className="track-popover__heading">
-          <SpeedIcon size={14} />
+          <SpeedIcon speed={currentSpeed} size={14} />
           <span className="track-popover__title">
             {dict.controls.speed || "Скорость"}
           </span>

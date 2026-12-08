@@ -1,6 +1,6 @@
 import { SelectionRail } from "../../motion/SelectionRail";
 import React from "react";
-import { ChevronsUpDown } from "lucide-react";
+import { CollapseAllMorphIcon } from "../../common/CollapseAllMorphIcon";
 import { CategoryKey, MediaInfoCategoryTab } from "./mediaInfoTypes";
 
 interface MediaInfoTabsBarProps {
@@ -53,7 +53,7 @@ export const MediaInfoTabsBar: React.FC<MediaInfoTabsBarProps> = React.memo(({
         className="mediainfo-tab-action-btn"
         onClick={onToggleCollapseAll}
       >
-        <ChevronsUpDown size={12} />
+        <CollapseAllMorphIcon collapsed={areAllCollapsed} size={12} />
         <span>
           {areAllCollapsed
             ? useRussian ? "Развернуть" : "Expand"

@@ -13,6 +13,19 @@ export const motionPresets = {
 
 export type MotionSurfaceKind = keyof typeof motionPresets;
 
+/**
+ * Use fade-only entry/exit only when a surface is rendered by the async mpv
+ * Liquid Glass GLSL shader. Non-GLSL overlays and fallback CSS-blur states
+ * render synchronously in WebView2 and retain full L-MPV motion.
+ */
+export function shouldUseGlassFadeOnly(
+  playerTheme: string,
+  glslShaderActive: boolean,
+  glslTracked = true,
+): boolean {
+  return playerTheme === "glass" && glslShaderActive && glslTracked;
+}
+
 /** Leave positional transforms untouched for floating/pinned surfaces. */
 export function surfacePose(
   kind: MotionSurfaceKind,

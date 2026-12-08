@@ -25,7 +25,7 @@ import { Titlebar } from "./components/player/Titlebar";
 import { FileDragPreview } from "./components/player/FileDragPreview";
 import { PlayerControls } from "./components/player/PlayerControls";
 import { formatSpeedValue } from "./components/player/controls/SpeedPopover";
-import { LiquidGlassSync } from "./theme/liquidGlass/LiquidGlassSync";
+import { LiquidGlassSync, notifyLiquidGlassAnimation } from "./theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "./theme/liquidGlass/preferences";
 import { ContextMenu } from "./components/player/ContextMenu";
 import { PlaylistDrawer } from "./components/player/PlaylistDrawer";
@@ -200,10 +200,12 @@ function App() {
       resetSettingsViewSession();
     }
     settingsWasOpenRef.current = showSettings;
-    document.body.classList.toggle(
-      "settings-open",
-      showSettings && settingsStyle === "sidebar",
-    );
+    const sidebarOpen = showSettings && settingsStyle === "sidebar";
+    const wasSidebarOpen = document.body.classList.contains("settings-open");
+    document.body.classList.toggle("settings-open", sidebarOpen);
+    if (sidebarOpen !== wasSidebarOpen) {
+      notifyLiquidGlassAnimation(280);
+    }
     return () => {
       document.body.classList.remove("settings-open");
     };

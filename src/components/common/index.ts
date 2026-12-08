@@ -43,3 +43,15 @@ export {
   PlayingEqualizerBars,
   type PlayingEqualizerBarsProps,
 } from "./PlayingEqualizerBars";
+export {
+  ExportCheckMorphIcon,
+  type ExportCheckMorphIconProps,
+} from "./ExportCheckMorphIcon";
+export {
+  ExpandCornersMorphIcon,
+  type ExpandCornersMorphIconProps,
+} from "./ExpandCornersMorphIcon";
+export {
+  CollapseAllMorphIcon,
+  type CollapseAllMorphIconProps,
+} from "./CollapseAllMorphIcon";

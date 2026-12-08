@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAnimationControls, usePresence, usePresenceData, type HTMLMotionProps } from "motion/react";
 import * as m from "motion/react-m";
-import { motionPresets, surfacePose, surfaceTransition, type MotionSurfaceKind } from "./motionPresets";
+import { motionPresets, shouldUseGlassFadeOnly, surfacePose, surfaceTransition, type MotionSurfaceKind } from "./motionPresets";
+import { useLiquidGlassShaderActive } from "./useLiquidGlassShaderActive";
 import { useMotionAllowed } from "./useMotionAllowed";
 import { notifyLiquidGlassAnimation, notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "../../theme/liquidGlass/preferences";
@@ -13,16 +14,19 @@ function motionPresetsDuration(kind: MotionSurfaceKind, phase: "enter" | "exit")
 type MotionSurfaceProps = Omit<HTMLMotionProps<"div">, "initial" | "animate" | "exit" | "transition"> & {
   kind: MotionSurfaceKind;
   ready?: boolean;
+  /** Whether this surface is composited by the mpv GLSL glass shader when active. */
+  glslTracked?: boolean;
 };
 
 /** Owns presence only. Layout, materials and hover states remain in the surface's CSS. */
 export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(function MotionSurface(
-  { kind, ready = true, className, style, ...props },
+  { kind, ready = true, glslTracked = true, className, style, ...props },
   ref,
 ) {
   const allowed = useMotionAllowed();
   const playerTheme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
-  const isGlassFadeOnly = playerTheme === "glass";
+  const glslShaderActive = useLiquidGlassShaderActive();
+  const isGlassFadeOnly = shouldUseGlassFadeOnly(playerTheme, glslShaderActive, glslTracked);
   const [present, safeToRemove] = usePresence();
   const removeRef = useRef(safeToRemove);
   const controls = useAnimationControls();

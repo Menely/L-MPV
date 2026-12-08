@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { Transition } from "motion/react";
+import { useAnimationControls, type Transition } from "motion/react";
 
 /** Instant transition when animations are disabled (`html.no-animations`). */
 export const INSTANT_TRANSITION: Transition = { duration: 0 };
@@ -46,6 +46,42 @@ export function useStepCounter<T>(
   }, [value]);
 
   return steps;
+}
+
+/**
+ * Triggers a synchronized `"pulse"` variant animation whenever `triggerKey` increments
+ * (> 0), resetting cleanly to `"rest"` first so rapid consecutive clicks always replay
+ * without `setTimeout` timers or extra React re-renders.
+ */
+export function useImpulseVariantControls(
+  triggerKey: number,
+  motionAllowed: boolean,
+) {
+  const controls = useAnimationControls();
+  const prevRef = useRef(triggerKey);
+
+  useEffect(() => {
+    if (triggerKey <= 0 || triggerKey === prevRef.current) {
+      prevRef.current = triggerKey;
+      return;
+    }
+    prevRef.current = triggerKey;
+    controls.stop();
+    if (!motionAllowed) {
+      controls.set("rest");
+      return;
+    }
+    controls.set("rest");
+    void controls.start("pulse");
+  }, [triggerKey, motionAllowed, controls]);
+
+  useEffect(() => {
+    return () => {
+      controls.stop();
+    };
+  }, [controls]);
+
+  return controls;
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { ChevronMorphIcon } from "../common/ChevronMorphIcon";
 import type { TrackInfo } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { truncateMiddle } from "../../utils/textUtils";
@@ -111,15 +112,9 @@ export function TrackPicker({
               : dict.subtitlesSearch.selectTrack}
           </span>
         </div>
-        <ChevronDown
-          size={14}
-          style={{
-            transform: isOpen ? "rotate(180deg)" : "none",
-            transition: "transform 0.15s ease",
-            flexShrink: 0,
-            color: "var(--text-muted)",
-          }}
-        />
+        <span style={{ color: "var(--text-muted)", flexShrink: 0 }}>
+          <ChevronMorphIcon flipped={isOpen} mode="down-up" size={14} />
+        </span>
       </button>
 
       {/* Track selection dropdown menu */}

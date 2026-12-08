@@ -5,10 +5,9 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   X,
   AlertCircle,
-  Maximize2,
-  Minimize2,
   ExternalLink,
 } from "lucide-react";
+import { ExpandCornersMorphIcon } from "../common/ExpandCornersMorphIcon";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
 import { MotionSurface } from "../motion/MotionSurface";
 import { MarkdownRenderer } from "../common/MarkdownRenderer";
@@ -365,7 +364,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 className="modal__close"
                 aria-label={isExpanded ? dict.updateModal.ariaRestore : dict.updateModal.ariaMaximize}
               >
-                {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                <ExpandCornersMorphIcon expanded={isExpanded} size={16} />
               </button>
               <button
                 onClick={handleClose}
@@ -536,7 +535,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 className="update-card__action-btn"
                 aria-label={isExpanded ? dict.updateModal.ariaRestore : dict.updateModal.ariaMaximize}
               >
-                {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                <ExpandCornersMorphIcon expanded={isExpanded} size={16} />
               </button>
               <button
                 type="button"

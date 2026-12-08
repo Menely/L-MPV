@@ -6,7 +6,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   FileText,
   X,
-  Download,
   Search,
   AlertCircle,
   Languages,
@@ -16,6 +15,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { CopyCheckMorphIcon } from "../common/CopyCheckMorphIcon";
+import { ExportCheckMorphIcon } from "../common/ExportCheckMorphIcon";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { MediaInfoSkeleton } from "../common/ShimmerSkeleton";
 import { WindowMaximizeMorphIcon } from "../common/WindowMaximizeMorphIcon";
@@ -67,6 +67,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
   const [useRussian, setUseRussian] = useState<boolean>(() => getEffectiveLocale() === "ru");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [copied, setCopied] = useState<boolean>(false);
+  const [exported, setExported] = useState<boolean>(false);
   const [copiedSectionId, setCopiedSectionId] = useState<string | null>(null);
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
   const [isAlwaysOnTop, setIsAlwaysOnTop] = useState<boolean>(true);
@@ -91,12 +92,14 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
   const bodyRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copySectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Clear copy timers on unmount
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
       if (copySectionTimerRef.current) clearTimeout(copySectionTimerRef.current);
     };
   }, []);
@@ -415,6 +418,9 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      setExported(true);
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = setTimeout(() => setExported(false), 2000);
     } catch (e) {
       console.error("Ошибка экспорта в текстовый файл:", e);
     }
@@ -596,7 +602,7 @@ export const StandaloneMediaInfoWindow: React.FC = () => {
             onClick={handleExportTxt}
             disabled={!baseReport.rawText}
           >
-            <Download size={14} />
+            <ExportCheckMorphIcon exported={exported} variant="download" size={14} />
           </button>
         </div>
       </div>

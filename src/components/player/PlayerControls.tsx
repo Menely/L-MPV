@@ -8,17 +8,9 @@ import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  Undo,
-  Redo,
-  SkipBack,
-  SkipForward,
-  AudioLines,
   Info,
-  Camera,
-  ListVideo,
   FastForward,
   FileText,
-  AudioWaveform,
   MoreHorizontal,
 } from "lucide-react";
 import { Timeline } from "./Timeline";
@@ -35,7 +27,9 @@ import {
 import {
   getSavedSeekStepSeconds,
   getSavedSkipOpeningSeconds,
+  SEEK_INDICATOR_EVENT,
   triggerSeekIndicator,
+  type SeekActionDetail,
 } from "../../utils/seekUtils";
 import { getCustomHotkeys } from "../../utils/hotkeyUtils";
 import {
@@ -79,6 +73,12 @@ import {
   RepeatMorphIcon,
   SubtitlesMorphIcon,
   ShuffleMorphIcon,
+  CameraShutterMorphIcon,
+  SeekStepMorphIcon,
+  SkipTrackMorphIcon,
+  AudioLinesMorphIcon,
+  VisualizerMorphIcon,
+  PlaylistMorphIcon,
 } from "./controls";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 
@@ -163,6 +163,12 @@ export function PlayerControls({
 
   const [repeatMode, setRepeatMode] = useState<0 | 1 | 2>(0); // 0=None, 1=File, 2=Playlist
   const [shuffleTrigger, setShuffleTrigger] = useState(0);
+  const [screenshotTrigger, setScreenshotTrigger] = useState(0);
+  const [seekBackTrigger, setSeekBackTrigger] = useState(0);
+  const [seekForwardTrigger, setSeekForwardTrigger] = useState(0);
+  const [prevTrackTrigger, setPrevTrackTrigger] = useState(0);
+  const [nextTrackTrigger, setNextTrackTrigger] = useState(0);
+  const [visualizerTrigger, setVisualizerTrigger] = useState(0);
 
   const [showTrackNames, setShowTrackNames] = useState<boolean>(() => {
     const saved = localStorage.getItem('l-mpv-show-track-names');
@@ -462,6 +468,7 @@ export function PlayerControls({
   }, [seekBy]);
 
   const handlePlaylistPrev = useCallback(async () => {
+    setPrevTrackTrigger((prev) => prev + 1);
     try {
       await invoke("playlist_prev");
     } catch (e) {
@@ -470,6 +477,7 @@ export function PlayerControls({
   }, []);
 
   const handlePlaylistNext = useCallback(async () => {
+    setNextTrackTrigger((prev) => prev + 1);
     try {
       await invoke("playlist_next");
     } catch (e) {
@@ -480,6 +488,7 @@ export function PlayerControls({
   const handleVolumeChange = (newVol: number) => setVolume(newVol);
 
   const handleTakeScreenshot = useCallback(async () => {
+    setScreenshotTrigger((prev) => prev + 1);
     try {
       await invoke("take_screenshot");
       showOsd(dict.osd.frameSaved, { icon: "screenshot" });
@@ -516,6 +525,19 @@ export function PlayerControls({
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    const handleSeekAction = (e: Event) => {
+      const detail = (e as CustomEvent<SeekActionDetail>).detail;
+      if (detail?.direction === "left") {
+        setSeekBackTrigger((prev) => prev + 1);
+      } else if (detail?.direction === "right") {
+        setSeekForwardTrigger((prev) => prev + 1);
+      }
+    };
+    window.addEventListener(SEEK_INDICATOR_EVENT, handleSeekAction);
+    return () => window.removeEventListener(SEEK_INDICATOR_EVENT, handleSeekAction);
   }, []);
 
   useEffect(() => {
@@ -612,7 +634,7 @@ export function PlayerControls({
           ? {
               id: "visualizer",
               label: dict.controls.visualizer,
-              icon: <AudioWaveform size={18} />,
+              icon: <VisualizerMorphIcon active={visualizerConfig.enabled} triggerKey={visualizerTrigger} size={18} />,
               priority: "low",
               onSelect: handleToggleVisualizer,
               active: visualizerConfig.enabled,
@@ -623,7 +645,7 @@ export function PlayerControls({
           ? {
               id: "screenshot",
               label: dict.controls.screenshot,
-              icon: <Camera size={18} />,
+              icon: <CameraShutterMorphIcon triggerKey={screenshotTrigger} size={18} />,
               priority: "low",
               onSelect: handleTakeScreenshot,
             }
@@ -644,7 +666,7 @@ export function PlayerControls({
           ? {
               id: "playlist",
               label: dict.controls.playlist,
-              icon: <ListVideo size={18} />,
+              icon: <PlaylistMorphIcon open={isPlaylistOpen} size={18} />,
               priority: "medium",
               onSelect: () => setIsPlaylistOpen(!isPlaylistOpen),
               active: isPlaylistOpen,
@@ -677,17 +699,17 @@ export function PlayerControls({
       priority: "low" as const, onSelect: handleShuffle,
     }] : []),
     ...orderedUtilityOverflow.filter((a) => a.priority === "low"),
-    { id: "previous", label: dict.controls.prev, icon: <SkipBack size={18} />,
+    { id: "previous", label: dict.controls.prev, icon: <SkipTrackMorphIcon direction="prev" triggerKey={prevTrackTrigger} size={18} />,
       priority: "medium", onSelect: handlePlaylistPrev },
-    { id: "next", label: dict.controls.next, icon: <SkipForward size={18} />,
+    { id: "next", label: dict.controls.next, icon: <SkipTrackMorphIcon direction="next" triggerKey={nextTrackTrigger} size={18} />,
       priority: "medium", onSelect: handlePlaylistNext },
     ...orderedUtilityOverflow.filter((a) => a.priority === "medium"),
-    { id: "audio", label: dict.controls.audioTracks, icon: <AudioLines size={18} />,
+    { id: "audio", label: dict.controls.audioTracks, icon: <AudioLinesMorphIcon open={activePopover === "audio"} trackKey={activeAudioTrack?.id ?? null} size={18} />,
       priority: "audio", onSelect: () => toggleTrackPopover("audio") },
     ...(visibleButtons.seekButtons !== false ? [
-      { id: "seek-back", label: dict.controls.seekBackward(seekStepSeconds), icon: <Undo size={18} />,
+      { id: "seek-back", label: dict.controls.seekBackward(seekStepSeconds), icon: <SeekStepMorphIcon direction="back" triggerKey={seekBackTrigger} size={18} />,
         priority: "compact" as const, onSelect: () => { handleSeek(-seekStepSeconds); triggerSeekIndicator("left", seekStepSeconds); } },
-      { id: "seek-forward", label: dict.controls.seekForward(seekStepSeconds), icon: <Redo size={18} />,
+      { id: "seek-forward", label: dict.controls.seekForward(seekStepSeconds), icon: <SeekStepMorphIcon direction="forward" triggerKey={seekForwardTrigger} size={18} />,
         priority: "compact" as const, onSelect: () => { handleSeek(seekStepSeconds); triggerSeekIndicator("right", seekStepSeconds); } },
     ] : []),
   ];
@@ -799,7 +821,7 @@ export function PlayerControls({
         ariaLabel: isAudioDownloading
           ? dict.controls.downloadingAudio
           : dict.controls.audioTracks,
-        icon: <AudioLines size={18} />,
+        icon: <AudioLinesMorphIcon open={activePopover === "audio"} trackKey={activeAudioTrack?.id ?? null} size={18} />,
       },
       {
         type: "sub" as const,
@@ -901,7 +923,7 @@ export function PlayerControls({
         id="btn-playlist-prev"
         aria-label={dict.controls.prev}
       >
-        <SkipBack size={18} />
+        <SkipTrackMorphIcon direction="prev" triggerKey={prevTrackTrigger} size={18} />
       </button>
 
       {visibleButtons.seekButtons !== false && (
@@ -914,7 +936,7 @@ export function PlayerControls({
           id="btn-seek-back"
           aria-label={dict.controls.seekBackward(seekStepSeconds)}
         >
-          <Undo size={18} />
+          <SeekStepMorphIcon direction="back" triggerKey={seekBackTrigger} size={18} />
         </button>
       )}
 
@@ -937,7 +959,7 @@ export function PlayerControls({
           id="btn-seek-forward"
           aria-label={dict.controls.seekForward(seekStepSeconds)}
         >
-          <Redo size={18} />
+          <SeekStepMorphIcon direction="forward" triggerKey={seekForwardTrigger} size={18} />
         </button>
       )}
 
@@ -947,7 +969,7 @@ export function PlayerControls({
         id="btn-playlist-next"
         aria-label={dict.controls.next}
       >
-        <SkipForward size={18} />
+        <SkipTrackMorphIcon direction="next" triggerKey={nextTrackTrigger} size={18} />
       </button>
 
       {visibleButtons.shuffle !== false && (
@@ -1030,7 +1052,7 @@ export function PlayerControls({
         title={dict.controls.speedHint || "Скорость: ЛКМ — переключить, ПКМ — меню выбора"}
         aria-label={`${dict.controls.speed || "Скорость"}: ${formatted}`}
       >
-        <SpeedIcon size={16} />
+        <SpeedIcon speed={currentSpeed} size={16} />
         <span className="control-btn__label t-sub">{formatted}</span>
       </button>
     );
@@ -1159,9 +1181,10 @@ export function PlayerControls({
               const updated = { ...visualizerConfig, mode: modes[nextIndex], enabled: true };
               setVisualizerConfig(updated);
               saveVisualizerConfig(updated);
+              setVisualizerTrigger((prev) => prev + 1);
             }}
           >
-            <AudioWaveform size={18} />
+            <VisualizerMorphIcon active={visualizerConfig.enabled} triggerKey={visualizerTrigger} size={18} />
           </button>
         ) : null;
       case "playlist":
@@ -1177,7 +1200,7 @@ export function PlayerControls({
             title={dict.controls.playlist}
             aria-label={dict.controls.playlist}
           >
-            <ListVideo size={18} />
+            <PlaylistMorphIcon open={isPlaylistOpen} size={18} />
           </button>
         ) : null;
       case "screenshot":
@@ -1190,7 +1213,7 @@ export function PlayerControls({
             title={dict.controls.screenshot}
             aria-label={dict.controls.screenshot}
           >
-            <Camera size={18} />
+            <CameraShutterMorphIcon triggerKey={screenshotTrigger} size={18} />
           </button>
         ) : null;
       case "fullscreen":

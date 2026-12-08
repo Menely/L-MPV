@@ -1,5 +1,6 @@
 import React from "react";
-import { ArrowRight, ChevronDown, Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
+import { ChevronMorphIcon } from "../../common/ChevronMorphIcon";
 import { UpdateInfo, normalizeVersion } from "./updateTypes";
 import type { Locale, TranslationDict } from "../../../i18n/types";
 import { getIntlLocale } from "../../../i18n";
@@ -55,14 +56,7 @@ export const VersionPicker: React.FC<VersionPickerProps> = React.memo(({
       ) : (
         <span>v{currentVersion}</span>
       )}
-      <ChevronDown
-        size={13}
-        style={{
-          transform: isPickerOpen ? "rotate(180deg)" : "none",
-          transition: "transform 0.15s ease",
-          opacity: 0.85,
-        }}
-      />
+      <ChevronMorphIcon flipped={isPickerOpen} mode="down-up" size={13} />
     </button>
 
     {isPickerOpen && !disabled && (

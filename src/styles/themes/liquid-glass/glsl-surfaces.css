@@ -29,7 +29,7 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .chapters-mo
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .chapters-modal-card--capsule .chapters-modal-header-actions,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .chapters-modal-card--capsule .chapters-list,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card:not(.subtitles-search-card--capsule):not(.subtitles-search-card--opaque),
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card,
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card:not(.subtitles-card--follow-btn),
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__no-tracks,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__bar,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__list-surface,
@@ -166,7 +166,7 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .chapters-mo
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .chapters-modal-card--capsule .chapters-modal-header-actions,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .chapters-modal-card--capsule .chapters-list,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card:not(.subtitles-search-card--capsule):not(.subtitles-search-card--opaque),
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card,
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card:not(.subtitles-card--follow-btn),
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__bar,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__list-surface,
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .playlist-drawer--capsule .playlist-drawer__header-left,
@@ -185,6 +185,11 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .player-cont
 /* Keep smooth expand animation (width/height) for the update modal, disabling only backdrop transitions */
 html[data-interface-theme="glass"][data-liquid-glass-active="true"] .update-modal-card {
   transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), height 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* Keep color/veil hover transitions for interactive Follow toggle without backdrop transitions */
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card--follow-btn {
+  transition: background-color var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth), color var(--t-fast) var(--ease-smooth) !important;
 }
 
 /* Capsule cards are rendered directly in GLSL slot f=2, without a jagged CSS border or hover highlight */

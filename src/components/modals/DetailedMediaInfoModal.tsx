@@ -4,7 +4,6 @@ import { useOverlayDismiss } from "../../hooks/useOverlayDismiss";
 import {
   FileText,
   X,
-  Download,
   Search,
   AlertCircle,
   Languages,
@@ -12,6 +11,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { CopyCheckMorphIcon } from "../common/CopyCheckMorphIcon";
+import { ExportCheckMorphIcon } from "../common/ExportCheckMorphIcon";
 import { MediaInfoSkeleton } from "../common/ShimmerSkeleton";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { parseMediaInfoLines } from "../../utils/mediaInfoParser";
@@ -63,6 +63,7 @@ export function DetailedMediaInfoModal({
   const [useRussian, setUseRussian] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [copied, setCopied] = useState<boolean>(false);
+  const [exported, setExported] = useState<boolean>(false);
   const [copiedSectionId, setCopiedSectionId] = useState<string | null>(null);
 
   const [activeCategory, setActiveCategory] = useState<CategoryKey>("all");
@@ -88,12 +89,14 @@ export function DetailedMediaInfoModal({
   const bodyRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copySectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Clear copy timers on unmount
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
       if (copySectionTimerRef.current) clearTimeout(copySectionTimerRef.current);
     };
   }, []);
@@ -313,6 +316,9 @@ export function DetailedMediaInfoModal({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      setExported(true);
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = setTimeout(() => setExported(false), 2000);
 
       window.dispatchEvent(
         new CustomEvent("show-osd", {
@@ -384,7 +390,7 @@ export function DetailedMediaInfoModal({
             aria-label={dict.detailedMediaInfoModal.exportTxt}
             disabled={!baseReport.rawText}
             >
-            <Download size={14} />
+            <ExportCheckMorphIcon exported={exported} variant="download" size={14} />
           </button>
 
           {/* Close window */}

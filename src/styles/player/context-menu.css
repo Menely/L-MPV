@@ -148,6 +148,13 @@
 .context-menu__item-arrow {
   color: var(--text-muted);
   font-size: var(--fs-3xs);
+  transition: transform var(--t-fast) var(--ease-spring-smooth),
+              color var(--t-fast) var(--ease-smooth);
+}
+
+.context-menu__item:hover .context-menu__item-arrow,
+.context-menu__item--submenu-open .context-menu__item-arrow {
+  transform: translateX(2px);
 }
 
 .context-menu__divider {

@@ -275,6 +275,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
         /* ─── ADAPTIVE "CAPSULE" MODE (Island cards) ─── */
         <MotionSurface
           kind="dialog"
+          glslTracked={false}
           ref={dialogRef}
           className="modal color-picker-modal color-picker-modal--capsule"
           role="dialog"
@@ -317,6 +318,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
         /* ─── ADAPTIVE "MODERN" AND "CLASSIC" MODES ─── */
         <MotionSurface
           kind="dialog"
+          glslTracked={false}
           ref={dialogRef}
           className={`modal color-picker-modal ${
             isModern ? "color-picker-modal--modern" : "color-picker-modal--docked"

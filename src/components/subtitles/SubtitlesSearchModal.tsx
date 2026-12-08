@@ -509,7 +509,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
         flexDirection: "column",
       }}
       >
-      <MotionSurface kind="popover"
+      <MotionSurface kind="popover" glslTracked={!isOpaque}
         className={`media-info__section subtitles-search-card ${
           isCapsule ? "subtitles-search-card--capsule" : ""
         } ${

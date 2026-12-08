@@ -10,9 +10,11 @@ import {
 } from "./morphIconPrimitives";
 
 export interface ChevronMorphIconProps {
-  /** Whether the section is currently collapsed. */
-  collapsed: boolean;
-  /** Orientation mode when collapsed: `"down-right"` (-90°) or `"down-up"` (180°). */
+  /** Whether the section is currently collapsed (for `down-right` / `down-up` sections). */
+  collapsed?: boolean;
+  /** Semantic alias for dropdowns/popovers where `true` flips the chevron upward. */
+  flipped?: boolean;
+  /** Orientation mode when rotated: `"down-right"` (-90°) or `"down-up"` (180°). */
   mode?: "down-right" | "down-up";
   /** SVG icon size in pixels (default 16). */
   size?: number;
@@ -33,13 +35,15 @@ const CHEVRON_TRANSITION: Transition = {
  */
 export const ChevronMorphIcon: React.FC<ChevronMorphIconProps> = React.memo(({
   collapsed,
+  flipped,
   mode = "down-right",
   size = 16,
   strokeWidth = 2.15,
   className,
 }) => {
   const motionAllowed = useMotionAllowed();
-  const rotate = collapsed ? (mode === "down-up" ? 180 : -90) : 0;
+  const isRotated = flipped ?? collapsed ?? false;
+  const rotate = isRotated ? (mode === "down-up" ? 180 : -90) : 0;
 
   return (
     <MorphStrokeSvg

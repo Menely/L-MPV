@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cachedCacheUsage, loadCacheUsage, clearCacheUsage, type CacheUsage } from "../lib/cacheUsage";
 import { CacheUsageChart } from "./CacheUsageChart";
-import { Database, RefreshCw, Trash2 } from "lucide-react";
+import { Database, Trash2 } from "lucide-react";
+import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { AccordionSection } from "./AccordionSection";
 
@@ -33,6 +34,7 @@ export function CacheSettingsSection({ open, onToggle, folderAction }: { open: b
   const text = labels[locale];
   const [rows, setRows] = useState<CacheUsage[]>(cachedCacheUsage);
   const [busy, setBusy] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [message, setMessage] = useState("");
   const mounted = useRef(true);
   const request = useRef(0);
@@ -82,8 +84,16 @@ export function CacheSettingsSection({ open, onToggle, folderAction }: { open: b
     <CacheUsageChart rows={rows} busy={busy} locale={locale} labels={text} onCopyPath={path => void copyPath(path)}
       onClear={category => void load(true, false, category)}
       actions={<>
-        <button type="button" disabled={busy} className="system-cache-tool" onClick={() => void load(false, true)}>
-          <RefreshCw size={13} className={busy ? "spin-animation" : undefined} />{text.refresh}
+        <button
+          type="button"
+          disabled={busy}
+          className="system-cache-tool"
+          onClick={() => {
+            setRefreshTrigger((prev) => prev + 1);
+            void load(false, true);
+          }}
+        >
+          <RefreshMorphIcon size={13} spinning={busy} triggerKey={refreshTrigger} />{text.refresh}
         </button>
         <button type="button" disabled={busy || !rows.length} className="system-cache-tool system-cache-tool--clear" onClick={() => void load(true)}>
           <Trash2 size={13} />{text.clearAll}
