@@ -1,0 +1,109 @@
+/* ─── Captured Frame Corner Preview & Glide to Camera Icon ───────── */
+.screenshot-fx-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: calc(var(--z-controls, 30) + 12);
+  overflow: hidden;
+}
+
+/* Miniature captured frame emerging cleanly above the control bar */
+.screenshot-fly-card {
+  position: absolute;
+  border-radius: var(--radius-controls, 14px);
+  overflow: hidden;
+  background: rgba(13, 16, 23, 0.94);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  transform-origin: center center;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.screenshot-fx-layer--copy .screenshot-fly-card {
+  border-color: var(--accent-text, #7fc7ff);
+}
+
+.screenshot-fly-card__media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.78);
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(13, 16, 23, 0.96) 82%
+  );
+}
+
+.screenshot-fly-card__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Soft glossy shutter sheen inside the captured preview card */
+.screenshot-fly-card__sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.05) 48%,
+    transparent 100%
+  );
+  opacity: 0;
+  animation: screenshotCardSheen 340ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+/* Subtle arrival ring on the camera button as the miniature frame is absorbed */
+.screenshot-fly-ring {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-text, #7fc7ff);
+  opacity: 0;
+  transform: scale(0.5);
+  will-change: transform, opacity;
+  animation: screenshotRingArrive 280ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) 810ms forwards;
+}
+
+@keyframes screenshotCardSheen {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes screenshotRingArrive {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  32% {
+    opacity: 0.9;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+html.no-animations .screenshot-fx-layer {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screenshot-fx-layer {
+    display: none !important;
+  }
+}

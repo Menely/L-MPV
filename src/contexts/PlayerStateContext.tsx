@@ -10,6 +10,8 @@ import {
   syncPlaybackStateToSmtc,
   clearSmtc,
 } from "../utils/smtcSync";
+import { setScreenshotCaptureSource } from "../utils/screenshotFeedback";
+import { arePlaylistsEqual, updatePlaylistCurrentForPath } from "../utils/playlistState";
 
 export interface PlaylistItem {
   index: number;
@@ -344,7 +346,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     try {
       const items = await invoke<PlaylistItem[]>("get_playlist");
       if (reqSeq !== playlistLoadSeqRef.current) return;
-      setPlaylist(items);
+      setPlaylist((prev) => (arePlaylistsEqual(prev, items) ? prev : items));
     } catch (e) {
       console.error("Ошибка обновления плейлиста в контексте:", e);
     }
@@ -578,7 +580,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             currentPathRef.current = fullInfo.path;
             if (pathChanged) {
               playlistLoadSeqRef.current += 1;
-              setPlaylist([]);
+              setPlaylist((prev) => updatePlaylistCurrentForPath(prev, fullInfo.path));
             }
             if (pathChanged || tracksMediaPathRef.current !== fullInfo.path) {
               tracksLoadSeqRef.current += 1;
@@ -602,6 +604,15 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             fullInfo.height = effectiveHeight;
             fullInfo.video_ready = Boolean(fullInfo.video_ready && hasVideoDimensions);
             mediaInfoRef.current = fullInfo;
+            const parsedVid = Number(dynState.current_vid);
+            setScreenshotCaptureSource({
+              path: fullInfo.path,
+              position: fullInfo.position,
+              videoTrack: Number.isFinite(parsedVid) ? parsedVid : null,
+              hasVideo: fullInfo.has_video,
+              width: effectiveWidth,
+              height: effectiveHeight,
+            });
             setMediaInfo(fullInfo);
             setHasMedia(true);
             if (hasVideoDimensions) {
@@ -651,6 +662,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             tracksRef.current = [];
             setTracks([]);
             setMediaInfo(null);
+            setScreenshotCaptureSource(null);
             setHasMedia(false);
             setChapters([]);
             setPlaylist([]);
@@ -717,6 +729,18 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
             : dynState.position;
 
           currentPositionRef.current = curPos;
+          const activeMedia = mediaInfoRef.current;
+          if (activeMedia && activeMedia.path) {
+            const parsedVid = Number(dynState.current_vid);
+            setScreenshotCaptureSource({
+              path: activeMedia.path,
+              position: curPos,
+              videoTrack: Number.isFinite(parsedVid) ? parsedVid : null,
+              hasVideo: activeMedia.has_video,
+              width: activeMedia.width,
+              height: activeMedia.height,
+            });
+          }
           eofReachedRef.current = !!dynState.eof_reached;
 
           // Current duration from live state or saved info

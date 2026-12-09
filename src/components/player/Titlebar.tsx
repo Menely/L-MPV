@@ -1,11 +1,14 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useMemo, memo, useState, useEffect } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import {
   Minus,
   X,
 } from "lucide-react";
 import { WindowMaximizeMorphIcon } from "../common/WindowMaximizeMorphIcon";
+import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { TimeDisplay } from "./TimeDisplay";
@@ -38,6 +41,7 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
   const appWindow = useMemo(() => getCurrentWindow(), []);
   const { isFullscreen, toggleFullscreen, hasMedia, mediaInfo } = usePlayerState();
   const { dict } = useTranslation();
+  const motionAllowed = useMotionAllowed();
   const [timePosition, setTimePosition] = useState<TimeDisplayPosition>(() => getSavedTimePosition());
   const [timeFormat, setTimeFormat] = useState<TimeFormatMode>(() => getSavedTimeFormat());
   const [isMaximized, setIsMaximized] = useState(false);
@@ -140,12 +144,22 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
       {/* Center section: Video filename */}
       {mediaTitle && (
         <div className="titlebar__center" data-tauri-drag-region={dragAttr}>
-          <span
-            className="titlebar__filename"
-            data-tauri-drag-region={dragAttr}
+          <AnimatePresence mode="popLayout" initial={false}>
+            <m.span
+              key={mediaTitle}
+              className="titlebar__filename"
+              data-tauri-drag-region={dragAttr}
+              initial={{ opacity: 0, y: motionAllowed ? 7 : 0 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: motionAllowed ? -7 : 0 }}
+              transition={{
+                duration: motionAllowed ? 0.22 : 0,
+                ease: [0.22, 1, 0.36, 1],
+              }}
             >
-            {mediaTitle}
-          </span>
+              {mediaTitle}
+            </m.span>
+          </AnimatePresence>
         </div>
       )}
 

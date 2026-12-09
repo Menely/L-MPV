@@ -9,7 +9,7 @@
   background: var(--bg-modal-solid, #11141c) !important;
   border: 1px solid var(--border-pill) !important;
   border-radius: var(--radius-controls, 14px);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75), 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: none !important;
 }
 
 .timeline-preview-card__frame {

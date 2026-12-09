@@ -516,9 +516,16 @@ export const Timeline = React.memo(() => {
       <AudioVisualizer placement="inside_timeline" />
 
       {hoverInfo && !isUnderBottomOverlay(pendingClientX.current?.x ?? -999, pendingClientX.current?.y ?? -999) && (
-        <TimelinePreview previewEnabled={previewEnabled} hoverInfo={hoverInfo} segments={segments} mediaPath={mediaPath}
-          hasVideo={mediaInfo?.has_video ?? false} fps={mediaInfo?.fps ?? 0} thumbnailWidth={thumbnailWidth}
-          videoTrack={selectedVideoTrack} />
+        <TimelinePreview
+          previewEnabled={previewEnabled}
+          hoverInfo={hoverInfo}
+          segments={segments}
+          mediaPath={mediaPath}
+          hasVideo={mediaInfo?.has_video ?? false}
+          fps={mediaInfo?.fps ?? 0}
+          thumbnailWidth={thumbnailWidth}
+          videoTrack={selectedVideoTrack}
+        />
       )}
 
 

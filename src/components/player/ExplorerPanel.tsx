@@ -16,6 +16,7 @@ import { bindExplorerHistoryMouse } from "../../utils/explorerHistory";
 import { ExplorerPath } from "./ExplorerPath";
 import { NavigationPopover } from "./NavigationPopover";
 import { notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
+import { useMotionAllowed } from "../motion/useMotionAllowed";
 import "../../styles/player/explorer-panel.css";
 
 interface Props {
@@ -43,6 +44,9 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const optionsAnchor = useRef<HTMLButtonElement>(null);
+  const entriesContainerRef = useRef<HTMLDivElement>(null);
+  const motionAllowed = useMotionAllowed();
+  const prevMediaPathRef = useRef<string>("");
   useEffect(() => { if (!active) setOptionsOpen(false); }, [active]);
   useEffect(() => {
     const sync = () => setPlayableOnly(savedExplorerFilter());
@@ -90,6 +94,21 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
   useEffect(() => {
     if (active) notifyLiquidGlassSync();
   }, [active, loading, error, openError, entries.length]);
+
+  useEffect(() => {
+    const curPath = mediaInfo?.path ?? "";
+    const mediaSwitched = prevMediaPathRef.current !== "" && prevMediaPathRef.current !== curPath;
+    prevMediaPathRef.current = curPath;
+    if (!active || !curPath || loading) return;
+    const container = entriesContainerRef.current;
+    const currentEl = container?.querySelector<HTMLElement>('.explorer-panel__entry[aria-current="true"]');
+    if (currentEl) {
+      currentEl.scrollIntoView({
+        block: "nearest",
+        behavior: mediaSwitched && motionAllowed ? "smooth" : "auto",
+      });
+    }
+  }, [active, directory?.path, mediaInfo?.path, loading, motionAllowed]);
   const activate = async (entry: ExplorerEntry) => {
     setOpenError(null);
     if (entry.kind === "directory") { onSearch(""); void load(entry.path); return; }
@@ -132,45 +151,47 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
     </div>
     {(error || openError) && <p className="explorer-panel__message explorer-panel__message--error" role="alert">{openError || error}</p>}
     <div className="scroll-surface playlist-drawer__list-surface">
-      <div className="explorer-panel__entries" aria-busy={loading}>
+      <div ref={entriesContainerRef} className="explorer-panel__entries" aria-busy={loading}>
         {loading && !entries.length && <ExplorerSkeleton label={text.loading} />}
         {loading && entries.length > 0 && <div className="explorer-panel__message" role="status"><RefreshMorphIcon size={17} spinning />{text.loading}</div>}
         {!loading && !entries.length && !error && <p className="explorer-panel__message">{search ? dict.playlist.nothingFound : text.empty}</p>}
-        {entries.map(entry => {
-          const current = isExplorerCurrentFile(entry, mediaInfo?.path ?? "");
-          const video = entry.kind === "video";
-          const percent = video ? watchHistory[entry.path]?.progress_percent ?? 0 : 0;
-          const isWatched = !current && percent >= 90;
-          const Icon = icons[entry.kind];
-          return <button key={entry.path} type="button" className="explorer-panel__entry" title={entry.name} aria-current={current ? "true" : undefined}
-            draggable={entry.kind === "video" || entry.kind === "audio"} onDragStart={event => {
-              event.dataTransfer.setData("application/x-lmpv-media-paths", JSON.stringify([entry.path])); event.dataTransfer.effectAllowed = "copy";
-            }}
-            disabled={loading || opening !== null || entry.kind === "file"} onClick={() => void activate(entry)}>
-            {current ? (
-              <PlayingEqualizerBars
-                playing={!mediaInfo?.paused}
-                size={16}
-                className="explorer-panel__entry-icon"
-              />
-            ) : isWatched ? (
-              <WatchedCheckIcon
-                size={16}
-                className="explorer-panel__entry-icon playlist-item__watched-icon"
-              />
-            ) : (
-              <Icon
-                size={17}
-                fill="none"
-                aria-hidden="true"
-                className={`explorer-panel__entry-icon explorer-panel__entry-icon--${entry.kind}`}
-              />
-            )}
-            <span className="explorer-panel__entry-name">{entry.name}</span>
-            {opening === entry.path && <RefreshMorphIcon size={15} spinning />}
-            {video && (current && active ? <LiveWatchProgressBar fallback={percent} /> : <WatchProgressBar percent={percent} />)}
-          </button>;
-        })}
+        <div key={directory?.path || "empty"} className="explorer-panel__entries-list">
+          {entries.map(entry => {
+            const current = isExplorerCurrentFile(entry, mediaInfo?.path ?? "");
+            const video = entry.kind === "video";
+            const percent = video ? watchHistory[entry.path]?.progress_percent ?? 0 : 0;
+            const isWatched = !current && percent >= 90;
+            const Icon = icons[entry.kind];
+            return <button key={entry.path} type="button" className="explorer-panel__entry" title={entry.name} aria-current={current ? "true" : undefined}
+              draggable={entry.kind === "video" || entry.kind === "audio"} onDragStart={event => {
+                event.dataTransfer.setData("application/x-lmpv-media-paths", JSON.stringify([entry.path])); event.dataTransfer.effectAllowed = "copy";
+              }}
+              disabled={loading || opening !== null || entry.kind === "file"} onClick={() => void activate(entry)}>
+              {current ? (
+                <PlayingEqualizerBars
+                  playing={!mediaInfo?.paused}
+                  size={16}
+                  className="explorer-panel__entry-icon"
+                />
+              ) : isWatched ? (
+                <WatchedCheckIcon
+                  size={16}
+                  className="explorer-panel__entry-icon playlist-item__watched-icon"
+                />
+              ) : (
+                <Icon
+                  size={17}
+                  fill="none"
+                  aria-hidden="true"
+                  className={`explorer-panel__entry-icon explorer-panel__entry-icon--${entry.kind}`}
+                />
+              )}
+              <span className="explorer-panel__entry-name">{entry.name}</span>
+              {opening === entry.path && <RefreshMorphIcon size={15} spinning />}
+              {video && (current && active ? <LiveWatchProgressBar fallback={percent} /> : <WatchProgressBar percent={percent} />)}
+            </button>;
+          })}
+        </div>
       </div>
     </div>
   </section>;

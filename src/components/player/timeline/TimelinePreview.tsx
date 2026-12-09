@@ -20,15 +20,36 @@ interface Props {
   thumbnailWidth?: number;
 }
 
-export const TimelinePreview = memo(function TimelinePreview({ hoverInfo, segments, mediaPath, hasVideo, videoTrack, fps = 0, thumbnailWidth = 320, previewEnabled = true }: Props) {
+export const TimelinePreview = memo(function TimelinePreview({
+  hoverInfo,
+  segments,
+  mediaPath,
+  hasVideo,
+  videoTrack,
+  fps = 0,
+  thumbnailWidth = 320,
+  previewEnabled = true,
+}: Props) {
   const enabled = previewEnabled && supportsTimelineThumbnail(mediaPath, hasVideo);
-  const frame = useTimelineThumbnail(mediaPath, videoTrack, hoverInfo.time, enabled, { fps, width: thumbnailWidth });
+  const frame = useTimelineThumbnail(mediaPath, videoTrack, hoverInfo.time, enabled, {
+    fps,
+    width: thumbnailWidth,
+  });
   const showFrame = enabled && !frame.failed;
   const displayedTime = hoverInfo.time;
-  const active = segments.find((s) => displayedTime >= s.start && displayedTime <= s.end) || segments[segments.length - 1];
+  const active =
+    segments.find((s) => displayedTime >= s.start && displayedTime <= s.end) ||
+    segments[segments.length - 1];
   const showChapter = Boolean(active?.title && active.title !== mediaPath);
   const card = useRef<HTMLDivElement>(null);
-  const [geometry, setGeometry] = useState({ railLeft: 0, railWidth: 0, cardWidth: 0, viewportWidth: 0, scale: 1, shiftY: 0 });
+  const [geometry, setGeometry] = useState({
+    railLeft: 0,
+    railWidth: 0,
+    cardWidth: 0,
+    viewportWidth: 0,
+    scale: 1,
+    shiftY: 0,
+  });
   const shiftRef = useRef(0);
   shiftRef.current = geometry.shiftY;
 
@@ -42,19 +63,35 @@ export const TimelinePreview = memo(function TimelinePreview({ hoverInfo, segmen
       const scale = getActiveUiScale();
       const naturalTop = bounds.top - shiftRef.current * scale;
       const top = Math.max(8, Math.min(naturalTop, window.innerHeight - 8 - bounds.height));
-      const next = { railLeft: rect.left, railWidth: rect.width, cardWidth: bounds.width,
-        viewportWidth: window.innerWidth, scale, shiftY: (top - naturalTop) / scale };
-      setGeometry((old) => Object.keys(next).every((key) => old[key as keyof typeof old] === next[key as keyof typeof next]) ? old : next);
+      const next = {
+        railLeft: rect.left,
+        railWidth: rect.width,
+        cardWidth: bounds.width,
+        viewportWidth: window.innerWidth,
+        scale,
+        shiftY: (top - naturalTop) / scale,
+      };
+      setGeometry((old) =>
+        Object.keys(next).every(
+          (key) => old[key as keyof typeof old] === next[key as keyof typeof next],
+        )
+          ? old
+          : next,
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(element); observer.observe(rail);
+    observer.observe(element);
+    observer.observe(rail);
     // Only the controls' own class/style (visualizer placement) moves the card.
     // Heatmap readiness is announced by WaveformActivityStrip with an event, so
     // ordinary pointer movement (segment widths, thumb, this card) is not observed.
     const controls = rail.closest(".player-controls");
     const layoutObserver = controls ? new MutationObserver(measure) : null;
-    layoutObserver?.observe(controls as Element, { attributes: true, attributeFilter: ["class", "style"] });
+    layoutObserver?.observe(controls as Element, {
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    });
     window.addEventListener("resize", measure);
     window.addEventListener("l-mpv-ui-scale-changed", measure);
     window.addEventListener("l-mpv-settings-changed", measure);
@@ -69,7 +106,14 @@ export const TimelinePreview = memo(function TimelinePreview({ hoverInfo, segmen
     };
   }, [showFrame, showChapter]);
 
-  const left = timelinePreviewLeft(hoverInfo.ratio, geometry.railLeft, geometry.railWidth, geometry.cardWidth, geometry.viewportWidth, geometry.scale);
+  const left = timelinePreviewLeft(
+    hoverInfo.ratio,
+    geometry.railLeft,
+    geometry.railWidth,
+    geometry.cardWidth,
+    geometry.viewportWidth,
+    geometry.scale,
+  );
   const isMeasured = geometry.railWidth > 0 && geometry.cardWidth > 0;
 
   useLayoutEffect(() => {
@@ -81,16 +125,27 @@ export const TimelinePreview = memo(function TimelinePreview({ hoverInfo, segmen
   }, [isMeasured, left, geometry.shiftY, showFrame, showChapter]);
 
   return (
-    <div ref={card} className={`timeline-preview-card ${showChapter ? "timeline-preview-card--with-chapter" : ""} ${showFrame ? "timeline-preview-card--with-frame" : ""}`}
+    <div
+      ref={card}
+      className={`timeline-preview-card ${showChapter ? "timeline-preview-card--with-chapter" : ""} ${
+        showFrame ? "timeline-preview-card--with-frame" : ""
+      }`}
       style={{
         left: `${left}px`,
         transform: `translate(-50%, ${geometry.shiftY}px)`,
         visibility: isMeasured ? "visible" : "hidden",
-      }}>
-      {showFrame && <div className="timeline-preview-card__frame" aria-hidden="true">
-        {frame.src ? <img src={frame.src} alt="" draggable={false} onError={frame.onImageError} /> : <ImageIcon size={22} />}
-        {frame.pending && <span className="timeline-preview-card__loading" />}
-      </div>}
+      }}
+    >
+      {showFrame && (
+        <div className="timeline-preview-card__frame" aria-hidden="true">
+          {frame.src ? (
+            <img src={frame.src} alt="" draggable={false} onError={frame.onImageError} />
+          ) : (
+            <ImageIcon size={22} />
+          )}
+          {frame.pending && <span className="timeline-preview-card__loading" />}
+        </div>
+      )}
       <div className="timeline-preview-card__info">
         <div className="timeline-preview-card__time">{formatTime(displayedTime)}</div>
         {showChapter && <div className="timeline-preview-card__chapter">{active.title}</div>}

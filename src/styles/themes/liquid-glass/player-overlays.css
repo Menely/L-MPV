@@ -189,12 +189,35 @@ html[data-interface-theme="glass"] .chapters-modal-card .chapter-item:hover:not(
 }
 
 /* ─── Chapters Modal: thumbnail contrast and active chapter accent ─── */
-html[data-interface-theme="glass"] .chapters-modal-card .chapter-item--active {
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list.selection-rail > .selection-rail__marker {
+  background: var(--surface-accent-subtle);
+  border: 1.5px solid var(--selection-frame);
+  box-shadow: var(--selection-shadow);
+  box-sizing: border-box;
+}
+
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list.selection-rail:has(> .chapter-item--active:hover) > .selection-rail__marker {
+  background: var(--surface-accent-hover);
+}
+
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list.selection-rail > .chapter-item:hover:not(.chapter-item--active) {
+  background: var(--hover-veil-float) !important;
+  border-color: transparent !important;
+}
+
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list.selection-rail > .chapter-item--active,
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list.selection-rail > .chapter-item--active:hover {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list:not(.selection-rail) .chapter-item--active {
   background: var(--surface-accent-subtle) !important;
   border-color: var(--selection-frame) !important;
 }
 
-html[data-interface-theme="glass"] .chapters-modal-card .chapter-item--active:hover {
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list:not(.selection-rail) .chapter-item--active:hover {
   background: var(--surface-accent-hover) !important;
 }
 

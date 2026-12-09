@@ -136,6 +136,20 @@
   box-shadow: var(--selection-shadow);
 }
 
+/* When managed by SelectionRail, the sliding marker owns the active pill frame/fill */
+.chapters-list.selection-rail > .selection-rail__marker {
+  background: var(--bg-active, rgba(127, 199, 255, 0.16));
+  border: 1.5px solid var(--selection-frame);
+  box-shadow: var(--selection-shadow);
+  box-sizing: border-box;
+}
+
+.chapters-list.selection-rail > .chapter-item--active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
 .chapter-item__title {
   flex: 1;
   white-space: nowrap;

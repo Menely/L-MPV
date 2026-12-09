@@ -1,4 +1,7 @@
 import { SelectionRail } from "../motion/SelectionRail";
+import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { computePlaylistRevealScrollTop } from "./playlistScroll";
+import { buildPlaylistFilesSignature } from "../../utils/playlistState";
 import React, {
   useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo,
 } from "react";
@@ -120,6 +123,7 @@ const getInitialPlaylistWidth = savedNavigationWidth;
 export function PlaylistDrawer() {
   const { isPlaylistOpen, setIsPlaylistOpen, playlist, setPlaylist, refreshPlaylist, mediaInfo } = usePlayerState();
   const { dict } = useTranslation();
+  const motionAllowed = useMotionAllowed();
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<NavigationPanelTab>(savedNavigationTab);
@@ -182,17 +186,39 @@ export function PlaylistDrawer() {
         "get_watch_history_batch",
         { paths }
       );
-      setWatchProgressMap(result);
+      setWatchProgressMap((prev) => {
+        const prevKeys = Object.keys(prev);
+        const nextKeys = Object.keys(result);
+        if (
+          prevKeys.length === nextKeys.length &&
+          nextKeys.every((k) => prev[k]?.progress_percent === result[k]?.progress_percent)
+        ) {
+          return prev;
+        }
+        return result;
+      });
     } catch (err) {
       console.error("Ошибка загрузки данных просмотра:", err);
     }
   }, []);
 
+  const playlistFilesSignature = useMemo(
+    () => buildPlaylistFilesSignature(playlist),
+    [playlist],
+  );
+  const lastFetchedWatchSigRef = useRef<string>("");
+
   useEffect(() => {
-    if (isPlaylistOpen && playlist.length > 0) {
-      fetchWatchProgress(playlist);
+    if (!isPlaylistOpen) {
+      lastFetchedWatchSigRef.current = "";
+      return;
     }
-  }, [isPlaylistOpen, playlist, fetchWatchProgress]);
+    if (!playlistFilesSignature || lastFetchedWatchSigRef.current === playlistFilesSignature) {
+      return;
+    }
+    lastFetchedWatchSigRef.current = playlistFilesSignature;
+    void fetchWatchProgress(playlist);
+  }, [isPlaylistOpen, playlistFilesSignature, playlist, fetchWatchProgress]);
 
 
   /**
@@ -311,12 +337,25 @@ export function PlaylistDrawer() {
     return playlist.find((i) => i.current)?.index ?? -1;
   }, [playlist]);
 
+  // Memoized filtering for performance on large playlists
+  const filteredPlaylist = useMemo(() => {
+    const trimmed = searchQuery.trim().toLowerCase();
+    if (!trimmed) return playlist;
+    return playlist.filter(
+      (item) =>
+        item.title.toLowerCase().includes(trimmed) ||
+        item.filename.toLowerCase().includes(trimmed)
+    );
+  }, [playlist, searchQuery]);
+
   // List virtualization: render only visible window + overscan.
   // Row has CSS min-height 38px + padding; reserve 44px with margin.
   const ROW_H = 44;
   const OVERSCAN = 12;
   const [scrollTop, setScrollTop] = useState(0);
   const [viewHeight, setViewHeight] = useState(600);
+  const wasPlaylistOpenRef = useRef(false);
+  const prevTrackIndexRef = useRef<number>(-1);
 
   const handleListScroll = useCallback(() => {
     const el = contentContainerRef.current;
@@ -349,21 +388,44 @@ export function PlaylistDrawer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaylistOpen, drawerWidth, activeTab, savedSource]);
 
-  // Instant auto-scroll to the currently playing item when opening the panel or switching tracks
-  // currentFilteredPos is the position within the filtered list specifically
-  // (item.index is the mpv index, not the position in filteredPlaylist).
+  // Instant auto-scroll to the currently playing item when opening the panel; smooth scroll when switching tracks live.
   useEffect(() => {
-    if (!isPlaylistOpen) return;
+    if (!isPlaylistOpen || activeTab !== "playlist") {
+      wasPlaylistOpenRef.current = false;
+      return;
+    }
+
+    const isInitialOpen = !wasPlaylistOpenRef.current;
+    const trackChangedWhileOpen = !isInitialOpen && prevTrackIndexRef.current !== currentItemIndex;
+    wasPlaylistOpenRef.current = true;
+    prevTrackIndexRef.current = currentItemIndex;
+
     const el = contentContainerRef.current;
     if (el) {
-      // Compute position here once filteredPlaylist is defined below
-      // via data-attribute: locate the current track's button among rendered items
       const cur = el.querySelector<HTMLElement>(".playlist-item--current");
-      if (cur) {
-        const top = cur.offsetTop;
-        if (top < el.scrollTop || top > el.scrollTop + el.clientHeight - ROW_H) {
-          el.scrollTop = Math.max(0, top - el.clientHeight / 2);
-          setScrollTop(el.scrollTop);
+      let itemTop: number | null = cur ? cur.offsetTop : null;
+      if (itemTop === null && currentItemIndex >= 0) {
+        const filteredPos = filteredPlaylist.findIndex((item) => item.index === currentItemIndex);
+        if (filteredPos >= 0) itemTop = filteredPos * ROW_H;
+      }
+      if (itemTop !== null) {
+        const targetTop = computePlaylistRevealScrollTop({
+          itemTop,
+          rowHeight: ROW_H,
+          scrollTop: el.scrollTop,
+          clientHeight: el.clientHeight,
+          scrollHeight: el.scrollHeight,
+        });
+        if (targetTop !== null) {
+          const useSmooth = trackChangedWhileOpen && motionAllowed;
+          el.scrollTo({
+            top: targetTop,
+            behavior: useSmooth ? "smooth" : "auto",
+          });
+          // Smooth scroll streams intermediate scrollTop via onScroll; only jump virtual slice on instant scroll.
+          if (!useSmooth) {
+            setScrollTop(targetTop);
+          }
         }
       }
       return;
@@ -371,11 +433,11 @@ export function PlaylistDrawer() {
     if (currentItemElRef.current) {
       currentItemElRef.current.scrollIntoView({
         block: "nearest",
-        behavior: "auto",
+        behavior: trackChangedWhileOpen && motionAllowed ? "smooth" : "auto",
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaylistOpen, currentItemIndex, playlist, searchQuery, activeTab, savedSource]);
+  }, [isPlaylistOpen, currentItemIndex, filteredPlaylist, searchQuery, activeTab, savedSource, motionAllowed]);
 
   // Close on Escape and outside click
   useEffect(() => {
@@ -449,17 +511,6 @@ export function PlaylistDrawer() {
     },
     [playlist, setPlaylist, refreshPlaylist, fetchWatchProgress, dict]
   );
-
-  // Memoized filtering for performance on large playlists
-  const filteredPlaylist = useMemo(() => {
-    const trimmed = searchQuery.trim().toLowerCase();
-    if (!trimmed) return playlist;
-    return playlist.filter(
-      (item) =>
-        item.title.toLowerCase().includes(trimmed) ||
-        item.filename.toLowerCase().includes(trimmed)
-    );
-  }, [playlist, searchQuery]);
 
   // Memoized track counter
   const countBadge = useMemo(() => {

@@ -32,6 +32,8 @@ import { PlaylistDrawer } from "./components/player/PlaylistDrawer";
 import { SeekIndicator } from "./components/player/SeekIndicator";
 import { VolumeIndicator } from "./components/player/VolumeIndicator";
 import { GlassHud } from "./components/player/GlassHud";
+import { ScreenshotFlashOverlay } from "./components/player/ScreenshotFlashOverlay";
+import { triggerScreenshotEffect } from "./utils/screenshotFeedback";
 import { triggerVolumeFeedback } from "./utils/volumeFeedback";
 import { UpdateInfo } from "./components/modals/UpdateModal";
 import { useAppUpdater } from "./hooks/useAppUpdater";
@@ -811,6 +813,7 @@ function App() {
       case "copyFrame":
         try {
           await invoke("copy_frame_to_clipboard");
+          triggerScreenshotEffect("copy");
           triggerOsd(dict.osd.frameCopied, 2000, false, "screenshot");
         } catch (err) {
           console.error(err);
@@ -819,6 +822,7 @@ function App() {
       case "screenshot":
         try {
           await invoke("take_screenshot");
+          triggerScreenshotEffect("save");
           triggerOsd(dict.osd.frameSaved, 2000, false, "screenshot");
         } catch (err) {
           console.error(err);
@@ -1461,6 +1465,7 @@ function App() {
       {/* Pop-up YouTube-style fast seek indicator overlay */}
       <SeekIndicator />
       <VolumeIndicator />
+      <ScreenshotFlashOverlay />
 
       <AnimatePresence>
         {contextMenu && (

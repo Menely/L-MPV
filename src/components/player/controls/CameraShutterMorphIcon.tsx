@@ -1,17 +1,18 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import * as m from "motion/react-m";
-import type { Variants } from "motion/react";
+import { useAnimationControls, type Variants } from "motion/react";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
   SVG_CENTER_ORIGIN,
-  useImpulseVariantControls,
 } from "../../common/morphIconPrimitives";
 
 export interface CameraShutterMorphIconProps {
-  /** Click counter incremented when a screenshot is captured. */
+  /** Counter incremented when a screenshot capture starts. */
   triggerKey?: number;
+  /** Counter incremented when the captured frame arrives and enters the camera lens. */
+  receiveKey?: number;
   /** SVG icon size in pixels (default 18). */
   size?: number;
   /** Optional extra CSS class. */
@@ -24,11 +25,23 @@ const SHUTTER_TIMING = {
   ease: MORPH_EASE,
 };
 
+const RECEIVE_TIMING = {
+  duration: 0.38,
+  times: [0, 0.35, 0.72, 1],
+  ease: MORPH_EASE,
+};
+
 const bodyVariants: Variants = {
-  rest: { scale: 1 },
+  rest: { scale: 1, y: 0 },
   pulse: {
     scale: [1, 0.87, 1],
+    y: 0,
     transition: SHUTTER_TIMING,
+  },
+  receive: {
+    scale: [1, 1.24, 0.94, 1],
+    y: [0, 1.6, -0.5, 0],
+    transition: RECEIVE_TIMING,
   },
 };
 
@@ -39,6 +52,11 @@ const lensVariants: Variants = {
     fillOpacity: [0, 0.5, 0],
     transition: SHUTTER_TIMING,
   },
+  receive: {
+    scale: [1, 1.55, 0.72, 1],
+    fillOpacity: [0, 0.78, 0.32, 0],
+    transition: RECEIVE_TIMING,
+  },
 };
 
 const flashVariants: Variants = {
@@ -48,20 +66,52 @@ const flashVariants: Variants = {
     scale: [0.4, 1.35, 0.4],
     transition: SHUTTER_TIMING,
   },
+  receive: {
+    opacity: [0, 1, 0.4, 0],
+    scale: [0.5, 1.5, 1.0, 0.4],
+    transition: RECEIVE_TIMING,
+  },
 };
 
 /**
  * Animated screenshot icon (`Camera`):
- * on capture, the camera chassis recoils smoothly while the lens diaphragm
- * contracts and the top-right viewfinder glints.
+ * - `pulse` (capture start): camera chassis recoils while the diaphragm contracts;
+ * - `receive` (frame lands in the icon): lens dilates to absorb the frame with a spring cushion.
  */
 export const CameraShutterMorphIcon: React.FC<CameraShutterMorphIconProps> = React.memo(({
   triggerKey = 0,
+  receiveKey = 0,
   size = 18,
   className,
 }) => {
   const motionAllowed = useMotionAllowed();
-  const controls = useImpulseVariantControls(triggerKey, motionAllowed);
+  const controls = useAnimationControls();
+  const prevTriggerRef = useRef(triggerKey);
+  const prevReceiveRef = useRef(receiveKey);
+
+  useEffect(() => {
+    if (triggerKey <= 0 || triggerKey === prevTriggerRef.current) {
+      prevTriggerRef.current = triggerKey;
+      return;
+    }
+    prevTriggerRef.current = triggerKey;
+    controls.stop();
+    controls.set("rest");
+    if (motionAllowed) void controls.start("pulse");
+  }, [triggerKey, motionAllowed, controls]);
+
+  useEffect(() => {
+    if (receiveKey <= 0 || receiveKey === prevReceiveRef.current) {
+      prevReceiveRef.current = receiveKey;
+      return;
+    }
+    prevReceiveRef.current = receiveKey;
+    controls.stop();
+    controls.set("rest");
+    if (motionAllowed) void controls.start("receive");
+  }, [receiveKey, motionAllowed, controls]);
+
+  useEffect(() => () => controls.stop(), [controls]);
 
   return (
     <MorphStrokeSvg size={size} strokeWidth={2.15} viewBox="-0.5 -0.5 25 25" className={className}>

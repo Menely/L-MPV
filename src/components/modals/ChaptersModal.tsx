@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { Film, X } from "lucide-react";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
 import { MotionSurface } from "../motion/MotionSurface";
+import { SelectionRail } from "../motion/SelectionRail";
+import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { usePlayerState, usePlayerProgress } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { formatTime } from "../../utils/timeUtils";
@@ -32,8 +34,10 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
   const { position } = usePlayerProgress();
   const { dict } = useTranslation();
   const { handleClose } = useSurfaceDismiss({ onClose });
+  const motionAllowed = useMotionAllowed();
   const listRef = useRef<HTMLDivElement>(null);
   const initialScrollDoneRef = useRef(false);
+  const lastAutoScrolledChapterRef = useRef<number>(-1);
 
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() =>
     getSavedControlBarStyle()
@@ -119,19 +123,26 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
   // Allow initial scroll to active chapter again when switching media files
   useEffect(() => {
     initialScrollDoneRef.current = false;
+    lastAutoScrolledChapterRef.current = -1;
   }, [mediaPath]);
 
-  // Scroll list to the currently active chapter when opening the chapters modal
+  // Scroll list to the currently active chapter on open (instant) and smoothly on subsequent switches
   useEffect(() => {
-    if (initialScrollDoneRef.current || activeIndex < 0 || !listRef.current) return;
+    if (activeIndex < 0 || !listRef.current) return;
+    if (initialScrollDoneRef.current && lastAutoScrolledChapterRef.current === activeIndex) return;
     const activeButton = listRef.current.querySelector<HTMLElement>(
       `[data-chapter-index="${activeIndex}"]`
     );
     if (activeButton) {
+      const isInitial = !initialScrollDoneRef.current;
       initialScrollDoneRef.current = true;
-      activeButton.scrollIntoView({ block: "nearest" });
+      lastAutoScrolledChapterRef.current = activeIndex;
+      activeButton.scrollIntoView({
+        block: "nearest",
+        behavior: !isInitial && motionAllowed ? "smooth" : "auto",
+      });
     }
-  }, [activeIndex, chapters.length]);
+  }, [activeIndex, chapters.length, motionAllowed]);
 
   return (
     <div className="chapters-modal-overlay" onClick={handleClose}>
@@ -166,7 +177,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
           </div>
         </div>
 
-        <div ref={listRef} className="chapters-list">
+        <SelectionRail ref={listRef} activeKey={String(activeIndex)} className="chapters-list">
           {chapters.length > 0 ? (
             chapters.map((chapter) => {
               const thumb = thumbnails[chapter.index];
@@ -239,7 +250,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
               {dict.chapters.noChapters}
             </div>
           )}
-        </div>
+        </SelectionRail>
       </MotionSurface>
     </div>
   );

@@ -61,10 +61,14 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  width: calc(100% - 260px);
   max-width: calc(100% - 260px);
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: clip;
+  pointer-events: none;
 }
 
 .titlebar__filename {

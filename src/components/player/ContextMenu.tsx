@@ -12,6 +12,7 @@ import {
   TrackLiquidProgressFill,
 } from "./controls/track-popover/TrackDownloadVisuals";
 import { getCustomHotkeys } from "../../utils/hotkeyUtils";
+import { triggerScreenshotEffect } from "../../utils/screenshotFeedback";
 import {
   type TimeDisplayPosition,
   getSavedTimePosition,
@@ -614,6 +615,7 @@ export function ContextMenu({
   const handleTakeScreenshot = useCallback(async () => {
     try {
       await invoke("take_screenshot");
+      triggerScreenshotEffect("save");
       showOsd(dict.settings.cmenuUI.osdScreenshot, { icon: "screenshot" });
     } catch (e) {
       console.error("Ошибка при сохранении кадра:", e);

@@ -580,3 +580,87 @@ button.controls-island--time,
     --fullscreen-button-size: 30px;
   }
 }
+
+/* ─── Staggered island cascade for non-GLSL themes (disabled in active/pending GLSL Liquid Glass) ─── */
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--tracks {
+  --capsule-cascade: 0;
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--volume,
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--timeline {
+  --capsule-cascade: 1;
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--visualizer,
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--transport,
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--time {
+  --capsule-cascade: 2;
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--speed,
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--utilities {
+  --capsule-cascade: 3;
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--fullscreen {
+  --capsule-cascade: 4;
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    opacity 220ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)),
+    translate 250ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)),
+    scale 240ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+  transition-delay: calc(var(--capsule-cascade, 0) * 24ms);
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule button.controls-island--time,
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .player-controls-wrapper--capsule .controls-island--time {
+  transition:
+    transform var(--t-fast) var(--ease-spring-smooth),
+    opacity 220ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)),
+    translate 250ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)),
+    scale 240ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+  transition-delay:
+    0ms,
+    calc(var(--capsule-cascade, 2) * 24ms),
+    calc(var(--capsule-cascade, 2) * 24ms),
+    calc(var(--capsule-cascade, 2) * 24ms);
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .app-container--idle .player-controls-wrapper--capsule .controls-island,
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .app-container--hide-controls .player-controls-wrapper--capsule .controls-island {
+  opacity: 0;
+  translate: 0 8px;
+  scale: 0.985;
+  transition:
+    opacity 175ms var(--ease-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15)),
+    translate 190ms var(--ease-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15)),
+    scale 190ms var(--ease-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15));
+  transition-delay: calc(max(0, 4 - var(--capsule-cascade, 0)) * 12ms);
+}
+
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .app-container--idle .player-controls-wrapper--capsule .controls-island--time,
+html:not(:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"])):not(.no-animations) .app-container--hide-controls .player-controls-wrapper--capsule .controls-island--time {
+  transition:
+    transform var(--t-fast) var(--ease-spring-smooth),
+    opacity 175ms var(--ease-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15)),
+    translate 190ms var(--ease-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15)),
+    scale 190ms var(--ease-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15));
+  transition-delay:
+    0ms,
+    calc(max(0, 4 - var(--capsule-cascade, 2)) * 12ms),
+    calc(max(0, 4 - var(--capsule-cascade, 2)) * 12ms),
+    calc(max(0, 4 - var(--capsule-cascade, 2)) * 12ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-controls-wrapper--capsule .controls-island {
+    translate: 0 0 !important;
+    scale: 1 !important;
+    transition-delay: 0ms !important;
+  }
+}

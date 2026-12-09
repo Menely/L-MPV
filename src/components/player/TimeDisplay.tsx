@@ -1,6 +1,13 @@
+import { useLayoutEffect, useRef } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { formatTimeByMode, TimeFormatMode } from "../../utils/timeFormatUtils";
 import { usePlayerProgress } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
+import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
+import { AnimatedTimeDigits } from "./time-display/AnimatedTimeDigits";
+import "../../styles/player/controls/time-display.css";
 
 export interface TimeDisplayProps {
   /** Additional CSS styling classes */
@@ -15,8 +22,13 @@ export interface TimeDisplayProps {
   isInteractive?: boolean;
 }
 
+const MODE_SWAP_DURATION = 0.18;
+const MODE_SWAP_OFFSET_PX = 6;
+const MODE_SWAP_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 /**
- * Interactive video playback time display component supporting click-to-cycle formats.
+ * Interactive video playback time display component supporting click-to-cycle formats
+ * and smooth per-digit roll transitions on time updates.
  */
 export function TimeDisplay({
   className = "",
@@ -27,17 +39,59 @@ export function TimeDisplay({
 }: TimeDisplayProps) {
   const { dict, locale } = useTranslation();
   const { position, duration } = usePlayerProgress();
+  const motionAllowed = useMotionAllowed();
   const formatted = formatTimeByMode(position, duration, timeFormat, speed, locale);
+  const lastFormatRef = useRef<TimeFormatMode>(timeFormat);
+
+  useLayoutEffect(() => {
+    if (lastFormatRef.current === timeFormat) return;
+    lastFormatRef.current = timeFormat;
+    notifyLiquidGlassSync();
+    return () => {
+      queueMicrotask(notifyLiquidGlassSync);
+    };
+  }, [timeFormat]);
+
+  const enterOffset = motionAllowed ? MODE_SWAP_OFFSET_PX : 0;
+  const exitOffset = motionAllowed ? -MODE_SWAP_OFFSET_PX : 0;
+  const swapDuration = motionAllowed ? MODE_SWAP_DURATION : 0;
+
+  const content = (
+    <span className="time-display__viewport">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <m.span
+          key={timeFormat}
+          className="time-display__mode-slot"
+          initial={{ opacity: 0, y: enterOffset }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: exitOffset }}
+          transition={{ duration: swapDuration, ease: MODE_SWAP_EASE }}
+        >
+          <span className="time-display__full">
+            <AnimatedTimeDigits
+              text={formatted.full}
+              positionSeconds={position}
+              timeFormat={timeFormat}
+              speed={speed}
+            />
+          </span>
+          <span className="time-display__compact">
+            <AnimatedTimeDigits
+              text={formatted.compact}
+              positionSeconds={position}
+              timeFormat={timeFormat}
+              speed={speed}
+            />
+          </span>
+        </m.span>
+      </AnimatePresence>
+    </span>
+  );
 
   if (!isInteractive) {
     return (
       <span className={`time-display ${className}`}>
-        <span className="time-display__full">
-          {formatted.full}
-        </span>
-        <span className="time-display__compact">
-          {formatted.compact}
-        </span>
+        {content}
       </span>
     );
   }
@@ -59,13 +113,8 @@ export function TimeDisplay({
         }
       }}
       title={dict.controls.timeFormatHint}
-      >
-      <span className="time-display__full">
-        {formatted.full}
-      </span>
-      <span className="time-display__compact">
-        {formatted.compact}
-      </span>
+    >
+      {content}
     </span>
   );
 }

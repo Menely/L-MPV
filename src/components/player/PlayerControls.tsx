@@ -33,6 +33,11 @@ import {
 } from "../../utils/seekUtils";
 import { getCustomHotkeys } from "../../utils/hotkeyUtils";
 import {
+  subscribeScreenshotEffect,
+  subscribeScreenshotReceive,
+  triggerScreenshotEffect,
+} from "../../utils/screenshotFeedback";
+import {
   TimeDisplayPosition,
   getSavedTimePosition,
 } from "../../utils/timePositionUtils";
@@ -164,6 +169,7 @@ export function PlayerControls({
   const [repeatMode, setRepeatMode] = useState<0 | 1 | 2>(0); // 0=None, 1=File, 2=Playlist
   const [shuffleTrigger, setShuffleTrigger] = useState(0);
   const [screenshotTrigger, setScreenshotTrigger] = useState(0);
+  const [screenshotReceiveTrigger, setScreenshotReceiveTrigger] = useState(0);
   const [seekBackTrigger, setSeekBackTrigger] = useState(0);
   const [seekForwardTrigger, setSeekForwardTrigger] = useState(0);
   const [prevTrackTrigger, setPrevTrackTrigger] = useState(0);
@@ -488,14 +494,27 @@ export function PlayerControls({
   const handleVolumeChange = (newVol: number) => setVolume(newVol);
 
   const handleTakeScreenshot = useCallback(async () => {
-    setScreenshotTrigger((prev) => prev + 1);
     try {
       await invoke("take_screenshot");
+      triggerScreenshotEffect("save");
       showOsd(dict.osd.frameSaved, { icon: "screenshot" });
     } catch {
       showOsd(dict.osd.frameError, { isError: true });
     }
   }, [dict]);
+
+  useEffect(() => {
+    const unsubEffect = subscribeScreenshotEffect(() => {
+      setScreenshotTrigger((prev) => prev + 1);
+    });
+    const unsubReceive = subscribeScreenshotReceive(() => {
+      setScreenshotReceiveTrigger((prev) => prev + 1);
+    });
+    return () => {
+      unsubEffect();
+      unsubReceive();
+    };
+  }, []);
 
   const handleToggleRepeat = useCallback(async () => {
     const nextMode = (repeatMode + 1) % 3 as 0 | 1 | 2;
@@ -645,7 +664,7 @@ export function PlayerControls({
           ? {
               id: "screenshot",
               label: dict.controls.screenshot,
-              icon: <CameraShutterMorphIcon triggerKey={screenshotTrigger} size={18} />,
+              icon: <CameraShutterMorphIcon triggerKey={screenshotTrigger} receiveKey={screenshotReceiveTrigger} size={18} />,
               priority: "low",
               onSelect: handleTakeScreenshot,
             }
@@ -1213,7 +1232,7 @@ export function PlayerControls({
             title={dict.controls.screenshot}
             aria-label={dict.controls.screenshot}
           >
-            <CameraShutterMorphIcon triggerKey={screenshotTrigger} size={18} />
+            <CameraShutterMorphIcon triggerKey={screenshotTrigger} receiveKey={screenshotReceiveTrigger} size={18} />
           </button>
         ) : null;
       case "fullscreen":

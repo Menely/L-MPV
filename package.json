@@ -6,7 +6,7 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "test:motion": "node --test scripts/follow-scroll.test.mjs scripts/motion-presets.test.mjs",
+    "test:motion": "node --test scripts/follow-scroll.test.mjs scripts/motion-presets.test.mjs scripts/time-digit-tokens.test.mjs scripts/playlist-scroll.test.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
