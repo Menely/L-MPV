@@ -192,6 +192,21 @@ pub fn set_subtitles_avoid_ui_setting(
     Ok(())
 }
 
+/// Returns whether screenshots include rendered subtitles.
+#[tauri::command]
+pub fn get_screenshot_subtitles() -> Result<bool, String> {
+    Ok(AppSettings::load_portable_result()?.screenshot_subtitles)
+}
+
+/// Sets screenshot subtitle capture and persists it to settings.json.
+#[tauri::command]
+pub fn set_screenshot_subtitles_setting(enabled: bool) -> Result<(), String> {
+    AppSettings::update_portable(|settings| {
+        settings.screenshot_subtitles = enabled;
+    })?;
+    Ok(())
+}
+
 /// Dynamically updates subtitle vertical position when UI control visibility changes.
 #[tauri::command]
 pub fn update_subtitles_avoid_ui(

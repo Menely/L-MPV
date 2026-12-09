@@ -668,7 +668,7 @@ L-MPV/
 - **HDR & Color Management:** `target-colorspace-hint=yes`, `tone-mapping=auto` (настраиваемый: auto/bt.2446a/spline/bt.2390), `hdr-compute-peak=yes`, `gamut-mapping-mode=perceptual`, восстановление контраста `hdr-contrast-recovery` (0.0..2.0).
 - **Скриншоты и Тонмаппинг HDR/Dolby Vision:** `screenshot-format=png`, `screenshot-template=%F-%#04n`, `screenshot-tag-colorspace=no`; последняя опция отключает добавление исходных тегов цветового пространства к снимку. Фактический результат HDR-снимка зависит от версии mpv и параметров вывода; качество преобразования проверяется на конкретном материале.
   - При сохранении `take_screenshot` использует существующий разбор глубины декодированного и аппаратного пиксельных форматов: для 8 бит устанавливает `screenshot-high-bit-depth=no`, для большей или неизвестной глубины — `yes`. PNG хранит 8 либо 16 бит на канал, поэтому 10/12-битные кадры сохраняются в 16-битном контейнере без принудительного снижения до 8 бит. Текущий режим преобразования цветов в sRGB сохранён.
-  - Имя снимка: `<имя видео без расширения>-0001.png`. Штатный шаблон mpv `%F-%#04n` выбирает первый свободный номер для этого имени в выбранной папке, включая после перезапуска; существующие файлы не перезаписываются. Каталог задаётся через `screenshot-directory` и сохраняется в `config/settings.json`. Команда `screenshot video` и копирование кадра в буфер не меняют своих режимов.
+  - Имя снимка: `<имя видео без расширения>-0001.png`. Штатный шаблон mpv `%F-%#04n` выбирает первый свободный номер для этого имени в выбранной папке, включая после перезапуска; существующие файлы не перезаписываются. Каталог задаётся через `screenshot-directory` и сохраняется в `config/settings.json`. Режим захвата задаёт настройка `screenshot_subtitles`: выключена — `screenshot video` (только видеоряд), включена — `screenshot subtitles`; отдельные команды `take_screenshot_with_subtitles` и `copy_frame_to_clipboard_with_subtitles` снимают с субтитрами при любом положении настройки. Флаг `subtitles` (дефолт mpv) рендерит субтитры силами libass, поэтому в кадр попадает ровно то, что видно на экране (скрытые субтитры не появятся), а OSD в кадр не попадает — для него понадобился бы флаг `window`. Поведение флагов зависит от VO и используется тот же механизм, что и раньше.
 - **Аудиовывод и обработка:**
   - Драйвер Windows WASAPI: `ao=wasapi`, `audio-buffer=0.2`.
   - Авто-конфигурация каналов: `audio-channels=auto-safe`, `audio-pitch-correction=yes` (scaletempo2).
@@ -1060,10 +1060,14 @@ L-MPV/
 |  | `get_video_zoom` | — | `Result<f64, String>` | Получение текущего коэффициента зума |
 |  | `get_video_dimensions` | — | `Result<(i64, i64), String>` | Получение реальных размеров видео (ширина, высота, aspect) |
 |  | `toggle_fullscreen` | — | `Result<bool, String>` | Нативное безопасное переключение полноэкранного режима |
-| **Скриншоты и Буфер** | `take_screenshot` | — | `Result<(), String>` | Сохранение текущего кадра без OSD (`screenshot video`), PNG с именем видео и первым свободным номером (`%F-%#04n`) |
-|  | `copy_frame_to_clipboard` | — | `Result<(), String>` | Копирование текущего кадра в буфер обмена Windows |
+| **Скриншоты и Буфер** | `take_screenshot` | — | `Result<(), String>` | Сохранение текущего кадра без OSD; флаг выбирается по настройке `screenshot_subtitles`: `screenshot video` либо `screenshot subtitles`, PNG с именем видео и первым свободным номером (`%F-%#04n`) |
+|  | `copy_frame_to_clipboard` | — | `Result<(), String>` | Копирование текущего кадра в буфер обмена Windows; флаг выбирается по настройке `screenshot_subtitles` |
 |  | `get_screenshot_dir` | — | `Result<String, String>` | Чтение текущей директории для скриншотов |
 |  | `set_screenshot_dir` | `path: String` | `Result<(), String>` | Изменение пути скриншотов с записью в `settings.json` |
+|  | `take_screenshot_with_subtitles` | — | `Result<(), String>` | Сохранение кадра с вжиганием субтитров (`screenshot subtitles`) независимо от настройки |
+|  | `copy_frame_to_clipboard_with_subtitles` | — | `Result<(), String>` | Копирование кадра с субтитрами в буфер обмена независимо от настройки |
+|  | `get_screenshot_subtitles` | — | `Result<bool, String>` | Чтение флага `screenshot_subtitles` из `settings.json` |
+|  | `set_screenshot_subtitles_setting` | `enabled: bool` | `Result<(), String>` | Запись флага `screenshot_subtitles` в `settings.json` |
 | **Экземпляры Приложения** | `get_multi_instance` | — | `Result<bool, String>` | Проверка разрешения одновременного запуска нескольких окон |
 |  | `set_multi_instance` | `allow: bool` | `Result<(), String>` | Включение/выключение режима нескольких экземпляров |
 | **Главы** | `get_chapters` | — | `Result<Vec<ChapterInfo>, String>` | Получение списка всех глав текущего медиафайла |

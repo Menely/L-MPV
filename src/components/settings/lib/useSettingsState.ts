@@ -38,6 +38,7 @@ import { getSettingsViewSession } from "./settingsViewSession";
  */
 export function useSettingsState() {
   const [screenshotDir, setScreenshotDir] = useState<string>("");
+  const [screenshotSubtitles, setScreenshotSubtitles] = useState<boolean>(false);
   const [uiOpacity, setUiOpacity] = useState<number>(() => getSavedUiOpacity());
 
   const [showTrackNames, setShowTrackNames] = useState<boolean>(true);
@@ -86,6 +87,7 @@ export function useSettingsState() {
 
   return {
     screenshotDir, setScreenshotDir,
+    screenshotSubtitles, setScreenshotSubtitles,
     uiOpacity, setUiOpacity,
     showTrackNames, setShowTrackNames,
     subtitlesAvoidUi, setSubtitlesAvoidUi,

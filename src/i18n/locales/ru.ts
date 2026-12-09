@@ -170,6 +170,9 @@ export const ru: TranslationDict = {
         "Кадры сохраняются в оригинальном исходном разрешении видеопотока без сжатия интерфейсом.",
       screenshotHotkey: "Горячая клавиша:",
       screenshotHotkeyNoSubs: "без субтитров:",
+      screenshotSubsTitle: "Субтитры на скриншотах",
+      screenshotSubsDesc:
+        "Вжигать отображаемые субтитры в сохраняемый кадр. Выключено — только видеоряд.",
       browse: "Обзор…",
       resetDefault: "Сбросить",
       resetDefaultTitle:
@@ -1041,7 +1044,9 @@ export const ru: TranslationDict = {
         rotateVideo: "Поворот видео на 90°",
         resetZoom: "Сброс масштаба видео (100%)",
         screenshot: "Сохранить кадр",
+        screenshotWithSubs: "Сохранить кадр с субтитрами",
         copyFrame: "Копировать кадр в буфер",
+        copyFrameWithSubs: "Копировать кадр с субтитрами",
         toggleAmbient: "Blur (выключить / включить)",
         toggleLanguage: "Переключить язык интерфейса",
         playlist: "Боковая панель плейлиста",
