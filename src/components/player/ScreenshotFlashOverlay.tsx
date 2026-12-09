@@ -30,7 +30,7 @@ interface ActiveFlight {
   thumbUrl: string | null;
 }
 
-const FLIGHT_CLEANUP_MS = 1150;
+const FLIGHT_CLEANUP_MS = 1280;
 const BASE_CARD_WIDTH = 176;
 
 function isControlButtonVisible(el: HTMLElement | null): el is HTMLElement {
@@ -230,10 +230,7 @@ export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
     return <div ref={layerRef} className="screenshot-fx-layer" aria-hidden="true" />;
   }
 
-  const midX = flight.dx * 0.42;
-  const midY = flight.dy * 0.42;
-  const midScale = flight.hasControlTarget ? 0.36 : 0.56;
-  const endScale = flight.hasControlTarget ? 0.035 : 0.16;
+  const endScale = flight.hasControlTarget ? 0.04 : 0.16;
   const endRotate = flight.hasControlTarget ? (flight.dx >= 0 ? 4 : -4) : 0;
 
   return (
@@ -253,23 +250,40 @@ export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
           marginLeft: `${-flight.cardWidth / 2}px`,
           marginTop: `${-flight.cardHeight / 2}px`,
         }}
-        initial={{ x: 0, y: 10, scale: 0.84, rotate: 0, opacity: 0 }}
+        initial={{ x: 0, y: 10, scale: 0.9, rotate: 0, opacity: 0 }}
         animate={{
-          x: [0, 0, 0, midX, flight.dx],
-          y: [10, 0, 0, midY, flight.dy],
-          scale: [0.84, 1, 0.99, midScale, endScale],
-          rotate: [0, 0, 0, endRotate * 0.5, endRotate],
+          x: [0, 0, 0, flight.dx],
+          y: [10, 0, 0, flight.dy],
+          scale: [0.9, 1, 1, endScale],
+          rotate: [0, 0, 0, endRotate],
           opacity: [0, 1, 1, 0.92, 0],
         }}
         transition={{
-          duration: SCREENSHOT_FLIGHT_DURATION_SEC,
-          times: [0, 0.2, 0.46, 0.78, 1],
-          ease: [
-            [0.16, 1, 0.3, 1],
-            "linear",
-            [0.45, 0, 0.55, 1],
-            [0.4, 0, 0.2, 1],
-          ],
+          x: {
+            duration: SCREENSHOT_FLIGHT_DURATION_SEC,
+            times: [0, 0.22, 0.48, 1],
+            ease: [[0.22, 1, 0.36, 1], "linear", "linear"],
+          },
+          y: {
+            duration: SCREENSHOT_FLIGHT_DURATION_SEC,
+            times: [0, 0.22, 0.48, 1],
+            ease: [[0.22, 1, 0.36, 1], "linear", "linear"],
+          },
+          scale: {
+            duration: SCREENSHOT_FLIGHT_DURATION_SEC,
+            times: [0, 0.22, 0.48, 1],
+            ease: [[0.22, 1, 0.36, 1], "linear", "linear"],
+          },
+          rotate: {
+            duration: SCREENSHOT_FLIGHT_DURATION_SEC,
+            times: [0, 0.22, 0.48, 1],
+            ease: ["linear", "linear", "linear"],
+          },
+          opacity: {
+            duration: SCREENSHOT_FLIGHT_DURATION_SEC,
+            times: [0, 0.22, 0.48, 0.88, 1],
+            ease: "linear",
+          },
         }}
       >
         <div className="screenshot-fly-card__media">

@@ -1,8 +1,8 @@
 const SCREENSHOT_EFFECT_EVENT = "l-mpv-screenshot-effect";
 const SCREENSHOT_RECEIVE_EVENT = "l-mpv-screenshot-receive";
 
-export const SCREENSHOT_FLIGHT_DURATION_SEC = 0.96;
-export const SCREENSHOT_ARRIVE_MS = 820;
+export const SCREENSHOT_FLIGHT_DURATION_SEC = 1.05;
+export const SCREENSHOT_ARRIVE_MS = 930;
 
 export type ScreenshotEffectKind = "save" | "copy";
 
