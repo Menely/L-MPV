@@ -37,31 +37,47 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 450ms ease;
+  transform: scale(0.972);
+  transform-origin: center center;
+  transition: opacity 560ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)),
+              transform 640ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
   -webkit-mask-image: radial-gradient(
-    ellipse 52% 50% at 50% 50%,
+    ellipse 56% 54% at 50% 50%,
     #000 0%,
-    rgba(0, 0, 0, 0.7) 22%,
-    rgba(0, 0, 0, 0.3) 45%,
-    rgba(0, 0, 0, 0.06) 68%,
-    transparent 86%
+    rgba(0, 0, 0, 0.8) 32%,
+    rgba(0, 0, 0, 0.44) 56%,
+    rgba(0, 0, 0, 0.14) 76%,
+    transparent 94%
   );
   mask-image: radial-gradient(
-    ellipse 52% 50% at 50% 50%,
+    ellipse 56% 54% at 50% 50%,
     #000 0%,
-    rgba(0, 0, 0, 0.7) 22%,
-    rgba(0, 0, 0, 0.3) 45%,
-    rgba(0, 0, 0, 0.06) 68%,
-    transparent 86%
+    rgba(0, 0, 0, 0.8) 32%,
+    rgba(0, 0, 0, 0.44) 56%,
+    rgba(0, 0, 0, 0.14) 76%,
+    transparent 94%
   );
 }
 
 .empty-screen__field--ready {
   opacity: 1;
+  transform: scale(1);
+}
+
+@keyframes emptyScreenBrandReveal {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 .empty-screen__brand {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 1;
   display: flex;
   justify-content: center;
@@ -69,10 +85,31 @@
   color: rgba(248, 250, 252, 0.95);
 }
 
-.empty-screen__brand svg {
+.empty-screen__brand--static {
+  animation: emptyScreenBrandReveal 280ms var(--ease-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+}
+
+.empty-screen__brand--live {
+  z-index: 2;
+}
+
+html.no-animations .empty-screen__field,
+html.no-animations .empty-screen__brand--static {
+  animation: none !important;
+  transition: none !important;
+}
+
+html.no-animations .empty-screen__field--ready {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.empty-screen__brand svg,
+.empty-screen__brand-canvas {
   display: block;
   width: clamp(120px, min(42cqw, 68cqh), 460px);
   height: auto;
+  aspect-ratio: 246.7 / 60.5;
 }
 
 .empty-screen__hyphen {

@@ -1416,7 +1416,7 @@ function App() {
           videoReady={Boolean(mediaInfo?.video_ready)}
         />
 
-        {!hasMedia && <EmptyScreen />}
+        {!hasMedia && <EmptyScreen paused={showSettings || showUpdateModal} />}
       </div>
 
       <LiquidGlassSync
