@@ -86,6 +86,7 @@ import {
   PlaylistMorphIcon,
 } from "./controls";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
+import { RollingDigits } from "../common/RollingDigits";
 
 const TRACK_DOWNLOAD_SPINNER_STYLE: React.CSSProperties = {
   flexShrink: 0,
@@ -918,7 +919,7 @@ export function PlayerControls({
         />
       </div>
       <span className="volume-slider__value">
-        {Math.round(volume)}%
+        <RollingDigits text={`${Math.round(volume)}%`} value={Math.round(volume)} />
       </span>
     </div>
   );
@@ -1072,7 +1073,9 @@ export function PlayerControls({
         aria-label={`${dict.controls.speed || "Скорость"}: ${formatted}`}
       >
         <SpeedIcon speed={currentSpeed} size={16} />
-        <span className="control-btn__label t-sub">{formatted}</span>
+        <span className="control-btn__label t-sub">
+          <RollingDigits text={formatted} value={currentSpeed} />
+        </span>
       </button>
     );
   };

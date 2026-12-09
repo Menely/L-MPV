@@ -1,13 +1,12 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { EtherBrandRenderer } from "./EtherBrandRenderer";
 import type { EmptyScreenPalette } from "./emptyScreenTypes";
-import { isDirectVideoAreaEvent } from "./pointerOcclusion";
 import { StaticBrandSvg } from "./StaticBrandSvg";
 
 const STATIC_POSE_TIME_SECONDS = 2.2;
 const REVEAL_DURATION_SECONDS = 0.85;
 const AMBIENT_FRAME_INTERVAL_MS = 32; // ~30 FPS lazy idle drift
-const INTERACTIVE_FRAME_INTERVAL_MS = 16; // ~60 FPS reactive cursor wake & entrance reveal
+const INTERACTIVE_FRAME_INTERVAL_MS = 16; // ~60 FPS entrance reveal
 
 function easeOutCubic(t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
@@ -46,19 +45,11 @@ export const EtherBrandMark = memo(function EtherBrandMark({
   const rafIdRef = useRef<number | null>(null);
   const lastDrawTimestampRef = useRef<number>(0);
   const lastTickRef = useRef<number>(0);
-  const lastPointerMoveRef = useRef<number>(0);
   const accumulatedTimeRef = useRef<number>(STATIC_POSE_TIME_SECONDS);
   const revealElapsedRef = useRef<number>(motionAllowed ? 0 : REVEAL_DURATION_SECONDS);
   const isWindowFocusedRef = useRef<boolean>(
     typeof document !== "undefined" ? document.hasFocus() : true,
   );
-
-  const pointerTargetRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
-  const pointerCurrentRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
-  const pointerVelTargetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const pointerVelCurrentRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const wakeTargetRef = useRef<number>(0);
-  const wakeCurrentRef = useRef<number>(0);
 
   paletteRef.current = palette;
   motionAllowedRef.current = motionAllowed;
@@ -78,11 +69,11 @@ export const EtherBrandMark = memo(function EtherBrandMark({
     renderer.renderFrame(
       cssWidthRef.current,
       accumulatedTimeRef.current,
-      pointerCurrentRef.current.x,
-      pointerCurrentRef.current.y,
-      pointerVelCurrentRef.current.x,
-      pointerVelCurrentRef.current.y,
-      wakeCurrentRef.current,
+      0.5,
+      0.5,
+      0,
+      0,
+      0,
       reveal,
       paletteRef.current.accent,
     );
@@ -132,12 +123,7 @@ export const EtherBrandMark = memo(function EtherBrandMark({
 
       const prevDraw = lastDrawTimestampRef.current;
       const isRevealing = revealElapsedRef.current < REVEAL_DURATION_SECONDS;
-      const isActiveWake =
-        isRevealing ||
-        wakeCurrentRef.current > 0.025 ||
-        Math.abs(pointerVelCurrentRef.current.x) > 0.02 ||
-        Math.abs(pointerVelCurrentRef.current.y) > 0.02;
-      const targetInterval = isActiveWake
+      const targetInterval = isRevealing
         ? INTERACTIVE_FRAME_INTERVAL_MS
         : AMBIENT_FRAME_INTERVAL_MS;
 
@@ -153,27 +139,6 @@ export const EtherBrandMark = memo(function EtherBrandMark({
             revealElapsedRef.current + dt,
           );
         }
-
-        const ptrLerp = 1 - Math.exp(-9 * dt);
-        pointerCurrentRef.current.x +=
-          (pointerTargetRef.current.x - pointerCurrentRef.current.x) * ptrLerp;
-        pointerCurrentRef.current.y +=
-          (pointerTargetRef.current.y - pointerCurrentRef.current.y) * ptrLerp;
-
-        const velLerp = 1 - Math.exp(-8 * dt);
-        pointerVelCurrentRef.current.x +=
-          (pointerVelTargetRef.current.x - pointerVelCurrentRef.current.x) * velLerp;
-        pointerVelCurrentRef.current.y +=
-          (pointerVelTargetRef.current.y - pointerVelCurrentRef.current.y) * velLerp;
-
-        const velDecay = Math.exp(-5.5 * dt);
-        pointerVelTargetRef.current.x *= velDecay;
-        pointerVelTargetRef.current.y *= velDecay;
-        wakeTargetRef.current *= Math.exp(-2.2 * dt);
-
-        const wakeLerp = 1 - Math.exp(-6.5 * dt);
-        wakeCurrentRef.current +=
-          (wakeTargetRef.current - wakeCurrentRef.current) * wakeLerp;
 
         renderSingleFrame.current();
       }
@@ -213,56 +178,6 @@ export const EtherBrandMark = memo(function EtherBrandMark({
     const resizeObserver = new ResizeObserver(measureCanvas);
     resizeObserver.observe(canvas);
 
-    const handlePointerMove = (event: PointerEvent) => {
-      if (pausedRef.current || !isDirectVideoAreaEvent(event.target)) {
-        wakeTargetRef.current = 0;
-        return;
-      }
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      const uvX = (event.clientX - rect.left) / rect.width;
-      const uvY = (event.clientY - rect.top) / rect.height;
-      const clampedX = Math.max(-0.5, Math.min(1.5, uvX));
-      const clampedY = Math.max(-0.8, Math.min(1.8, uvY));
-
-      const now = performance.now();
-      if (lastPointerMoveRef.current > 0) {
-        const dt = Math.max(0.008, (now - lastPointerMoveRef.current) * 0.001);
-        const vx = Math.max(-2.5, Math.min(2.5, (clampedX - pointerTargetRef.current.x) / dt));
-        const vy = Math.max(-2.5, Math.min(2.5, (clampedY - pointerTargetRef.current.y) / dt));
-        pointerVelTargetRef.current.x = vx * 0.45;
-        pointerVelTargetRef.current.y = vy * 0.45;
-      }
-      lastPointerMoveRef.current = now;
-
-      pointerTargetRef.current.x = clampedX;
-      pointerTargetRef.current.y = clampedY;
-      wakeTargetRef.current = 0.85;
-
-      if (!isWindowFocusedRef.current) {
-        isWindowFocusedRef.current = true;
-        syncLoopState.current();
-      }
-    };
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (pausedRef.current || event.button !== 0 || !isDirectVideoAreaEvent(event.target)) {
-        return;
-      }
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      pointerTargetRef.current.x = Math.max(
-        -0.5,
-        Math.min(1.5, (event.clientX - rect.left) / rect.width),
-      );
-      pointerTargetRef.current.y = Math.max(
-        -0.8,
-        Math.min(1.8, (event.clientY - rect.top) / rect.height),
-      );
-      wakeTargetRef.current = 1.15;
-    };
-
     const handleFocus = () => {
       isWindowFocusedRef.current = true;
       syncLoopState.current();
@@ -270,7 +185,6 @@ export const EtherBrandMark = memo(function EtherBrandMark({
 
     const handleBlur = () => {
       isWindowFocusedRef.current = false;
-      wakeTargetRef.current = 0;
       stopLoop.current();
     };
 
@@ -294,8 +208,6 @@ export const EtherBrandMark = memo(function EtherBrandMark({
 
     canvas.addEventListener("webglcontextlost", handleContextLost);
     canvas.addEventListener("webglcontextrestored", handleContextRestored);
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
     window.addEventListener("focus", handleFocus);
     window.addEventListener("blur", handleBlur);
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -307,8 +219,6 @@ export const EtherBrandMark = memo(function EtherBrandMark({
       resizeObserver.disconnect();
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       canvas.removeEventListener("webglcontextrestored", handleContextRestored);
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("blur", handleBlur);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -322,20 +232,8 @@ export const EtherBrandMark = memo(function EtherBrandMark({
   }, [palette]);
 
   useEffect(() => {
-    if (!motionAllowed || paused) {
-      if (!motionAllowed) {
-        revealElapsedRef.current = REVEAL_DURATION_SECONDS;
-      }
-      pointerTargetRef.current.x = 0.5;
-      pointerTargetRef.current.y = 0.5;
-      pointerCurrentRef.current.x = 0.5;
-      pointerCurrentRef.current.y = 0.5;
-      pointerVelTargetRef.current.x = 0;
-      pointerVelTargetRef.current.y = 0;
-      pointerVelCurrentRef.current.x = 0;
-      pointerVelCurrentRef.current.y = 0;
-      wakeTargetRef.current = 0;
-      wakeCurrentRef.current = 0;
+    if (!motionAllowed) {
+      revealElapsedRef.current = REVEAL_DURATION_SECONDS;
     }
     syncLoopState.current();
   }, [motionAllowed, paused]);

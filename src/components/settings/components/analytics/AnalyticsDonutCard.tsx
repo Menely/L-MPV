@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { CacheUsageRing, type CacheSlice } from "../CacheUsageRing";
+import { useCountUpValue } from "../../../common/useCountUpValue";
 import {
   formatAnalyticsDuration,
   mergeBreakdownRows,
@@ -28,6 +29,7 @@ export const AnalyticsDonutCard = memo(function AnalyticsDonutCard({
   rows,
   locale,
   labelMapper,
+  animateKey = "default",
 }: {
   title: string;
   emptyLabel: string;
@@ -35,6 +37,7 @@ export const AnalyticsDonutCard = memo(function AnalyticsDonutCard({
   rows: AnalyticsBreakdownRow[];
   locale: string;
   labelMapper?: (key: string) => string;
+  animateKey?: string;
 }) {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const { positive, totalSec, slices } = useMemo(() => {
@@ -48,6 +51,10 @@ export const AnalyticsDonutCard = memo(function AnalyticsDonutCard({
     }));
     return { positive: merged, totalSec: total, slices: ringSlices };
   }, [rows, locale, labelMapper]);
+  const animatedTotalSec = useCountUpValue(totalSec, {
+    durationMs: 540,
+    resetKey: animateKey,
+  });
 
   return (
     <div className="system-analytics-panel">
@@ -63,9 +70,10 @@ export const AnalyticsDonutCard = memo(function AnalyticsDonutCard({
             slices={slices}
             total={totalSec}
             label={totalLabel}
-            value={formatAnalyticsDuration(totalSec, locale)}
+            value={formatAnalyticsDuration(animatedTotalSec, locale)}
             hoveredId={hoveredKey}
             onHoverSlice={setHoveredKey}
+            animateKey={animateKey}
           />
 
           <ul className="system-analytics-donut-list" onMouseLeave={() => setHoveredKey(null)}>

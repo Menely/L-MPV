@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState } from "react";
+import { memo, useId, useMemo, useState, type CSSProperties } from "react";
 import {
   formatAnalyticsDuration,
   formatShortDate,
@@ -20,11 +20,13 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
   hourly,
   locale,
   labels,
+  animateKey = "default",
 }: {
   daily: DailyActivityPoint[];
   hourly: number[];
   locale: string;
   labels: AnalyticsChartsLabels;
+  animateKey?: string;
 }) {
   const [hoverDayIdx, setHoverDayIdx] = useState<number | null>(null);
   const [hoverHour, setHoverHour] = useState<number | null>(null);
@@ -100,6 +102,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
         </div>
 
         <div
+          key={animateKey}
           className="system-analytics-bars"
           onMouseLeave={() => setHoverDayIdx(null)}
           role="img"
@@ -130,7 +133,12 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
                   {total > 0 && (
                     <div
                       className="system-analytics-bar-stack"
-                      style={{ height: `${Math.max(4, totalPct)}%` }}
+                      style={
+                        {
+                          height: `${Math.max(4, totalPct)}%`,
+                          "--bar-idx": idx,
+                        } as CSSProperties
+                      }
                     >
                       {audioPct > 0 && (
                         <div
@@ -188,6 +196,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
           onMouseLeave={() => setHoverHour(null)}
         >
           <svg
+            key={animateKey}
             viewBox={`0 0 ${hourlySvg.w} ${hourlySvg.h}`}
             className="system-analytics-hourly__svg"
             preserveAspectRatio="none"
@@ -217,14 +226,16 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
               stroke="var(--border)"
               strokeWidth="1"
             />
-            <path d={hourlySvg.areaPath} fill={`url(#${areaGradId})`} />
+            <path d={hourlySvg.areaPath} fill={`url(#${areaGradId})`} className="system-analytics-hourly__area" />
             <path
               d={hourlySvg.linePath}
+              pathLength={1000}
               fill="none"
               stroke="var(--accent)"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
+              className="system-analytics-hourly__line"
             />
             {hourlySvg.pts.map((pt) => {
               const active = pt.hour === activeHourIdx && normalizedHours.hasAny;
@@ -238,6 +249,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
                       fill="var(--accent-text)"
                       stroke="var(--surface-card)"
                       strokeWidth="1.5"
+                      className="system-analytics-hourly__dot"
                     />
                   )}
                   <rect

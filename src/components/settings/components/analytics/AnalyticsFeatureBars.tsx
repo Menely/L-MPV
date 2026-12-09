@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import { formatAnalyticsDuration, type AnalyticsSummary } from "../../lib/analytics";
 
 export interface AnalyticsFeaturesLabels {
@@ -17,10 +17,12 @@ export const AnalyticsFeatureBars = memo(function AnalyticsFeatureBars({
   summary,
   locale,
   labels,
+  animateKey = "default",
 }: {
   summary: AnalyticsSummary;
   locale: string;
   labels: AnalyticsFeaturesLabels;
+  animateKey?: string;
 }) {
   const decTotal = summary.hwdec_sec + summary.swdec_sec;
   const gpuPct = decTotal > 0 ? (summary.hwdec_sec / decTotal) * 100 : 0;
@@ -88,8 +90,8 @@ export const AnalyticsFeatureBars = memo(function AnalyticsFeatureBars({
         <h4>{labels.title}</h4>
       </div>
 
-      <div className="system-analytics-feature-list">
-        {bars.map((bar) => (
+      <div key={animateKey} className="system-analytics-feature-list">
+        {bars.map((bar, idx) => (
           <div key={bar.id} className="system-analytics-feature-row">
             <div className="system-analytics-feature-row__meta">
               <span>{bar.title}</span>
@@ -97,12 +99,15 @@ export const AnalyticsFeatureBars = memo(function AnalyticsFeatureBars({
             </div>
             <div className="system-analytics-feature-track">
               <div
-                className="system-analytics-feature-fill"
-                style={{
-                  width: `${Math.min(100, Math.max(0, bar.pct))}%`,
-                  minWidth: bar.pct > 0 ? "6px" : undefined,
-                  background: bar.color,
-                }}
+                className="system-analytics-feature-fill system-analytics-feature-fill--animate"
+                style={
+                  {
+                    width: `${Math.min(100, Math.max(0, bar.pct))}%`,
+                    minWidth: bar.pct > 0 ? "6px" : undefined,
+                    background: bar.color,
+                    "--row-idx": idx,
+                  } as CSSProperties
+                }
               />
             </div>
           </div>

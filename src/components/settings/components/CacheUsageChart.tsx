@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { formatCacheSize, formatCachePath, type CacheUsage } from "../lib/cacheUsage";
 import { CacheUsageRing } from "./CacheUsageRing";
+import { useCountUpValue } from "../../common/useCountUpValue";
 
 const colors: Record<string, string> = {
   thumbnails: "#f97316",
@@ -15,14 +16,20 @@ const colors: Record<string, string> = {
   browser: "#3b82f6",
   other: "#94a3b8",
 };
-export function CacheUsageChart({ rows, busy, locale, labels, actions, onClear, onCopyPath }: {
+export function CacheUsageChart({ rows, busy, locale, labels, actions, onClear, onCopyPath, animateKey = 0 }: {
   rows: CacheUsage[]; busy: boolean; locale: string; labels: Record<string, string>;
   actions: ReactNode; onClear: (category: string) => void;
   onCopyPath: (path: string) => void;
+  animateKey?: unknown;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const total = rows.reduce((sum, row) => sum + row.bytes, 0);
   const loading = !rows.length;
+  const animatedTotal = useCountUpValue(total, {
+    durationMs: 540,
+    enabled: !loading,
+    resetKey: animateKey,
+  });
   const display = loading ? Object.keys(colors).map(id => ({ id, bytes: 0, files: 0, path: "" })) : rows;
   const slices = rows.map(row => ({
     ...row,
@@ -37,9 +44,10 @@ export function CacheUsageChart({ rows, busy, locale, labels, actions, onClear, 
         slices={slices}
         total={total}
         label={labels.total}
-        value={loading ? "—" : formatCacheSize(total, locale)}
+        value={loading ? "—" : formatCacheSize(animatedTotal, locale)}
         hoveredId={hoveredId}
         onHoverSlice={setHoveredId}
+        animateKey={animateKey}
       />
       <div className="system-cache-tools">{actions}</div>
     </div>

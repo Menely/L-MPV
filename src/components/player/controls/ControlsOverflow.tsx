@@ -4,6 +4,7 @@ import { MotionSurface } from "../../motion/MotionSurface";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { SPEED_PRESETS, formatSpeedValue } from "./SpeedPopover";
 import { VolumeMorphIcon } from "./VolumeMorphIcon";
+import { RollingDigits } from "../../common/RollingDigits";
 
 export interface OverflowAction {
   id: string;
@@ -107,7 +108,9 @@ export function ControlsOverflow({
           <input id="overflow-volume" className="ui-premium-slider" type="range"
             min={0} max={150} value={volume}
             onChange={(event) => onVolumeChange(Number(event.target.value))} />
-          <output htmlFor="overflow-volume">{Math.round(volume)}%</output>
+          <output htmlFor="overflow-volume">
+            <RollingDigits text={`${Math.round(volume)}%`} value={Math.round(volume)} />
+          </output>
         </div>
       </div>
       <label className="controls-overflow__speed" htmlFor="overflow-speed">

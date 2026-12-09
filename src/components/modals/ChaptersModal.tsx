@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Film, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ChapterThumbnail } from "./chapters/ChapterThumbnail";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
 import { MotionSurface } from "../motion/MotionSurface";
 import { SelectionRail } from "../motion/SelectionRail";
@@ -181,11 +182,6 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
           {chapters.length > 0 ? (
             chapters.map((chapter) => {
               const thumb = thumbnails[chapter.index];
-              const thumbStateClass = thumb?.src
-                ? "chapter-item__thumb--ready"
-                : thumb?.failed
-                  ? "chapter-item__thumb--failed"
-                  : "chapter-item__thumb--loading";
 
               return (
                 <button
@@ -208,21 +204,12 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
                 >
                   {showThumbnails ? (
                     <>
-                      <div
-                        className={`chapter-item__thumb ${thumbStateClass}`}
-                        aria-hidden="true"
-                      >
-                        {thumb?.src ? (
-                          <img
-                            src={thumb.src}
-                            alt=""
-                            draggable={false}
-                            onError={() => markThumbnailFailed(chapter.index)}
-                          />
-                        ) : (
-                          <Film size={15} strokeWidth={1.75} />
-                        )}
-                      </div>
+                      <ChapterThumbnail
+                        chapterIndex={chapter.index}
+                        src={thumb?.src}
+                        failed={thumb?.failed}
+                        onFailed={markThumbnailFailed}
+                      />
                       <div className="chapter-item__content">
                         <span className="chapter-item__title">
                           {chapter.title || dict.chapters.chapterItem(chapter.index + 1)}

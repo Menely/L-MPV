@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { RollingDigitStrip } from "../../common/rolling-digits/RollingDigitStrip";
 import { useTimeDigitRoll } from "./useTimeDigitRoll";
 import type { TimeFormatMode } from "../../../utils/timeFormatUtils";
 
@@ -27,45 +28,13 @@ export const AnimatedTimeDigits = memo(function AnimatedTimeDigits({
   );
 
   return (
-    <span className="time-digits" aria-label={text}>
-      {tokens.map((token) => {
-        if (token.kind === "static") {
-          return (
-            <span key={token.key} className="time-digits__static" aria-hidden="true">
-              {token.char}
-            </span>
-          );
-        }
-
-        const prevChar = changed.get(token.key);
-        const animateRoll = motionAllowed && prevChar !== undefined;
-
-        return (
-          <span key={token.key} className="time-digit-slot" aria-hidden="true">
-            {animateRoll && (
-              <span
-                key={`prev-${tickId}-${token.key}`}
-                className={`time-digit-slot__glyph time-digit-slot__glyph--prev time-digit-slot__glyph--exit-${direction}`}
-                onAnimationEnd={(e) => {
-                  e.currentTarget.hidden = true;
-                }}
-              >
-                {prevChar}
-              </span>
-            )}
-            <span
-              key={animateRoll ? `next-${tickId}-${token.key}` : `rest-${token.key}`}
-              className={
-                animateRoll
-                  ? `time-digit-slot__glyph time-digit-slot__glyph--enter-${direction}`
-                  : "time-digit-slot__glyph"
-              }
-            >
-              {token.char}
-            </span>
-          </span>
-        );
-      })}
-    </span>
+    <RollingDigitStrip
+      text={text}
+      tokens={tokens}
+      changed={changed}
+      direction={direction}
+      tickId={tickId}
+      motionAllowed={motionAllowed}
+    />
   );
 });

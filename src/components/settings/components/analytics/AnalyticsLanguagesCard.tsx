@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, type CSSProperties } from "react";
 import {
   formatAnalyticsDuration,
   formatLanguageLabel,
@@ -26,11 +26,13 @@ function LanguageColumn({
   rows,
   locale,
   emptyLabel,
+  animateKey,
 }: {
   subtitle: string;
   rows: AnalyticsBreakdownRow[];
   locale: string;
   emptyLabel: string;
+  animateKey: string;
 }) {
   const visible = useMemo(() => rows.filter((r) => r.seconds > 0).slice(0, 5), [rows]);
 
@@ -42,7 +44,7 @@ function LanguageColumn({
           {emptyLabel}
         </div>
       ) : (
-        <div className="system-analytics-lang-list">
+        <div key={animateKey} className="system-analytics-lang-list">
           {visible.map((row, idx) => {
             const color = LANG_PALETTE[idx % LANG_PALETTE.length];
             const pct = Math.min(100, Math.max(0, row.share_pct));
@@ -64,12 +66,15 @@ function LanguageColumn({
                 </div>
                 <div className="system-analytics-feature-track">
                   <div
-                    className="system-analytics-feature-fill"
-                    style={{
-                      width: `${pct}%`,
-                      minWidth: pct > 0 ? "6px" : undefined,
-                      background: color,
-                    }}
+                    className="system-analytics-feature-fill system-analytics-feature-fill--animate"
+                    style={
+                      {
+                        width: `${pct}%`,
+                        minWidth: pct > 0 ? "6px" : undefined,
+                        background: color,
+                        "--row-idx": idx,
+                      } as CSSProperties
+                    }
                   />
                 </div>
               </div>
@@ -89,11 +94,13 @@ export const AnalyticsLanguagesCard = memo(function AnalyticsLanguagesCard({
   subtitleLanguages,
   locale,
   labels,
+  animateKey = "default",
 }: {
   audioLanguages: AnalyticsBreakdownRow[];
   subtitleLanguages: AnalyticsBreakdownRow[];
   locale: string;
   labels: AnalyticsLanguagesLabels;
+  animateKey?: string;
 }) {
   return (
     <div className="system-analytics-panel">
@@ -106,12 +113,14 @@ export const AnalyticsLanguagesCard = memo(function AnalyticsLanguagesCard({
           rows={audioLanguages}
           locale={locale}
           emptyLabel={labels.emptyLabel}
+          animateKey={animateKey}
         />
         <LanguageColumn
           subtitle={labels.subTitle}
           rows={subtitleLanguages}
           locale={locale}
           emptyLabel={labels.emptyLabel}
+          animateKey={animateKey}
         />
       </div>
     </div>

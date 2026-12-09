@@ -1,0 +1,121 @@
+/* ─── Clipped Vertical Rolling Digits (Volume, Speed, Counters) ─────── */
+.rolling-digits {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.rolling-digits__static {
+  display: inline-block;
+  line-height: inherit;
+}
+
+.rolling-digit-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1ch;
+  height: 1.24em;
+  line-height: 1.24em;
+  letter-spacing: 0;
+  overflow: clip;
+  vertical-align: -0.14em;
+}
+
+.rolling-digit-slot__glyph {
+  display: block;
+  width: 100%;
+  text-align: center;
+  line-height: 1.24em;
+  letter-spacing: 0;
+  will-change: transform, opacity;
+}
+
+.rolling-digit-slot__glyph--prev {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rolling-digit-slot__glyph--enter-up {
+  animation: rollingDigitEnterUp 195ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+.rolling-digit-slot__glyph--exit-up {
+  animation: rollingDigitExitUp 175ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+.rolling-digit-slot__glyph--enter-down {
+  animation: rollingDigitEnterDown 195ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+.rolling-digit-slot__glyph--exit-down {
+  animation: rollingDigitExitDown 175ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+@keyframes rollingDigitEnterUp {
+  from {
+    opacity: 0.15;
+    transform: translateY(72%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rollingDigitExitUp {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-72%);
+  }
+}
+
+@keyframes rollingDigitEnterDown {
+  from {
+    opacity: 0.15;
+    transform: translateY(-72%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rollingDigitExitDown {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(72%);
+  }
+}
+
+html.no-animations .rolling-digit-slot__glyph {
+  animation: none !important;
+  will-change: auto;
+}
+
+html.no-animations .rolling-digit-slot__glyph--prev {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rolling-digit-slot__glyph {
+    animation: none !important;
+    will-change: auto;
+  }
+
+  .rolling-digit-slot__glyph--prev {
+    display: none;
+  }
+}

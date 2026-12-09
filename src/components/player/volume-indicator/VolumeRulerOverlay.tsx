@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { isMotionAllowed } from "../../../utils/animationUtils";
+import { RollingDigits } from "../../common/RollingDigits";
 import {
   RULER_BOOST_START_X,
   RULER_BOOST_WIDTH,
@@ -110,7 +111,7 @@ export function VolumeRulerOverlay({ volume, label, closing }: VolumeRulerOverla
         className="volume-feedback__value"
         style={isBoost ? { color: getBoostColor(volume) } : undefined}
       >
-        {Math.round(volume)}
+        <RollingDigits text={String(Math.round(volume))} value={Math.round(volume)} />
         <span className="volume-feedback__unit">%</span>
       </span>
 

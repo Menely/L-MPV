@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import {
   formatAnalyticsDuration,
   formatAnalyticsNumber,
@@ -18,10 +18,12 @@ export const AnalyticsFormatsCard = memo(function AnalyticsFormatsCard({
   containers,
   locale,
   labels,
+  animateKey = "default",
 }: {
   containers: AnalyticsBreakdownRow[];
   locale: string;
   labels: AnalyticsFormatsLabels;
+  animateKey?: string;
 }) {
   return (
     <div className="system-analytics-panel">
@@ -47,8 +49,8 @@ export const AnalyticsFormatsCard = memo(function AnalyticsFormatsCard({
               <th className="is-num">{labels.colShare}</th>
             </tr>
           </thead>
-          <tbody>
-            {containers.map((row) => (
+          <tbody key={animateKey}>
+            {containers.map((row, idx) => (
               <tr key={row.key}>
                 <td>
                   <span className="system-settings__badge">{row.key}</span>
@@ -59,8 +61,13 @@ export const AnalyticsFormatsCard = memo(function AnalyticsFormatsCard({
                   <div className="system-analytics-mini-share">
                     <div className="system-analytics-mini-share__track">
                       <div
-                        className="system-analytics-mini-share__fill"
-                        style={{ width: `${Math.min(100, Math.round(row.share_pct))}%` }}
+                        className="system-analytics-mini-share__fill system-analytics-mini-share__fill--animate"
+                        style={
+                          {
+                            width: `${Math.min(100, Math.round(row.share_pct))}%`,
+                            "--row-idx": idx,
+                          } as CSSProperties
+                        }
                       />
                     </div>
                     <span>{Math.round(row.share_pct)}%</span>

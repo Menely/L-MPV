@@ -13,6 +13,7 @@ import { NavigationPopover } from "./NavigationPopover";
 import { SavedPlaylistSource } from "./SavedPlaylistSource";
 import { usePlaylistFileDrop } from "../../hooks/usePlaylistFileDrop";
 import { notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
+import { usePendingRowCollapse } from "../../hooks/usePendingRowCollapse";
 
 interface Props { active: boolean; folderPaths: string[]; mediaPath: string; refreshPlaylist: () => Promise<void>; onFolderRequested: () => Promise<void>; onSourceChange?: (saved: boolean) => void; children: ReactNode }
 type Editor = { kind: "create" | "folder" | "rename"; id?: string } | null;
@@ -36,9 +37,10 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
   const entriesRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0), [viewportHeight, setViewportHeight] = useState(440);
   const movedFocus = useRef<{index: number; direction: "up" | "down"} | null>(null);
+  const { collapsingKey, beginCollapse, clearPending } = usePendingRowCollapse();
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { onSourceChange?.(Boolean(library.source)); }, [library.source, onSourceChange]);
-  useEffect(() => { setEditor(null); setConfirmDelete(false); setMenu(false); setQuery(""); drag.current = null; movedFocus.current = null; }, [library.source]);
+  useEffect(() => { clearPending(true); setEditor(null); setConfirmDelete(false); setMenu(false); setQuery(""); drag.current = null; movedFocus.current = null; }, [library.source, clearPending]);
   useEffect(() => {
     if (!isPresent || (!editor && !confirmDelete && !menu && !query)) return;
     const escape = (event: KeyboardEvent) => {
@@ -70,6 +72,7 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
     else button?.focus();
   }, [library.busy, library.selected?.paths]);
   const selected = library.selected;
+  const isCollapsing = collapsingKey !== null;
   const blocked = library.loading || library.busy || dialogBusy;
   const begin = (kind: NonNullable<Editor>["kind"]) => {
     setMenu(false); setName(kind === "rename" ? selected?.name ?? "" : "");
@@ -188,24 +191,33 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
         <input aria-label={dict.playlist.search} className="playlist-drawer__search-input" value={query} onChange={event => setQuery(event.target.value)} placeholder={dict.playlist.search} />
       </div>
       <div className="scroll-surface playlist-drawer__list-surface">
-        <div className="saved-playlists__entries" ref={entriesRef} onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>
+        <div className={`saved-playlists__entries${isCollapsing ? " saved-playlists__entries--collapsing" : ""}`} ref={entriesRef} onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>
           {!library.loading && !entries.length && <p className="saved-playlists__status">{query ? dict.playlist.nothingFound : text.empty}</p>}
           {visibleRange.before > 0 && <div aria-hidden="true" style={{height: visibleRange.before}} />}
           {entries.slice(visibleRange.start, visibleRange.end).map(({path, index}) => {
             const current = samePlaylistFile(path, mediaPath);
-            return <div key={`${index}:${path}`} data-entry-index={index} className="saved-playlists__entry" draggable={!blocked && !query}
+            const rowKey = `${index}:${path}`;
+            const isCollapsing = collapsingKey === rowKey;
+            return <div key={rowKey} data-entry-index={index} className={`saved-playlists__entry${isCollapsing ? " saved-playlists__entry--collapsing" : ""}`} draggable={!blocked && !query}
               onDragStart={event => {drag.current = {id: selected!.id, index}; event.dataTransfer.setData("application/x-lmpv-playlist", String(index)); event.dataTransfer.effectAllowed = "move";}}
               onDragOver={event => {if (drag.current && drag.current.id === selected?.id) {event.preventDefault(); event.stopPropagation();}}}
               onDrop={event => {const moving = drag.current; if (moving && moving.id === selected?.id) {event.preventDefault(); event.stopPropagation(); reorder(moving.index, index);} drag.current = null;}}
               onDragEnd={() => {drag.current = null;}}>
               <GripVertical size={13} className="saved-playlists__grip" aria-hidden="true" />
               <button type="button" className="saved-playlists__play" aria-current={current ? "true" : undefined} title={path} disabled={blocked}
-                onClick={() => void library.play(selected!.id, index).then(played => {if (played) void refreshPlaylist();})}>
+                onClick={() => { if (!isCollapsing) void library.play(selected!.id, index).then(played => {if (played) void refreshPlaylist();}); }}>
                 {current ? <PlayingEqualizerBars playing={isPlaying} size={14} /> : <Clapperboard size={14} />}<span>{playlistFileName(path)}</span>
               </button>
-              <button type="button" data-move="up" className="playlist-drawer__action-btn" aria-label={text.moveUp} disabled={blocked || index === 0} onClick={() => reorder(index, index - 1, "up")}><ArrowUp size={14} /></button>
-              <button type="button" data-move="down" className="playlist-drawer__action-btn" aria-label={text.moveDown} disabled={blocked || index === selected!.paths.length - 1} onClick={() => reorder(index, index + 1, "down")}><ArrowDown size={14} /></button>
-              <button type="button" className="playlist-drawer__action-btn" aria-label={text.remove} disabled={blocked} onClick={() => void library.update(selected!.id, {paths: selected!.paths.filter((_, position) => position !== index)})}><X size={14} /></button>
+              <button type="button" data-move="up" className="playlist-drawer__action-btn" aria-label={text.moveUp} disabled={blocked || index === 0} onClick={() => { if (!isCollapsing) reorder(index, index - 1, "up"); }}><ArrowUp size={14} /></button>
+              <button type="button" data-move="down" className="playlist-drawer__action-btn" aria-label={text.moveDown} disabled={blocked || index === selected!.paths.length - 1} onClick={() => { if (!isCollapsing) reorder(index, index + 1, "down"); }}><ArrowDown size={14} /></button>
+              <button type="button" className="playlist-drawer__action-btn" aria-label={text.remove} disabled={blocked} onClick={() => {
+                if (isCollapsing) return;
+                const targetId = selected!.id;
+                const nextPaths = selected!.paths.filter((_, position) => position !== index);
+                beginCollapse(rowKey, () => {
+                  void library.update(targetId, { paths: nextPaths });
+                });
+              }}><X size={14} /></button>
             </div>;
           })}
           {visibleRange.after > 0 && <div aria-hidden="true" style={{height: visibleRange.after}} />}

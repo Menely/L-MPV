@@ -1,4 +1,5 @@
 import { VolumeMorphIcon } from "../controls/VolumeMorphIcon";
+import { RollingDigits } from "../../common/RollingDigits";
 
 interface VolumeOsdCardProps {
   volume: number;
@@ -38,7 +39,7 @@ export function VolumeOsdCard({ volume, label, closing }: VolumeOsdCardProps) {
               isBoosted ? " volume-feedback-osd__value--boost" : ""
             }`}
           >
-            {Math.round(volume)}%
+            <RollingDigits text={`${Math.round(volume)}%`} value={Math.round(volume)} />
           </span>
         </div>
         <div className="volume-feedback-osd__bar-track" aria-hidden="true">

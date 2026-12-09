@@ -54,14 +54,16 @@ export const BitrateSparkline = memo(function BitrateSparkline({
           <stop offset="100%" stopColor="var(--accent, #6366f1)" stopOpacity="0.0" />
         </linearGradient>
       </defs>
-      <path d={areaD} fill={`url(#${gradientId})`} />
+      <path d={areaD} fill={`url(#${gradientId})`} className="media-info__sparkline-area" />
       <path
         d={pathD}
+        pathLength={1000}
         fill="none"
         stroke="var(--accent, #6366f1)"
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
+        className="media-info__sparkline-line"
       />
       <circle
         cx={lastPoint.x.toFixed(1)}

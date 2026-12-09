@@ -36,6 +36,8 @@ export function CacheSettingsSection({ open, onToggle, folderAction }: { open: b
   const [busy, setBusy] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [message, setMessage] = useState("");
+  const [openEpoch, setOpenEpoch] = useState(open ? 1 : 0);
+  const prevOpenRef = useRef(open);
   const mounted = useRef(true);
   const request = useRef(0);
   useEffect(() => {
@@ -68,6 +70,13 @@ export function CacheSettingsSection({ open, onToggle, folderAction }: { open: b
     }
   }, [text]);
   useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      setOpenEpoch((prev) => prev + 1);
+    }
+    prevOpenRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
     const timer = setTimeout(() => void load(), open ? 0 : 200);
     return () => clearTimeout(timer);
   }, [open, load]);
@@ -81,7 +90,7 @@ export function CacheSettingsSection({ open, onToggle, folderAction }: { open: b
   };
   return <AccordionSection isOpen={open} onToggle={onToggle}
     icon={<Database size={16} />} title={text.title}>
-    <CacheUsageChart rows={rows} busy={busy} locale={locale} labels={text} onCopyPath={path => void copyPath(path)}
+    <CacheUsageChart rows={rows} busy={busy} locale={locale} labels={text} animateKey={openEpoch} onCopyPath={path => void copyPath(path)}
       onClear={category => void load(true, false, category)}
       actions={<>
         <button

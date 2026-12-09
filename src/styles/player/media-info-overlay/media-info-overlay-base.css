@@ -266,8 +266,66 @@
   flex-shrink: 0;
 }
 
+.media-info__sparkline-area {
+  animation: mediaInfoSparklineAreaFade 360ms var(--ease-smooth) 80ms both;
+}
+
+.media-info__sparkline-line {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 0;
+  animation: mediaInfoSparklineDraw 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .media-info__sparkline-dot {
   opacity: 0.9;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mediaInfoSparklineDotFade 260ms var(--ease-smooth) 260ms both;
+}
+
+@keyframes mediaInfoSparklineDraw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes mediaInfoSparklineAreaFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mediaInfoSparklineDotFade {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+html.no-animations .media-info__sparkline-area,
+html.no-animations .media-info__sparkline-line,
+html.no-animations .media-info__sparkline-dot {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-info__sparkline-area,
+  .media-info__sparkline-line,
+  .media-info__sparkline-dot {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
 }
 
 /* ─── Section headers in tabs 2 and 3 ───────────────────────────────── */

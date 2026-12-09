@@ -37,6 +37,7 @@ export function AnalyticsSettingsSection({
   const { dict, locale } = useTranslation();
   const labels = dict.settings.analytics;
   const [days, setDays] = useState<number>(14);
+  const [loadedDays, setLoadedDays] = useState<number>(14);
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
   const [refreshTrigger, setRefreshTrigger] = useState<number>(0);
@@ -45,6 +46,8 @@ export function AnalyticsSettingsSection({
   const [exportedJson, setExportedJson] = useState<boolean>(false);
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
 
+  const [openEpoch, setOpenEpoch] = useState<number>(open ? 1 : 0);
+  const prevOpenRef = useRef(open);
   const mountedRef = useRef(true);
   const hasLoadedRef = useRef(false);
   const requestSeqRef = useRef(0);
@@ -70,6 +73,7 @@ export function AnalyticsSettingsSection({
       if (mountedRef.current && reqId === requestSeqRef.current) {
         hasLoadedRef.current = true;
         setSummary(data);
+        setLoadedDays(targetDays);
       }
     } catch (err) {
       console.error("Ошибка загрузки аналитики:", err);
@@ -82,7 +86,12 @@ export function AnalyticsSettingsSection({
 
   useEffect(() => {
     if (!open) {
+      prevOpenRef.current = false;
       return;
+    }
+    if (!prevOpenRef.current) {
+      prevOpenRef.current = true;
+      setOpenEpoch((prev) => prev + 1);
     }
 
     void refresh(days, !hasLoadedRef.current);
@@ -478,6 +487,7 @@ export function AnalyticsSettingsSection({
               summary={summary}
               locale={locale}
               labels={kpiLabels}
+              animateKey={`${openEpoch}-${loadedDays}`}
             />
 
             <AnalyticsActivityChart
@@ -485,6 +495,7 @@ export function AnalyticsSettingsSection({
               hourly={summary.hourly_activity}
               locale={locale}
               labels={activityLabels}
+              animateKey={`${openEpoch}-${loadedDays}`}
             />
 
             <div className="system-analytics-donuts-grid">
@@ -495,6 +506,7 @@ export function AnalyticsSettingsSection({
                 rows={summary.resolutions}
                 locale={locale}
                 labelMapper={mapResolutionLabel}
+                animateKey={`${openEpoch}-${loadedDays}`}
               />
               <AnalyticsDonutCard
                 title={labels.codecsTitle}
@@ -503,6 +515,7 @@ export function AnalyticsSettingsSection({
                 rows={summary.video_codecs}
                 locale={locale}
                 labelMapper={formatVideoCodecLabel}
+                animateKey={`${openEpoch}-${loadedDays}`}
               />
             </div>
 
@@ -511,11 +524,13 @@ export function AnalyticsSettingsSection({
                 summary={summary}
                 locale={locale}
                 labels={featureLabels}
+                animateKey={`${openEpoch}-${loadedDays}`}
               />
               <AnalyticsFormatsCard
                 containers={summary.containers}
                 locale={locale}
                 labels={formatsLabels}
+                animateKey={`${openEpoch}-${loadedDays}`}
               />
             </div>
 
@@ -524,6 +539,7 @@ export function AnalyticsSettingsSection({
               subtitleLanguages={summary.subtitle_languages}
               locale={locale}
               labels={languageLabels}
+              animateKey={`${openEpoch}-${loadedDays}`}
             />
 
             <AnalyticsMediaCard

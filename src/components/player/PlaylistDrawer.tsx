@@ -45,6 +45,8 @@ interface PlaylistItemRowProps {
   itemRef?: (el: HTMLButtonElement | null) => void;
   /** Watch progress percentage from 0 to 100. 0 = unknown or unwatched. */
   watchProgress?: number;
+  /** Whether initial mount may animate the watched checkmark draw (suppressed while virtual scrolling). */
+  allowMountCheckDraw?: boolean;
 }
 
 /**
@@ -60,10 +62,19 @@ const PlaylistItemRow = React.memo(function PlaylistItemRow({
   onPlay,
   itemRef,
   watchProgress = 0,
+  allowMountCheckDraw = true,
 }: PlaylistItemRowProps) {
   const isWatched = watchProgress >= 90;
   // Show bar once playback has started (from 0.5% progress)
   const showProgress = watchProgress >= 0.5;
+  const showWatched = !isCurrent && isWatched;
+  const prevShownWatchedRef = useRef<boolean | null>(null);
+  const becameWatchedLive = prevShownWatchedRef.current === false && showWatched;
+  const shouldDrawCheck = prevShownWatchedRef.current === null ? allowMountCheckDraw : becameWatchedLive;
+
+  useEffect(() => {
+    prevShownWatchedRef.current = showWatched;
+  }, [showWatched]);
 
   return (
     <button
@@ -80,8 +91,12 @@ const PlaylistItemRow = React.memo(function PlaylistItemRow({
       <div className="playlist-item__icon">
         {isCurrent ? (
           <PlayingEqualizerBars playing={isPlaying} size={14} />
-        ) : isWatched ? (
-          <WatchedCheckIcon size={15} className="playlist-item__watched-icon" />
+        ) : showWatched ? (
+          <WatchedCheckIcon
+            size={15}
+            animate={shouldDrawCheck}
+            className="playlist-item__watched-icon"
+          />
         ) : (
           <Clapperboard size={14} />
         )}
@@ -695,6 +710,7 @@ export function PlaylistDrawer() {
                           onPlay={handlePlayItem}
                           itemRef={item.current ? (el) => { currentItemElRef.current = el; } : undefined}
                           watchProgress={itemProgress}
+                          allowMountCheckDraw={false}
                         />
                       );
                     })}
