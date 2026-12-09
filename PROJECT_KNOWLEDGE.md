@@ -142,8 +142,10 @@ L-MPV/
 │   │   │   ├── index.ts                  # Реэкспорт оболочки (Titlebar, PlayerControls, Timeline, ...)
 │   │   │   ├── ambient/                  # Подсветка чёрных полос AmbiLight (AmbientOverlay.tsx, AmbilightRenderer.ts, falloffMath.ts, index.ts)
 │   │   │   ├── GlassHud.tsx              # Угловые HUD OSD-тосты и уведомления об ошибках
-│   │   │   ├── EmptyScreen.tsx           # Стартовый экран без открытого файла (+ emptyScreenBrand.ts)
-│   │   │   ├── Titlebar.tsx              # Шапка окна (логотип, по центру название файла, интерактивный бейдж времени, кнопки окна)
+│   │   │   ├── EmptyScreen.tsx           # Стартовый экран без открытого файла (+ emptyScreenBrand.ts, мгновенный SVG первого кадра + ленивый импорт интерактива)
+│   │   │   ├── empty-screen/             # Интерактивный стартовый экран: DotGridField, DotGridCanvasRenderer, dotGridSimulation, EmptyScreenInteractive, EtherBrandMark, EtherBrandRenderer, etherBrandShader, pointerOcclusion, StaticBrandSvg, themePalette, emptyScreenTypes
+│   │   │   ├── ScreenshotFlashOverlay.tsx # Миниатюра скриншота в правом нижнем углу с плавным линейным полётом к кнопке камеры
+│   │   │   ├── Titlebar.tsx              # Шапка окна (логотип, плавная смена названия трека по центру, интерактивный бейдж времени, кнопки окна)
 │   │   │   ├── FileDragPreview.tsx       # Подпись внешнего перетаскиваемого файла рядом с курсором; иконка по расширению, для видео — значок приложения
 │   │   │   ├── PlayerControls.tsx        # Нижняя плавающая «таблетка» управления (смена дорожек со скроллом на 7 позиций, скачивание, скриншот, плейлист, скорость); публикует фактический bottom панели в --player-controls-bottom
 │   │   │   ├── controls/                 # Модульные раскладки панели управления и меню дорожек:
@@ -160,6 +162,16 @@ L-MPV/
 │   │   │   │   ├── VolumeMorphIcon.tsx   # Монолитный рупор громкости с динамическими дугами звука и крестиком Mute
 │   │   │   │   ├── FullscreenMorphIcon.tsx # Четыре угловые скобки рамки с пружинной трансформацией входа/выхода из Fullscreen
 │   │   │   │   ├── PinMorphIcon.tsx      # Канцелярская кнопка с поворотом 45° -> 0° и пружинным прижатием поверх всех окон
+│   │   │   │   ├── CameraShutterMorphIcon.tsx # Затвор камеры со вспышкой и состоянием приёма миниатюры скриншота
+│   │   │   │   ├── SeekStepMorphIcon.tsx # Иконка шага перемотки с импульсом направления
+│   │   │   │   ├── SkipTrackMorphIcon.tsx # Иконка переключения трека с откликом смены
+│   │   │   │   ├── AudioLinesMorphIcon.tsx # Векторные полосы аудио с живым откликом
+│   │   │   │   ├── VisualizerMorphIcon.tsx # Морфинг-иконка аудио-визуалайзера
+│   │   │   │   ├── PlaylistMorphIcon.tsx # Морфинг-иконка панели плейлиста
+│   │   │   │   ├── RepeatMorphIcon.tsx   # Циклический морфинг режимов повтора (Выкл / Плейлист / Трек)
+│   │   │   │   ├── ShuffleMorphIcon.tsx  # Пружинный переворот стрелок перемешивания
+│   │   │   │   ├── SubtitlesMorphIcon.tsx # Заполнение контура и удлинение строк субтитров
+│   │   │   │   ├── useControlPopover.ts  # Общий хук позиционирования и жизненного цикла поповеров панели управления
 │   │   │   │   ├── types.ts              # Интерфейсы пропсов и состояний элементов управления
 │   │   │   │   └── track-popover/        # Модульные подкомпоненты всплывающих меню дорожек:
 │   │   │   │       ├── index.ts          # Реэкспорт компонентов дорожек
@@ -171,6 +183,8 @@ L-MPV/
 │   │   │   ├── useLiveScrubbing.ts       # Троттлированный live-превью seek (120 мс, rAF-перепланировка, отмена на отпускании)
 │   │   │   ├── useNeonPulse.ts           # Neon Pulse Wave: ключ рестарта анимации + страховочный таймер снятия кольца (600 мс)
 │   │   │   ├── TimeDisplay.tsx           # Интерактивный компонент отображения времени с переключением формата по клику
+│   │   │   ├── time-display/             # Вертикальная прокрутка цифр времени (AnimatedTimeDigits.tsx, timeDigitTokens.ts, useTimeDigitRoll.ts)
+│   │   │   ├── playlistScroll.ts         # Расчёт безопасного reveal-скролла к активной строке плейлиста
 │   │   │   ├── ContextMenu.tsx           # Кастомное ПКМ-меню (дорожки, расположение/формат времени, скорость, вид, масштабирование, подсветка)
 │   │   │   ├── contextMenu/              # Модульная подсистема контекстного меню:
 │   │   │   │   ├── contextMenuBuilder.tsx # Фабрика элементов меню, обработчиков действий и состояний
@@ -217,7 +231,8 @@ L-MPV/
 │   │   │   ├── BitrateSparkline.tsx      # Мемоизированный векторный SVG Sparkline-график битрейта (изолирован от тиков воспроизведения)
 │   │   │   ├── DetailedMediaInfoModal.tsx # Резервное модальное окно MediaInfo внутри плеера
 │   │   │   ├── StandaloneMediaInfoWindow.tsx # Автономное изолированное окно MediaInfo (655x685, Always on Top с Pin, Drag&Drop, запуск из Проводника, стиль «Капсула» с островной архитектурой и модульной сеткой 160px, наследование цвета темы плеера во всех стилях, холодная гидратация с диска)
-│   │   │   ├── ChaptersModal.tsx         # Окно навигации по главам (Chapters): минипревью первого кадра на таймкоде главы, автоскролл к активной главе, адаптация под стиль «Капсула» (островок заголовка со счётчиком `номер / всего`, кнопка закрытия и карточка списка), «Модерн» и «Классический»
+│   │   │   ├── ChaptersModal.tsx         # Окно навигации по главам (Chapters): минипревью первого кадра на таймкоде главы, автоскролл к активной главе, SelectionRail, адаптация под стиль «Капсула» (островок заголовка со счётчиком `номер / всего`, кнопка закрытия и карточка списка), «Модерн» и «Классический»
+│   │   │   ├── chapters/ChapterThumbnail.tsx # Карточка миниатюры главы с шиммером до onLoad и плавным blur-to-sharp проявлением
 │   │   │   ├── UpdateModal.tsx           # Модальное окно информирования, Changelog и управления обновлениями/откатом (синхронизация с фоновым установщиком, адаптация под «Капсулу» и классические стили)
 │   │   │   ├── update/                   # Модульные компоненты подсистемы обновлений:
 │   │   │   │   ├── updateTypes.ts        # Типы (UpdateInfo, UpdateProgress) и чистые утилиты версий/байтов
@@ -246,15 +261,24 @@ L-MPV/
 │   │   │   ├── MarkdownRenderer.tsx      # Компонент безопасного рендеринга Markdown (списки изменений, документация, интерактивные блоки <details>/<summary>)
 │   │   │   ├── LiquidProgressFill.tsx    # Универсальный бесшовный физический индикатор жидкой заливки прогресса (Catmull-Rom сплайны, Zero-Allocation RAF)
 │   │   │   ├── CopyCheckMorphIcon.tsx    # Анимированная трансформация двух листочков копирования в зелёную галочку с автовозвратом
+│   │   │   ├── ExportCheckMorphIcon.tsx  # Морфинг-индикатор экспорта в PNG/JSON и файл с подтверждением
 │   │   │   ├── EyeMorphIcon.tsx          # Анимированное перечёркивание глаза с сохранением 1:1 пропорций Lucide Eye
-│   │   │   └── RefreshMorphIcon.tsx      # Анимированная иконка обновления (соосное вращение 360°, аппаратный CSS-спиннинг при фоновой загрузке)
+│   │   │   ├── RefreshMorphIcon.tsx      # Анимированная иконка обновления (соосное вращение 360°, аппаратный CSS-спиннинг при фоновой загрузке)
+│   │   │   ├── RollingDigits.tsx         # Компонент вертикальной прокрутки цифр громкости и скорости поверх RollingDigitStrip
+│   │   │   ├── rolling-digits/           # Общий рендерер и токенайзер прокрутки разрядов (RollingDigitStrip.tsx, numericDigitTokens.ts, useNumericDigitRoll.ts)
+│   │   │   ├── useCountUpValue.ts        # Одиночный и пакетный (single-rAF) CountUp-хуки (useCountUpValue, useCountUpProgress)
+│   │   │   ├── WatchedCheckIcon.tsx      # Пропорциональная векторная галочка просмотренного файла с stroke-draw анимацией
+│   │   │   ├── PlayingEqualizerBars.tsx  # Трёхполосный эквалайзер активного трека на GPU-кейфреймах
+│   │   │   ├── ShimmerSkeleton.tsx       # Шиммер-скелетоны загрузки
+│   │   │   ├── TrackRadioDot.tsx         # Неоновая радио-точка выбранных пунктов меню и списков
+│   │   │   └── morphIconPrimitives.tsx   # Общие SVG-примитивы и центр трансформации для морфинг-иконок
 │   │   ├── settings/                     # Экран настроек и вкладки (Sidebar-форма + общий контент модалки):
 │   │   │   ├── SettingsPanel.tsx          # Sidebar-форма: адаптивная геометрия, динамический scroll-spy, реестр секций, lazy-mount тяжёлых вкладок
 │   │   │   ├── tabs/                      # Вкладки настроек:
 │   │   │   │   ├── GeneralSettingsTab.tsx    # Основные настройки (6 эргономичных блоков: язык, скриншоты, воспроизведение и окна, аудиодорожки и субтитры, качество видео и звука, контекстное меню ПКМ). Блок видео/аудио собран на тайлах OptionTile (4 карточки в сетке auto-fit 240px)
 │   │   │   │   ├── AppearanceSettingsTab.tsx # Эргономичный дизайн: темы, прозрачность, скругление, масштаб, шрифты, стиль панели, 6 позиций времени, 4 формата
 │   │   │   │   ├── HotkeysSettingsTab.tsx    # Управление горячими клавишами и биндами
-│   │   │   │   ├── SystemSettingsTab.tsx     # Вкладка «Система»: по умолчанию свёрнутые характеристики, кеш, интеграции Windows и журнал операций; модульный дашборд SystemDiagnosticsSummary + diagnostics/ (3 смысловых блока, уникальные иконки без точек, кнопки действий)
+│   │   │   │   ├── SystemSettingsTab.tsx     # Вкладка «Система»: по умолчанию свёрнутые характеристики, кеш, интеграции Windows и журнал операций; модульный дашборд SystemDiagnosticsSummary + diagnostics/ (DiagnosticGroupCard, DiagnosticRow, DiagnosticsCards, formatDiagnostics)
 │   │   │   │   └── ContextMenuSettingsTab.tsx # Интерактивный Drag-and-Drop редактор контекстного меню ПКМ (@dnd-kit)
 │   │   │   ├── sections/                  # Секции настроек:
 │   │   │   │   ├── PresetsSection.tsx        # Секция управления пресетами («Мои пресеты» и «Готовые стили») с унифицированными кнопками
@@ -310,6 +334,7 @@ L-MPV/
 │   │   │   ├── GpuHardwareCard.tsx       # Информационная карточка обнаруженного GPU (локализованный VRAM, рекомендации)
 │   │   │   ├── BackendOptionCard.tsx     # Интерактивная карточка выбора бэкенда инференса (DirectML / TensorRT) со статусными бейджами
 │   │   │   ├── EngineDownloadProgress.tsx # Карточка прогресса скачивания и распаковки библиотек инференса
+│   │   │   ├── downloadStage.ts          # Типизированное форматирование стадий загрузки/распаковки (DownloadStepAction/Component)
 │   │   │   ├── BackendSelector.tsx       # Селектор DirectML / TensorRT, кнопки скачивания, удаления и композиция подкомпонентов
 │   │   │   ├── ModelListItem.tsx         # Карточка модели с Drag-and-Drop, избранным и React.memo; без редактора хоткея
 │   │   │   ├── ModelTensorRtAction.tsx   # Статус/прогресс TensorRT и кнопки сборки/перекомпиляции с общими токенами стиля
@@ -355,7 +380,8 @@ L-MPV/
 │   │   │   └── scroll-edge-fade.css      # Плавное затухание краёв прокрутки
 │   │   ├── primitives/                   # Базовые UI-примитивы
 │   │   │   ├── components.css            # Стандартизированная дизайн-система компонентов (.glass-panel, .glass-section, .glass-tile, .btn, .badge, .kbd-chip)
-│   │   │   └── close-actions.css         # Унифицированные кнопки закрытия/сворачивания
+│   │   │   ├── close-actions.css         # Унифицированные кнопки закрытия/сворачивания
+│   │   │   └── rolling-digits.css        # Общие стили клипированной вертикальной прокрутки цифр (время, громкость, скорость)
 │   │   ├── player/                       # Стили поверхностей плеера поверх видео
 │   │   │   ├── titlebar.css              # Кастомная шапка окна и бейдж времени
 │   │   │   ├── video-area.css            # Область видео и вотермарка
@@ -363,6 +389,7 @@ L-MPV/
 │   │   │   ├── visualizer.css            # Стили аудио-визуалайзера (14 палитр, режимы над таймлайном, в тулбаре и в шкале)
 │   │   │   ├── file-drag-preview.css     # Плашка предпросмотра при Drag & Drop
 │   │   │   ├── drop-overlay.css          # Оверлей зоны перетаскивания файлов
+│   │   │   ├── screenshot-flash.css      # Анимация миниатюры скриншота и перелёта в камеру
 │   │   │   ├── context-menu.css          # Кастомное ПКМ-меню и островные группы подменю
 │   │   │   ├── side-panel.css            # Боковая панель глав
 │   │   │   ├── explorer-panel.css        # Стили встроенного файлового проводника
@@ -421,6 +448,8 @@ L-MPV/
 │   │   ├── seekUtils.ts                  # Настраиваемый шаг перемотки (1–300 сек) и события SeekIndicator
 │   │   ├── externalTrackLoader.ts        # Единая загрузка внешних аудиодорожек и субтитров (диалог, IPC, loadTracks, OSD и проверка расширений)
 │   │   ├── playbackPolling.ts            # Интервалы опроса до готовности видео и при обычной паузе
+│   │   ├── playlistState.ts              # Дедупликация и оптимистичное обновление активного элемента плейлиста без мерцания
+│   │   ├── screenshotFeedback.ts         # Координация событий захвата и анимации миниатюры скриншота
 │   │   ├── volumeFeedback.ts             # Событие экранной громкости, включение и выбор шкалы/OSD
 │   │   ├── timelinePreviewPreference.ts    # Сохраняемый переключатель кадра при наведении
 │   │   ├── dndCoordinates.ts             # Пересчёт экранных смещений dnd-kit в локальные координаты CSS zoom
@@ -455,6 +484,7 @@ L-MPV/
 │   │   ├── useSavedPlaylists.ts          # Управление состоянием сохраняемых плейлистов, реактивное обновление
 │   │   ├── useWatchHistory.ts            # Отслеживание истории просмотра и прогресса файлов без избыточных запросов
 │   │   ├── useOverlayDismiss.ts          # Универсальный хук закрытия оверлеев, дроверов, модальных окон и контекстного меню (Escape, клик вне, прокрутка, блокировка подложки)
+│   │   ├── usePendingRowCollapse.ts      # Отложенное 185ms схлопывание строки перед удалением с гарантированным сохранением при размонтировании
 │   │   ├── useAppUpdater.ts              # Централизованный хук фонового обновления (download_and_stage_update, прогресс BLAKE3, готовность к перезапуску/выходу)
 │   │   └── useVideoBitrate.ts            # Хук синхронизированного с кадром (PTS) мгновенного битрейта и истории Sparkline (шаг 0.5 с без GOP/EMA-задержки)
 │   ├── App.tsx                           # Главный контейнер (клики, IDLE, Drag&Drop, Hotkeys, Zoom/Pan, Wheel Vol, модалки; использует useOsd). SettingsModal и SettingsPanel загружаются через React.lazy, стиль настроек хранится в l-mpv-ui-settings-style
@@ -578,15 +608,25 @@ L-MPV/
 │   └── build_check.bat                   # Быстрый cargo check бэкенда (портативный, без хардкода путей)
 ├── docs/
 │   └── archive/old-banners/              # Архив старых баннеров
-├── scripts/                              # Утилиты конвертации и регрессионного аудита:
+├── licenses/                             # Лицензии сторонних компонентов (libmpv, FFmpeg, MediaInfo, Lucide, Motion, dnd-kit)
+├── scripts/                              # Утилиты конвертации, юнит-тесты и регрессионного аудита:
 │   ├── convert_fp16.py                   # Автономная конвертация ONNX моделей в половинную точность FP16
 │   ├── check-color-system.cjs            # Регрессионная проверка 630 сочетаний тем и акцентов на контрастность
+│   ├── check-liquid-glass-colors.cjs     # Проверка независимости режима Liquid Glass, палитры, акцента, размытия, преломления и дисперсии
 │   ├── check-interaction-states.cjs      # Проверка состояний hover/selected и колец фокуса на поверхностях
 │   ├── check-surface-opacity.cjs         # Проверка формул непрозрачности при uiOpacity = 10%, 50%, 88%, 100%
 │   ├── check-settings-alignment.cjs      # Проверка общих правил выравнивания и чекбоксов
 │   ├── check-builtin-presets.cjs         # Проверка применения готовых стилей
 │   ├── check-context-menu-dnd.cjs        # Геометрия сортировки меню/моделей при разных масштабах
-│   └── check-context-menu-drag-preview.cjs # Появление копии при отложенном измерении dnd-kit
+│   ├── check-context-menu-drag-preview.cjs # Появление копии при отложенном измерении dnd-kit
+│   ├── empty-screen-simulation.test.mjs  # Тесты пружинной физики Dot Grid, Liquid Ether маски и парсера палитр
+│   ├── time-digit-tokens.test.mjs        # Тесты токенизации разрядов таймера
+│   ├── numeric-digit-tokens.test.mjs     # Тесты выравнивания целых и дробных разрядов (громкость/скорость)
+│   ├── playlist-scroll.test.mjs          # Тесты диффинга плейлиста, оптимистичного переключения и границ скролла
+│   ├── mediainfo-parser.test.mjs         # Тесты разбора MediaInfo и фильтрации Maximum bit rate
+│   ├── download-stage.test.mjs           # Тесты локализованного форматирования этапов скачивания AI-движков
+│   ├── follow-scroll.test.mjs            # Тесты плавной автопрокрутки субтитров
+│   └── motion-presets.test.mjs           # Тесты пресетов движения и fade-only режима Liquid Glass
 ├── models/                               # Корневой каталог нейросетей
 │   └── onnx/                             # Универсальная папка для размещения ONNX-моделей
 ├── inference/                            # Папка для библиотек инференса (aji.dll, DirectML, TensorRT)
@@ -2800,6 +2840,64 @@ L-MPV/
 </details>
 
 <details>
+<summary><strong>5.50. Системная диагностика, усиление CSP, безопасные ассоциации Windows и исходное разрешение в MediaInfo</strong></summary>
+
+- **Модульный дашборд диагностики (`SystemDiagnosticsSummary.tsx`, `diagnostics/`):**
+  - Интерфейс диагностики разбит на модульные карточки (`DiagnosticsCards.tsx`, `DiagnosticGroupCard.tsx`, `DiagnosticRow.tsx`, `formatDiagnostics.ts`) с отображением сведений об ОС, валидности AI-рантаймов/SM-архитектуры, индикатором дискового пространства и кнопками быстрого перехода к рабочим папкам.
+  - Из заголовков аккордеонов удалены отвлекающие статусные бейджи; состояния наведения в `Liquid Glass` унифицированы по карточкам, чекбоксам и глубине контраста.
+- **Системная интеграция и безопасность (`system_integration.rs`, `tauri.conf.json`, `installer_hooks.nsh`):**
+  - Ассоциации файлов регистрируются через `OpenWithProgids` и `Capabilities` без перезаписи текущих пользовательских программ по умолчанию (`ExtensionAssociationStore` с юнит-тестами).
+  - В `src-tauri/tauri.conf.json` задана строгая политика `Content-Security-Policy` (CSP).
+  - Добавлена директория сторонних лицензий `licenses/` (подключена к ресурсам бандла и портативного релиза, но исключена из `gen_checksums`).
+- **Загрузки AI, декодер обложек и MediaInfo (`upscale/downloader.rs`, `downloadStage.ts`, `mpv_manager.rs`, `MediaInfoVideoSection.tsx`):**
+  - Стадии загрузки AI-компонентов типизированы через `DownloadStepAction` / `DownloadStepComponent` (`emit_stage_event`) с RU/EN-форматированием в UI (`downloadStage.ts`).
+  - В `playlist.rs` добавлена постановка соседних аудиодорожек в очередь, а в `thumbnails/decoder.rs` при `t = 0` пропускается `seek` до декодирования ради сохранения встроенных обложек.
+  - `VideoOutputStatus`, `MediaInfo` и `PlaybackState` передают `source_width` и `source_height` за одну блокировку `mpv`; оверлей `MediaInfoVideoSection` отображает фактическое разрешение кодированного потока (при сохранении `dwidth/dheight` для пропорций окна), а `StandaloneMediaInfoWindow` фильтрует строку `Maximum bit rate` (`hiddenKeys`).
+
+---
+
+</details>
+
+<details>
+<summary><strong>5.51. Унификация иконок панели, морфинг Play/Pause, аудит классического стиля и ПКМ-меню</strong></summary>
+
+- **Единообразие иконок и восстановленный морфинг Play/Pause:**
+  - Иконки панели управления выровнены до `20×20px` (`strokeWidth: 2.4`, отступы `6px` в «Модерн»/«Классический» и `8px` в «Капсула`); `overflow: visible` на `svg.lucide` и `MorphStrokeSvg` устраняет подрезание краёв и субпиксельное мыло.
+  - Восстановлены точные аналитические Безье-контуры из `assets/Pause.svg` в `playPauseMorphPaths.ts` (`1-to-1` соответствие сегментов, пиксел-выровненные внутренние стенки, `viewBox="0 0 24 24"`, `shape-rendering: auto`).
+  - Добавлены и откалиброваны морфинг-иконки `CameraShutterMorphIcon`, `SeekStepMorphIcon`, `SkipTrackMorphIcon`, `AudioLinesMorphIcon`, `VisualizerMorphIcon`, `PlaylistMorphIcon`, `RepeatMorphIcon`, `ShuffleMorphIcon`, `SubtitlesMorphIcon` и `ExportCheckMorphIcon`.
+- **Классический стиль, счётчики и ПКМ-меню:**
+  - В классическом стиле выровнены симметрия крестиков закрытия, концентрические радиусы, линия отступа `16px` в настройках, ширина бейджа портативности в «Капсуле» и пропорции иконок GitHub/Telegram футера (`19px` Classic / `20px` Capsule).
+  - Во всех списках и счётчиках (плейлист, поповеры дорожек, главы, MediaInfo, редактор меню) сняты лишние таблетки/рамки с переходом на табличное выравнивание (`tabular-nums`).
+  - Подменю контекстного меню выравниваются строго по верхнему краю активного пункта (`top: -5px`) с зажимом по вертикали и скроллом при переполнении; из редактора меню убрана лишняя верхняя шапка, а кнопка сброса перенесена в нижнюю панель рядом с разделителем.
+
+---
+
+</details>
+
+<details>
+<summary><strong>5.52. Интерактивный стартовый экран, типы микроанимаций и источники вдохновения</strong></summary>
+
+- **Классификация применённых анимаций, источники вдохновения и стек реализации:**
+  Вместо подключения тяжёлых внешних зависимостей (`Three.js`, `GSAP`, `number-flow` и др.) веб-паттерны перенесены в лёгкие нативные модули L-MPV на WebGL 1, Canvas 2D, SVG (`pathLength`), CSS-композиторе и едином `requestAnimationFrame` с полной совместимостью с `Liquid Glass` (изменяется только внутреннее содержимое карточек без сдвига внешних GLSL-границ) и уважением `useMotionAllowed()` / `html.no-animations` / `prefers-reduced-motion`:
+
+  | Элемент / Сценарий | Тип / Механизм анимации | Источник вдохновения и адаптация | Модули L-MPV |
+  | :--- | :--- | :--- | :--- |
+  | **Фон стартового экрана** | **Canvas 2D Spring-Damper Mesh** (пружинно-демпферная сетка с 4-соседней упругой связью, клик-волнами и автосном `0 FPS`) | **React Bits — Dot Grid**, адаптировано под мини-логотипы L-MPV и радиальную виньетку `56×54%` | `DotGridField.tsx`, `dotGridSimulation.ts`, `DotGridCanvasRenderer.ts` |
+  | **Логотип `L-MPV` на заглушке** | **WebGL 1 GLSL 2D Curl-Fluid Shader** (бесшовный процедурный перелив с 3D-фаской и хроматической дисперсией, `0.85s` появление на 60 FPS и фоновый 30 FPS поток без реакции на курсор, + SVG-фоллбек) | **React Bits — Liquid Ether**, переписано с нуля без Three.js в однопроходный GLSL ES 1.00 шейдер | `EtherBrandMark.tsx`, `EtherBrandRenderer.ts`, `etherBrandShader.ts`, `StaticBrandSvg.tsx` |
+  | **Таймер, громкость и скорость** | **Clipped Vertical Slot Roll** (вертикальное смещение `translateY` + `opacity` внутри `overflow: clip` по разрядам с `tabular-nums`) | **Number Flow / Slot Counter** (веб-счётчики), разряды выравнены (`i0..iN` справа налево и `f0..fN` слева направо от точки) | `RollingDigitStrip.tsx`, `RollingDigits.tsx`, `AnimatedTimeDigits.tsx`, `numericDigitTokens.ts`, `timeDigitTokens.ts` |
+  | **Миниатюра скриншота** | **Fixed-Position Linear Glide & Scale** (появление в правом нижнем углу, пауза, линейный перелёт и уменьшение в иконку камеры) | Паттерн захвата кадра и приземления в иконку действия (`CameraShutterMorphIcon`) | `ScreenshotFlashOverlay.tsx`, `screenshotFeedback.ts`, `CameraShutterMorphIcon.tsx` |
+  | **Миниатюры глав (`ChaptersModal`)** | **Blur-to-Sharp Progressive Reveal** (`opacity` + снятие `filter: blur(6px)` + усадка `scale(1.06 → 1)` поверх шиммера после `onLoad`) | Веб-паттерн плавной подгрузки изображений / скелетонов без скачка | `ChapterThumbnail.tsx`, `ChaptersModal.tsx`, `chapters-modal.css` |
+  | **Галочка просмотренного файла** | **SVG Stroke-Dashoffset Draw + Scale Pop** (прорисовка контура `pathLength={1}` с коротким импульсом масштаба) | **Animate UI / Lottie-style vector check**, с подавлением лишних повторов при виртуальном скролле | `WatchedCheckIcon.tsx`, `PlaylistDrawer.tsx`, `playlist-base.css` |
+  | **Удаление строки в плейлисте** | **Timed Layout Collapse + Unmount Flush** (CSS-схлопывание `height: 44px → 0`, `translateX` и `opacity` за `185ms` до коммита) | **Motion / Animate UI List Collapse**, с фиксацией отложенного удаления при закрытии панели | `usePendingRowCollapse.ts`, `SavedPlaylistPanel.tsx`, `saved-playlists.css` |
+  | **Счётчики аналитики и кэша** | **Single-rAF `easeOutCubic` CountUp** (одиночный и пакетный счётчики за `540–560ms` с привязкой к `openEpoch` / `loadedDays`) | **React Bits — CountUp**, синхронизирован с приходом данных периода, чтобы 5-сек поллинг не сбрасывал цифры | `useCountUpValue.ts`, `AnalyticsKpiGrid.tsx`, `AnalyticsDonutCard.tsx`, `CacheUsageChart.tsx` |
+  | **Графики, кольца и спарклайн** | **SVG Stroke Draw + Radial Mask + Staggered Scale Bars** (`pathLength={1000}` для сплайна/спарклайна, радиальная SVG-маска кольца со снятием по `onAnimationEnd`, волновой `scaleY`/`scaleX`) | **Animate UI / SVG Chart Reveal**, работает в «Классике», «Модерне» и «Капсуле» без лишнего offscreen-композитинга после отрисовки | `AnalyticsActivityChart.tsx`, `CacheUsageRing.tsx`, `AnalyticsFeatureBars.tsx`, `AnalyticsLanguagesCard.tsx`, `AnalyticsFormatsCard.tsx`, `BitrateSparkline.tsx` |
+  | **Смена трека, главы и проводник** | **Cross-fade / SelectionRail** (плавная смена названия в `Titlebar.tsx` без поломки drag окна, оптимистичное обновление плейлиста без моргания, плавный reveal-скролл и микропереходы `ExplorerPanel`) | **Motion `LazyMotion` + Layout Indicator** | `Titlebar.tsx`, `SelectionRail.tsx`, `playlistState.ts`, `playlistScroll.ts`, `ExplorerPanel.tsx`, `TimelinePreview.tsx` |
+
+---
+
+</details>
+
+<details>
 <summary><strong>6. Инструкция по Сборке и Релизу</strong></summary>
 
 
@@ -2842,6 +2940,10 @@ npm run build:bundle
 # Типизация и production-сборка фронтенда (tsc + vite build)
 npx tsc --noEmit --pretty false
 npm run build
+
+# Модульные тесты анимаций, счётчиков, плейлиста, MediaInfo и стартового экрана
+npm run test:motion
+node --test scripts/numeric-digit-tokens.test.mjs scripts/empty-screen-simulation.test.mjs scripts/mediainfo-parser.test.mjs scripts/download-stage.test.mjs
 
 # Проверки миграции горячих клавиш и интервалов опроса перед первым кадром
 node scripts/check-upscale-hotkeys.cjs
@@ -2977,6 +3079,7 @@ node scripts/check-context-menu-drag-preview.cjs
 
 ```sh
 node scripts/check-color-system.cjs
+node scripts/check-liquid-glass-colors.cjs
 node scripts/check-interaction-states.cjs
 node scripts/check-surface-opacity.cjs
 ```
