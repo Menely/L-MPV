@@ -448,8 +448,13 @@ impl MpvManager {
             // 1. Constrain to frame boundaries: prevents spilling into letterbox/pillarbox bars and blur
             Self::set_option(&api, handle, "sub-ass-force-margins", "no");
             Self::set_option(&api, handle, "sub-use-margins", "no");
-            // 2. Forbid distorting overrides: render subtitles exactly as specified by the author/typesetter
-            Self::set_option(&api, handle, "sub-ass-override", "no");
+            // 2. Positioning without font replacement: `sub-pos` applies to ASS
+            // layout (required for the UI-avoidance lift) without forcing the
+            // user's plain-text fonts/colors onto authored styles.
+            // Must stay `yes` permanently: toggling it at runtime re-inits the
+            // ASS renderer (UPDATE_SUB_HARD) and drops the live event, so
+            // positioned signs never come back on pause (issue #44).
+            Self::set_option(&api, handle, "sub-ass-override", "yes");
             // 3. Protect on-screen signs: signs keep their original 1:1 scale relative to frame objects
             Self::set_option(&api, handle, "sub-scale-signs", "no");
             // 4. Subpixel precision without glyph distortion: disable hinting for vector graphics
@@ -1104,5 +1109,170 @@ mod tests {
             assert_eq!((api.initialize)(handle), 0);
             (api.destroy)(handle);
         }
+    }
+
+    /// Writes a 12 s mono 8 kHz sine WAV for tests (no external tools needed).
+    fn write_test_tone(path: &std::path::Path) {
+        use std::io::Write;
+        let sample_rate = 8000u32;
+        let seconds = 12u32;
+        let n = (sample_rate * seconds) as usize;
+        let mut data = Vec::with_capacity(44 + n * 2);
+        data.extend_from_slice(b"RIFF");
+        data.extend_from_slice(&((36 + n * 2) as u32).to_le_bytes());
+        data.extend_from_slice(b"WAVEfmt ");
+        data.extend_from_slice(&16u32.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data.extend_from_slice(&sample_rate.to_le_bytes());
+        data.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        data.extend_from_slice(&2u16.to_le_bytes());
+        data.extend_from_slice(&16u16.to_le_bytes());
+        data.extend_from_slice(b"data");
+        data.extend_from_slice(&((n * 2) as u32).to_le_bytes());
+        for i in 0..n {
+            let t = i as f64 / sample_rate as f64;
+            let s = (f64::sin(2.0 * std::f64::consts::PI * 440.0 * t) * 8000.0) as i16;
+            data.extend_from_slice(&s.to_le_bytes());
+        }
+        let mut file = std::fs::File::create(path).unwrap();
+        file.write_all(&data).unwrap();
+    }
+
+    /// Regression test for issue #44: shifting only `sub-pos` (never toggling
+    /// `sub-ass-override`) keeps the positioned sign alive while paused.
+    ///
+    /// Requires the bundled libmpv-2.dll next to the crate or in `binaries/`;
+    /// skipped otherwise (same pattern as the other native tests).
+    #[test]
+    fn sub_pos_only_lift_keeps_sign_on_pause() {
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let dll_dir = [manifest.clone(), manifest.join("binaries")]
+            .into_iter()
+            .find(|d| d.join("libmpv-2.dll").exists());
+        let Some(dll_dir) = dll_dir else { return };
+
+        let root = std::env::temp_dir().join(format!(
+            "lmpv-subpos-sign-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        write_test_tone(&root.join("tone.wav"));
+        std::fs::write(
+            root.join("sign.ass"),
+            "[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n\
+             [V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
+             Style: Sign,Arial,60,&H000000FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,0,8,10,10,10,1\n\
+             Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,30,1\n\n\
+             [Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n\
+             Dialogue: 0,0:00:00.00,0:00:12.00,Sign,,0,0,0,,{\\pos(640,150)}SIGN-12345\n\
+             Dialogue: 0,0:00:01.00,0:00:11.00,Default,,0,0,0,,Hello dialogue\n",
+        )
+        .unwrap();
+
+        // Hard-link the DLL so MpvManager::new finds it in the temp portable dir
+        // (falls back to a full copy across drives).
+        let _ = std::fs::remove_file(root.join("libmpv-2.dll"));
+        if std::fs::hard_link(dll_dir.join("libmpv-2.dll"), root.join("libmpv-2.dll")).is_err() {
+            std::fs::copy(dll_dir.join("libmpv-2.dll"), root.join("libmpv-2.dll")).unwrap();
+        }
+
+        let mgr =
+            MpvManager::new(&root, &crate::commands::AppSettings::default()).unwrap();
+        mgr.set_property_string("vo", "null").unwrap();
+        mgr.set_property_string("ao", "null").unwrap();
+        // Init invariant from the fix: override is `yes` from the start.
+        assert_eq!(
+            mgr.get_property_string("sub-ass-override").unwrap(),
+            "yes"
+        );
+
+        let wav = root.join("tone.wav").to_string_lossy().replace('\\', "/");
+        let ass = root.join("sign.ass").to_string_lossy().replace('\\', "/");
+        mgr.command(&format!("loadfile \"{wav}\"")).unwrap();
+        // Wait for the demuxer: sub-add before the file is open fails.
+        let mut opened = false;
+        for _ in 0..100 {
+            if let Ok(d) = mgr.get_property_string("duration") {
+                if d.parse::<f64>().unwrap_or(0.0) > 0.0 {
+                    opened = true;
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        assert!(opened, "test media never opened");
+        // Same two-step approach as the player: `sub-add cached` + manual `sid` switch.
+        mgr.command(&format!("sub-add \"{ass}\" cached")).unwrap();
+        mgr.set_property_string("sid", "1").unwrap();
+
+        // Wait for playback position, then pause on the sign.
+        let mut pos = 0.0;
+        for _ in 0..100 {
+            if let Some(p) = mgr
+                .get_property_string("time-pos")
+                .ok()
+                .and_then(|s| s.parse::<f64>().ok())
+            {
+                pos = p;
+                if pos > 2.0 {
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        assert!(pos > 2.0, "playback never advanced, time-pos={pos}");
+        mgr.command("set pause yes").unwrap();
+
+        let has_sign = || {
+            mgr.get_sub_lines("sub-lines")
+                .map(|lines| {
+                    lines.iter().any(|l| l.text.contains("SIGN-12345"))
+                })
+                .unwrap_or(false)
+        };
+        for _ in 0..50 {
+            if has_sign() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        assert!(has_sign(), "sign event never appeared in sub-lines");
+
+        // The fixed path: shift only sub-pos while paused.
+        crate::subtitle_position::update(&mgr, true, 720.0, 104.0).unwrap();
+        let lifted: f64 = mgr
+            .get_property_string("sub-pos")
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(
+            (lifted - 85.55).abs() < 0.5,
+            "sub-pos not lifted as expected, got {lifted}"
+        );
+        assert!(
+            has_sign(),
+            "BUG #44: positioned sign vanished after sub-pos-only lift on pause"
+        );
+        assert_eq!(
+            mgr.get_property_string("sub-ass-override").unwrap(),
+            "yes",
+            "override must stay untouched by the lift"
+        );
+
+        // Restore and verify the sign is still there.
+        crate::subtitle_position::update(&mgr, false, 0.0, 0.0).unwrap();
+        assert!(
+            has_sign(),
+            "BUG #44: positioned sign vanished after sub-pos restore on pause"
+        );
+        assert_eq!(
+            mgr.get_property_string("sub-ass-override").unwrap(),
+            "yes"
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

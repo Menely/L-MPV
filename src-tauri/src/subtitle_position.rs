@@ -1,10 +1,15 @@
-//! Temporary subtitle lift, preserving the user's normal position and ASS mode.
+//! Temporary subtitle lift, preserving the user's normal position.
+//!
+//! NOTE: `sub-ass-override` is set to `yes` once in `MpvManager::new` and is
+//! never touched here. Toggling it at runtime re-inits the ASS renderer
+//! (UPDATE_SUB_HARD) and drops the live event: on pause no new subtitle
+//! packets arrive, so already-started positioned signs never come back
+//! (issue #44). Only `sub-pos` is shifted, which is a soft update.
 use crate::mpv_manager::MpvManager;
 use std::sync::Mutex;
 
 struct OriginalPosition {
     position: String,
-    ass_override: String,
 }
 
 static ORIGINAL: Mutex<Option<OriginalPosition>> = Mutex::new(None);
@@ -22,22 +27,15 @@ pub fn update(mpv: &MpvManager, visible: bool, height: f64, bottom: f64) -> Resu
         if original.is_none() {
             *original = Some(OriginalPosition {
                 position: mpv.get_property_string("sub-pos")?,
-                ass_override: mpv.get_property_string("sub-ass-override")?,
             });
         }
         let saved = original.as_ref().unwrap();
-        // `no` makes mpv ignore sub-pos for ASS. `yes` enables positioning
-        // without forcing the user's plain-text font/size/colors onto ASS.
-        if saved.ass_override == "no" {
-            mpv.set_property_string("sub-ass-override", "yes")?;
-        }
         mpv.set_property_double(
             "sub-pos",
             lifted_position(height, bottom, saved.position.parse().unwrap_or(100.0)),
         )?;
     } else if let Some(saved) = original.as_ref() {
         mpv.set_property_string("sub-pos", &saved.position)?;
-        mpv.set_property_string("sub-ass-override", &saved.ass_override)?;
         *original = None;
     }
     Ok(())
