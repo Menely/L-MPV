@@ -15,9 +15,9 @@ import { getCustomHotkeys } from "../../utils/hotkeyUtils";
 import { triggerScreenshotEffect } from "../../utils/screenshotFeedback";
 import {
   type TimeDisplayPosition,
-  getSavedTimePosition,
   saveTimePosition,
 } from "../../utils/timePositionUtils";
+import { useControlBarSettings } from "../../hooks/useControlBarSettings";
 import {
   type RecentFile,
   getRecentFiles,
@@ -25,7 +25,6 @@ import {
 } from "../../utils/recentFilesUtils";
 import {
   type TimeFormatMode,
-  getSavedTimeFormat,
   saveTimeFormat,
 } from "../../utils/timeFormatUtils";
 import {
@@ -175,12 +174,17 @@ export function ContextMenu({
   const [frameMode, setFrameMode] = useState<"stretch" | "fit" | "fill">("fit");
   const [repeatMode, setRepeatMode] = useState<0 | 1 | 2>(0);
   const [ambientMode, setAmbientMode] = useState<AmbientMode>("off");
-  const [currentTimePos, setCurrentTimePos] = useState<TimeDisplayPosition>(() => getSavedTimePosition());
-  const [timeFormat, setTimeFormat] = useState<TimeFormatMode>(() => getSavedTimeFormat());
   const [playerTheme, setPlayerThemeState] = useState<PlayerTheme>(() => getPlayerTheme());
-  const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() =>
-    getSavedControlBarStyle(getPlayerTheme()),
-  );
+  const {
+    visibleButtons,
+    setVisibleButtons,
+    timePosition: currentTimePos,
+    setTimePosition: setCurrentTimePos,
+    timeFormat,
+    setTimeFormat,
+    controlBarStyle,
+    setControlBarStyle,
+  } = useControlBarSettings();
   const lastClassicStyleRef = useRef<"modern" | "docked">(
     controlBarStyle === "docked" ? "docked" : "modern",
   );
@@ -210,16 +214,6 @@ export function ContextMenu({
   const [upscaleBackend, setUpscaleBackend] = useState<"DirectML" | "TensorRT">(() =>
     (localStorage.getItem("l-mpv-upscale-backend") as "DirectML" | "TensorRT") || "DirectML"
   );
-
-  // Bottom control bar button visibility state
-  const [visibleButtons, setVisibleButtons] = useState<Record<string, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem("l-mpv-visible-buttons");
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
 
   // User custom hotkeys state for dynamic shortcuts
   const [hotkeys, setHotkeys] = useState<Record<string, string[]>>(() => getCustomHotkeys());
@@ -300,21 +294,13 @@ export function ContextMenu({
       setPlayerThemeState(nextTheme);
       setHotkeys(getCustomHotkeys());
       setHeatmapConfig(getHeatmapConfig());
-      setCurrentTimePos(getSavedTimePosition());
-      setTimeFormat(getSavedTimeFormat());
-      setControlBarStyle(getSavedControlBarStyle(nextTheme));
+      // timePosition/timeFormat/controlBarStyle/visibleButtons sync lives in useControlBarSettings
       setRecentFiles(getRecentFiles());
       setActivePresetId(getSavedActivePresetId());
       setUpscaleMode((localStorage.getItem("l-mpv-upscale-mode") as "off" | "ai") || "off");
       setSelectedModel(localStorage.getItem("l-mpv-upscale-selected-model") || "");
       setSelectedSlot(Number(localStorage.getItem("l-mpv-upscale-slot") || 1001));
       setUpscaleBackend((localStorage.getItem("l-mpv-upscale-backend") as "DirectML" | "TensorRT") || "DirectML");
-      try {
-        const raw = localStorage.getItem("l-mpv-visible-buttons");
-        if (raw) setVisibleButtons(JSON.parse(raw));
-      } catch (e) {
-        console.error(e);
-      }
     };
 
     const handleRecentChanged = () => {

@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { save } from "@tauri-apps/plugin-dialog";
 import { getDict, getEffectiveLocale } from "../i18n";
 import { playbackPollDelay } from "../utils/playbackPolling";
+import { useIdleVisibility } from "../hooks/useIdleVisibility";
 import {
   syncMediaMetadataToSmtc,
   syncPlaybackStateToSmtc,
@@ -232,7 +233,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     seekTarget: null,
   });
   const [hasMedia, setHasMedia] = useState(false);
-  const [isIdle, setIsIdle] = useState(false);
+  const { isIdle, prolongControlsIfActive } = useIdleVisibility();
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [isPlaylistOpen, setIsPlaylistOpen] = useState(false);
@@ -246,7 +247,6 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
   const seekTargetRef = useRef<number | null>(null);
   const seekTimestampRef = useRef<number>(0);
   const seekTimeoutIdRef = useRef<number | null>(null);
-  const idleTimer = useRef<number | null>(null);
   const currentPathRef = useRef<string>("");
   const currentAidRef = useRef<string>("");
   const currentSidRef = useRef<string>("");
@@ -402,122 +402,6 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       trackCountRef.current = 0;
     }
   }, [hasMedia]);
-
-  // Idle handling (mouse inactivity)
-  const lastActivityTimeRef = useRef<number>(0);
-  const isIdleRef = useRef<boolean>(false);
-
-  useEffect(() => {
-    isIdleRef.current = isIdle;
-  }, [isIdle]);
-
-  /**
-   * Extends UI visibility only if it is already visible right now.
-   * Does nothing if UI is hidden (isIdle === true), avoiding waking controls.
-   * Used during interactive keyboard arrow seeking.
-   */
-  const prolongControlsIfActive = useCallback(() => {
-    if (isIdleRef.current) {
-      return;
-    }
-
-    if (idleTimer.current) window.clearTimeout(idleTimer.current);
-
-    idleTimer.current = window.setTimeout(() => {
-      const currentUIOpen = !!document.querySelector(
-        "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay"
-      );
-      const isDragging = !!document.querySelector("[data-liquid-glass-drag], .timeline--dragging");
-      if (!currentUIOpen && !isDragging) {
-        isIdleRef.current = true;
-        setIsIdle(true);
-      } else {
-        // The overlay may close after this callback. Keep a pending check alive.
-        window.dispatchEvent(new Event("l-mpv-idle-recheck"));
-      }
-    }, 3000);
-  }, []);
-
-  useEffect(() => {
-    const startIdleTimer = (delayMs: number = 3000) => {
-      if (idleTimer.current) window.clearTimeout(idleTimer.current);
-
-      idleTimer.current = window.setTimeout(() => {
-        const currentUIOpen = !!document.querySelector(
-          "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay"
-        );
-        const isDragging = !!document.querySelector("[data-liquid-glass-drag], .timeline--dragging");
-        if (!currentUIOpen && !isDragging) {
-          isIdleRef.current = true;
-          setIsIdle(true);
-        } else {
-          startIdleTimer(300);
-        }
-      }, delayMs);
-    };
-
-    const handleActivity = (e?: Event) => {
-      const now = Date.now();
-      if (e?.type === "mousemove" && now - lastActivityTimeRef.current < 120) {
-        return;
-      }
-      lastActivityTimeRef.current = now;
-
-      isIdleRef.current = false;
-      setIsIdle(false);
-
-      // Check whether any modals or popups are open
-      const isAnyUIOpen = !!document.querySelector(
-        "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay"
-      );
-
-      // Keep checking after overlay closes, even without mouse movement.
-      if (isAnyUIOpen) {
-        startIdleTimer(3000);
-        return;
-      }
-
-      // Blur clicked buttons asynchronously so click events are preserved without sticky focus
-      if (e?.type === "mousedown") {
-        const el = e.target as HTMLElement | null;
-        if (el?.tagName === "BUTTON" || el?.closest("button")) {
-          const btn = (el.closest("button") || el) as HTMLElement;
-          requestAnimationFrame(() => {
-            btn.blur();
-          });
-        }
-      }
-
-      startIdleTimer(3000);
-    };
-
-    const handleMouseLeave = () => {
-      startIdleTimer(1200);
-    };
-
-    const handleRecheck = () => startIdleTimer(300);
-
-    window.addEventListener("mousemove", handleActivity);
-    window.addEventListener("mousedown", handleActivity);
-    window.addEventListener("wheel", handleActivity);
-    document.addEventListener("mouseleave", handleMouseLeave);
-    window.addEventListener("blur", handleMouseLeave);
-    window.addEventListener("l-mpv-idle-recheck", handleRecheck);
-    const unlistenFocus = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (!focused) handleMouseLeave();
-    }).catch(() => () => {});
-
-    return () => {
-      window.removeEventListener("mousemove", handleActivity);
-      window.removeEventListener("mousedown", handleActivity);
-      window.removeEventListener("wheel", handleActivity);
-      document.removeEventListener("mouseleave", handleMouseLeave);
-      window.removeEventListener("blur", handleMouseLeave);
-      window.removeEventListener("l-mpv-idle-recheck", handleRecheck);
-      void unlistenFocus.then(unlisten => unlisten());
-      if (idleTimer.current) window.clearTimeout(idleTimer.current);
-    };
-  }, []);
 
   const hasMediaInfoRef = useRef(false);
   const isResumingRef = useRef(false);

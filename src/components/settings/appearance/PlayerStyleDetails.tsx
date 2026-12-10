@@ -9,7 +9,7 @@ import {
   GlassBlurSetting,
   GlassDispersionSetting,
   GlassRefractionSetting,
-} from "../../../theme/liquidGlass/ClassicAppearance";
+} from "./ClassicAppearance";
 import type { PlayerTheme } from "../../../theme/liquidGlass/preferences";
 import { AppearanceSetting } from "./AppearanceSetting";
 import type { PlayerAppearanceProps } from "./appearanceTypes";

@@ -19,22 +19,18 @@ import {
 } from "lucide-react";
 import { useTranslation } from "../../i18n/LanguageContext";
 import {
-  TimeDisplayPosition,
   getSavedTimePosition,
   saveTimePosition,
 } from "../../utils/timePositionUtils";
 import {
-  TimeFormatMode,
   getSavedTimeFormat,
   saveTimeFormat,
 } from "../../utils/timeFormatUtils";
 import {
-  ControlBarStyle,
   getSavedControlBarStyle,
   saveControlBarStyle,
 } from "../../theme/controlBarStyle";
 import {
-  createDefaultAmbientSettings,
   normalizeAmbientSettings,
 } from "../../utils/ambientSettingsUtils";
 import type { AmbientSettings } from "../../utils/ambientSettingsUtils";
@@ -50,6 +46,7 @@ import { IntegrationSettingsTab } from "../settings/tabs/IntegrationSettingsTab"
 import { AppearanceSettingsTab } from "../settings/tabs/AppearanceSettingsTab";
 import { GeneralSettingsTab } from "../settings/tabs/GeneralSettingsTab";
 import { useSettingsTabTransition } from "../settings/lib/useSettingsTabTransition";
+import { useSettingsState } from "../settings/lib/useSettingsState";
 import {
   getSettingsViewSession,
   sectionIdForModalTab,
@@ -64,15 +61,11 @@ import { SettingsPreset } from "../../utils/presetsUtils";
 import {
   UiRadiusLevel,
   UI_RADIUS_PRESETS,
-  getSavedUiRadius,
   saveUiRadius,
   UiScaleMode,
-  getSavedUiScale,
   saveUiScale,
-  getSavedUiOpacity,
   saveUiOpacity,
   UiFontId,
-  getSavedUiFont,
   saveUiFont,
 } from "../../theme/tokens";
 
@@ -108,39 +101,37 @@ const MemoizedHotkeysSettingsTab = React.memo(HotkeysSettingsTab);
 const MemoizedIntegrationSettingsTab = React.memo(IntegrationSettingsTab);
 
 export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
-  const [screenshotDir, setScreenshotDir] = useState<string>("");
-  const [uiOpacity, setUiOpacity] = useState<number>(() => getSavedUiOpacity());
-
-  const [showTrackNames, setShowTrackNames] = useState<boolean>(true);
-  const [subtitlesAvoidUi, setSubtitlesAvoidUi] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('l-mpv-subtitles-avoid-ui') === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [animationsEnabled, setAnimationsEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem('l-mpv-animations-enabled');
-    return saved !== null ? saved === 'true' : true;
-  });
-  const [multiInstance, setMultiInstance] = useState<boolean>(false);
-  const [saveTracksToVideoDir, setSaveTracksToVideoDir] = useState<boolean>(true);
-  const [autoLoadTracks, setAutoLoadTracks] = useState<boolean>(false);
-  const [autoSelectExternalAudio, setAutoSelectExternalAudio] = useState<boolean>(false);
-  const [playNextOnEnd, setPlayNextOnEnd] = useState<boolean>(true);
-  const [appVersion, setAppVersion] = useState<string>("2.8.2");
-  const [visibleButtons, setVisibleButtons] = useState<Record<string, boolean>>({});
-  const [skipOpeningSeconds, setSkipOpeningSeconds] = useState<number>(() => getSavedSkipOpeningSeconds());
-  const [seekStepSeconds, setSeekStepSeconds] = useState<number>(() => getSavedSeekStepSeconds());
-  const [hotloadEnabled, setHotloadEnabled] = useState<boolean>(() => localStorage.getItem('l-mpv-hotload-enabled') === 'true');
-  const [hideControlsInUpperHalf, setHideControlsInUpperHalf] = useState<boolean>(() => localStorage.getItem('l-mpv-hide-controls-upper-half') === 'true');
-    const [isRecordingHotkey, setIsRecordingHotkey] = useState(false);
-    const [uiRadius, setUiRadius] = useState<{ level: UiRadiusLevel; value: number }>(() => getSavedUiRadius());
-  const [uiScale, setUiScale] = useState<{ mode: UiScaleMode; value: number }>(() => getSavedUiScale());
-  const [uiFont, setUiFont] = useState<UiFontId>(() => getSavedUiFont());
-  const [timePosition, setTimePosition] = useState<TimeDisplayPosition>(() => getSavedTimePosition());
-  const [timeFormat, setTimeFormat] = useState<TimeFormatMode>(() => getSavedTimeFormat());
-  const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
+  const {
+    screenshotDir, setScreenshotDir,
+    uiOpacity, setUiOpacity,
+    showTrackNames, setShowTrackNames,
+    subtitlesAvoidUi, setSubtitlesAvoidUi,
+    animationsEnabled, setAnimationsEnabled,
+    multiInstance, setMultiInstance,
+    saveTracksToVideoDir, setSaveTracksToVideoDir,
+    autoLoadTracks, setAutoLoadTracks,
+    autoSelectExternalAudio, setAutoSelectExternalAudio,
+    playNextOnEnd, setPlayNextOnEnd,
+    appVersion, setAppVersion,
+    visibleButtons, setVisibleButtons,
+    skipOpeningSeconds, setSkipOpeningSeconds,
+    seekStepSeconds, setSeekStepSeconds,
+    hotloadEnabled, setHotloadEnabled,
+    hideControlsInUpperHalf, setHideControlsInUpperHalf,
+    isRecordingHotkey, setIsRecordingHotkey,
+    uiRadius, setUiRadius,
+    uiScale, setUiScale,
+    uiFont, setUiFont,
+    timePosition, setTimePosition,
+    timeFormat, setTimeFormat,
+    controlBarStyle, setControlBarStyle,
+    ambientSettings, setAmbientSettings,
+    openSections, setOpenSections,
+    isCheckingUpdate, setIsCheckingUpdate,
+    updateStatus, setUpdateStatus,
+    foundUpdate, setFoundUpdate,
+    isLoadingVersionInfo, setIsLoadingVersionInfo,
+  } = useSettingsState();
   const isCapsule = controlBarStyle === "capsule";
   const initialViewSession = getSettingsViewSession();
   const [activeTab, setActiveTab] = useState<SettingsTabId>(() => {
@@ -290,11 +281,6 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     if (typeof data.seekStepSeconds === "number") setSeekStepSeconds(data.seekStepSeconds);
   }, []);
 
-          
-  const [ambientSettings, setAmbientSettings] = useState<AmbientSettings>(() =>
-    createDefaultAmbientSettings()
-  );
-
   useEffect(() => {
     const handleRadiusChanged = (e: Event) => {
       const customEvent = e as CustomEvent<{ level: UiRadiusLevel; value?: number } | UiRadiusLevel>;
@@ -356,9 +342,6 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     };
   }, []);
   // All categories are collapsed by default (empty Set / object)
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(
-    () => initialViewSession.openSections,
-  );
 
   useEffect(() => {
     updateSettingsViewSession({
@@ -396,12 +379,8 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     });
   }, []);
 
-  const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
-  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
-  const [foundUpdate, setFoundUpdate] = useState<UpdateInfo | null>(null);
   const updateMountedRef = useRef(false);
   const updateRequestRef = useRef(0);
-  const [isLoadingVersionInfo, setIsLoadingVersionInfo] = useState<boolean>(false);
   const updateStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const ambientSettingsRef = useRef<AmbientSettings>(ambientSettings);

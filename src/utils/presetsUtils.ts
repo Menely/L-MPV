@@ -24,13 +24,13 @@ import {
   VisualizerConfig,
   getVisualizerConfig,
   saveVisualizerConfig,
-} from "../components/player/AudioVisualizer";
+} from "./visualizerConfig";
 import {
   HeatmapConfig,
   DEFAULT_HEATMAP_CONFIG,
   getHeatmapConfig,
   saveHeatmapConfig,
-} from "../components/player/heatmap";
+} from "./heatmapConfig";
 import { getCustomHotkeys, saveCustomHotkeys } from "./hotkeyUtils";
 import {
   UiRadiusLevel,

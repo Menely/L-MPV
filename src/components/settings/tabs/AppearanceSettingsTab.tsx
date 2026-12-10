@@ -33,7 +33,7 @@ import {
   saveSeekStepSeconds,
   saveSkipOpeningSeconds,
 } from "../../../utils/seekUtils";
-import type { AmbientSettings } from "../../modals/SettingsModal";
+import type { AmbientSettings } from "../../../utils/ambientSettingsUtils";
 
 export interface AppearanceSettingsTabProps {
   uiRadius: { level: UiRadiusLevel, value: number };

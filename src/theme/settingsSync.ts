@@ -102,7 +102,7 @@ import {
   saveHeatmapConfig,
   HeatmapConfig,
   HEATMAP_CONFIG_CHANGED_EVENT,
-} from "../components/player/heatmap";
+} from "../utils/heatmapConfig";
 
 export interface StoredVisualizerSettings {
   enabled: boolean;

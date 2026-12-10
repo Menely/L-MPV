@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { Aperture, SlidersHorizontal, Sparkles } from "lucide-react";
-import { useTranslation } from "../../i18n/LanguageContext";
-import { AppearanceSetting } from "../../components/settings/appearance/AppearanceSetting";
+import { useTranslation } from "../../../i18n/LanguageContext";
+import { AppearanceSetting } from "./AppearanceSetting";
 import {
   DEFAULT_GLASS_BLUR,
   DEFAULT_GLASS_DISPERSION,
@@ -15,7 +15,7 @@ import {
   saveGlassDispersion,
   saveGlassRefraction,
   subscribePlayerTheme,
-} from "./preferences";
+} from "../../../theme/liquidGlass/preferences";
 
 /** Glass blur intensity slider for the Liquid Glass theme. */
 export function GlassBlurSetting() {

@@ -6,18 +6,16 @@ import {
   useState,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useSyncExternalStore,
   lazy,
   Suspense,
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen, emit } from "@tauri-apps/api/event";
 import { usePlayerState } from "./contexts/PlayerStateContext";
-import { useOsd, showOsd } from "./hooks/useOsd";
+import { useOsd } from "./hooks/useOsd";
 import { useAutoUpscale } from "./hooks/useAutoUpscale";
-import { getCurrentWindow, PhysicalSize } from "@tauri-apps/api/window";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { EmptyScreen } from "./components/player/EmptyScreen";
 import "./index.css";
@@ -25,7 +23,7 @@ import { Titlebar } from "./components/player/Titlebar";
 import { FileDragPreview } from "./components/player/FileDragPreview";
 import { PlayerControls } from "./components/player/PlayerControls";
 import { formatSpeedValue } from "./components/player/controls/SpeedPopover";
-import { LiquidGlassSync, notifyLiquidGlassAnimation } from "./theme/liquidGlass/LiquidGlassSync";
+import { LiquidGlassSync } from "./theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "./theme/liquidGlass/preferences";
 import { ContextMenu } from "./components/player/ContextMenu";
 import { PlaylistDrawer } from "./components/player/PlaylistDrawer";
@@ -40,27 +38,21 @@ import { useAppUpdater } from "./hooks/useAppUpdater";
 import { getVisualizerConfig, saveVisualizerConfig, VisualizerMode } from "./components/player/AudioVisualizer";
 import { applyAccentColor } from "./theme/colors";
 import {
-  getCustomHotkeys,
-  isKeyboardEventMatch,
   VIDEO_MOUSE_ACTIONS,
 } from "./utils/hotkeyUtils";
 import { getFavoriteModel } from "./utils/favoriteModel";
 import { normalizeAmbientSettings } from "./utils/ambientSettingsUtils";
-import { addRecentFile } from "./utils/recentFilesUtils";
 import { getDict, getEffectiveLocale, saveLocale, type Locale } from "./i18n";
-import { getSavedUiSettingsStyle, type UiSettingsStyle } from "./theme/tokens";
 import {
   getSavedSeekStepSeconds,
   getSavedSkipOpeningSeconds,
   triggerSeekIndicator,
 } from "./utils/seekUtils";
+import { useFileDrop } from "./hooks/useFileDrop";
+import { useHotkeysState, useKeydownDispatcher } from "./hooks/useGlobalHotkeys";
+import { useModalRouter } from "./hooks/useModalRouter";
+import { useStartupReveal } from "./hooks/useStartupReveal";
 import { subtitleControlsOffset } from "./utils/subtitleUiGeometry";
-import {
-  getFileNameFromPath,
-  isAudioTrackPath,
-  isSubtitleTrackPath,
-} from "./utils/externalTrackLoader";
-import { resetSettingsViewSession } from "./components/settings/lib/settingsViewSession";
 import { AmbientOverlay } from "./components/player/ambient";
 import type { AmbientMode } from "./utils/ambientSettingsUtils";
 import {
@@ -104,23 +96,33 @@ function App() {
     loadTracks,
     prolongControlsIfActive,
   } = usePlayerState();
-  
-  const [contextMenu, setContextMenu] = useState<{
-    x: number;
-    y: number;
-  } | null>(null);
-  const contextMenuRef = useRef(contextMenu);
-  contextMenuRef.current = contextMenu;
-  const lastContextMenuCloseTimeRef = useRef<number>(0);
 
-  const [showMediaInfo, setShowMediaInfo] = useState(false);
-  const [isMediaInfoOpen, setIsMediaInfoOpen] = useState(false);
-  const [showChapters, setShowChapters] = useState(false);
-  const [showSubtitlesSearch, setShowSubtitlesSearch] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [pendingUpdate, setPendingUpdate] = useState<UpdateInfo | null>(null);
-  const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const [showUpdateToast, setShowUpdateToast] = useState(false);
+  const {
+    contextMenu,
+    setContextMenu,
+    contextMenuRef,
+    lastContextMenuCloseTimeRef,
+    closeContextMenu,
+    showMediaInfo,
+    setShowMediaInfo,
+    isMediaInfoOpen,
+    setIsMediaInfoOpen,
+    showChapters,
+    setShowChapters,
+    showSubtitlesSearch,
+    setShowSubtitlesSearch,
+    showSettings,
+    pendingUpdate,
+    setPendingUpdate,
+    showUpdateModal,
+    setShowUpdateModal,
+    showUpdateToast,
+    setShowUpdateToast,
+    settingsStyle,
+    openSettings,
+    closeSettings,
+    toggleSettings,
+  } = useModalRouter();
   const appUpdater = useAppUpdater();
 
   // When background download finishes, show the ready toast in the top-right corner
@@ -130,6 +132,13 @@ function App() {
     }
   }, [appUpdater.phase, showUpdateModal]);
   const { osdText, osdIcon, isOsdClosing, isOsdError, triggerOsd, clearOsd, getOsdText } = useOsd();
+  // Window reveal, auto-sizing, CLI/deep-link handling and recent-file tracking.
+  useStartupReveal({
+    hasMedia,
+    mediaInfo,
+    setIsMediaInfoOpen,
+    triggerOsd,
+  });
   const [isCursorInUpperHalf, setIsCursorInUpperHalf] = useState(false);
   const [hideControlsInUpperHalf, setHideControlsInUpperHalf] = useState<boolean>(() => {
     try {
@@ -146,77 +155,13 @@ function App() {
     }
   });
   
-  const [settingsStyle, setSettingsStyle] = useState<UiSettingsStyle>(getSavedUiSettingsStyle);
   const isPlaybackReady = hasMedia && Boolean(mediaInfo?.video_ready || mediaInfo?.video_track === false);
   useSettingsModulePreload(isPlaybackReady, settingsStyle);
   useMediaInfoModulePreload(isPlaybackReady);
-  const settingsWasOpenRef = useRef(false);
-
-  const openSettings = useCallback(() => {
-    setIsPlaylistOpen(false);
-    setShowMediaInfo(false);
-    setShowChapters(false);
-    setShowSubtitlesSearch(false);
-    setShowUpdateToast(false);
-    setContextMenu(null);
-    setShowSettings(true);
-  }, []);
-
-  const closeSettings = useCallback(() => {
-    setShowSettings(false);
-  }, []);
-
-  const toggleSettings = useCallback(() => {
-    if (showSettings) {
-      setShowSettings(false);
-    } else {
-      setIsPlaylistOpen(false);
-      setShowMediaInfo(false);
-      setShowChapters(false);
-      setShowSubtitlesSearch(false);
-      setShowUpdateToast(false);
-      setContextMenu(null);
-      setShowSettings(true);
-    }
-  }, [showSettings]);
-
-  useEffect(() => {
-    const handleSettingsStyleChanged = (e: Event) => {
-      const ce = e as CustomEvent<UiSettingsStyle>;
-      if (ce.detail === "modal" || ce.detail === "sidebar") {
-        setSettingsStyle(ce.detail);
-      }
-    };
-    window.addEventListener("l-mpv-ui-settings-style-changed", handleSettingsStyleChanged);
-    return () => window.removeEventListener("l-mpv-ui-settings-style-changed", handleSettingsStyleChanged);
-  }, []);
-
-  useEffect(() => {
-    if (!showSettings) {
-      setSettingsStyle(getSavedUiSettingsStyle());
-    }
-  }, [showSettings]);
-
-  useLayoutEffect(() => {
-    if (settingsWasOpenRef.current && !showSettings) {
-      resetSettingsViewSession();
-    }
-    settingsWasOpenRef.current = showSettings;
-    const sidebarOpen = showSettings && settingsStyle === "sidebar";
-    const wasSidebarOpen = document.body.classList.contains("settings-open");
-    document.body.classList.toggle("settings-open", sidebarOpen);
-    if (sidebarOpen !== wasSidebarOpen) {
-      notifyLiquidGlassAnimation(280);
-    }
-    return () => {
-      document.body.classList.remove("settings-open");
-    };
-  }, [showSettings, settingsStyle]);
 
   const mediaTitle = mediaInfo?.path ? mediaInfo.path.split(/[/\\]/).pop() || "" : "";
 
   const clickTimerRef = useRef<number | null>(null);
-  const hasMediaRef = useRef(hasMedia);
   const isSteppingRef = useRef(false);
   const { wheel: zoomVideo, reset: resetVideoZoom } = useVideoZoom(
     hasMedia ? mediaInfo?.path : undefined,
@@ -225,10 +170,6 @@ function App() {
       triggerOsd(zoom === 0 ? osd.zoomReset : osd.zoomLevel(Math.round(2 ** zoom * 100)), 1100, false, "zoom");
     },
   );
-
-  useEffect(() => {
-    hasMediaRef.current = hasMedia;
-  }, [hasMedia]);
 
   useEffect(() => {
     if (isPlaylistOpen) {
@@ -398,230 +339,7 @@ function App() {
     };
   }, [hasMedia, mediaInfo?.path, subtitlesAvoidUi, isControlsVisible, isFullscreen]);
 
-  const isStandaloneModeRef = useRef(false);
-
-
-  useEffect(() => {
-    invoke<boolean>("is_standalone_mode")
-      .then((isStandalone) => {
-        isStandaloneModeRef.current = isStandalone;
-      })
-      .catch(console.error);
-
-    const unlistenFile = listen<string>('open-file-cli', (event) => {
-      invoke("open_file", { path: event.payload }).catch((err) => {
-        console.error("Ошибка открытия файла из CLI:", err);
-        const dict = getDict(getEffectiveLocale());
-        triggerOsd(dict.osd.openFileErr, 3200, true);
-      });
-    });
-
-    const unlistenMediaInfo = listen<string>('open-mediainfo-cli', (event) => {
-      invoke("open_mediainfo_window", { path: event.payload || null }).catch(console.error);
-    });
-
-    const unlistenOpen = listen("mediainfo-window-opened", () => setIsMediaInfoOpen(true));
-    const unlistenClose = listen("mediainfo-window-closed", () => setIsMediaInfoOpen(false));
-
-    return () => {
-      unlistenFile.then(f => f());
-      unlistenMediaInfo.then(f => f());
-      unlistenOpen.then(f => f());
-      unlistenClose.then(f => f());
-    };
-  }, []);
-
-  // Sync active file path with open standalone MediaInfo window and save to recent files
-  useEffect(() => {
-    if (mediaInfo?.path) {
-      emit("load-mediainfo-path", mediaInfo.path).catch(() => {});
-      addRecentFile(mediaInfo.path);
-    }
-  }, [mediaInfo?.path]);
-
-  const isWindowRevealedRef = useRef(false);
-  const startupRetryRef = useRef<number | null>(null);
-  const startupRetryActiveRef = useRef(true);
-  useEffect(() => {
-    startupRetryActiveRef.current = true;
-    return () => {
-      startupRetryActiveRef.current = false;
-      if (startupRetryRef.current !== null) window.clearTimeout(startupRetryRef.current);
-    };
-  }, []);
-
-  const revealWindow = useCallback(async () => {
-    if (!isWindowRevealedRef.current && !isStandaloneModeRef.current) {
-      try {
-        await getCurrentWindow().show();
-        isWindowRevealedRef.current = true;
-        void invoke("sync_window_app_icon").catch(() => {});
-        window.dispatchEvent(new Event("l-mpv-window-revealed"));
-      } catch { return; }
-    }
-    if (isWindowRevealedRef.current && hasMediaRef.current && !isStandaloneModeRef.current) {
-      // Let React's transparent video surface commit before releasing initial audio.
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      try {
-        if (await invoke<boolean>("complete_startup_playback")) {
-          if (startupRetryRef.current !== null) window.clearTimeout(startupRetryRef.current);
-          startupRetryRef.current = null;
-          window.dispatchEvent(new Event("l-mpv-force-poll"));
-        } else if (startupRetryRef.current === null && startupRetryActiveRef.current) {
-          // Track auto-selection may finish without changing video dimensions.
-          startupRetryRef.current = window.setTimeout(() => {
-            startupRetryRef.current = null;
-            void revealWindow();
-          }, 100);
-        }
-      } catch (error) { console.error("Startup playback completion failed:", error); }
-    }
-  }, []);
-
-  // ─── Automatic window sizing to match video dimensions and aspect ratio ───
-  const resizeWindowForVideo = useCallback(async (w: number, h: number) => {
-    try {
-      const appWindow = getCurrentWindow();
-      if (w> 0 && h> 0) {
-        const [isFs, isMax, scaleFactor] = await Promise.all([
-          appWindow.isFullscreen(),
-          appWindow.isMaximized(),
-          appWindow.scaleFactor(),
-        ]);
-        if (!isFs && !isMax) {
-          const videoAspect = w / h;
-          let targetWidth = w / scaleFactor;
-          let targetHeight = h / scaleFactor;
-          
-          // Clamp upper bound so window does not exceed screen bounds or become huge
-          const MAX_COMFORTABLE_WIDTH = 1280;
-          const MAX_COMFORTABLE_HEIGHT = 720;
-
-          const maxWidth = Math.min(window.screen.availWidth * 0.85, MAX_COMFORTABLE_WIDTH);
-          const maxHeight = Math.min(window.screen.availHeight * 0.85, MAX_COMFORTABLE_HEIGHT);
-          
-          if (targetWidth> maxWidth || targetHeight> maxHeight) {
-            const ratio = Math.min(maxWidth / targetWidth, maxHeight / targetHeight);
-            targetWidth = targetWidth * ratio;
-            targetHeight = targetHeight * ratio;
-          }
-          
-          // Clamp lower bound to keep UI readable and aspect ratio intact
-          const MIN_WIDTH = 560;
-          const MIN_HEIGHT = 180;
-          
-          if (targetWidth < MIN_WIDTH || targetHeight < MIN_HEIGHT) {
-            const ratio = Math.max(MIN_WIDTH / targetWidth, MIN_HEIGHT / targetHeight);
-            targetWidth = targetWidth * ratio;
-            targetHeight = targetHeight * ratio;
-          }
-          
-          // Even physical dimensions prevent 1px subpixel DirectX swapchain desync lines
-          let physWidth = Math.round(targetWidth * scaleFactor);
-          if (physWidth % 2 !== 0) physWidth += 1;
-          let physHeight = Math.round(physWidth / videoAspect);
-          if (physHeight % 2 !== 0) physHeight += 1;
-          
-          await appWindow.setSize(new PhysicalSize(physWidth, physHeight));
-          await appWindow.center();
-        }
-      }
-
-      await revealWindow();
-      return true;
-    } catch (e) {
-      console.error("Ошибка при изменении размера окна:", e);
-      await revealWindow();
-    }
-    return false;
-  }, [revealWindow]);
-
-  // Storage for parameters of the last positioned video file
-  const lastSizedVideoRef = useRef<{
-    path: string;
-    width: number;
-    height: number;
-  } | null>(null);
-
-  useEffect(() => {
-    if (mediaInfo?.path && mediaInfo.width> 0 && mediaInfo.height> 0) {
-      const prev = lastSizedVideoRef.current;
-      const isNewFile = !prev || prev.path !== mediaInfo.path;
-      const prevAspect = prev && prev.height> 0 ? prev.width / prev.height : 0;
-      const curAspect = mediaInfo.width / mediaInfo.height;
-      const isAspectChanged = Math.abs(prevAspect - curAspect)> 0.01;
-
-      if (isNewFile || isAspectChanged) {
-        lastSizedVideoRef.current = {
-          path: mediaInfo.path,
-          width: mediaInfo.width,
-          height: mediaInfo.height,
-        };
-        void resizeWindowForVideo(mediaInfo.width, mediaInfo.height);
-      } else {
-        // Window is already positioned for the current video — preserve user's choice and ensure visibility
-        revealWindow();
-      }
-    } else if (mediaInfo?.path && mediaInfo.video_track === false) {
-      // Audio file or file without video stream: track list is known and contains no video.
-      revealWindow();
-    }
-  }, [
-    mediaInfo?.path,
-    mediaInfo?.width,
-    mediaInfo?.height,
-    mediaInfo?.video_track,
-    mediaInfo?.video_ready,
-    resizeWindowForVideo,
-    revealWindow,
-  ]);
-
   useAutoUpscale(mediaInfo?.path);
-
-  // Safety fallback timer (in case of slow decoder response or errors)
-  useEffect(() => {
-    let timer: number | null = null;
-    
-    invoke<boolean>("is_standalone_mode")
-      .then((isStandalone) => {
-        isStandaloneModeRef.current = isStandalone;
-        if (!isStandalone) {
-          timer = window.setTimeout(() => {
-            revealWindow();
-          }, 1500);
-        }
-      })
-      .catch(console.error);
-
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, [revealWindow]);
-
-  // ─── Show window after first frame on empty launch ────
-  // Backend does not show the window in this case (prevents transparent window flash).
-  // If a media file is expected — do nothing, the existing flow shows the window.
-  useEffect(() => {
-    let cancelled = false;
-    invoke<boolean>("is_standalone_mode")
-      .then((isStandalone) => {
-        if (isStandalone) return false;
-        return invoke<boolean>("startup_pending");
-      })
-      .then((pending) => {
-        if (cancelled || pending !== false) return;
-        // Two frames: DOM commit is done, let the browser paint before show().
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            if (!cancelled) revealWindow();
-          }),
-        );
-      })
-      .catch(console.error);
-    return () => {
-      cancelled = true;
-    };
-  }, [revealWindow]);
 
   // ─── Top-left frame OSD display ────
   const triggerFrameOsd = useCallback(async () => {
@@ -635,12 +353,7 @@ function App() {
     }
   }, [triggerOsd]);
 
-  const closeContextMenu = useCallback(() => {
-    lastContextMenuCloseTimeRef.current = Date.now();
-    setContextMenu(null);
-  }, []);
-
-  const [hotkeys, setHotkeys] = useState(getCustomHotkeys());
+  const hotkeys = useHotkeysState();
 
   const latestRef = useRef({
     hasMedia,
@@ -1257,115 +970,11 @@ function App() {
     [executeAction]
   );
 
-  useEffect(() => {
-    const updateHotkeys = () => setHotkeys(getCustomHotkeys());
-    window.addEventListener("l-mpv-settings-changed", updateHotkeys);
-    return () => window.removeEventListener("l-mpv-settings-changed", updateHotkeys);
-  }, []);
-
   // ─── Hotkeys ───────────────────────────────────────
-  useEffect(() => {
-    const handleKeyDown = async (e: KeyboardEvent) => {
-      const target = e.target instanceof HTMLElement ? e.target : null;
-      if (target?.closest(".color-picker-modal")) return;
-      if (target?.closest(".navigation-popover, .saved-playlists__source-trigger")) return;
-
-      const isSlider = target?.getAttribute("role") === "slider" && !target?.closest(".timeline");
-      const isEditing = target instanceof HTMLInputElement
-        || target instanceof HTMLTextAreaElement
-        || target instanceof HTMLSelectElement
-        || target?.isContentEditable
-        || isSlider;
-      if (isEditing) return;
-
-      // If an interactive button is focused, let its local handler process Space and Enter
-      const isButton = target instanceof HTMLButtonElement
-        || target?.getAttribute("role") === "button";
-      if (isButton && (e.code === "Space" || e.code === "Enter" || e.key === " " || e.key === "Enter")) {
-        return;
-      }
-
-      const inSettings = latestRef.current.showSettings
-        && Boolean(target?.closest(".settings-side-panel, .modal--settings"));
-      const curHotkeys = latestRef.current.hotkeys;
-      if (inSettings) {
-        if (e.key === "Escape") return;
-        const settingsCodes = curHotkeys.settings || [];
-        if (!settingsCodes.some((code) => isKeyboardEventMatch(e, code))) {
-          return;
-        }
-        e.preventDefault();
-        executeAction("settings");
-        return;
-      }
-
-      if (e.code === "Escape" && latestRef.current.isFullscreen) {
-        e.preventDefault();
-        latestRef.current.toggleFullscreen();
-        return;
-      }
-
-      for (const actionId of Object.keys(curHotkeys)) {
-        const customCodes = curHotkeys[actionId] || [];
-        const isMatch = customCodes.some(c => isKeyboardEventMatch(e, c));
-        
-        if (isMatch) {
-          e.preventDefault();
-          executeAction(actionId);
-          return;
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [executeAction]);
+  useKeydownDispatcher(executeAction, latestRef);
 
   // ─── Open file / attach external track ───────────────────
-  const handleDroppedFile = useCallback(async (file: string) => {
-    const curHasMedia = latestRef.current.hasMedia;
-    const hotloadEnabled = localStorage.getItem('l-mpv-hotload-enabled') === 'true';
-    const d = getDict(getEffectiveLocale());
-
-    if (hotloadEnabled && curHasMedia && isAudioTrackPath(file)) {
-      try {
-        await invoke("load_audio_file", { path: file });
-        await latestRef.current.loadTracks();
-        showOsd(d.osd.audioLoaded(getFileNameFromPath(file)), { icon: "audio" });
-      } catch (err) {
-        console.error("Ошибка подключения аудиодорожки (Хотлоад):", err);
-        showOsd(d.osd.audioLoadErr, { isError: true });
-      }
-    } else if (hotloadEnabled && curHasMedia && isSubtitleTrackPath(file)) {
-      try {
-        await invoke("load_subtitle_file", { path: file });
-        await latestRef.current.loadTracks();
-        showOsd(d.osd.subsLoaded(getFileNameFromPath(file)), { icon: "subtitles" });
-      } catch (err) {
-        console.error("Ошибка подключения субтитров (Хотлоад):", err);
-        showOsd(d.osd.subtitlesLoadErr, { isError: true });
-      }
-    } else {
-      try {
-        await invoke("open_file", { path: file });
-      } catch (err) {
-        console.error("Ошибка открытия файла:", err);
-        showOsd(d.osd.openFileErr, { isError: true });
-      }
-    }
-  }, []);
-
-  const handleDragOver = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-    },
-    []
-  );
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-  }, []);
+  const { handleDroppedFile, handleDragOver, handleDrop } = useFileDrop(latestRef);
 
   return (
     <div

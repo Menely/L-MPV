@@ -9,6 +9,8 @@ mod app_cache;
 pub mod app_icon;
 mod audio_capture;
 pub mod audio_filter;
+mod cli_dispatch;
+mod close_handling;
 pub mod commands;
 mod fonts_bundle;
 mod liquid_glass;
@@ -27,62 +29,14 @@ pub use logging::log_error;
 mod system_integration;
 pub mod updater;
 pub mod window_aspect_ratio;
+mod window_setup;
 
-use commands::PlayerState;
-use tauri::Manager;
-
-/// Result of parsing command-line arguments on launch or secondary invocation.
-#[derive(Debug, Clone, Default)]
-pub struct ParsedCliArgs {
-    /// Path to the media file, if provided in the arguments.
-    pub file_path: Option<String>,
-    /// Flag to open the MediaInfo window (`--mediainfo`, `-mediainfo`, `/mediainfo`).
-    pub open_mediainfo: bool,
-}
-
-/// Universal command-line argument parser.
-pub fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> ParsedCliArgs {
-    let mut file_path = None;
-    let mut open_mediainfo = false;
-
-    for arg in args.into_iter().skip(1) {
-        let lower = arg.to_lowercase();
-        if lower == "--mediainfo" || lower == "-mediainfo" || lower == "/mediainfo" {
-            open_mediainfo = true;
-        } else if !arg.starts_with('-') && !arg.starts_with('/') && file_path.is_none() {
-            file_path = Some(arg);
-        }
-    }
-
-    ParsedCliArgs {
-        file_path,
-        open_mediainfo,
-    }
-}
+pub use cli_dispatch::ParsedCliArgs;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let raw_args: Vec<String> = std::env::args().collect();
-    if raw_args.iter().any(|a| a == "--register-context-menu") {
-        match system_integration::register_explorer_context_menu(None) {
-            Ok(logs) => {
-                for log in logs {
-                    println!("{}", log);
-                }
-            }
-            Err(e) => eprintln!("[ERROR] {}", e),
-        }
-        std::process::exit(0);
-    }
-    if raw_args.iter().any(|a| a == "--unregister-context-menu") {
-        match system_integration::unregister_explorer_context_menu(None) {
-            Ok(logs) => {
-                for log in logs {
-                    println!("{}", log);
-                }
-            }
-            Err(e) => eprintln!("[ERROR] {}", e),
-        }
+    if cli_dispatch::run_context_menu_cli_command(&raw_args) {
         std::process::exit(0);
     }
 
@@ -113,7 +67,7 @@ pub fn run() {
     }
 
     let settings = commands::AppSettings::load_portable();
-    let cli_initial = parse_cli_args(raw_args);
+    let cli_initial = cli_dispatch::parse_cli_args(raw_args);
 
     println!("[L-MPV] Инициализация Tauri Builder...");
 
@@ -123,35 +77,8 @@ pub fn run() {
     // so each launch from the Explorer context menu creates an independent window without being tied
     // to the "Multi-window mode" setting of the main player.
     if !settings.allow_multi_instance && !cli_initial.open_mediainfo {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            use tauri::Emitter;
-            use tauri::Manager;
-            let cli = parse_cli_args(args);
-            if let Some(ref path) = cli.file_path {
-                if cli.open_mediainfo {
-                    let app = app.clone();
-                    let path = path.clone();
-                    tauri::async_runtime::spawn(async move {
-                        let _ = mediainfo::open_or_update_mediainfo_window(&app, &path);
-                    });
-                } else {
-                    let _ = app.emit("open-file-cli", path);
-                    if let Some(window) = app.get_webview_window("main") {
-                        let _ = window.show();
-                        let _ = window.unminimize();
-                        let _ = window.set_focus();
-                        app_icon::apply_app_icon_to_window(&window, app_icon::get_saved_app_icon_variant());
-                    }
-                }
-            } else {
-                // Secondary launch without a file: show and focus the main window
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                    app_icon::apply_app_icon_to_window(&window, app_icon::get_saved_app_icon_variant());
-                }
-            }
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            cli_dispatch::handle_secondary_instance(&app, args, cwd);
         }));
     }
 
@@ -373,50 +300,9 @@ pub fn run() {
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 if window.label() == "mediainfo" {
-                    use tauri::{Emitter, Manager};
-                    // Prevent window destruction — hide it for instant reopening
-                    api.prevent_close();
-                    let _ = window.hide();
-                    // Notify the main window that MediaInfo closed to reset button highlight
-                    let _ = window.app_handle().emit("mediainfo-window-closed", ());
-                    // If the main player window is hidden (app launched only for MediaInfo), terminate the process
-                    if let Some(main_win) = window.app_handle().get_webview_window("main") {
-                        if !main_win.is_visible().unwrap_or(false) {
-                            upscale::shutdown_active_processes();
-                            window.app_handle().exit(0);
-                        }
-                    }
+                    close_handling::handle_mediainfo_close(window, api);
                 } else if window.label() == "main" {
-                    if let Some(smtc_handle) = window.try_state::<crate::smtc::SmtcHandle>() {
-                        if let Ok(mut lock) = smtc_handle.0.lock() {
-                            if let Some(ref mut smtc) = *lock {
-                                let _ = smtc.clear();
-                            }
-                        }
-                    }
-                    window.state::<commands::ThumbnailService>().shutdown();
-                    window.state::<commands::LiveVideoBitrateService>().shutdown();
-                    let state = window.state::<PlayerState>();
-                    commands::save_current_playback_position(&state);
-                    commands::save_history_to_disk();
-                    analytics::flush_to_disk();
-                    upscale::shutdown_active_processes();
-                    let staged_applied = match updater::apply_staged_update_on_exit() {
-                        Ok(applied) => applied,
-                        Err(err) => {
-                            let msg = format!("Ошибка отложенного применения обновления при выходе: {err}");
-                            eprintln!("[L-MPV] {msg}");
-                            logging::log_error("updater", &msg);
-                            false
-                        }
-                    };
-                    app_icon::cleanup_window_icons();
-                    app_icon::cleanup_stale_exe_icon_backups();
-                    if !staged_applied {
-                        app_icon::apply_pending_exe_icon_on_exit();
-                    }
-                    // Closing the main player window must completely terminate the application process
-                    window.app_handle().exit(0);
+                    close_handling::handle_main_close(window);
                 }
             }
             tauri::WindowEvent::Focused(focused) => {
@@ -425,139 +311,8 @@ pub fn run() {
             _ => {}
         })
         .setup(move |app| {
-            app_icon::cleanup_stale_exe_icon_backups();
-            let window = app.get_webview_window("main").unwrap();
-            let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
-                width: 1280.0,
-                height: 720.0,
-            }));
-
-            // Explicitly set the main window icon before attaching mpv and before showing the window,
-            // so Windows Shell is guaranteed to receive the HICON without racing with D3D11/WebView2.
-            let initial_icon_variant = app_icon::get_saved_app_icon_variant();
-            app_icon::apply_app_icon_to_window(&window, initial_icon_variant);
-            app_icon::sync_icon_assets_on_startup(initial_icon_variant);
-
-
-            #[cfg(target_os = "windows")]
-            {
-                let hwnd = window.hwnd().unwrap();
-                println!("[L-MPV] HWND получен: {:?}", hwnd);
-                
-                // Obtain access to mpv from Tauri State
-                let state = app.state::<PlayerState>();
-                
-                // Bind HWND to mpv (Window ID)
-                let hwnd_value = hwnd.0 as isize; 
-                if let Err(e) = state.mpv.set_property_string("wid", &hwnd_value.to_string()) {
-                    let msg = format!("Ошибка привязки HWND к mpv: {}", e);
-                    println!("[L-MPV] {msg}");
-                    logging::log_error("mpv-init", &msg);
-                } else {
-                    println!("[L-MPV] Успешно привязан HWND к mpv: {}", hwnd_value);
-                    #[cfg(windows)]
-                    unsafe {
-                        use windows::Win32::UI::Shell::DragAcceptFiles;
-                        use windows::Win32::Foundation::HWND;
-                        // Disable native WM_DROPFILES because libmpv intercepts it and ignores input-drag-and-drop=no
-                        // Tauri WebView2 has its own OLE IDropTarget, so Drag & Drop in React will keep working.
-                        DragAcceptFiles(HWND(hwnd.0 as _), false);
-                    }
-
-                    // Install Win32 Subclassing for proportional resizing (Aspect Ratio Lock)
-                    if window_aspect_ratio::install_aspect_ratio_subclass(hwnd_value) {
-                        println!("[L-MPV] Win32 сабкласс пропорционального масштабирования успешно установлен");
-                    } else {
-                        let msg = "Не удалось установить сабкласс пропорционального масштабирования".to_string();
-                        eprintln!("[L-MPV] {msg}");
-                        logging::log_warn("window-aspect", &msg);
-                    }
-                }
-
-                // Apply saved Ambient Light (Blur) settings
-                let saved_ambient = state.ambient_controller.get_settings();
-                if let Err(e) = state.ambient_controller.apply(&saved_ambient) {
-                    let msg = format!("Ошибка инициализации Blur: {}", e);
-                    println!("[L-MPV] {msg}");
-                    logging::log_warn("ambient-blur", &msg);
-                } else {
-                    println!("[L-MPV] Режим Blur инициализирован: {:?}", saved_ambient.mode);
-                }
-
-                // Initialize Windows System Media Transport Controls (SMTC)
-                let smtc_handle = app.state::<crate::smtc::SmtcHandle>();
-                match crate::smtc::SmtcService::new(hwnd_value, app.handle().clone()) {
-                    Ok(smtc) => {
-                        if let Ok(mut lock) = smtc_handle.0.lock() {
-                            *lock = Some(smtc);
-                        }
-                    }
-                    Err(err) => {
-                        logging::log_error("smtc-init", &format!("Не удалось инициализировать SMTC: {err}"));
-                    }
-                }
-            }
-
-            let cli = parse_cli_args(std::env::args());
-            if !cli.open_mediainfo {
-                analytics::on_app_launch(initial_glass_theme);
-            }
-            if initial_glass_theme && !cli.open_mediainfo {
-                let state = app.state::<PlayerState>();
-                let glass_state = app.state::<liquid_glass::LiquidGlass>();
-                liquid_glass::prewarm_liquid_glass(&state, &glass_state, true);
-            }
-            if cli.open_mediainfo {
-                let target_path = cli.file_path.as_deref().unwrap_or("");
-                let app_handle = app.handle().clone();
-                if let Err(e) = mediainfo::open_or_update_mediainfo_window(&app_handle, target_path) {
-                    let msg = format!("Ошибка открытия автономного окна MediaInfo: {}", e);
-                    eprintln!("[L-MPV] {msg}");
-                    logging::log_error("mediainfo-startup", &msg);
-                }
-                // Main player window stays hidden in standalone MediaInfo mode
-            } else if let Some(ref path) = cli.file_path {
-                let state = app.state::<PlayerState>();
-                let app_h = app.handle().clone();
-                commands::arm_startup_playback(&state, path)
-                    .map_err(std::io::Error::other)?;
-                if let Err(e) = commands::open_file_internal(&state, path, Some(&app_h)) {
-                    let _ = commands::cancel_startup_playback(&state, true);
-                    let msg = format!("Ошибка открытия файла при запуске ({path}): {}", e);
-                    eprintln!("[L-MPV] {msg}");
-                    logging::log_error("startup-playback", &msg);
-                    window.show().ok();
-                }
-            } else if let Some(resume) = updater::take_update_resume_session(&resume_exe_dir) {
-                if std::path::Path::new(&resume.path).is_file() {
-                    let state = app.state::<PlayerState>();
-                    let app_h = app.handle().clone();
-                    if !resume.paused {
-                        let _ = commands::arm_startup_playback(&state, &resume.path);
-                    }
-                    if let Err(e) = commands::open_file_after_update_resume(
-                        &state,
-                        &resume.path,
-                        resume.position,
-                        resume.paused,
-                        Some(&app_h),
-                    ) {
-                        let _ = commands::cancel_startup_playback(&state, !resume.paused);
-                        let msg = format!("Ошибка восстановления видео после обновления: {}", e);
-                        eprintln!("[L-MPV] {msg}");
-                        logging::log_error("update-resume", &msg);
-                        window.show().ok();
-                    } else if resume.paused {
-                        window.show().ok();
-                    }
-                } else {
-                    window.show().ok();
-                }
-            } else {
-                // Launch without a file: do NOT show the window here — a transparent window
-                // before WebView renders causes a flash. The frontend will show the window
-                // after the first frame (see startup_pending in App.tsx).
-            }
+            window_setup::apply_window_setup(app.handle());
+            cli_dispatch::dispatch_cli_after_setup(app.handle(), &resume_exe_dir, initial_glass_theme)?;
             startup_runtime::schedule_maintenance(app.handle());
             
             println!("[L-MPV] Tauri Setup завершен!");
@@ -567,14 +322,7 @@ pub fn run() {
         .expect("Ошибка сборки приложения L-MPV")
         .run(|app_handle, event| {
             if let tauri::RunEvent::ExitRequested { .. } = event {
-                app_handle.state::<commands::ThumbnailService>().shutdown();
-                let state = app_handle.state::<PlayerState>();
-                commands::save_current_playback_position(&state);
-                commands::save_history_to_disk();
-                let staged_applied = updater::apply_staged_update_on_exit().unwrap_or(false);
-                if !staged_applied {
-                    app_icon::apply_pending_exe_icon_on_exit();
-                }
+                close_handling::handle_exit_requested(app_handle);
             }
         });
 }

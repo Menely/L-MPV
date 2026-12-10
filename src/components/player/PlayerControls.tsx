@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { AnimatePresence } from "motion/react";
 import { useControlPopover } from "./controls/useControlPopover";
+import { useControlBarSettings } from "../../hooks/useControlBarSettings";
 import { ControlsVisibilityContext } from "./controls/ControlsVisibilityContext";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
@@ -38,20 +39,10 @@ import {
   triggerScreenshotEffect,
 } from "../../utils/screenshotFeedback";
 import {
-  TimeDisplayPosition,
-  getSavedTimePosition,
-} from "../../utils/timePositionUtils";
-import {
-  TimeFormatMode,
-  getSavedTimeFormat,
   saveTimeFormat,
   getNextTimeFormat,
   TIME_FORMAT_OPTIONS,
 } from "../../utils/timeFormatUtils";
-import {
-  ControlBarStyle,
-  getSavedControlBarStyle,
-} from "../../theme/controlBarStyle";
 import { getPlayerTheme, type PlayerTheme } from "../../theme/liquidGlass/preferences";
 import {
   type UtilityButtonId,
@@ -177,15 +168,15 @@ export function PlayerControls({
   const [nextTrackTrigger, setNextTrackTrigger] = useState(0);
   const [visualizerTrigger, setVisualizerTrigger] = useState(0);
 
-  const [showTrackNames, setShowTrackNames] = useState<boolean>(() => {
-    const saved = localStorage.getItem('l-mpv-show-track-names');
-    return saved !== null ? saved === 'true' : true;
-  });
-
-  const [visibleButtons, setVisibleButtons] = useState<Record<string, boolean>>(() => {
-    const saved = localStorage.getItem('l-mpv-visible-buttons');
-    if (saved) return JSON.parse(saved);
-    return {
+  const {
+    showTrackNames,
+    visibleButtons,
+    timePosition,
+    timeFormat,
+    setTimeFormat,
+    controlBarStyle,
+  } = useControlBarSettings({
+    defaultVisibleButtons: {
       repeat: false,
       shuffle: false,
       alwaysOnTop: true,
@@ -197,7 +188,7 @@ export function PlayerControls({
       fullscreen: true,
       skipOpening: true,
       seekButtons: true,
-    };
+    },
   });
 
   const [visualizerConfig, setVisualizerConfig] = useState<VisualizerConfig>(() => getVisualizerConfig());
@@ -209,12 +200,7 @@ export function PlayerControls({
   const [seekStepSeconds, setSeekStepSeconds] = useState<number>(() => getSavedSeekStepSeconds());
 
   const [hotkeys, setHotkeys] = useState<Record<string, string[]>>(() => getCustomHotkeys());
-  const [timePosition, setTimePosition] = useState<TimeDisplayPosition>(() => getSavedTimePosition());
-  const [timeFormat, setTimeFormat] = useState<TimeFormatMode>(() => getSavedTimeFormat());
   const [playerTheme, setPlayerThemeState] = useState<PlayerTheme>(() => getPlayerTheme());
-  const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() =>
-    getSavedControlBarStyle(getPlayerTheme()),
-  );
   const [utilityCards, setUtilityCards] = useState<UtilityButtonId[][]>(() => getSavedUtilityCards());
 
 
@@ -226,22 +212,15 @@ export function PlayerControls({
     showOsd(dict.osd.timeFormat(option?.label || nextFormat));
   }, [timeFormat, dict]);
 
-  // Sync local player settings (independent of active popovers)
+  // Sync remaining local settings (control-bar quintet lives in useControlBarSettings)
   useEffect(() => {
     const updateSetting = () => {
-      const saved = localStorage.getItem('l-mpv-show-track-names');
-      setShowTrackNames(saved !== null ? saved === 'true' : true);
-      const savedBtns = localStorage.getItem('l-mpv-visible-buttons');
-      if (savedBtns) setVisibleButtons(JSON.parse(savedBtns));
       setVisualizerConfig(getVisualizerConfig());
       setSkipOpeningSeconds(getSavedSkipOpeningSeconds());
       setSeekStepSeconds(getSavedSeekStepSeconds());
       setHotkeys(getCustomHotkeys());
-      setTimePosition(getSavedTimePosition());
-      setTimeFormat(getSavedTimeFormat());
       const activeTheme = getPlayerTheme();
       setPlayerThemeState(activeTheme);
-      setControlBarStyle(getSavedControlBarStyle(activeTheme));
       setUtilityCards(getSavedUtilityCards());
     };
     window.addEventListener('l-mpv-settings-changed', updateSetting);
