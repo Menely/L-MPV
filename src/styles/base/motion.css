@@ -49,6 +49,27 @@
   background: var(--surface-accent-hover);
 }
 
+/* Inline SVG metaball layer active only during Gooey Nav tab transitions */
+.selection-rail__goo-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  overflow: visible;
+}
+
+html.no-animations .selection-rail__goo-svg {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-rail__goo-svg {
+    display: none !important;
+  }
+}
+
 /* No animation needs a permanent compositing hint while motion is disabled. */
 html.no-animations :is(.control-btn, .control-btn--with-label svg, .titlebar__btn, .timeline__thumb, .color-circle--palette) {
   will-change: auto;

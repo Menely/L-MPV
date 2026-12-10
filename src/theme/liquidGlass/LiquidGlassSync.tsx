@@ -870,7 +870,7 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       if (!target) return true;
       if (
         target.closest(
-          ".timeline__track, .timeline__segments, .timeline__thumb, .volume-slider, .audio-visualizer, .media-info__sparkline",
+          ".timeline__track, .timeline__segments, .timeline__thumb, .volume-slider, .audio-visualizer, .media-info__sparkline, .selection-rail__goo-svg",
         )
       ) {
         return true;
