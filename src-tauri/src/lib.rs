@@ -144,8 +144,11 @@ pub fn run() {
             commands::get_video_zoom,
             // Screenshots & Settings
             commands::take_screenshot,
+            commands::take_screenshot_with_subtitles,
             commands::get_screenshot_dir,
             commands::set_screenshot_dir,
+            commands::get_screenshot_subtitles,
+            commands::set_screenshot_subtitles_setting,
             commands::get_multi_instance,
             commands::set_multi_instance,
             // Chapters
@@ -187,6 +190,7 @@ pub fn run() {
             commands::get_repeat_mode,
             commands::toggle_shuffle,
             commands::copy_frame_to_clipboard,
+            commands::copy_frame_to_clipboard_with_subtitles,
             commands::get_last_position,
             commands::save_position,
             commands::save_current_position,

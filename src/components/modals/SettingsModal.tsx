@@ -103,6 +103,7 @@ const MemoizedIntegrationSettingsTab = React.memo(IntegrationSettingsTab);
 export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
   const {
     screenshotDir, setScreenshotDir,
+    screenshotSubtitles, setScreenshotSubtitles,
     uiOpacity, setUiOpacity,
     showTrackNames, setShowTrackNames,
     subtitlesAvoidUi, setSubtitlesAvoidUi,
@@ -533,6 +534,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
       setSubtitlesAvoidUi(val);
       localStorage.setItem("l-mpv-subtitles-avoid-ui", val ? "true" : "false");
     }).catch(console.error);
+    invoke<boolean>("get_screenshot_subtitles").then(setScreenshotSubtitles).catch(console.error);
     invoke<string>("get_app_version").then(setAppVersion).catch(console.error);
     loadAmbient();
 
@@ -717,6 +719,8 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           screenshotDir={screenshotDir}
           handlePickFolder={handlePickFolder}
           handleResetDefault={handleResetDefault}
+          screenshotSubtitles={screenshotSubtitles}
+          setScreenshotSubtitles={setScreenshotSubtitles}
           showTrackNames={showTrackNames}
           setShowTrackNames={setShowTrackNames}
           subtitlesAvoidUi={subtitlesAvoidUi}

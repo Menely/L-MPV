@@ -179,6 +179,8 @@ export interface TranslationDict {
       screenshotFolderDesc: string;
       screenshotHotkey: string;
       screenshotHotkeyNoSubs: string;
+      screenshotSubsTitle: string;
+      screenshotSubsDesc: string;
       browse: string;
       resetDefault: string;
       resetDefaultTitle: string;

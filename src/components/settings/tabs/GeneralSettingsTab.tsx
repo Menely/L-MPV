@@ -71,6 +71,8 @@ interface GeneralSettingsTabProps {
   screenshotDir: string;
   handlePickFolder: () => void;
   handleResetDefault: () => void;
+  screenshotSubtitles: boolean;
+  setScreenshotSubtitles: (v: boolean) => void;
   showTrackNames: boolean;
   setShowTrackNames: (v: boolean) => void;
   subtitlesAvoidUi: boolean;
@@ -88,6 +90,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     hideControlsInUpperHalf, setHideControlsInUpperHalf,
     openSections, onToggleSection: toggleSection,
     screenshotDir, handlePickFolder, handleResetDefault,
+    screenshotSubtitles, setScreenshotSubtitles,
     showTrackNames, setShowTrackNames,
     subtitlesAvoidUi, setSubtitlesAvoidUi
   } = props;
@@ -447,6 +450,39 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
                 <RotateCcw size={16} />
               </button>
             </div>
+          </div>
+          {/* Screenshot subtitles capture toggle */}
+          <div style={cardStyle} className="theme-card">
+            <label className="option-row">
+              <input
+                type="checkbox"
+                className="ui-checkbox"
+                checked={screenshotSubtitles}
+                onChange={async (e) => {
+                  const val = e.target.checked;
+                  setScreenshotSubtitles(val);
+                  try {
+                    await invoke("set_screenshot_subtitles_setting", { enabled: val });
+                  } catch (err) {
+                    setScreenshotSubtitles(!val);
+                    console.error("Ошибка сохранения настройки screenshot_subtitles:", err);
+                    return;
+                  }
+                  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+                }}
+              />
+              <div className="option-body">
+                <div className="row-center row-gap-3">
+                  <Subtitles size={14} className="t-accent" />
+                  <span className="t-label">
+                    {dict.settings.general.screenshotSubsTitle}
+                  </span>
+                </div>
+                <span className="t-label-xs">
+                  {dict.settings.general.screenshotSubsDesc}
+                </span>
+              </div>
+            </label>
           </div>
         </div>
       </AccordionSection>

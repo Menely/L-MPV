@@ -532,9 +532,27 @@ function App() {
           console.error(err);
         }
         break;
+      case "copyFrameWithSubs":
+        try {
+          await invoke("copy_frame_to_clipboard_with_subtitles");
+          triggerScreenshotEffect("copy");
+          triggerOsd(dict.osd.frameCopied, 2000, false, "screenshot");
+        } catch (err) {
+          console.error(err);
+        }
+        break;
       case "screenshot":
         try {
           await invoke("take_screenshot");
+          triggerScreenshotEffect("save");
+          triggerOsd(dict.osd.frameSaved, 2000, false, "screenshot");
+        } catch (err) {
+          console.error(err);
+        }
+        break;
+      case "screenshotWithSubs":
+        try {
+          await invoke("take_screenshot_with_subtitles");
           triggerScreenshotEffect("save");
           triggerOsd(dict.osd.frameSaved, 2000, false, "screenshot");
         } catch (err) {

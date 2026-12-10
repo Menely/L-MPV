@@ -131,6 +131,9 @@ pub struct AppSettings {
     /// Flag to dynamically shift subtitles above the UI when controls are visible (disabled by default).
     #[serde(default)]
     pub subtitles_avoid_ui: bool,
+    /// Flag to burn rendered subtitles into screenshots (disabled by default).
+    #[serde(default)]
+    pub screenshot_subtitles: bool,
     /// Action on video end: true — play next video, false — do nothing.
     #[serde(default = "default_true")]
     pub play_next_on_end: bool,
@@ -230,6 +233,7 @@ impl Default for AppSettings {
             auto_load_tracks: false,
             auto_select_external_audio: false,
             subtitles_avoid_ui: false,
+            screenshot_subtitles: false,
             play_next_on_end: true,
             launch_count: 0,
             postponed_until_launch: 0,
@@ -332,6 +336,9 @@ impl AppSettings {
                     }
                     if let Some(value) = value.get("subtitles_avoid_ui").and_then(|item| item.as_bool()) {
                         fallback.subtitles_avoid_ui = value;
+                    }
+                    if let Some(value) = value.get("screenshot_subtitles").and_then(|item| item.as_bool()) {
+                        fallback.screenshot_subtitles = value;
                     }
                     if let Some(value) = value.get("play_next_on_end").and_then(|item| item.as_bool()) {
                         fallback.play_next_on_end = value;
@@ -473,6 +480,7 @@ mod settings_tests {
         let root = test_dir("settings-round-trip");
         let mut settings = AppSettings {
             screenshot_directory: Some("captures".to_string()),
+            screenshot_subtitles: true,
             ..AppSettings::default()
         };
         settings.ui.settings_style =
@@ -503,6 +511,7 @@ mod settings_tests {
             loaded.screenshot_directory.as_deref(),
             Some("captures")
         );
+        assert!(loaded.screenshot_subtitles);
         assert_eq!(
             loaded.ui.settings_style.as_deref(),
             Some("sidebar")
@@ -562,6 +571,7 @@ mod settings_tests {
                 "screenshot_directory": "shots",
                 "allow_multi_instance": true,
                 "auto_load_tracks": true,
+                "screenshot_subtitles": true,
                 "ambient": "invalid",
                 "ui": {
                     "settings_style": "sidebar",
@@ -578,6 +588,7 @@ mod settings_tests {
         );
         assert!(loaded.allow_multi_instance);
         assert!(loaded.auto_load_tracks);
+        assert!(loaded.screenshot_subtitles);
         assert_eq!(
             loaded.ui.settings_style.as_deref(),
             Some("sidebar")
@@ -604,6 +615,7 @@ mod settings_tests {
         let loaded = AppSettings::load_result(&root).unwrap();
         assert_eq!(loaded.ui.language.as_deref(), Some("ru"));
         assert_eq!(loaded.ui.settings_style.as_deref(), Some("modal"));
+        assert!(!loaded.screenshot_subtitles);
         let _ = std::fs::remove_dir_all(root);
     }
 

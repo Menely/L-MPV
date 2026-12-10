@@ -134,6 +134,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
 
   const {
     screenshotDir, setScreenshotDir,
+    screenshotSubtitles, setScreenshotSubtitles,
     uiOpacity, setUiOpacity,
     showTrackNames, setShowTrackNames,
     subtitlesAvoidUi, setSubtitlesAvoidUi,
@@ -633,6 +634,10 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
       setSubtitlesAvoidUi(val);
       localStorage.setItem("l-mpv-subtitles-avoid-ui", val ? "true" : "false");
     }).catch(console.error);
+    invoke<boolean>("get_screenshot_subtitles").then((val) => {
+      if (!mountedRef.current || requestEffectRevision !== effectRevision) return;
+      setScreenshotSubtitles(val);
+    }).catch(console.error);
     invoke<string>("get_app_version").then((value) => {
       if (mountedRef.current && requestEffectRevision === effectRevision) setAppVersion(value);
     }).catch(console.error);
@@ -807,6 +812,8 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
           screenshotDir={screenshotDir}
           handlePickFolder={handlePickFolder}
           handleResetDefault={handleResetDefault}
+          screenshotSubtitles={screenshotSubtitles}
+          setScreenshotSubtitles={setScreenshotSubtitles}
           showTrackNames={showTrackNames}
           setShowTrackNames={setShowTrackNames}
           subtitlesAvoidUi={subtitlesAvoidUi}

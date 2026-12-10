@@ -13,10 +13,29 @@ use tauri::State;
 
 // ─── Screenshots ─────────────────────────────────────────
 
-/// Saves the current frame (video only, without OSD).
+/// Saves the current frame (without OSD).
+/// When `screenshot_subtitles` is enabled, rendered subtitles are
+/// burned into the file (`screenshot subtitles`); otherwise plain video.
 #[tauri::command]
 pub fn take_screenshot(
     state: State<'_, PlayerState>,
+) -> Result<(), String> {
+    let with_subs = AppSettings::load_portable().screenshot_subtitles;
+    capture_frame(&state, with_subs)
+}
+
+/// Saves the current frame with rendered subtitles burned in,
+/// regardless of the `screenshot_subtitles` setting.
+#[tauri::command]
+pub fn take_screenshot_with_subtitles(
+    state: State<'_, PlayerState>,
+) -> Result<(), String> {
+    capture_frame(&state, true)
+}
+
+fn capture_frame(
+    state: &State<'_, PlayerState>,
+    with_subtitles: bool,
 ) -> Result<(), String> {
     let plane = state.mpv.get_property_string("video-params/plane-depth").unwrap_or_default();
     let pixel = state.mpv.get_property_string("video-params/pixelformat").unwrap_or_default();
@@ -25,13 +44,33 @@ pub fn take_screenshot(
     // PNG has no 10/12-bit storage: preserve those sources in a 16-bit container.
     // Unknown depth stays high precision rather than silently losing color information.
     state.mpv.set_property_string("screenshot-high-bit-depth", if depth == "8-bit" { "no" } else { "yes" })?;
-    state.mpv.capture_clean_frame("screenshot video")
+    // `subtitles` burns rendered subs into the file, `video` keeps video only.
+    // Behavior for each flag is VO-dependent, same as the plain `screenshot` command.
+    state.mpv.capture_clean_frame(if with_subtitles { "screenshot subtitles" } else { "screenshot video" })
 }
 
 /// Copies the current frame to the Windows clipboard.
+/// Follows the `screenshot_subtitles` setting.
 #[tauri::command]
 pub async fn copy_frame_to_clipboard(
     state: tauri::State<'_, PlayerState>,
+) -> Result<(), String> {
+    let with_subs = AppSettings::load_portable().screenshot_subtitles;
+    copy_frame_impl(&state, with_subs).await
+}
+
+/// Copies the current frame with rendered subtitles to the Windows clipboard,
+/// regardless of the `screenshot_subtitles` setting.
+#[tauri::command]
+pub async fn copy_frame_to_clipboard_with_subtitles(
+    state: tauri::State<'_, PlayerState>,
+) -> Result<(), String> {
+    copy_frame_impl(&state, true).await
+}
+
+async fn copy_frame_impl(
+    state: &tauri::State<'_, PlayerState>,
+    with_subtitles: bool,
 ) -> Result<(), String> {
     let data_dir = get_data_dir()?;
 
@@ -43,8 +82,9 @@ pub async fn copy_frame_to_clipboard(
     let _ = std::fs::remove_file(&temp_path);
 
     state.mpv.capture_clean_frame(&format!(
-        "screenshot-to-file \"{}\" video",
-        safe_path
+        "screenshot-to-file \"{}\" {}",
+        safe_path,
+        if with_subtitles { "subtitles" } else { "video" }
     ))?;
 
     // Wait for file (fast polling, JPG is created instantaneously)
