@@ -1,31 +1,33 @@
 import React from "react";
 import {
-  FolderOpen,
-  AudioLines,
-  Subtitles,
-  BookOpen,
   Monitor,
   RotateCw,
   Zap,
-  Pin,
   Info,
   Settings,
-  Camera,
   Repeat,
   Shuffle,
-  Sparkles,
-  FileText,
-  Clock,
   Film,
-  Trash2,
-  LayoutTemplate,
-  Timer,
-  SlidersHorizontal,
-  Cpu,
-  Eye,
   Search,
   Flame,
 } from "lucide-react";
+import {
+  MenuFolderIcon,
+  MenuBookIcon,
+  MenuTrashIcon,
+  MenuAudioLinesIcon,
+  MenuSubtitlesIcon,
+  MenuSparklesIcon,
+  MenuCpuIcon,
+  MenuPinIcon,
+  MenuCameraIcon,
+  MenuFileTextIcon,
+  MenuSlidersIcon,
+  MenuClockIcon,
+  MenuTimerIcon,
+  MenuLayoutIcon,
+  MenuEyeIcon,
+} from "./MenuHoverIcons";
 import type {
   TrackDownloadState,
   TrackInfo,
@@ -50,11 +52,13 @@ import { TIME_POSITION_OPTIONS } from "../../../utils/timePositionUtils";
 import { TIME_FORMAT_OPTIONS } from "../../../utils/timeFormatUtils";
 import { getKeyDisplay } from "../../../utils/hotkeyUtils";
 import { truncateMiddle } from "../../../utils/textUtils";
+import type { MenuIconMotion } from "./menuIconMotion";
 
 export interface MenuItem {
   id?: string;
   type: "item" | "divider" | "submenu" | "track" | "header";
   icon?: React.ReactNode;
+  iconMotion?: MenuIconMotion;
   label?: string;
   shortcut?: string;
   action?: () => void;
@@ -94,32 +98,32 @@ export const CONTROL_BUTTON_ITEMS = [
 
 /** Static icon nodes to avoid unnecessary VNode recreations during render. */
 export const STATIC_ICONS = {
-  openFile: <FolderOpen size={16} />,
-  openFileSub: <FolderOpen size={16} />,
-  film: <Film size={16} />,
-  trash: <Trash2 size={16} />,
-  search: <Search size={16} />,
-  audioTrack: <AudioLines size={16} />,
-  subtitleTrack: <Subtitles size={16} />,
-  chapters: <BookOpen size={16} />,
-  aspectRatio: <Monitor size={16} />,
-  rotation: <RotateCw size={16} />,
-  ambient: <Sparkles size={16} />,
-  speed: <Zap size={16} />,
-  upscale: <Cpu size={16} />,
-  repeatMode: <Repeat size={16} />,
-  shuffle: <Shuffle size={16} />,
-  alwaysOnTop: <Pin size={16} />,
-  screenshot: <Camera size={16} />,
-  mediaInfo: <Info size={16} />,
-  detailedMediaInfo: <FileText size={16} />,
-  presets: <SlidersHorizontal size={16} />,
-  timePosition: <Clock size={16} />,
-  timeFormat: <Timer size={16} />,
-  controlBarStyle: <LayoutTemplate size={16} />,
-  heatmap: <Flame size={16} />,
-  controlButtonsVisibility: <Eye size={16} />,
-  settings: <Settings size={16} />,
+  openFile: <MenuFolderIcon />,
+  openFileSub: <MenuFolderIcon />,
+  film: <Film size={18} />,
+  trash: <MenuTrashIcon />,
+  search: <Search size={18} />,
+  audioTrack: <MenuAudioLinesIcon />,
+  subtitleTrack: <MenuSubtitlesIcon />,
+  chapters: <MenuBookIcon />,
+  aspectRatio: <Monitor size={18} />,
+  rotation: <RotateCw size={18} />,
+  ambient: <MenuSparklesIcon />,
+  speed: <Zap size={18} />,
+  upscale: <MenuCpuIcon />,
+  repeatMode: <Repeat size={18} />,
+  shuffle: <Shuffle size={18} />,
+  alwaysOnTop: <MenuPinIcon />,
+  screenshot: <MenuCameraIcon />,
+  mediaInfo: <Info size={18} />,
+  detailedMediaInfo: <MenuFileTextIcon />,
+  presets: <MenuSlidersIcon />,
+  timePosition: <MenuClockIcon />,
+  timeFormat: <MenuTimerIcon />,
+  controlBarStyle: <MenuLayoutIcon />,
+  heatmap: <Flame size={18} />,
+  controlButtonsVisibility: <MenuEyeIcon />,
+  settings: <Settings size={18} />,
 };
 
 export interface ContextMenuBuilderParams {
@@ -290,6 +294,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
         {
           type: "item",
           icon: STATIC_ICONS.openFileSub,
+          iconMotion: "morph",
           label: dict.settings.cmenuUI.openDisk,
           shortcut: getKeyDisplay(hotkeys.openFile?.[0] || "Ctrl+KeyO"),
           action: () => {
@@ -313,6 +318,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
               {
                 type: "item" as const,
                 icon: STATIC_ICONS.trash,
+                iconMotion: "morph" as const,
                 label: dict.settings.cmenuUI.clearHistory,
                 action: handleClearRecent,
               },
@@ -367,6 +373,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
         {
           type: "item" as const,
           icon: STATIC_ICONS.openFileSub,
+          iconMotion: "morph" as const,
           label: dict.settings.cmenuUI.loadAudio,
           disabled: !hasMedia,
           action: handleLoadAudioFile,
@@ -429,6 +436,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
         {
           type: "item" as const,
           icon: STATIC_ICONS.openFileSub,
+          iconMotion: "morph" as const,
           label: dict.settings.cmenuUI.loadSub,
           disabled: !hasMedia,
           action: handleLoadSubFile,

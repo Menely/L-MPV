@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useMotionAllowed } from "./useMotionAllowed";
 
 export interface UseCountUpOptions {
   /** Animation duration in milliseconds. Default 540. */

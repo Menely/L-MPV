@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { formatCacheSize, formatCachePath, type CacheUsage } from "../lib/cacheUsage";
 import { CacheUsageRing } from "./CacheUsageRing";
-import { useCountUpValue } from "../../common/useCountUpValue";
+import { useCountUpValue } from "../../motion/useCountUpValue";
 
 const colors: Record<string, string> = {
   thumbnails: "#f97316",

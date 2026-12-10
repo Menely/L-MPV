@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Activity, Clock, Film, Scaling } from "lucide-react";
-import { useCountUpProgress } from "../../../common/useCountUpValue";
+import { useCountUpProgress } from "../../../motion/useCountUpValue";
 import {
   formatAnalyticsDuration,
   formatAnalyticsNumber,

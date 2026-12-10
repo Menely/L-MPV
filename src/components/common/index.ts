@@ -55,3 +55,4 @@ export {
   CollapseAllMorphIcon,
   type CollapseAllMorphIconProps,
 } from "./CollapseAllMorphIcon";
+export { RollingDigits } from "./RollingDigits";

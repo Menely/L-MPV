@@ -187,8 +187,14 @@ L-MPV/
 │   │   │   ├── playlistScroll.ts         # Расчёт безопасного reveal-скролла к активной строке плейлиста
 │   │   │   ├── ContextMenu.tsx           # Кастомное ПКМ-меню (дорожки, расположение/формат времени, скорость, вид, масштабирование, подсветка)
 │   │   │   ├── contextMenu/              # Модульная подсистема контекстного меню:
+│   │   │   │   ├── index.ts              # Реэкспорт модулей контекстного меню
 │   │   │   │   ├── contextMenuBuilder.tsx # Фабрика элементов меню, обработчиков действий и состояний
-│   │   │   │   └── contextMenuGrouping.ts # Алгоритм разбиения подменю на изолированные островные карточки-группы
+│   │   │   │   ├── contextMenuGrouping.ts # Алгоритм разбиения подменю на изолированные островные карточки-группы
+│   │   │   │   ├── ContextMenuSubmenu.tsx # Анимация появления/скрытия подменю (направленный выезд в L-MPV и мгновенный рендер в Liquid Glass)
+│   │   │   │   ├── ContextMenuGroupCard.tsx # Карточка-островок стиля «Капсула» с изолированным скользящим маркером наведения
+│   │   │   │   ├── useMenuHoverRail.ts    # Zero-rerender расчёт координат и перетекания подсветки .context-menu__hover-rail
+│   │   │   │   ├── MenuHoverIcons.tsx     # 18px SVG-иконки с CSS d:path/векторным морфом без обрезки (папка, книга, эквалайзер и др.)
+│   │   │   │   └── menuIconMotion.ts      # Реестр профилей микродвижения векторных иконок меню (morph/spin/rotate-90/pop)
 │   │   │   ├── heatmap/                  # Модульная подсистема тепловой карты таймлайна (Activity Heatmap):
 │   │   │   │   ├── index.ts              # Фасад и реэкспорт компонентов тепловой карты
 │   │   │   │   ├── WaveformActivityStrip.tsx # Аппаратно-ускоренная Canvas-полоса рельефа над панелью/таймлайном
@@ -266,12 +272,20 @@ L-MPV/
 │   │   │   ├── RefreshMorphIcon.tsx      # Анимированная иконка обновления (соосное вращение 360°, аппаратный CSS-спиннинг при фоновой загрузке)
 │   │   │   ├── RollingDigits.tsx         # Компонент вертикальной прокрутки цифр громкости и скорости поверх RollingDigitStrip
 │   │   │   ├── rolling-digits/           # Общий рендерер и токенайзер прокрутки разрядов (RollingDigitStrip.tsx, numericDigitTokens.ts, useNumericDigitRoll.ts)
-│   │   │   ├── useCountUpValue.ts        # Одиночный и пакетный (single-rAF) CountUp-хуки (useCountUpValue, useCountUpProgress)
 │   │   │   ├── WatchedCheckIcon.tsx      # Пропорциональная векторная галочка просмотренного файла с stroke-draw анимацией
 │   │   │   ├── PlayingEqualizerBars.tsx  # Трёхполосный эквалайзер активного трека на GPU-кейфреймах
 │   │   │   ├── ShimmerSkeleton.tsx       # Шиммер-скелетоны загрузки
 │   │   │   ├── TrackRadioDot.tsx         # Неоновая радио-точка выбранных пунктов меню и списков
 │   │   │   └── morphIconPrimitives.tsx   # Общие SVG-примитивы и центр трансформации для морфинг-иконок
+│   │   ├── motion/                       # Подсистема декларативных анимаций и Motion-хуков:
+│   │   │   ├── PlayerMotionProvider.tsx  # LazyMotion (domAnimation) провайдер оболочки плеера
+│   │   │   ├── MotionSurface.tsx         # Единый присутствующий контейнер окон, поповеров и панелей (L-MPV / Liquid Glass fadeOnly)
+│   │   │   ├── SelectionRail.tsx         # Аппаратный скользящий рельс активных вкладок и списков
+│   │   │   ├── motionPresets.ts          # Кривые, длительности и helper shouldUseGlassFadeOnly
+│   │   │   ├── useMotionAllowed.ts       # Реактивная проверка флага анимаций и prefers-reduced-motion
+│   │   │   ├── useLiquidGlassShaderActive.ts # Подписка на активность GLSL-шейдера Liquid Glass
+│   │   │   ├── useSurfaceDismiss.ts      # Безопасное закрытие анимированной поверхности по Escape/backdrop
+│   │   │   └── useCountUpValue.ts        # Одиночный и пакетный (single-rAF) CountUp-хуки (useCountUpValue, useCountUpProgress)
 │   │   ├── settings/                     # Экран настроек и вкладки (Sidebar-форма + общий контент модалки):
 │   │   │   ├── SettingsPanel.tsx          # Sidebar-форма: адаптивная геометрия, динамический scroll-spy, реестр секций, lazy-mount тяжёлых вкладок
 │   │   │   ├── tabs/                      # Вкладки настроек:
@@ -624,6 +638,7 @@ L-MPV/
 │   ├── numeric-digit-tokens.test.mjs     # Тесты выравнивания целых и дробных разрядов (громкость/скорость)
 │   ├── playlist-scroll.test.mjs          # Тесты диффинга плейлиста, оптимистичного переключения и границ скролла
 │   ├── mediainfo-parser.test.mjs         # Тесты разбора MediaInfo и фильтрации Maximum bit rate
+│   ├── context-menu-motion.test.mjs      # Тесты профилей векторного наведения иконок контекстного меню
 │   ├── download-stage.test.mjs           # Тесты локализованного форматирования этапов скачивания AI-движков
 │   ├── follow-scroll.test.mjs            # Тесты плавной автопрокрутки субтитров
 │   └── motion-presets.test.mjs           # Тесты пресетов движения и fade-only режима Liquid Glass
@@ -2891,6 +2906,7 @@ L-MPV/
   | **Удаление строки в плейлисте** | **Timed Layout Collapse + Unmount Flush** (CSS-схлопывание `height: 44px → 0`, `translateX` и `opacity` за `185ms` до коммита) | **Motion / Animate UI List Collapse**, с фиксацией отложенного удаления при закрытии панели | `usePendingRowCollapse.ts`, `SavedPlaylistPanel.tsx`, `saved-playlists.css` |
   | **Счётчики аналитики и кэша** | **Single-rAF `easeOutCubic` CountUp** (одиночный и пакетный счётчики за `540–560ms` с привязкой к `openEpoch` / `loadedDays`) | **React Bits — CountUp**, синхронизирован с приходом данных периода, чтобы 5-сек поллинг не сбрасывал цифры | `useCountUpValue.ts`, `AnalyticsKpiGrid.tsx`, `AnalyticsDonutCard.tsx`, `CacheUsageChart.tsx` |
   | **Графики, кольца и спарклайн** | **SVG Stroke Draw + Radial Mask + Staggered Scale Bars** (`pathLength={1000}` для сплайна/спарклайна, радиальная SVG-маска кольца со снятием по `onAnimationEnd`, волновой `scaleY`/`scaleX`) | **Animate UI / SVG Chart Reveal**, работает в «Классике», «Модерне» и «Капсуле» без лишнего offscreen-композитинга после отрисовки | `AnalyticsActivityChart.tsx`, `CacheUsageRing.tsx`, `AnalyticsFeatureBars.tsx`, `AnalyticsLanguagesCard.tsx`, `AnalyticsFormatsCard.tsx`, `BitrateSparkline.tsx` |
+  | **Контекстное меню и подменю** | **Directional Glide + Zero-Rerender Sliding Hover Rail + Vector Path Morph** (направленный выезд/уход подменю по `translate3d` в `L-MPV` и мгновенное открытие в `Liquid Glass` без рассинхрона GLSL-блюра; `96ms` подсветка строки без скачков на выходе и с удержанием только внутри открытого подменю; `18px` морф-иконки `MenuHoverIcons` через CSS `d: path(...)` — папка, эквалайзер как в нижней кнопке `AudioLinesMorphIcon`, субтитры, ползунки, документ, макет, книга, крышка корзины, часы/таймер, камера, глаз, пин, + `spin`/`rotate-90`/`pop`) | **Motion `AnimatePresence` + macOS/Linear Floating Hover Rail + Animate UI Icon Hover / Path Morph**, без перекоса штрихов и с мгновенными подменю в `Liquid Glass` | `ContextMenu.tsx`, `ContextMenuSubmenu.tsx`, `ContextMenuGroupCard.tsx`, `useMenuHoverRail.ts`, `MenuHoverIcons.tsx`, `menuIconMotion.ts`, `context-menu.css` |
   | **Смена трека, главы и проводник** | **Cross-fade / SelectionRail** (плавная смена названия в `Titlebar.tsx` без поломки drag окна, оптимистичное обновление плейлиста без моргания, плавный reveal-скролл и микропереходы `ExplorerPanel`) | **Motion `LazyMotion` + Layout Indicator** | `Titlebar.tsx`, `SelectionRail.tsx`, `playlistState.ts`, `playlistScroll.ts`, `ExplorerPanel.tsx`, `TimelinePreview.tsx` |
 
 ---
@@ -2943,7 +2959,7 @@ npm run build
 
 # Модульные тесты анимаций, счётчиков, плейлиста, MediaInfo и стартового экрана
 npm run test:motion
-node --test scripts/numeric-digit-tokens.test.mjs scripts/empty-screen-simulation.test.mjs scripts/mediainfo-parser.test.mjs scripts/download-stage.test.mjs
+node --test scripts/numeric-digit-tokens.test.mjs scripts/empty-screen-simulation.test.mjs scripts/mediainfo-parser.test.mjs scripts/download-stage.test.mjs scripts/context-menu-motion.test.mjs
 
 # Проверки миграции горячих клавиш и интервалов опроса перед первым кадром
 node scripts/check-upscale-hotkeys.cjs

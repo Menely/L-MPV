@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { CacheUsageRing, type CacheSlice } from "../CacheUsageRing";
-import { useCountUpValue } from "../../../common/useCountUpValue";
+import { useCountUpValue } from "../../../motion/useCountUpValue";
 import {
   formatAnalyticsDuration,
   mergeBreakdownRows,

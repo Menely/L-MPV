@@ -61,11 +61,13 @@ import {
 import {
   type MenuItem,
   buildContextMenuItems,
-} from "./contextMenu/contextMenuBuilder";
-import {
   groupMenuItems,
   groupSubmenuChildren,
-} from "./contextMenu/contextMenuGrouping";
+  ContextMenuSubmenu,
+  ContextMenuGroupCard,
+  getMenuIconMotion,
+  useMenuHoverRail,
+} from "./contextMenu/index";
 import {
   loadExternalAudioTrack,
   loadExternalSubtitleTrack,
@@ -146,6 +148,7 @@ export function ContextMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
   const [activeNestedSubmenu, setActiveNestedSubmenu] = useState<string | null>(null);
+  const mainHoverRail = useMenuHoverRail(menuRef, activeSubmenu);
   const closeTimerRef = useRef<number | null>(null);
   const openTimerRef = useRef<number | null>(null);
   const nestedCloseTimerRef = useRef<number | null>(null);
@@ -957,10 +960,12 @@ export function ContextMenu({
     if (!positioned) return;
     // Align every open submenu to the active item top by default; when it would clip
     // below the safe vertical bounds, shift it up to fit and cap height if needed.
-    const submenus = menuRef.current?.querySelectorAll<HTMLElement>(".context-menu__submenu");
+    const submenus = menuRef.current?.querySelectorAll<HTMLElement>(
+      '.context-menu__submenu:not([data-submenu-exiting="true"])'
+    );
     if (submenus && submenus.length > 0) {
       submenus.forEach((el) => {
-        el.style.transform = "";
+        el.style.top = "";
         el.style.maxHeight = "";
         el.style.overflowY = "";
       });
@@ -969,16 +974,15 @@ export function ContextMenu({
       const maxAvailableHeight = Math.max(120, Math.floor(maxY - minY));
       submenus.forEach((submenuEl) => {
         const subRect = submenuEl.getBoundingClientRect();
-        const subTopCss = subRect.top / zoom;
-        const subBottomCss = subRect.bottom / zoom;
-        const subHeightCss = subBottomCss - subTopCss;
+        const subHeightCss = submenuEl.offsetHeight || (subRect.bottom - subRect.top) / zoom;
         if (subHeightCss > maxAvailableHeight && !submenuEl.classList.contains("context-menu__submenu--has-nested")) {
           submenuEl.style.maxHeight = `${maxAvailableHeight}px`;
           submenuEl.style.overflowY = "auto";
         }
         const boundedRect = submenuEl.getBoundingClientRect();
         const curTopCss = boundedRect.top / zoom;
-        const curBottomCss = boundedRect.bottom / zoom;
+        const curHeightCss = submenuEl.offsetHeight || (boundedRect.bottom - boundedRect.top) / zoom;
+        const curBottomCss = curTopCss + curHeightCss;
         let shiftY = 0;
         if (curBottomCss > maxY) {
           shiftY = maxY - curBottomCss;
@@ -987,7 +991,7 @@ export function ContextMenu({
           shiftY = minY - curTopCss;
         }
         if (Math.abs(shiftY) > 0.5) {
-          submenuEl.style.transform = `translateY(${Math.round(shiftY)}px)`;
+          submenuEl.style.top = `${-5 + Math.round(shiftY)}px`;
         }
       });
     }
@@ -999,7 +1003,7 @@ export function ContextMenu({
         notifyLiquidGlassAnimation(180);
       });
     };
-  }, [positioned, activeSubmenu, activeNestedSubmenu, playerTheme, controlBarStyle, adjustedPos.x, adjustedPos.y, menuItems.length]);
+  }, [positioned, activeSubmenu, activeNestedSubmenu, playerTheme, controlBarStyle, adjustedPos.x, adjustedPos.y, menuItems]);
 
   // Check proximity to right edge to flip submenu leftward.
   // Menu width is measured (not a constant), submenu width is estimated at 220.
@@ -1134,10 +1138,11 @@ export function ContextMenu({
               }
             }}
             >
-            <button
+              <button
               type="button"
               role={item.indicator === "dot" ? "menuitemradio" : "menuitemcheckbox"}
               aria-checked={Boolean(item.active)}
+              data-menu-hover-target={!item.isDownloading && !item.isDownloadCompleted ? "true" : undefined}
               className={`context-menu__track-btn ${
                 item.active ? "context-menu__track-btn--active" : ""
               } ${
@@ -1295,13 +1300,18 @@ export function ContextMenu({
               role="menuitem"
               aria-haspopup="menu"
               aria-expanded={isSubmenuOpen}
+              data-menu-hover-target="true"
+              data-submenu-open={isSubmenuOpen ? "true" : undefined}
               className={`context-menu__item ${isSubmenuOpen ? "context-menu__item--submenu-open" : ""} ${
                 item.active ? "context-menu__item--active" : ""
               } ${isLeftPosition ? "context-menu__item--submenu-left" : ""}`}
               onClick={item.action}
               >
               {item.icon && (
-                <span className="context-menu__item-icon">
+                <span
+                  className="context-menu__item-icon"
+                  data-icon-motion={getMenuIconMotion(item.id, item.iconMotion)}
+                >
                   {item.icon}
                 </span>
               )}
@@ -1311,58 +1321,64 @@ export function ContextMenu({
               {item.active && item.indicator === "dot" && (
                 <span className="context-menu__radio-dot" aria-hidden="true" style={{ marginRight: 6 }} />
               )}
-              <ChevronRight size={15} style={{ opacity: 0.5, marginLeft: item.active && item.indicator === "dot" ? 0 : "auto" }} />
+              <ChevronRight
+                size={15}
+                className="context-menu__item-arrow"
+                style={{ opacity: 0.5, marginLeft: item.active && item.indicator === "dot" ? 0 : "auto" }}
+              />
             </button>
 
-            {isSubmenuOpen && item.children && (
-              <div
-                role="menu"
-                aria-label={item.label}
-                className={`context-menu__submenu ${
-                  controlBarStyle === "capsule"
-                    ? "context-menu__submenu--capsule"
-                    : "context-menu__submenu--solid"
-                } ${
-                  item.submenuClassName || ""
-                } ${isLeftPosition ? "context-menu__submenu--left" : ""}`}
-                onMouseEnter={() => {
-                  if (closeTimerRef.current !== null) {
-                    window.clearTimeout(closeTimerRef.current);
-                    closeTimerRef.current = null;
-                  }
-                  if (openTimerRef.current !== null) {
-                    window.clearTimeout(openTimerRef.current);
-                    openTimerRef.current = null;
-                  }
-                  if (nestedCloseTimerRef.current !== null) {
-                    window.clearTimeout(nestedCloseTimerRef.current);
-                    nestedCloseTimerRef.current = null;
-                  }
-                  if (nestedOpenTimerRef.current !== null) {
-                    window.clearTimeout(nestedOpenTimerRef.current);
-                    nestedOpenTimerRef.current = null;
-                  }
-                }}
-                >
-                {controlBarStyle === "capsule"
-                  ? groupSubmenuChildren(item.children).map((group, gi) => (
-                      <div
-                        key={`group-${gi}`}
-                        role="group"
-                        aria-label={group.header}
-                        className="context-menu__group"
-                      >
-                        {group.header && (
-                          <div className="context-menu__group-header" aria-hidden="true">
-                            {group.header}
-                          </div>
-                        )}
-                        {group.items.map((child, ci) => renderItem(child, ci, depth + 1))}
-                      </div>
-                    ))
-                  : item.children.map((child, ci) => renderItem(child, ci, depth + 1))}
-              </div>
-            )}
+            <ContextMenuSubmenu
+              open={Boolean(isSubmenuOpen && item.children)}
+              submenuKey={submenuId}
+              isLeftPosition={isLeftPosition}
+              ariaLabel={item.label}
+              useHoverRail={controlBarStyle !== "capsule"}
+              openAnchorKey={isNestedSubmenu ? null : activeNestedSubmenu}
+              className={`context-menu__submenu ${
+                controlBarStyle === "capsule"
+                  ? "context-menu__submenu--capsule"
+                  : "context-menu__submenu--solid"
+              } ${
+                item.submenuClassName || ""
+              } ${isLeftPosition ? "context-menu__submenu--left" : ""}`}
+              onMouseEnter={() => {
+                if (closeTimerRef.current !== null) {
+                  window.clearTimeout(closeTimerRef.current);
+                  closeTimerRef.current = null;
+                }
+                if (openTimerRef.current !== null) {
+                  window.clearTimeout(openTimerRef.current);
+                  openTimerRef.current = null;
+                }
+                if (nestedCloseTimerRef.current !== null) {
+                  window.clearTimeout(nestedCloseTimerRef.current);
+                  nestedCloseTimerRef.current = null;
+                }
+                if (nestedOpenTimerRef.current !== null) {
+                  window.clearTimeout(nestedOpenTimerRef.current);
+                  nestedOpenTimerRef.current = null;
+                }
+              }}
+            >
+              {item.children && (controlBarStyle === "capsule"
+                ? groupSubmenuChildren(item.children).map((group, gi) => (
+                    <ContextMenuGroupCard
+                      key={`group-${gi}`}
+                      ariaLabel={group.header}
+                      className="context-menu__group"
+                      openAnchorKey={isNestedSubmenu ? null : activeNestedSubmenu}
+                    >
+                      {group.header && (
+                        <div className="context-menu__group-header" aria-hidden="true">
+                          {group.header}
+                        </div>
+                      )}
+                      {group.items.map((child, ci) => renderItem(child, ci, depth + 1))}
+                    </ContextMenuGroupCard>
+                  ))
+                : item.children.map((child, ci) => renderItem(child, ci, depth + 1)))}
+            </ContextMenuSubmenu>
           </div>
         );
       }
@@ -1371,6 +1387,7 @@ export function ContextMenu({
         <button
           type="button"
           key={`item-${index}`}
+          data-menu-hover-target={!item.disabled ? "true" : undefined}
           role={
             item.active !== undefined
               ? item.indicator === "dot"
@@ -1423,7 +1440,10 @@ export function ContextMenu({
           }}
           >
           {item.icon && (
-            <span className="context-menu__item-icon">
+            <span
+              className="context-menu__item-icon"
+              data-icon-motion={getMenuIconMotion(item.id, item.iconMotion)}
+            >
               {item.icon}
             </span>
           )}
@@ -1449,6 +1469,7 @@ export function ContextMenu({
   );
 
   const isCapsule = controlBarStyle === "capsule";
+  const mainRailActive = !isCapsule && mainHoverRail.hoverEnabled;
   let renderedItemCount = 0;
 
   return (
@@ -1458,21 +1479,26 @@ export function ContextMenu({
       aria-label={dict.controls.contextMenu}
       className={`context-menu ${
         isCapsule ? "context-menu--capsule" : ""
-      } `}
+      }${mainRailActive ? " context-menu__hover-rail-host context-menu__hover-rail-host--active" : ""}`}
       style={{
         left: adjustedPos.x,
         top: adjustedPos.y,
         transformOrigin: menuOrigin,
         visibility: positioned ? "visible" : "hidden",
       }}
+      onPointerMove={mainRailActive ? mainHoverRail.handlePointerMove : undefined}
+      onPointerLeave={mainRailActive ? mainHoverRail.handlePointerLeave : undefined}
       >
+      {mainRailActive && (
+        <span ref={mainHoverRail.railRef} className="context-menu__hover-rail" aria-hidden="true" />
+      )}
       {isCapsule
         ? groupMenuItems(menuItems).map((group, gi) => (
-            <div
+            <ContextMenuGroupCard
               key={`main-group-${gi}`}
-              role="group"
-              aria-label={group.header}
+              ariaLabel={group.header}
               className="context-menu__group context-menu__group--main"
+              openAnchorKey={activeSubmenu}
             >
               {group.header && (
                 <div className="context-menu__group-header" aria-hidden="true">
@@ -1483,7 +1509,7 @@ export function ContextMenu({
                 const itemIdx = renderedItemCount++;
                 return renderItem(item, itemIdx, 0);
               })}
-            </div>
+            </ContextMenuGroupCard>
           ))
         : menuItems.map((item, rawIndex) => {
             if (item.type === "divider" || item.type === "header") {
