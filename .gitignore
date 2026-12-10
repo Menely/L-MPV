@@ -25,6 +25,7 @@ lerna-debug.log*
 # ==============================================================================
 data/
 config/
+downloads/
 screenshots/
 models/
 inference/
@@ -33,9 +34,10 @@ inference/
 # Артефакты сборки Rust / Tauri
 # ==============================================================================
 src-tauri/target/
-src-tauri/gen/schemas/
+src-tauri/gen/
+src-tauri/downloads/
 target/
-gen/schemas/
+gen/
 /checksums.json
 
 # ==============================================================================
@@ -61,6 +63,7 @@ gen/schemas/
 Portable-L-MPV/
 /Portable-L-MPV/
 Portable-L-MPV*
+*.msi
 *.7z
 *.zip
 *.tar.gz
@@ -101,14 +104,18 @@ Portable-L-MPV*
 ._*
 .Spotlight-V100
 .Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 # ==============================================================================
 # Правила и метаданные агентов ИИ
 # ==============================================================================
-.agents/rules/
-.agents/skills/
-.agents/mcp/
+.agents/
+.claude/
+.cursor/
+.gemini/
 agents/rules/
-.codebase-memory/*
+.codebase-memory/
 SKILL.md
 docs/skills-system-requirements.md
 AGENTS.md
@@ -131,6 +138,9 @@ skills-lock.json
 .tmp/
 .updates/
 .updates-*/
+.playwright-cli/
+playwright-report/
+test-results/
 
 # Временные файлы Python, PyInstaller и отчетов сборки зависимостей
 __pycache__/
