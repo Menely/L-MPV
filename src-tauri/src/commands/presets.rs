@@ -53,43 +53,72 @@ fn migrate_legacy_presets_if_needed(
         let legacy_file =
             config_dir.join("presets.json");
         if legacy_file.is_file() {
-            if let Ok(content) =
-                std::fs::read_to_string(&legacy_file)
-            {
-                if let Ok(parsed) =
-                    serde_json::from_str::<
-                        serde_json::Value,
-                    >(&content)
+            let mut migrated = 0usize;
+            match std::fs::read_to_string(&legacy_file) {
+                Ok(content) => match serde_json::from_str::<
+                    serde_json::Value,
+                >(&content)
                 {
-                    if let Some(list) = parsed.as_array()
-                    {
-                        for item in list {
-                            if let Some(name) = item
-                                .get("name")
-                                .and_then(|n| n.as_str())
-                            {
-                                let safe_name =
-                                    sanitize_filename(
-                                        name,
-                                    );
-                                let file_path =
-                                    presets_dir.join(
-                                        format!(
-                                            "{safe_name}\
-                                             .json"
-                                        ),
-                                    );
-                                if !file_path.exists() {
-                                    if let Ok(
-                                        item_str,
-                                    ) = serde_json::to_string_pretty(item) {
-                                        let _ = super::types::write_atomic(&file_path, item_str.as_bytes(), false);
+                    Ok(parsed) => {
+                        if let Some(list) = parsed.as_array()
+                        {
+                            for item in list {
+                                if let Some(name) = item
+                                    .get("name")
+                                    .and_then(|n| n.as_str())
+                                {
+                                    let safe_name =
+                                        sanitize_filename(
+                                            name,
+                                        );
+                                    let file_path =
+                                        presets_dir.join(
+                                            format!(
+                                                "{safe_name}\
+                                                 .json"
+                                            ),
+                                        );
+                                    if !file_path.exists() {
+                                        if let Ok(
+                                            item_str,
+                                        ) = serde_json::to_string_pretty(item) {
+                                            match super::types::write_atomic(&file_path, item_str.as_bytes(), false) {
+                                                Ok(()) => migrated += 1,
+                                                Err(e) => crate::logging::log_warn(
+                                                    "presets",
+                                                    &format!("не удалось перенести пресет {name} при миграции: {e}"),
+                                                ),
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
+                    Err(e) => crate::logging::log_warn(
+                        "presets",
+                        &format!(
+                            "не удалось разобрать legacy {} при миграции: {e}",
+                            legacy_file.display()
+                        ),
+                    ),
+                },
+                Err(e) => crate::logging::log_warn(
+                    "presets",
+                    &format!(
+                        "не удалось прочитать legacy {} при миграции: {e}",
+                        legacy_file.display()
+                    ),
+                ),
+            }
+            if migrated == 0 {
+                crate::logging::log_warn(
+                    "presets",
+                    &format!(
+                        "миграция legacy {} не перенесла ни одного пресета",
+                        legacy_file.display()
+                    ),
+                );
             }
             // Delete the legacy monolithic file after successful migration
             let _ =
@@ -131,7 +160,19 @@ pub fn get_settings_presets() -> Result<String, String> {
                         )
                     {
                         presets.push(val);
+                    } else {
+                        crate::logging::log_warn_throttled(
+                            "presets",
+                            &format!("пропущен повреждённый пресет {}: ошибка разбора JSON", path.display()),
+                            300,
+                        );
                     }
+                } else {
+                    crate::logging::log_warn_throttled(
+                        "presets",
+                        &format!("не удалось прочитать файл пресета {}", path.display()),
+                        300,
+                    );
                 }
             }
         }

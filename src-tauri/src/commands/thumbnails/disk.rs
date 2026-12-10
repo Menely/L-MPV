@@ -84,13 +84,28 @@ impl DiskWriter {
 
     pub fn enqueue(&self, root: PathBuf, directory: PathBuf, key: String, bytes: Arc<[u8]>) {
         // A full queue drops expendable disk persistence, not the ready RAM frame.
-        let _ = self.sender.try_send(Job::Write {
+        match self.sender.try_send(Job::Write {
             epoch: crate::app_cache::epoch(),
             root,
             directory,
-            key,
+            key: key.clone(),
             bytes,
-        });
+        }) {
+            Ok(()) => {}
+            Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
+                crate::logging::log_error(
+                    "thumbnails",
+                    "disk writer channel disconnected, thumbnail persist disabled",
+                );
+            }
+            Err(std::sync::mpsc::TrySendError::Full(_)) => {
+                crate::logging::log_warn_throttled(
+                    "thumbnails",
+                    &format!("disk queue full, dropped thumbnail persist for key {key}"),
+                    300,
+                );
+            }
+        }
     }
 
     pub fn touch(&self, path: PathBuf) {

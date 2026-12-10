@@ -72,7 +72,14 @@ fn list_directory(directory: &Path) -> Result<DirectoryListing, String> {
         let (is_dir, is_file) = if directory_link { (true, false) } else if file_type.is_symlink() {
             match path.metadata() {
                 Ok(metadata) => (metadata.is_dir(), metadata.is_file()),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    crate::logging::log_warn_throttled(
+                        "explorer",
+                        &format!("битая ссылка пропущена: {}", path.display()),
+                        300,
+                    );
+                    continue;
+                }
                 Err(error) => return Err(format!("Не удалось прочитать {}: {error}", path.display())),
             }
         } else { (file_type.is_dir(), file_type.is_file()) };

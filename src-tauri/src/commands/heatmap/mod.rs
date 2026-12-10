@@ -196,7 +196,14 @@ pub async fn get_media_heatmap_data(
 
     // Atomically save to cache with generation check and old file pruning
     if let Ok(json_content) = serde_json::to_string(&response) {
-        let _ = save_cache_atomically(&cache_file, &json_content, &task_manager, current_gen).await;
+        if let Err(e) =
+            save_cache_atomically(&cache_file, &json_content, &task_manager, current_gen).await
+        {
+            crate::logging::log_warn(
+                "heatmap",
+                &format!("waveform cache save failed for {}: {e}", cache_file.display()),
+            );
+        }
     }
 
     Ok(response)

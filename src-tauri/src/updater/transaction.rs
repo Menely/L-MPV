@@ -117,7 +117,7 @@ pub(super) fn build_transactional_update_bat(
         ));
     }
     script.push_str(
-        "if %ROLLBACK_FAILED% EQU 1 goto :rollback_failed\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\nif defined FAILED_FILE (\r\necho [UPDATE ERROR] Update failed on \"%FAILED_FILE%\" ^(%FAILED_REASON%^); original files restored; staged files preserved. >> \"..\\logs\\error.log\"\r\n) else (\r\necho [UPDATE ERROR] Update failed; original files restored; staged files preserved. >> \"..\\logs\\error.log\"\r\n)\r\nexit /b 1\r\n",
+        "if %ROLLBACK_FAILED% EQU 1 goto :rollback_failed\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\nif defined FAILED_FILE (\r\necho [UPDATE ERROR] [%DATE% %TIME%] Update failed on \"%FAILED_FILE%\" ^(%FAILED_REASON%^); original files restored; staged files preserved. >> \"..\\logs\\error.log\"\r\n) else (\r\necho [UPDATE ERROR] [%DATE% %TIME%] Update failed; original files restored; staged files preserved. >> \"..\\logs\\error.log\"\r\n)\r\nexit /b 1\r\n",
     );
     for (label, message) in [
         (
@@ -138,7 +138,7 @@ pub(super) fn build_transactional_update_bat(
         ),
     ] {
         script.push_str(&format!(
-            ":{label}\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\necho [UPDATE ERROR] {message} >> \"..\\logs\\error.log\"\r\nexit /b 1\r\n"
+            ":{label}\r\nif not exist \"..\\logs\" mkdir \"..\\logs\" 2>NUL\r\necho [UPDATE ERROR] [%DATE% %TIME%] {message} >> \"..\\logs\\error.log\"\r\nexit /b 1\r\n"
         ));
     }
     script

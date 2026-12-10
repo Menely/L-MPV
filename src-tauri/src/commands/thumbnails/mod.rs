@@ -554,21 +554,32 @@ impl ThumbnailService {
                 // FFmpeg's default autorotation cannot reproduce mpv's custom
                 // transforms. Do not cache an untransformed fallback as that view.
                 Err(error) if !source.transforms.is_identity() => return Err(error),
-                Err(_) => decoder::extract(
-                    &super::heatmap::resolve_ffmpeg_path(),
-                    decoder::DecodeRequest {
-                        path: &source.path,
-                        stream: &source.stream,
-                        seconds: source.seconds,
-                        exact,
-                        hdr: source.hdr,
-                        size,
-                    },
-                    token,
-                    &self.0.stopped,
-                    &self.0.running,
-                    Duration::from_secs(4).saturating_sub(began.elapsed()),
-                )?,
+                Err(error) => {
+                    crate::logging::log_warn_throttled(
+                        "thumbnails",
+                        &format!(
+                            "native decode failed for {} ({}), ffmpeg fallback: {error}",
+                            source.path.display(),
+                            source.stream,
+                        ),
+                        60,
+                    );
+                    decoder::extract(
+                        &super::heatmap::resolve_ffmpeg_path(),
+                        decoder::DecodeRequest {
+                            path: &source.path,
+                            stream: &source.stream,
+                            seconds: source.seconds,
+                            exact,
+                            hdr: source.hdr,
+                            size,
+                        },
+                        token,
+                        &self.0.stopped,
+                        &self.0.running,
+                        Duration::from_secs(4).saturating_sub(began.elapsed()),
+                    )?
+                }
             }
         };
         // Key describes file, track, transforms, and size, so the cached frame

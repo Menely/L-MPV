@@ -1324,8 +1324,12 @@ pub fn load_external_tracks_internal(
             if let Err(e) = mpv.command(&cmd) {
                 eprintln!(
                     "Не удалось подключить внешнюю \
-                     аудиодорожку {}: {}",
+                    аудиодорожку {}: {}",
                     path_str, e
+                );
+                crate::logging::log_warn(
+                    "tracks",
+                    &format!("Не удалось подключить внешнюю аудиодорожку {path_str}: {e}"),
                 );
             } else {
                 existing_external_files
@@ -1399,8 +1403,12 @@ pub fn load_external_tracks_internal(
             if let Err(e) = mpv.command(&cmd) {
                 eprintln!(
                     "Не удалось подключить внешние \
-                     субтитры {}: {}",
+                    субтитры {}: {}",
                     path_str, e
+                );
+                crate::logging::log_warn(
+                    "tracks",
+                    &format!("Не удалось подключить внешние субтитры {path_str}: {e}"),
                 );
             } else {
                 existing_external_files
@@ -1515,6 +1523,12 @@ where
                 "[L-MPV] Поток субтитров превышает лимит {} байт для формата {}",
                 MAX_SUBTITLE_STDOUT_BYTES, fmt_opt
             );
+            crate::logging::log_warn(
+                "tracks",
+                &format!(
+                    "Поток субтитров превышает лимит {MAX_SUBTITLE_STDOUT_BYTES} байт для формата {fmt_opt}, дорожка пропущена"
+                ),
+            );
             return Ok(Vec::new());
         }
         let text = decode_subtitle_bytes(&output.stdout);
@@ -1532,6 +1546,22 @@ where
             eprintln!(
                 "[L-MPV] FFmpeg вернул ошибку при извлечении субтитров ({} -c:s {}, map {:?}): {}",
                 fmt_opt, codec_opt, map_spec, err_msg.trim()
+            );
+            crate::logging::log_warn(
+                "tracks",
+                &format!(
+                    "FFmpeg вернул ошибку при извлечении субтитров ({fmt_opt} -c:s {codec_opt}): {}",
+                    err_msg.trim()
+                ),
+            );
+        } else {
+            crate::logging::log_warn_throttled(
+                "tracks",
+                &format!(
+                    "FFmpeg subtitle extract exited {:?} with empty stderr ({fmt_opt} -c:s {codec_opt})",
+                    output.status.code(),
+                ),
+                300,
             );
         }
     }
@@ -1701,7 +1731,14 @@ pub async fn analyze_subtitle_track(
                         {
                             return Err(err);
                         }
-                        Ok(_) | Err(_) => {}
+                        Ok(_) => {}
+                        Err(err) => {
+                            crate::logging::log_warn_throttled(
+                                "tracks",
+                                &format!("rare subtitle format {ext_str} ffmpeg conversion failed: {err}"),
+                                300,
+                            );
+                        }
                     }
                 }
             }
@@ -1776,6 +1813,10 @@ pub async fn analyze_subtitle_track(
                     "[L-MPV MatroskaParser] Ошибка прямого извлечения MKV (fallback на FFmpeg): {}",
                     err
                 );
+                crate::logging::log_warn(
+                    "tracks",
+                    &format!("Ошибка прямого извлечения MKV, fallback на FFmpeg: {err}"),
+                );
             }
         }
     }
@@ -1839,6 +1880,12 @@ pub async fn analyze_subtitle_track(
                         eprintln!(
                             "[L-MPV] Subtitle extraction ({fmt_opt} -c:s {codec_opt}, {target_spec}): {error}"
                         );
+                        crate::logging::log_warn(
+                            "tracks",
+                            &format!(
+                                "Subtitle extraction ({fmt_opt} -c:s {codec_opt}): {error}"
+                            ),
+                        );
                     }
                 }
             }
@@ -1868,6 +1915,13 @@ pub async fn analyze_subtitle_track(
         );
     }
 
+    crate::logging::log_warn(
+        "tracks",
+        &format!(
+            "subtitle analysis yielded no cues (track id={} codec={} external={})",
+            target.id, target.codec, target.external
+        ),
+    );
     Ok(Vec::new())
 }
 

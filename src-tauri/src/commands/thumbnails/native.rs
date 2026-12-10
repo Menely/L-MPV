@@ -829,6 +829,11 @@ impl NativeDecoder {
                 .open(root, source, false, using_snapshot, profile)
                 .is_err()
             {
+                crate::logging::log_warn_throttled(
+                    "thumbnails",
+                    &format!("preview prewarm failed for {}", source.decoder_identity()),
+                    300,
+                );
                 self.reset_core();
             }
         }

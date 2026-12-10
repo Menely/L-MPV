@@ -658,10 +658,24 @@ pub fn get_logging_status() -> crate::logging::LoggingStatus {
 /// Updates user's log storage mode ("portable" | "appdata" | "custom").
 #[tauri::command]
 pub fn set_logging_config(
+    state: State<'_, PlayerState>,
     mode: String,
     custom_path: Option<String>,
 ) -> Result<crate::logging::LoggingStatus, String> {
-    crate::logging::set_logging_config(&mode, custom_path.as_deref())
+    let status = crate::logging::set_logging_config(&mode, custom_path.as_deref())?;
+    // Re-point mpv's log file at the new active directory; mpv otherwise
+    // keeps appending to the old mpv.log (set once at startup).
+    let mpv_log = std::path::Path::new(&status.active_directory)
+        .join("mpv.log")
+        .to_string_lossy()
+        .replace('\\', "/");
+    if let Err(e) = state.mpv.set_property_string("log-file", &mpv_log) {
+        crate::logging::log_warn(
+            "logging",
+            &format!("не удалось переключить mpv log-file на {mpv_log}: {e}"),
+        );
+    }
+    Ok(status)
 }
 
 /// Opens the active logs folder in Windows Explorer with the log file highlighted.

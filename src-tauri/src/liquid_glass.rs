@@ -195,7 +195,12 @@ pub async fn configure_liquid_glass(
         == Some(true);
 
     if is_active_request && NEEDS_ASSETS_VERIFY.load(Ordering::Acquire) {
-        let _ = ensure_assets_cached();
+        if let Err(e) = ensure_assets_cached() {
+            crate::logging::log_warn(
+                "liquid-glass",
+                &format!("shader asset cache verification failed: {e}"),
+            );
+        }
     }
 
     let is_ready = {
@@ -252,13 +257,20 @@ pub async fn configure_liquid_glass(
             != Some(wants_display_sync)
     };
     if should_update_display_sync {
-        if wants_display_sync {
-            let _ = player.mpv.set_property_string("interpolation", "no");
-            let _ = player.mpv.set_property_string("video-sync", "display-resample");
-            let _ = player.mpv.set_property_string("blend-subtitles", "yes");
+        let pairs = if wants_display_sync {
+            [("interpolation", "no"), ("video-sync", "display-resample"), ("blend-subtitles", "yes")].as_slice()
         } else {
-            let _ = player.mpv.set_property_string("video-sync", "audio");
-            let _ = player.mpv.set_property_string("blend-subtitles", "no");
+            [("video-sync", "audio"), ("blend-subtitles", "no")].as_slice()
+        };
+        for (key, value) in pairs {
+            if let Err(e) = player.mpv.set_property_string(key, value) {
+                crate::logging::log_warn_throttled(
+                    "liquid-glass",
+                    &format!("display sync switch failed ({key}={value}): {e}"),
+                    300,
+                );
+                break;
+            }
         }
         if let Ok(mut guard) = glass.0.lock() {
             if let Some(state) = guard.as_mut() {
@@ -300,10 +312,17 @@ pub async fn configure_liquid_glass(
     };
 
     let (supported, video_bounds) = if should_refresh_supported {
-        let mut fresh = player
-            .mpv
-            .get_property_bool(SUPPORTED)
-            .unwrap_or(false);
+        let mut fresh = match player.mpv.get_property_bool(SUPPORTED) {
+            Ok(v) => v,
+            Err(e) => {
+                crate::logging::log_warn_throttled(
+                    "liquid-glass",
+                    &format!("support flag read failed: {e}"),
+                    300,
+                );
+                false
+            }
+        };
         if !fresh && is_active_request {
             tokio::time::sleep(std::time::Duration::from_millis(4)).await;
             fresh = player
@@ -312,14 +331,37 @@ pub async fn configure_liquid_glass(
                 .unwrap_or(false);
         }
         let fresh_bounds = if fresh {
-            player
-                .mpv
-                .get_property_string(VIDEO_BOUNDS)
-                .ok()
-                .and_then(|raw| parse_video_bounds(&raw))
+            match player.mpv.get_property_string(VIDEO_BOUNDS) {
+                Ok(raw) => match parse_video_bounds(&raw) {
+                    Some(b) => Some(b),
+                    None => {
+                        crate::logging::log_warn_throttled(
+                            "liquid-glass",
+                            &format!("unparsable video bounds: {raw}"),
+                            300,
+                        );
+                        None
+                    }
+                },
+                Err(e) => {
+                    crate::logging::log_warn_throttled(
+                        "liquid-glass",
+                        &format!("video bounds read failed: {e}"),
+                        300,
+                    );
+                    None
+                }
+            }
         } else {
             None
         };
+        if is_active_request && !fresh {
+            crate::logging::log_warn_throttled(
+                "liquid-glass",
+                "glass requested but vo reports no support (audio-only, rotated video, or non-gpu-next renderer?)",
+                300,
+            );
+        }
         if let Ok(mut guard) = glass.0.lock() {
             if let Some(state) = guard.as_mut() {
                 state.supported = fresh;

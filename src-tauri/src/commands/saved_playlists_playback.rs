@@ -52,7 +52,13 @@ fn load_external_tracks(
         if !crate::commands::background_io::wait_for_open(&mpv, &target, &previous, generation, false) { return; }
         if let Err(error) = crate::commands::tracks::load_external_tracks_internal(
             &mpv, std::path::Path::new(&target), settings.auto_select_external_audio, Some(generation), &previous,
-        ) { eprintln!("[L-MPV] Ошибка внешних дорожек сохранённого плейлиста: {error}"); }
+        ) {
+            eprintln!("[L-MPV] Ошибка внешних дорожек сохранённого плейлиста: {error}");
+            crate::logging::log_warn(
+                "saved_playlists",
+                &format!("Ошибка внешних дорожек сохранённого плейлиста ({target}): {error}"),
+            );
+        }
         opening.audio_selected();
         if dir_scan::current_open_generation() == generation {
             // Existing frontend consumers refresh both the queue and tracks.

@@ -369,6 +369,12 @@ mod win_hardware {
                                 }
                             }
                         }
+                    } else {
+                        crate::logging::log_warn_throttled(
+                            "rendering",
+                            &format!("DXGI GetDesc1 failed for adapter index {i}"),
+                            600,
+                        );
                     }
                     i += 1;
                 }
@@ -379,6 +385,11 @@ mod win_hardware {
 
                 return (best_fallback_name, 0, best_fallback_total, best_fallback_luid);
             }
+            crate::logging::log_warn_throttled(
+                "rendering",
+                "DXGI factory unavailable, GPU stats unavailable",
+                600,
+            );
         }
 
         ("Direct3D 11 Video".to_string(), 0, 0, None)
@@ -643,6 +654,11 @@ mod win_hardware {
     /// Samples current active GPU load (by L-MPV process and system-wide) via Windows PDH.
     pub fn sample_gpu_load(active_luid: Option<u64>) -> (f64, f64, bool) {
         let Some(api) = PdhApi::get() else {
+            crate::logging::log_warn_throttled(
+                "rendering",
+                "PDH GPU counters unavailable, GPU load shows N/A",
+                1800,
+            );
             return (0.0, 0.0, false);
         };
         let pid = std::process::id();

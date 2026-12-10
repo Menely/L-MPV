@@ -302,6 +302,7 @@ pub fn populate_folder_playlist(
                 }
                 let _ = mpv.command("playlist-clear");
             }
+            let mut append_failures = 0u32;
             // Files coming BEFORE the current one alphabetically are appended and moved to the start
             // of the playlist, shifting the current file to its proper alphabetical index.
             // Generation check on each iteration: a stale task must stop immediately,
@@ -316,15 +317,20 @@ pub fn populate_folder_playlist(
                 let safe_f = escape_mpv_path(
                     &f.to_string_lossy(),
                 );
-                let _ = mpv.command(&format!(
+                if mpv.command(&format!(
                     "loadfile \"{}\" append",
                     safe_f
-                ));
+                )).is_err() {
+                    append_failures += 1;
+                    continue;
+                }
                 let last_idx = k + 1;
-                let _ = mpv.command(&format!(
+                if mpv.command(&format!(
                     "playlist-move {} {}",
                     last_idx, k
-                ));
+                )).is_err() {
+                    append_failures += 1;
+                }
             }
             // Stale background task (a newer file was opened) stops here.
             if current_open_generation() != generation {
@@ -340,10 +346,21 @@ pub fn populate_folder_playlist(
                 let safe_f = escape_mpv_path(
                     &f.to_string_lossy(),
                 );
-                let _ = mpv.command(&format!(
+                if mpv.command(&format!(
                     "loadfile \"{}\" append",
                     safe_f
-                ));
+                )).is_err() {
+                    append_failures += 1;
+                }
+            }
+            if append_failures > 0 {
+                crate::logging::log_warn(
+                    "playlist",
+                    &format!(
+                        "folder playlist incomplete: {append_failures} file(s) failed to append in {}",
+                        parent.display()
+                    ),
+                );
             }
         }
     }

@@ -189,12 +189,28 @@ pub fn get_history_map(
 /// Synchronously writes the entire history map to disk with cross-process merge.
 pub fn save_history_to_disk() {
     let Ok(config_dir) = get_config_dir() else {
+        crate::logging::log_warn_throttled(
+            "history",
+            "history save skipped: config dir unavailable",
+            600,
+        );
         return;
     };
     let Ok(mut map) = get_history_map().lock() else {
+        crate::logging::log_warn_throttled(
+            "history",
+            "history save skipped: history map lock poisoned",
+            600,
+        );
         return;
     };
-    let _ = save_history_map_to_dir(&mut map, &config_dir);
+    if let Err(e) = save_history_map_to_dir(&mut map, &config_dir) {
+        crate::logging::log_warn_throttled(
+            "history",
+            &format!("history save failed in {}: {e}", config_dir.display()),
+            600,
+        );
+    }
 }
 
 fn next_history_revision(observed: (u64, u32), previous: Option<&WatchHistoryItem>) -> (u64, u32) {

@@ -369,6 +369,13 @@ async fn fetch_checksum_manifest(
                     "L-MPV: использована встроенная база контрольных сумм для релиза {}",
                     release.tag_name
                 );
+                crate::logging::log_warn(
+                    "updater",
+                    &format!(
+                        "Использована встроенная база контрольных сумм для релиза {} (манифест отсутствует)",
+                        release.tag_name
+                    ),
+                );
                 return Ok(ChecksumManifest {
                     algorithm: "blake3".to_string(),
                     files: legacy_files,
@@ -487,6 +494,10 @@ pub async fn check_launch_and_update() -> Result<Option<UpdateInfo>, String> {
         Ok(_) => Ok(None),
         Err(e) => {
             eprintln!("Фоновая проверка обновлений не удалась (оффлайн): {}", e);
+            crate::logging::log_warn(
+                "updater",
+                &format!("Фоновая проверка обновлений не удалась (оффлайн): {e}"),
+            );
             Ok(None)
         }
     }
@@ -511,6 +522,10 @@ pub async fn check_for_updates() -> Result<UpdateInfo, String> {
             eprintln!(
                 "L-MPV: не удалось сбросить откладывание обновления: {}",
                 error
+            );
+            crate::logging::log_warn(
+                "updater",
+                &format!("Не удалось сбросить откладывание обновления: {error}"),
             );
         } else {
             println!("L-MPV: сброшен счётчик откладывания обновлений после ручной проверки");
@@ -683,6 +698,10 @@ async fn prepare_and_stage_update(
             }
 
             eprintln!("L-MPV: {} проверен (blake3 {})", asset.name, actual_hash);
+            crate::logging::log_info(
+                "updater",
+                &format!("{} проверен (blake3 {})", asset.name, actual_hash),
+            );
             Ok(())
         }
         .await;
@@ -703,6 +722,10 @@ async fn prepare_and_stage_update(
         eprintln!(
             "L-MPV: не удалось сбросить счётчики обновления: {}",
             error
+        );
+        crate::logging::log_warn(
+            "updater",
+            &format!("Не удалось сбросить счётчики обновления: {error}"),
         );
     }
 

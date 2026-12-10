@@ -18,6 +18,7 @@ const pendingLogQueue: QueuedLog[] = [];
 let isFlushingQueue = false;
 let flushTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let consecutiveFlushFailures = 0;
+let flushGiveUpWarned = false;
 
 /**
  * Checks whether Tauri IPC is available in the current browser/WebView2 environment.
@@ -43,7 +44,16 @@ function clearScheduledFlush(): void {
  * Schedules flushing buffered logs with exponential backoff and retry limit.
  */
 function scheduleQueueFlush(): void {
-  if (flushTimeoutId !== null || consecutiveFlushFailures >= MAX_FLUSH_RETRIES) {
+  if (flushTimeoutId !== null) {
+    return;
+  }
+  if (consecutiveFlushFailures >= MAX_FLUSH_RETRIES) {
+    if (!flushGiveUpWarned) {
+      flushGiveUpWarned = true;
+      console.warn(
+        `[L-MPV] log flush gave up after ${MAX_FLUSH_RETRIES} retries, ${pendingLogQueue.length} entries still queued`,
+      );
+    }
     return;
   }
   const delayMs = Math.min(400 * (consecutiveFlushFailures + 1), 4000);
@@ -71,6 +81,7 @@ export async function flushPendingLogs(): Promise<void> {
       });
       pendingLogQueue.shift();
       consecutiveFlushFailures = 0;
+      flushGiveUpWarned = false;
     }
   } catch {
     consecutiveFlushFailures += 1;
@@ -82,6 +93,9 @@ export async function flushPendingLogs(): Promise<void> {
 
 function enqueueLog(item: QueuedLog): void {
   if (pendingLogQueue.length >= MAX_QUEUED_LOGS) {
+    console.warn(
+      `[L-MPV] log queue full (${MAX_QUEUED_LOGS}), dropping oldest entry [${item.level}] [${item.context}]`,
+    );
     pendingLogQueue.shift();
   }
   pendingLogQueue.push(item);

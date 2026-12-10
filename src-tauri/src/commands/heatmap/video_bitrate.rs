@@ -71,7 +71,17 @@ pub async fn stream_video_bitrate_heatmap(
     match native {
         Ok(profile) => return Ok(profile_response(media_path, generation_id, profile)),
         Err(error) if error == "TaskCancelled" => return Err(error),
-        Err(_) => {} // Unsupported/damaged native input: retain the FFmpeg demuxer fallback.
+        // Unsupported/damaged native input: retain the FFmpeg demuxer fallback.
+        Err(error) => {
+            crate::logging::log_warn_throttled(
+                "heatmap",
+                &format!(
+                    "native video profile failed for {}: {error}, ffmpeg fallback",
+                    media_path.display()
+                ),
+                300,
+            );
+        }
     }
     if !task_manager.is_generation_current(generation_id) {
         return Err("TaskCancelled".into());

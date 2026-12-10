@@ -1,14 +1,24 @@
 //! Centralized logging, rotation, and crash-handling module for L-MPV.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
+use std::hash::{Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
+use std::time::Instant;
 
 /// Thread synchronization for writing and rotating `logs/error.log`.
 static LOG_WRITE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Last-write timestamps for throttled warnings, keyed by message hash.
+static THROTTLE_STATE: LazyLock<Mutex<HashMap<u64, Instant>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Maximum number of tracked throttle keys before evicting an arbitrary old one.
+const THROTTLE_MAX_ENTRIES: usize = 512;
 
 /// Sequential counter to prevent test file collisions during concurrent writability checks.
 static TEST_FILE_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -609,6 +619,46 @@ pub fn log_warn(context: &str, details: &str) {
     log_message("WARN", context, details);
 }
 
+/// Decides whether a throttled warning may be emitted: always true on first
+/// sight, then at most once per `window_secs` for the identical message.
+pub(crate) fn should_emit_throttled(key: u64, window_secs: u64) -> bool {
+    let now = Instant::now();
+    let mut guard = THROTTLE_STATE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    match guard.get(&key) {
+        Some(&last) if now.duration_since(last).as_secs() < window_secs => false,
+        _ => {
+            guard.insert(key, now);
+            if guard.len() > THROTTLE_MAX_ENTRIES {
+                // Evict an arbitrary old key (never the one just inserted)
+                // to bound memory without losing the current decision.
+                if let Some(&victim) = guard.keys().find(|&&k| k != key) {
+                    guard.remove(&victim);
+                }
+            }
+            true
+        }
+    }
+}
+
+fn throttle_key(context: &str, details: &str) -> u64 {
+    use std::collections::hash_map::DefaultHasher;
+    let mut hasher = DefaultHasher::new();
+    context.hash(&mut hasher);
+    details.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// Warns at most once per `window_secs` for an identical message; the first
+/// occurrence always passes. Use for hot paths (per-frame/per-file fallbacks)
+/// where an unthrottled warn would flood `logs/error.log`.
+pub fn log_warn_throttled(context: &str, details: &str, window_secs: u64) {
+    if should_emit_throttled(throttle_key(context, details), window_secs) {
+        log_warn(context, details);
+    }
+}
+
 /// Writes an INFO diagnostic event (e.g., subsystem recovery).
 pub fn log_info(context: &str, details: &str) {
     log_message("INFO", context, details);
@@ -851,5 +901,19 @@ mod tests {
         assert_ne!(state_blocked.active_directory, blocked_custom);
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn тест_троттлинга_повторных_предупреждений() {
+        // Unique key per run: the throttle map is process-global.
+        let key = 0x9E37_79B9_7F4A_7C15u64 ^ (std::process::id() as u64);
+        // First sight always passes.
+        assert!(should_emit_throttled(key, 3600));
+        // Immediate repeat within the window is suppressed.
+        assert!(!should_emit_throttled(key, 3600));
+        // A different message is not affected.
+        assert!(should_emit_throttled(key.wrapping_add(1), 3600));
+        // Zero window never suppresses.
+        assert!(should_emit_throttled(key, 0));
     }
 }

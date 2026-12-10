@@ -121,10 +121,12 @@ pub fn find_mediainfo_dll() -> Result<PathBuf, String> {
         }
     }
 
-    Err(format!(
+    let msg = format!(
         "Файл библиотеки mediainfo.dll не найден. Проверенные пути: {:?}",
         candidates
-    ))
+    );
+    crate::logging::log_warn("mediainfo", &msg);
+    Err(msg)
 }
 
 /// Retrieves MediaInfo library version by calling C-API Option("Info_Version").
@@ -137,6 +139,11 @@ pub fn get_mediainfo_version() -> Result<String, String> {
         let ver = from_wide_ptr(ptr);
         let trimmed = ver.trim();
         if trimmed.is_empty() {
+            crate::logging::log_warn_throttled(
+                "mediainfo",
+                "MediaInfo version query returned empty",
+                300,
+            );
             Ok("MediaInfo (версия не определена)".to_string())
         } else {
             Ok(trimmed.to_string())

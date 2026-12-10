@@ -441,7 +441,14 @@ impl ThumbnailService {
         match result {
             Ok((bytes, actual)) => board.store(index, actual, Arc::from(bytes.into_boxed_slice())),
             Err(error) if error == "THUMBNAIL_CANCELLED" => return Step::Wait(Duration::ZERO),
-            Err(_) => board.fail(index),
+            Err(error) => {
+                crate::logging::log_warn_throttled(
+                    "thumbnails",
+                    &format!("storyboard tile {index} failed: {error}"),
+                    300,
+                );
+                board.fail(index)
+            }
         }
         drop(boards);
         // Cooperative duty cycle; this is not a measured GPU utilization bound.

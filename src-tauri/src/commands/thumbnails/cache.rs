@@ -165,6 +165,11 @@ impl FrameCache {
         let destination = dir.join(format!("{key}.jpg"));
         if fs::write(&temporary, bytes).is_err() {
             let _ = fs::remove_file(&temporary);
+            crate::logging::log_warn_throttled(
+                "thumbnails",
+                &format!("disk cache write failed for key {key} in {}", dir.display()),
+                300,
+            );
             return;
         }
         // Requests are serialized; readers see either the complete old file or

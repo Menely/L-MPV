@@ -312,16 +312,34 @@ impl Ebu128 {
         let stream = track.ff_index;
         let cache_epoch = crate::app_cache::epoch();
         session.job = Some(spawn(async move {
-            if let Ok(Some(loudness)) =
-                tokio::time::timeout(Duration::from_secs(600), measure(&source, stream)).await
-            {
-                let Ok(_cache_guard) = crate::app_cache::IO.lock() else {
-                    return;
-                };
-                if crate::app_cache::epoch() == cache_epoch {
-                    if let Ok(data) = serde_json::to_vec(&loudness) {
-                        let _ = write_atomic(&cache_file, &data, false);
+            match tokio::time::timeout(Duration::from_secs(600), measure(&source, stream)).await {
+                Ok(Some(loudness)) => {
+                    let Ok(_cache_guard) = crate::app_cache::IO.lock() else {
+                        return;
+                    };
+                    if crate::app_cache::epoch() == cache_epoch {
+                        if let Ok(data) = serde_json::to_vec(&loudness) {
+                    if write_atomic(&cache_file, &data, false).is_err() {
+                        crate::logging::log_warn(
+                            "ebu128",
+                            &format!("loudness cache write failed for {}", cache_file.display()),
+                        );
                     }
+                        }
+                    }
+                }
+                Ok(None) => {
+                    crate::logging::log_warn_throttled(
+                        "ebu128",
+                        &format!("loudness measurement failed for {} stream {stream}", source.display()),
+                        600,
+                    );
+                }
+                Err(_) => {
+                    crate::logging::log_warn(
+                        "ebu128",
+                        &format!("loudness measurement timed out for {} stream {stream}", source.display()),
+                    );
                 }
             }
         }));

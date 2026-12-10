@@ -187,6 +187,11 @@ pub async fn save_cache_atomically(
 /// Prunes the heatmap disk cache by file count (200) and total size (50 MB) limits.
 pub async fn prune_waveform_cache(waveforms_dir: &Path) {
     let Ok(mut entries) = tokio::fs::read_dir(waveforms_dir).await else {
+        crate::logging::log_warn_throttled(
+            "heatmap",
+            &format!("waveform cache dir unreadable: {}", waveforms_dir.display()),
+            600,
+        );
         return;
     };
 
