@@ -1101,7 +1101,7 @@ html.no-animations .color-circle--palette { will-change: auto; }
 }
 
 .settings-accordion:has(> .settings-accordion__header:hover) {
-  border-color: var(--border-pill-hover);
+  border-color: var(--border);
   background: var(--surface-card-hover);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38), 0 2px 5px rgba(0, 0, 0, 0.26);
 }
@@ -1113,7 +1113,7 @@ html.no-animations .color-circle--palette { will-change: auto; }
 }
 
 .settings-accordion--open:has(> .settings-accordion__header:hover) {
-  border-color: var(--border-pill-hover);
+  border-color: var(--border-pill);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.46), 0 3px 8px rgba(0, 0, 0, 0.30);
 }
 

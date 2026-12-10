@@ -148,9 +148,13 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   box-shadow: none;
 }
 
-html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion:has(> .settings-accordion__header:hover),
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion:has(> .settings-accordion__header:hover) {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion--open:has(> .settings-accordion__header:hover) {
-  border-color: var(--border-pill-hover);
+  border-color: rgba(255, 255, 255, 0.17);
   box-shadow: none;
 }
 
