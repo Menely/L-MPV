@@ -368,6 +368,7 @@ export const ru: TranslationDict = {
     appearance: {
       appearanceSection: "Цветовое оформление",
       interfaceSection: "Настройки интерфейса",
+      visualizationSection: "Визуализация",
       interfaceDesc: "Настройка внешнего вида элементов плеера: степень скругления углов, масштаб и прозрачность панелей управления и окон.",
       opacity: "Прозрачность",
       opacityAria: "Прозрачность интерфейса",

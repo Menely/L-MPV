@@ -309,6 +309,7 @@ export interface TranslationDict {
     appearance: {
       appearanceSection: string;
       interfaceSection: string;
+      visualizationSection: string;
       interfaceDesc: string;
       opacity: string;
       opacityAria: string;

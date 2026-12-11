@@ -365,6 +365,7 @@ export const en: TranslationDict = {
     appearance: {
       appearanceSection: "Appearance",
       interfaceSection: "Interface Settings",
+      visualizationSection: "Visualization",
       interfaceDesc: "Customize the look of player elements: corner rounding, scale, and opacity of control panels and windows.",
       opacity: "Opacity",
       opacityAria: "Interface opacity",

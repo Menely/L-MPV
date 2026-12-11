@@ -11,8 +11,7 @@ import { AccordionSection } from "../components/AccordionSection";
 import { ColorSchemeSection } from "../components/ColorSchemeSection";
 import { AppIconSettingsSection } from "../sections/AppIconSettingsSection";
 import { AmbientSettingsSection } from "../sections/AmbientSettingsSection";
-import { VisualizerSettingsSection } from "../sections/VisualizerSettingsSection";
-import { HeatmapSettingsSection } from "../sections/HeatmapSettingsSection";
+import { VisualizationSettingsSection } from "../sections/VisualizationSettingsSection";
 import { ControlButtonsSettings } from "../components/ControlButtonsSettings";
 import { optionCardStyle, optionResetBtnStyle, optionBtnStyle, optionBtnClassName } from "../components/optionCardStyles";
 import { VerticalSlider } from "../appearance/ambientPrimitives";
@@ -553,17 +552,10 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
                 onToggleSection={toggleSection}
               />
 
-              {/* 4. Timeline Activity Heatmap */}
-              <HeatmapSettingsSection
-                isOpen={!!openSections["app_heatmap"]}
-                sectionId="app_heatmap"
-                onToggleSection={toggleSection}
-              />
-
-              {/* 6. Control bar audio visualizer */}
-              <VisualizerSettingsSection
-                isOpen={!!openSections["app_visualizer"]}
-                sectionId="app_visualizer"
+              {/* 4. Visualization (two inner lists: Heatmap + Audio visualizer) */}
+              <VisualizationSettingsSection
+                isOpen={!!openSections["app_visualization"]}
+                sectionId="app_visualization"
                 onToggleSection={toggleSection}
               />
 

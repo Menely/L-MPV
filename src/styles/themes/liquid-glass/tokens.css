@@ -266,8 +266,8 @@ html[data-interface-theme="glass"] :is(.update-modal-card, .update-modal-capsule
 /* In Liquid Glass idle icons have no stray glow or bitmap filters (prevents white/gray halos) */
 html[data-interface-theme="glass"] .player-controls-wrapper .control-btn:not(:hover) svg,
 html[data-interface-theme="glass"] .titlebar__btn:not(.titlebar__btn--close):not(:hover) svg,
-html[data-interface-theme="glass"] .settings-accordion--open .settings-accordion__icon,
-html[data-interface-theme="glass"] .settings-accordion--open .settings-accordion__chevron {
+html[data-interface-theme="glass"] .settings-accordion--open > .settings-accordion__header .settings-accordion__icon,
+html[data-interface-theme="glass"] .settings-accordion--open > .settings-accordion__header .settings-accordion__chevron {
   filter: none !important;
 }
 

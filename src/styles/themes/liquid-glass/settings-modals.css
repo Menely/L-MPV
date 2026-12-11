@@ -167,11 +167,16 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .
   background: var(--hover-veil-float);
 }
 
-html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion--open .settings-accordion__header {
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion--open > .settings-accordion__header {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.16);
   border-bottom-color: rgba(255, 255, 255, 0.12);
 }
 
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion .settings-accordion.settings-accordion--open > .settings-accordion__header {
+  background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.18);
+}
+
+html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion .settings-accordion > .settings-accordion__collapse > .settings-accordion__inner > .settings-accordion__body,
 html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) .settings-accordion__body {
   background: transparent;
 }

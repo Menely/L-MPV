@@ -173,13 +173,24 @@ export const HeatmapSettingsSection: React.FC<HeatmapSettingsSectionProps> = Rea
 
   useEffect(() => {
     drawPreview();
+    const container = containerRef.current;
+    const ro =
+      isOpen && container && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            drawPreview();
+          })
+        : null;
+    if (ro && container) {
+      ro.observe(container);
+    }
     window.addEventListener("l-mpv-accent-changed", drawPreview);
     window.addEventListener("l-mpv-theme-changed", drawPreview);
     return () => {
+      ro?.disconnect();
       window.removeEventListener("l-mpv-accent-changed", drawPreview);
       window.removeEventListener("l-mpv-theme-changed", drawPreview);
     };
-  }, [drawPreview]);
+  }, [drawPreview, isOpen]);
 
   const handlePreviewMouseMove = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
