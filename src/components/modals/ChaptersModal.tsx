@@ -178,7 +178,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
           </div>
         </div>
 
-        <SelectionRail ref={listRef} activeKey={String(activeIndex)} variant="slide" className="chapters-list">
+        <SelectionRail ref={listRef} activeKey={String(activeIndex)} className="chapters-list">
           {chapters.length > 0 ? (
             chapters.map((chapter) => {
               const thumb = thumbnails[chapter.index];

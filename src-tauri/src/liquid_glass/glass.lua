@@ -136,7 +136,14 @@ function Glass.new(directory)
         end
 
         local W, H = dimensions.w or 0, dimensions.h or 0
-        local ml, mr, mt, mb = dimensions.ml or 0, dimensions.mr or 0, dimensions.mt or 0, dimensions.mb or 0
+        local raw_ml, raw_mr = dimensions.ml or 0, dimensions.mr or 0
+        local raw_mt, raw_mb = dimensions.mt or 0, dimensions.mb or 0
+        -- mpv reports negative margins when video-zoom or panscan overflows the window,
+        -- whereas //!HOOK OUTPUT renders strictly inside the screen-clipped video rect.
+        local ml = math_max(0, math_min(W, raw_ml))
+        local mr = math_max(0, math_min(W, raw_mr))
+        local mt = math_max(0, math_min(H, raw_mt))
+        local mb = math_max(0, math_min(H, raw_mb))
         local vw, vh = W - ml - mr, H - mt - mb
         if W <= 0 or H <= 0 or vw <= 0 or vh <= 0 then
             material.clear(true)
@@ -144,10 +151,10 @@ function Glass.new(directory)
         end
 
         -- Pass normalized active video frame bounds [0..1] for the hybrid CSS backdrop on black bars
-        local b_left = math_max(0, math_min(1, ml / W))
-        local b_top = math_max(0, math_min(1, mt / H))
-        local b_right = math_max(0, math_min(1, (W - mr) / W))
-        local b_bottom = math_max(0, math_min(1, (H - mb) / H))
+        local b_left = ml / W
+        local b_top = mt / H
+        local b_right = (W - mr) / W
+        local b_bottom = (H - mb) / H
         set_video_bounds(string_format("%.5f,%.5f,%.5f,%.5f", b_left, b_top, b_right, b_bottom))
 
         local list = type(surfaces) == "table" and surfaces or {}
