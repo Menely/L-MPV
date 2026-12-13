@@ -81,6 +81,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           isActive ? "track-popover__item--active" : ""
         } ${showLiquidFill ? "track-popover__item--liquid" : ""}`}
         ref={itemRef}
+        data-hover-rail-target="true"
+        data-hover-rail-preserve-bg={showLiquidFill ? "true" : undefined}
         aria-pressed={isActive}
         onClick={onSelect}
         title={fullTitle || label}

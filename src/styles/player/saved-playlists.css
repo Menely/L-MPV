@@ -63,3 +63,13 @@ html.no-animations .saved-playlists__entry {
 .playlist-drawer--capsule .saved-playlists__entry { border-radius: max(0px, calc(var(--radius-controls, 16px) - 9px)); }
 
 .playlist-drawer--capsule .saved-playlists__entries { border-radius: inherit; }
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.saved-playlists__entries.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+  --hover-rail-radius: var(--radius-list-row);
+}
+
+.playlist-drawer--capsule .saved-playlists__entries.hover-rail-host {
+  --hover-rail-radius: max(0px, calc(var(--radius-controls, 16px) - 9px));
+}

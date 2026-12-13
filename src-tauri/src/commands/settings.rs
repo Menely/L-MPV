@@ -7,9 +7,23 @@ use crate::mpv_manager::MpvManager;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, RwLock};
+use std::time::SystemTime;
 
 static SETTINGS_FILE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static SETTINGS_CACHE: OnceLock<RwLock<HashMap<PathBuf, CachedSettingsEntry>>> = OnceLock::new();
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SettingsFileStamp {
+    modified: Option<SystemTime>,
+    len: u64,
+}
+
+#[derive(Clone, Debug)]
+struct CachedSettingsEntry {
+    settings: AppSettings,
+    stamp: Option<SettingsFileStamp>,
+}
 
 struct SettingsFileGuard {
     _file: std::fs::File,
@@ -376,9 +390,84 @@ impl AppSettings {
         write_atomic(&settings_path, json.as_bytes(), true)
     }
 
+    fn settings_cache() -> &'static RwLock<HashMap<PathBuf, CachedSettingsEntry>> {
+        SETTINGS_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+    }
+
+    fn read_file_stamp(settings_path: &Path) -> Option<SettingsFileStamp> {
+        std::fs::metadata(settings_path)
+            .ok()
+            .map(|meta| SettingsFileStamp {
+                modified: meta.modified().ok(),
+                len: meta.len(),
+            })
+    }
+
+    fn store_cached_settings(
+        settings_path: PathBuf,
+        settings: &Self,
+        stamp: Option<SettingsFileStamp>,
+    ) {
+        let mut cache = Self::settings_cache()
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cache.insert(
+            settings_path,
+            CachedSettingsEntry {
+                settings: settings.clone(),
+                stamp,
+            },
+        );
+    }
+
+    fn load_for_mutation_locked(
+        config_dir: &Path,
+        settings_path: &Path,
+    ) -> Self {
+        let disk_stamp = Self::read_file_stamp(settings_path);
+        if let Some(stamp) = disk_stamp {
+            let cache = Self::settings_cache()
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(entry) = cache.get(settings_path) {
+                if entry.stamp == Some(stamp) {
+                    return entry.settings.clone();
+                }
+            }
+        }
+        Self::load_unlocked(config_dir)
+    }
+
     fn load_result(config_dir: &Path) -> Result<Self, String> {
+        let settings_path = Self::settings_path(config_dir);
+        let disk_stamp = Self::read_file_stamp(&settings_path);
+        if disk_stamp.is_some() {
+            let cache = Self::settings_cache()
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(entry) = cache.get(&settings_path) {
+                if entry.stamp == disk_stamp {
+                    return Ok(entry.settings.clone());
+                }
+            }
+        }
+
         let _guard = Self::lock_settings_file(config_dir)?;
-        Ok(Self::load_unlocked(config_dir))
+        let locked_stamp = Self::read_file_stamp(&settings_path);
+        if locked_stamp.is_some() {
+            let cache = Self::settings_cache()
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(entry) = cache.get(&settings_path) {
+                if entry.stamp == locked_stamp {
+                    return Ok(entry.settings.clone());
+                }
+            }
+        }
+
+        let loaded = Self::load_unlocked(config_dir);
+        Self::store_cached_settings(settings_path, &loaded, locked_stamp);
+        Ok(loaded)
     }
 
     pub fn update<F>(
@@ -389,9 +478,12 @@ impl AppSettings {
         F: FnOnce(&mut Self),
     {
         let _guard = Self::lock_settings_file(config_dir)?;
-        let mut settings = Self::load_unlocked(config_dir);
+        let settings_path = Self::settings_path(config_dir);
+        let mut settings = Self::load_for_mutation_locked(config_dir, &settings_path);
         update(&mut settings);
         settings.save_unlocked(config_dir)?;
+        let saved_stamp = Self::read_file_stamp(&settings_path);
+        Self::store_cached_settings(settings_path, &settings, saved_stamp);
         Ok(settings)
     }
 
@@ -424,7 +516,8 @@ impl AppSettings {
         apply_chain: impl Fn(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let _guard = Self::lock_settings_file(config_dir)?;
-        let mut settings = Self::load_unlocked(config_dir);
+        let settings_path = Self::settings_path(config_dir);
+        let mut settings = Self::load_for_mutation_locked(config_dir, &settings_path);
         update(&mut settings);
         let mode = AudioNormalizeMode::from_str_or_default(
             settings.audio_normalize.as_deref().unwrap_or("no"),
@@ -441,6 +534,8 @@ impl AppSettings {
             }
             return Err(save_error);
         }
+        let saved_stamp = Self::read_file_stamp(&settings_path);
+        Self::store_cached_settings(settings_path, &settings, saved_stamp);
         Ok(())
     }
 
@@ -699,6 +794,39 @@ mod settings_tests {
         assert_eq!(loaded.deband_enabled, Some(true));
         assert_eq!(loaded.deband_preset.as_deref(), Some("strong"));
         assert_eq!(loaded.audio_latency_fix, Some(true));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn settings_cache_serves_hits_and_invalidates_on_external_file_write() {
+        let root = test_dir("settings-cache-invalidation");
+        AppSettings::update(&root, |s| {
+            s.screenshot_directory = Some("initial_shots".to_string());
+            s.auto_load_tracks = true;
+        })
+        .unwrap();
+
+        let cached_hit = AppSettings::load_result(&root).unwrap();
+        assert_eq!(cached_hit.screenshot_directory.as_deref(), Some("initial_shots"));
+        assert!(cached_hit.auto_load_tracks);
+
+        // Simulate a secondary multi-instance process rewriting settings.json externally.
+        let settings_path = AppSettings::settings_path(&root);
+        std::fs::write(
+            &settings_path,
+            r#"{
+                "screenshot_directory": "external_instance_shots",
+                "auto_load_tracks": false
+            }"#,
+        )
+        .unwrap();
+
+        let reloaded = AppSettings::load_result(&root).unwrap();
+        assert_eq!(
+            reloaded.screenshot_directory.as_deref(),
+            Some("external_instance_shots")
+        );
+        assert!(!reloaded.auto_load_tracks);
         let _ = std::fs::remove_dir_all(root);
     }
 }

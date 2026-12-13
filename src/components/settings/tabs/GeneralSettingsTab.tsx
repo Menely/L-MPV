@@ -51,6 +51,11 @@ const CARD_STYLE: React.CSSProperties = {
   transition: "border-color var(--t-fast) var(--ease-smooth), box-shadow var(--t-fast) var(--ease-smooth)",
 };
 
+import type {
+  VideoAudioSettingsSnapshot,
+  VideoAudioSnapshotState,
+} from "../lib/settingsModalSnapshot";
+
 interface GeneralSettingsTabProps {
   multiInstance: boolean;
   setMultiInstance: (v: boolean) => void;
@@ -77,6 +82,7 @@ interface GeneralSettingsTabProps {
   setShowTrackNames: (v: boolean) => void;
   subtitlesAvoidUi: boolean;
   setSubtitlesAvoidUi: (v: boolean) => void;
+  videoAudioSnapshotState?: VideoAudioSnapshotState;
 }
 
 export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
@@ -92,7 +98,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     screenshotDir, handlePickFolder, handleResetDefault,
     screenshotSubtitles, setScreenshotSubtitles,
     showTrackNames, setShowTrackNames,
-    subtitlesAvoidUi, setSubtitlesAvoidUi
+    subtitlesAvoidUi, setSubtitlesAvoidUi,
+    videoAudioSnapshotState,
   } = props;
 
   const { dict, locale, setLocale } = useTranslation();
@@ -144,35 +151,40 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     };
   }, []);
 
-  // Load saved settings when panel opens
+  const applyVideoAudioSnapshot = useCallback((s: VideoAudioSettingsSnapshot) => {
+    setAudioLimiter(s.audio_limiter_enabled);
+    setDebandEnabled(s.deband_enabled);
+    setDebandPreset(s.deband_preset);
+    setAudioLatencyFix(s.audio_latency_fix);
+    setDeinterlaceMode(s.deinterlace_mode);
+    setHwdecMode(s.hwdec_mode);
+    setAudioNormalize(s.audio_normalize);
+    const parsed = Number.parseInt(s.demuxer_cache_mb, 10);
+    setDemuxerCacheMb(Number.isFinite(parsed) && parsed > 0 ? parsed : 64);
+    setAudioSettingsPending(false);
+  }, []);
+
+  // Apply batched snapshot when provided by SettingsModal/SettingsPanel, falling back on error or standalone mount.
   useEffect(() => {
-    invoke<{
-      audio_limiter_enabled: boolean;
-      deband_enabled: boolean;
-      deband_preset: string;
-      audio_latency_fix: boolean;
-      deinterlace_mode: string;
-      hwdec_mode: string;
-      audio_normalize: string;
-      demuxer_cache_mb: string;
-    }>("get_video_audio_settings")
-      .then((s) => {
-        setAudioLimiter(s.audio_limiter_enabled);
-        setDebandEnabled(s.deband_enabled);
-        setDebandPreset(s.deband_preset);
-        setAudioLatencyFix(s.audio_latency_fix);
-        setDeinterlaceMode(s.deinterlace_mode);
-        setHwdecMode(s.hwdec_mode);
-        setAudioNormalize(s.audio_normalize);
-        // settings.json stores buffer as a string; ignore non-numeric values.
-        const parsed = Number.parseInt(s.demuxer_cache_mb, 10);
-        setDemuxerCacheMb(Number.isFinite(parsed) && parsed> 0 ? parsed : 64);
+    if (videoAudioSnapshotState?.status === "ready") {
+      applyVideoAudioSnapshot(videoAudioSnapshotState.data);
+      return;
+    }
+    if (videoAudioSnapshotState?.status === "loading") {
+      return;
+    }
+    let cancelled = false;
+    invoke<VideoAudioSettingsSnapshot>("get_video_audio_settings")
+      .then((snapshot) => {
+        if (!cancelled) applyVideoAudioSnapshot(snapshot);
       })
       .catch(() => {
-        // Backend unavailable — keep defaults
-      })
-      .finally(() => setAudioSettingsPending(false));
-  }, []);
+        if (!cancelled) setAudioSettingsPending(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [videoAudioSnapshotState, applyVideoAudioSnapshot]);
 
   // ── Apply video/audio settings with state rollback ──
   // Shared helper: optimistically update local state; on IPC error

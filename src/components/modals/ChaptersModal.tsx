@@ -5,6 +5,8 @@ import { ChapterThumbnail } from "./chapters/ChapterThumbnail";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
 import { MotionSurface } from "../motion/MotionSurface";
 import { SelectionRail } from "../motion/SelectionRail";
+import { hoverRailHostClass, useHoverRail } from "../motion/useHoverRail";
+import { HoverRailTrack } from "../motion/HoverRailTrack";
 import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { usePlayerState, usePlayerProgress } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
@@ -101,6 +103,10 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
   // Priority is given to the explicitly selected chapter until seek completes
   const activeIndex = selectedChapterIndex !== null ? selectedChapterIndex : calculatedActiveIndex;
   const activeOrderIndex = chapters.findIndex((c) => c.index === activeIndex);
+  const hoverRail = useHoverRail({
+    containerRef: listRef,
+    syncKey: `${chapters.length}:${activeIndex}:${controlBarStyle}`,
+  });
   const countBadge =
     chapters.length > 0
       ? activeOrderIndex >= 0
@@ -178,7 +184,15 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
           </div>
         </div>
 
-        <SelectionRail ref={listRef} activeKey={String(activeIndex)} className="chapters-list">
+        <SelectionRail
+          ref={listRef}
+          activeKey={String(activeIndex)}
+          className={hoverRailHostClass("chapters-list", hoverRail.hoverEnabled)}
+          onPointerMove={hoverRail.handlePointerMove}
+          onPointerLeave={hoverRail.handlePointerLeave}
+          onScroll={hoverRail.handleScroll}
+        >
+          <HoverRailTrack rail={hoverRail} />
           {chapters.length > 0 ? (
             chapters.map((chapter) => {
               const thumb = thumbnails[chapter.index];
@@ -188,6 +202,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
                   type="button"
                   key={chapter.index}
                   data-chapter-index={chapter.index}
+                  data-hover-rail-target="true"
                   className={`chapter-item ${showThumbnails ? "chapter-item--with-thumb" : ""} ${
                     chapter.index === activeIndex ? "chapter-item--active" : ""
                   }`}

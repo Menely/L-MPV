@@ -544,3 +544,10 @@ html.no-animations .media-info__sparkline-dot {
   text-align: center;
 }
 
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.media-info__stream-list.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+  --hover-rail-border: 1px solid rgba(255, 255, 255, 0.08);
+  --hover-rail-radius: var(--radius-list-row);
+}

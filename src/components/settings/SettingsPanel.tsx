@@ -34,12 +34,17 @@ import {
 } from "../../utils/ambientSettingsUtils";
 import type { AmbientSettings } from "../../utils/ambientSettingsUtils";
 import { UpdateInfo } from "../modals/UpdateModal";
+import { GeneralSettingsTab } from "./tabs/GeneralSettingsTab";
+import { AppearanceSettingsTab } from "./tabs/AppearanceSettingsTab";
 import { PresetsSection } from "./sections/PresetsSection";
 import { UpscalingSettingsSection } from "./sections/UpscalingSettingsSection";
 import { HotkeysSettingsTab } from "./tabs/HotkeysSettingsTab";
 import { SystemSettingsTab } from "./tabs/SystemSettingsTab";
-import { AppearanceSettingsTab } from "./tabs/AppearanceSettingsTab";
-import { GeneralSettingsTab } from "./tabs/GeneralSettingsTab";
+import {
+  applySettingsModalSnapshot,
+  fetchSettingsModalSnapshot,
+  type VideoAudioSnapshotState,
+} from "./lib/settingsModalSnapshot";
 import {
   preloadPresetsSettings,
   preloadUpscaleSettings,
@@ -112,7 +117,11 @@ function SectionBlock({ id, Icon, label, isMounted, children }: SectionBlockProp
         {label}
       </div>
       <div className="settings-section-content">
-        {isMounted ? children : <div className="settings-section-placeholder" aria-hidden="true" />}
+        {isMounted ? (
+          children
+        ) : (
+          <div className="settings-section-placeholder" aria-hidden="true" />
+        )}
       </div>
     </div>
   );
@@ -476,6 +485,9 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     });
   }, []);
 
+  const [videoAudioSnapshotState, setVideoAudioSnapshotState] =
+    useState<VideoAudioSnapshotState>({ status: "loading" });
+
   const updateStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updateRequestRef = useRef(0);
 
@@ -614,35 +626,34 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
         .catch((e) => console.error("Ошибка загрузки настроек Blur:", e));
     };
 
-    invoke<string>("get_screenshot_dir").then((value) => {
-      if (mountedRef.current && requestEffectRevision === effectRevision) setScreenshotDir(value);
-    }).catch(console.error);
-    invoke<boolean>("get_multi_instance").then((value) => {
-      if (mountedRef.current && requestEffectRevision === effectRevision) setMultiInstance(value);
-    }).catch(console.error);
-    invoke<boolean>("get_auto_load_tracks").then((value) => {
-      if (mountedRef.current && requestEffectRevision === effectRevision) setAutoLoadTracks(value);
-    }).catch(console.error);
-    invoke<boolean>("get_auto_select_external_audio").then((value) => {
-      if (mountedRef.current && requestEffectRevision === effectRevision) setAutoSelectExternalAudio(value);
-    }).catch(console.error);
-    invoke<boolean>("get_play_next_on_end").then((value) => {
-      if (mountedRef.current && requestEffectRevision === effectRevision) setPlayNextOnEnd(value);
-    }).catch(console.error);
-    invoke<boolean>("get_subtitles_avoid_ui").then((val) => {
-      if (!mountedRef.current || requestEffectRevision !== effectRevision) return;
-      setSubtitlesAvoidUi(val);
-      localStorage.setItem("l-mpv-subtitles-avoid-ui", val ? "true" : "false");
-    }).catch(console.error);
-    invoke<boolean>("get_screenshot_subtitles").then((val) => {
-      if (!mountedRef.current || requestEffectRevision !== effectRevision) return;
-      setScreenshotSubtitles(val);
-    }).catch(console.error);
-    invoke<string>("get_app_version").then((value) => {
-      if (mountedRef.current && requestEffectRevision === effectRevision) setAppVersion(value);
-    }).catch(console.error);
-    loadAmbient();
-
+    fetchSettingsModalSnapshot()
+      .then((snap) => {
+        if (!mountedRef.current || requestEffectRevision !== effectRevision) return;
+        applySettingsModalSnapshot(snap, {
+          setScreenshotDir,
+          setMultiInstance,
+          setAutoLoadTracks,
+          setAutoSelectExternalAudio,
+          setPlayNextOnEnd,
+          setSubtitlesAvoidUi,
+          setScreenshotSubtitles,
+          setAppVersion,
+          applyAmbient: (ambient) => {
+            if (!isAmbientDirtyRef.current) {
+              const normalized = normalizeAmbientSettings(ambient);
+              ambientSettingsRef.current = normalized;
+              setAmbientSettings(normalized);
+            }
+          },
+          setVideoAudioSnapshotState,
+        });
+      })
+      .catch((err) => {
+        console.error(err);
+        if (mountedRef.current && requestEffectRevision === effectRevision) {
+          setVideoAudioSnapshotState({ status: "error" });
+        }
+      });
 
     const savedShowTracks = localStorage.getItem("l-mpv-show-track-names");
     if (savedShowTracks !== null) setShowTrackNames(savedShowTracks === "true");
@@ -818,6 +829,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
           setShowTrackNames={setShowTrackNames}
           subtitlesAvoidUi={subtitlesAvoidUi}
           setSubtitlesAvoidUi={setSubtitlesAvoidUi}
+          videoAudioSnapshotState={videoAudioSnapshotState}
         />
       </SectionBlock>
 

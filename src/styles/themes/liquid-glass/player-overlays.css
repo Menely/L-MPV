@@ -331,3 +331,20 @@ html[data-interface-theme="glass"] .subtitles-search-card :is(
   color: var(--accent-text) !important;
   opacity: 1 !important;
 }
+
+/* ─── Sliding Hover Rail Overrides (Liquid Glass) ───────────────────────── */
+html[data-interface-theme="glass"] .playlist-drawer .playlist-drawer__content.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+}
+
+html[data-interface-theme="glass"] .playlist-drawer .explorer-panel__entries-list.hover-rail-host {
+  --hover-rail-border: 1px solid transparent;
+}
+
+html[data-interface-theme="glass"] .chapters-modal-card .chapters-list.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+}
+
+html[data-interface-theme="glass"] .media-info-overlay .media-info__stream-list.hover-rail-host {
+  --hover-rail-border: 1px solid rgba(var(--accent-rgb, 127, 199, 255), 0.35);
+}

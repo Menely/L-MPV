@@ -138,6 +138,8 @@ pub fn schedule_maintenance<R: Runtime>(app: &tauri::AppHandle<R>) {
                 std::thread::sleep(commands::background_io::CHECK_INTERVAL);
             }
             fonts_bundle::ensure_fonts_installed(&exe_dir);
+            let saved_icon = crate::app_icon::get_saved_app_icon_variant();
+            crate::app_icon::sync_icon_assets_deferred(saved_icon);
             commands::clean_stale_temp_files(&exe_dir.join("config"));
             commands::clean_stale_temp_files(&exe_dir.join("data"));
             logging::prune_build_logs(&logging::get_logs_dir());

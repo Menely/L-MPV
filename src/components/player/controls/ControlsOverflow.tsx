@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Check, Settings } from "lucide-react";
 import { MotionSurface } from "../../motion/MotionSurface";
+import { hoverRailHostClass, useHoverRail } from "../../motion/useHoverRail";
+import { HoverRailTrack } from "../../motion/HoverRailTrack";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { SPEED_PRESETS, formatSpeedValue } from "./SpeedPopover";
 import { VolumeMorphIcon } from "./VolumeMorphIcon";
@@ -71,6 +73,12 @@ export function ControlsOverflow({
     return () => { observer.disconnect(); window.removeEventListener("resize", updateLayout); };
   }, [popoverRef, triggerRef]);
 
+  const actionsRef = useRef<HTMLDivElement | null>(null);
+  const hoverRail = useHoverRail({
+    containerRef: actionsRef,
+    syncKey: actions.length,
+  });
+
   return (
     <MotionSurface
       kind="popover"
@@ -81,12 +89,19 @@ export function ControlsOverflow({
       className="controls-overflow"
     >
       <div className="controls-overflow__title">{dict.controls.more}</div>
-      <div className="controls-overflow__actions">
+      <div
+        ref={actionsRef}
+        className={hoverRailHostClass("controls-overflow__actions", hoverRail.hoverEnabled)}
+        onPointerMove={hoverRail.handlePointerMove}
+        onPointerLeave={hoverRail.handlePointerLeave}
+      >
+        <HoverRailTrack rail={hoverRail} />
         {actions.map((action) => (
           <button
             type="button"
             key={action.id}
             data-action={action.id}
+            data-hover-rail-target="true"
             className={`controls-overflow__action controls-overflow__action--${action.priority}`}
             aria-pressed={action.active}
             onClick={() => { onClose(true); action.onSelect(); }}

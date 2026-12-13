@@ -5,9 +5,14 @@ use std::path::Path;
 
 // ─── Portable Path Utilities ──────────────────────────────
 
+static APP_DIR_CACHE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
 /// Returns the absolute path to the base portable application directory (next to the executable).
 pub fn get_app_dir() -> Result<std::path::PathBuf, String> {
-    std::env::current_exe()
+    if let Some(cached) = APP_DIR_CACHE.get() {
+        return Ok(cached.clone());
+    }
+    let resolved = std::env::current_exe()
         .map_err(|e| {
             format!(
                 "Не удалось определить путь \
@@ -20,7 +25,9 @@ pub fn get_app_dir() -> Result<std::path::PathBuf, String> {
             "Не удалось определить директорию \
              исполняемого файла"
                 .to_string()
-        })
+        })?;
+    let _ = APP_DIR_CACHE.set(resolved.clone());
+    Ok(resolved)
 }
 
 /// Returns the absolute path to the portable config/ directory next to the executable.

@@ -1244,6 +1244,12 @@ html.no-animations .color-circle--palette { will-change: auto; }
   will-change: auto !important;
 }
 
+/* Applied only after the 0fr collapse transition settles so Blink skips layout/style/paint
+   for closed heavy accordions while preserving React state and LCD ClearType during motion. */
+.settings-accordion__body--resting-closed {
+  content-visibility: hidden;
+}
+
 .settings-accordion--open > .settings-accordion__collapse > .settings-accordion__inner > .settings-accordion__body {
   opacity: 1;
   transform: none !important;

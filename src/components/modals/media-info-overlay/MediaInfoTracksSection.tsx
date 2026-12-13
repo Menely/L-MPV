@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useRef } from "react";
 import type { TrackInfo, Chapter } from "../../../contexts/PlayerStateContext";
+import { hoverRailHostClass, useHoverRail } from "../../motion/useHoverRail";
+import { HoverRailTrack } from "../../motion/HoverRailTrack";
 import { formatTime } from "../../../utils/timeUtils";
 import { useTranslation } from "../../../i18n/LanguageContext";
 
@@ -40,6 +42,22 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
 
   const audioTracks = tracks.filter((t) => t.type === "audio");
   const subTracks = tracks.filter((t) => t.type === "sub");
+  const audioListRef = useRef<HTMLDivElement | null>(null);
+  const subListRef = useRef<HTMLDivElement | null>(null);
+  const chapterListRef = useRef<HTMLDivElement | null>(null);
+
+  const audioHoverRail = useHoverRail({
+    containerRef: audioListRef,
+    syncKey: audioTracks.length,
+  });
+  const subHoverRail = useHoverRail({
+    containerRef: subListRef,
+    syncKey: subTracks.length,
+  });
+  const chapterHoverRail = useHoverRail({
+    containerRef: chapterListRef,
+    syncKey: chapters.length,
+  });
 
   // Determine index of the currently active chapter
   let currentChapterIndex = -1;
@@ -62,7 +80,14 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
           </span>
         </div>
         {audioTracks.length > 0 ? (
-          <div className="media-info__stream-list">
+          <div
+            ref={audioListRef}
+            className={hoverRailHostClass("media-info__stream-list", audioHoverRail.hoverEnabled)}
+            onPointerMove={audioHoverRail.handlePointerMove}
+            onPointerLeave={audioHoverRail.handlePointerLeave}
+            onScroll={audioHoverRail.handleScroll}
+          >
+            <HoverRailTrack rail={audioHoverRail} />
             {audioTracks.map((track) => {
               const isSelected = track.selected;
               const title =
@@ -73,6 +98,8 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
                 <button
                   key={track.id}
                   type="button"
+                  data-hover-rail-target="true"
+                  data-hover-rail-preserve-bg={isSelected ? "true" : undefined}
                   className={`media-info__stream-item ${
                     isSelected ? "media-info__stream-item--active" : ""
                   }`}
@@ -113,7 +140,14 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
           </span>
         </div>
         {subTracks.length > 0 ? (
-          <div className="media-info__stream-list">
+          <div
+            ref={subListRef}
+            className={hoverRailHostClass("media-info__stream-list", subHoverRail.hoverEnabled)}
+            onPointerMove={subHoverRail.handlePointerMove}
+            onPointerLeave={subHoverRail.handlePointerLeave}
+            onScroll={subHoverRail.handleScroll}
+          >
+            <HoverRailTrack rail={subHoverRail} />
             {subTracks.map((track) => {
               const isSelected = track.selected;
               const title =
@@ -124,6 +158,8 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
                 <button
                   key={track.id}
                   type="button"
+                  data-hover-rail-target="true"
+                  data-hover-rail-preserve-bg={isSelected ? "true" : undefined}
                   className={`media-info__stream-item ${
                     isSelected ? "media-info__stream-item--active" : ""
                   }`}
@@ -178,7 +214,17 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
                 </span>
               </div>
             )}
-            <div className="media-info__stream-list media-info__stream-list--scroll">
+            <div
+              ref={chapterListRef}
+              className={hoverRailHostClass(
+                "media-info__stream-list media-info__stream-list--scroll",
+                chapterHoverRail.hoverEnabled,
+              )}
+              onPointerMove={chapterHoverRail.handlePointerMove}
+              onPointerLeave={chapterHoverRail.handlePointerLeave}
+              onScroll={chapterHoverRail.handleScroll}
+            >
+              <HoverRailTrack rail={chapterHoverRail} />
               {chapters.map((chapter, idx) => {
                 const isCurrent = idx === currentChapterIndex;
                 const chapterTitle =
@@ -187,6 +233,8 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
                   <button
                     key={chapter.index}
                     type="button"
+                    data-hover-rail-target="true"
+                    data-hover-rail-preserve-bg={isCurrent ? "true" : undefined}
                     className={`media-info__stream-item media-info__stream-item--chapter ${
                       isCurrent ? "media-info__stream-item--active" : ""
                     }`}

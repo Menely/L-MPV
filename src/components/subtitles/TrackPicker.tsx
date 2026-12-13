@@ -1,5 +1,7 @@
-import type { RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { ExternalLink } from "lucide-react";
+import { hoverRailHostClass, useHoverRail } from "../motion/useHoverRail";
+import { HoverRailTrack } from "../motion/HoverRailTrack";
 import { ChevronMorphIcon } from "../common/ChevronMorphIcon";
 import type { TrackInfo } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
@@ -34,6 +36,11 @@ export function TrackPicker({
   pickerRef,
 }: TrackPickerProps) {
   const { dict } = useTranslation();
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const hoverRail = useHoverRail({
+    containerRef: menuRef,
+    syncKey: `${isOpen}:${subTracks.length}:${selectedTrackId ?? "none"}`,
+  });
 
   return (
     <div
@@ -120,7 +127,14 @@ export function TrackPicker({
       {/* Track selection dropdown menu */}
       {isOpen && (
         <div
-          className="subtitles-search-card__track-picker-menu"
+          ref={menuRef}
+          className={hoverRailHostClass(
+            "subtitles-search-card__track-picker-menu",
+            hoverRail.hoverEnabled,
+          )}
+          onPointerMove={hoverRail.handlePointerMove}
+          onPointerLeave={hoverRail.handlePointerLeave}
+          onScroll={hoverRail.handleScroll}
           style={{
             position: "absolute",
             top: "calc(100% + 4px)",
@@ -140,8 +154,10 @@ export function TrackPicker({
             padding: "var(--space-2)",
           }}
           >
+          <HoverRailTrack rail={hoverRail} />
           <button
             type="button"
+            data-hover-rail-target="true"
             onClick={onDisable}
             className={`subtitles-search-card__track-picker-item hover-bright ${
               !activeTrack ? "subtitles-search-card__track-picker-item--active" : ""
@@ -173,6 +189,7 @@ export function TrackPicker({
               <button
                 key={t.id}
                 type="button"
+                data-hover-rail-target="true"
                 onClick={() => onSelect(t.id)}
                 className={`subtitles-search-card__track-picker-item hover-bright ${
                   isSelected ? "subtitles-search-card__track-picker-item--active" : ""

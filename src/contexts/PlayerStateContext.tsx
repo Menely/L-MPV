@@ -237,6 +237,18 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [playlist, setPlaylist] = useState<PlaylistItem[]>([]);
   const [isPlaylistOpen, setIsPlaylistOpen] = useState(false);
+  const isIdlePollRef = useRef(isIdle);
+  const isPlaylistOpenRef = useRef(isPlaylistOpen);
+  const forcePollRef = useRef<(() => void) | null>(null);
+  isPlaylistOpenRef.current = isPlaylistOpen;
+
+  useEffect(() => {
+    const wasIdle = isIdlePollRef.current;
+    isIdlePollRef.current = isIdle;
+    if (wasIdle && !isIdle) {
+      forcePollRef.current?.();
+    }
+  }, [isIdle]);
   const [seeking, setSeeking] = useState(false);
   const [seekTarget, setSeekTarget] = useState<number | null>(null);
   const [tracks, setTracks] = useState<TrackInfo[]>([]);
@@ -449,7 +461,13 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       try {
         const dynState = await invoke<PlaybackState>("get_playback_state");
         if (isCancelled) return;
-        nextDelay = playbackPollDelay(dynState, hasMediaInfoRef.current);
+        const idleBackground =
+          isIdlePollRef.current &&
+          !isPlaylistOpenRef.current &&
+          !seekingRef.current &&
+          (typeof document === "undefined" ||
+            document.getElementsByClassName("media-info-overlay").length === 0);
+        nextDelay = playbackPollDelay(dynState, hasMediaInfoRef.current, idleBackground);
         
         if (!hasMediaInfoRef.current || dynState.path !== currentPathRef.current) {
           const fullInfo = await invoke<MediaInfo>("get_media_info");
@@ -774,10 +792,12 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       clearPollTimer();
       void fetchState();
     };
+    forcePollRef.current = handleForcePoll;
     window.addEventListener("l-mpv-force-poll", handleForcePoll);
 
     return () => {
       isCancelled = true;
+      forcePollRef.current = null;
       clearPollTimer();
       if (resumeTimerId !== null) {
         window.clearTimeout(resumeTimerId);

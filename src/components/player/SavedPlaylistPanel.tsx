@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useIsPresent } from "motion/react";
+import { hoverRailHostClass, useHoverRail } from "../motion/useHoverRail";
+import { HoverRailTrack } from "../motion/HoverRailTrack";
 import { Plus, MoreHorizontal, FilePlus, Pencil, Trash2, Import, Download, ArrowUp, ArrowDown, GripVertical, Clapperboard, X, Check, Search } from "lucide-react";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { PlayingEqualizerBars } from "../common/PlayingEqualizerBars";
@@ -38,6 +40,11 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
   const [scrollTop, setScrollTop] = useState(0), [viewportHeight, setViewportHeight] = useState(440);
   const movedFocus = useRef<{index: number; direction: "up" | "down"} | null>(null);
   const { collapsingKey, beginCollapse, clearPending } = usePendingRowCollapse();
+  const hoverRail = useHoverRail({
+    containerRef: entriesRef,
+    targetSelector: '.saved-playlists__entry[data-hover-rail-target="true"]',
+    syncKey: `${library.selected?.id ?? ""}:${library.selected?.paths.length ?? 0}:${query}:${collapsingKey ?? ""}`,
+  });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { onSourceChange?.(Boolean(library.source)); }, [library.source, onSourceChange]);
   useEffect(() => { clearPending(true); setEditor(null); setConfirmDelete(false); setMenu(false); setQuery(""); drag.current = null; movedFocus.current = null; }, [library.source, clearPending]);
@@ -191,14 +198,26 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
         <input aria-label={dict.playlist.search} className="playlist-drawer__search-input" value={query} onChange={event => setQuery(event.target.value)} placeholder={dict.playlist.search} />
       </div>
       <div className="scroll-surface playlist-drawer__list-surface">
-        <div className={`saved-playlists__entries${isCollapsing ? " saved-playlists__entries--collapsing" : ""}`} ref={entriesRef} onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>
+        <div
+          className={`${hoverRailHostClass("saved-playlists__entries", hoverRail.hoverEnabled)}${
+            isCollapsing ? " saved-playlists__entries--collapsing" : ""
+          }`}
+          ref={entriesRef}
+          onScroll={event => {
+            setScrollTop(event.currentTarget.scrollTop);
+            hoverRail.handleScroll();
+          }}
+          onPointerMove={hoverRail.handlePointerMove}
+          onPointerLeave={hoverRail.handlePointerLeave}
+        >
+          <HoverRailTrack rail={hoverRail} />
           {!library.loading && !entries.length && <p className="saved-playlists__status">{query ? dict.playlist.nothingFound : text.empty}</p>}
           {visibleRange.before > 0 && <div aria-hidden="true" style={{height: visibleRange.before}} />}
           {entries.slice(visibleRange.start, visibleRange.end).map(({path, index}) => {
             const current = samePlaylistFile(path, mediaPath);
             const rowKey = `${index}:${path}`;
             const isCollapsing = collapsingKey === rowKey;
-            return <div key={rowKey} data-entry-index={index} className={`saved-playlists__entry${isCollapsing ? " saved-playlists__entry--collapsing" : ""}`} draggable={!blocked && !query}
+            return <div key={rowKey} data-entry-index={index} data-hover-rail-target={isCollapsing ? undefined : "true"} className={`saved-playlists__entry${isCollapsing ? " saved-playlists__entry--collapsing" : ""}`} draggable={!blocked && !query}
               onDragStart={event => {drag.current = {id: selected!.id, index}; event.dataTransfer.setData("application/x-lmpv-playlist", String(index)); event.dataTransfer.effectAllowed = "move";}}
               onDragOver={event => {if (drag.current && drag.current.id === selected?.id) {event.preventDefault(); event.stopPropagation();}}}
               onDrop={event => {const moving = drag.current; if (moving && moving.id === selected?.id) {event.preventDefault(); event.stopPropagation(); reorder(moving.index, index);} drag.current = null;}}

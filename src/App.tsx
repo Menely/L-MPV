@@ -25,8 +25,11 @@ import { PlayerControls } from "./components/player/PlayerControls";
 import { formatSpeedValue } from "./components/player/controls/SpeedPopover";
 import { LiquidGlassSync } from "./theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "./theme/liquidGlass/preferences";
-import { ContextMenu } from "./components/player/ContextMenu";
-import { PlaylistDrawer } from "./components/player/PlaylistDrawer";
+import {
+  ContextMenuView,
+  DeferredPlaylistDrawer,
+  usePlayerOverlayPreload,
+} from "./components/player/playerOverlayPreload";
 import { SeekIndicator } from "./components/player/SeekIndicator";
 import { VolumeIndicator } from "./components/player/VolumeIndicator";
 import { GlassHud } from "./components/player/GlassHud";
@@ -156,8 +159,9 @@ function App() {
   });
   
   const isPlaybackReady = hasMedia && Boolean(mediaInfo?.video_ready || mediaInfo?.video_track === false);
-  useSettingsModulePreload(isPlaybackReady, settingsStyle);
+  useSettingsModulePreload(isPlaybackReady, settingsStyle, hasMedia);
   useMediaInfoModulePreload(isPlaybackReady);
+  usePlayerOverlayPreload(isPlaybackReady, hasMedia);
 
   const mediaTitle = mediaInfo?.path ? mediaInfo.path.split(/[/\\]/).pop() || "" : "";
 
@@ -1096,40 +1100,41 @@ function App() {
 
       <AnimatePresence>
         {contextMenu && (
-          <ContextMenu
-            key="context-menu"
-            x={contextMenu.x}
-            y={contextMenu.y}
-            onClose={closeContextMenu}
-            onOpenFile={handleOpenFile}
-            onShowMediaInfo={() => {
-              setIsPlaylistOpen(false);
-              setShowChapters(false);
-              setShowMediaInfo(true);
-              closeContextMenu();
-            }}
-            onShowDetailedMediaInfo={() => {
-              setIsPlaylistOpen(false);
-              setShowChapters(false);
-              setShowMediaInfo(false);
-              invoke("open_mediainfo_window", { path: mediaInfo?.path || null }).catch(console.error);
-              closeContextMenu();
-            }}
-            onShowChapters={() => {
-              setIsPlaylistOpen(false);
-              setShowMediaInfo(false);
-              setShowChapters(true);
-              closeContextMenu();
-            }}
-            onShowSubtitlesSearch={() => {
-              setIsPlaylistOpen(false);
-              setShowMediaInfo(false);
-              setShowChapters(false);
-              setShowSubtitlesSearch(true);
-              closeContextMenu();
-            }}
-             onShowSettings={toggleSettings}
-          />
+          <Suspense key="context-menu" fallback={null}>
+            <ContextMenuView
+              x={contextMenu.x}
+              y={contextMenu.y}
+              onClose={closeContextMenu}
+              onOpenFile={handleOpenFile}
+              onShowMediaInfo={() => {
+                setIsPlaylistOpen(false);
+                setShowChapters(false);
+                setShowMediaInfo(true);
+                closeContextMenu();
+              }}
+              onShowDetailedMediaInfo={() => {
+                setIsPlaylistOpen(false);
+                setShowChapters(false);
+                setShowMediaInfo(false);
+                invoke("open_mediainfo_window", { path: mediaInfo?.path || null }).catch(console.error);
+                closeContextMenu();
+              }}
+              onShowChapters={() => {
+                setIsPlaylistOpen(false);
+                setShowMediaInfo(false);
+                setShowChapters(true);
+                closeContextMenu();
+              }}
+              onShowSubtitlesSearch={() => {
+                setIsPlaylistOpen(false);
+                setShowMediaInfo(false);
+                setShowChapters(false);
+                setShowSubtitlesSearch(true);
+                closeContextMenu();
+              }}
+              onShowSettings={toggleSettings}
+            />
+          </Suspense>
         )}
 
         {showMediaInfo && (
@@ -1202,7 +1207,7 @@ function App() {
 
       </AnimatePresence>
 
-      <PlaylistDrawer />
+      <DeferredPlaylistDrawer isOpen={isPlaylistOpen} />
     </div>
   );
 }

@@ -72,6 +72,10 @@ export interface AppearanceSettingsTabProps {
 
 import { useTranslation } from "../../../i18n/LanguageContext";
 
+let cachedUserCustomFonts: CustomFontItem[] | null = null;
+let cachedUserCustomFontsAt = 0;
+let fontsFolderOpenedSinceLastCheck = false;
+
 export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
   const { dict } = useTranslation();
   const {
@@ -87,12 +91,25 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
   } = props;
 
   // ── Custom fonts from fonts/ directory ──────────────────────────────────
-  const [customFonts, setCustomFonts] = useState<CustomFontItem[]>([]);
+  const [customFonts, setCustomFonts] = useState<CustomFontItem[]>(
+    () => cachedUserCustomFonts ?? [],
+  );
 
-  const loadFonts = useCallback(async () => {
+  const loadFonts = useCallback(async (force = false) => {
+    if (
+      !force &&
+      !fontsFolderOpenedSinceLastCheck &&
+      cachedUserCustomFonts !== null &&
+      Date.now() - cachedUserCustomFontsAt < 10000
+    ) {
+      return;
+    }
     try {
       const items = await invoke<CustomFontItem[]>("get_custom_fonts");
       const userFonts = (items || []).filter((f) => !f.is_builtin);
+      cachedUserCustomFonts = userFonts;
+      cachedUserCustomFontsAt = Date.now();
+      fontsFolderOpenedSinceLastCheck = false;
       setCustomFonts((prev) => {
         if (
           prev.length === userFonts.length &&
@@ -113,15 +130,18 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
   }, []);
 
   useEffect(() => {
-    loadFonts();
+    void loadFonts(false);
     const handleFocus = () => {
-      loadFonts();
+      if (fontsFolderOpenedSinceLastCheck || Date.now() - cachedUserCustomFontsAt >= 15000) {
+        void loadFonts(true);
+      }
     };
     window.addEventListener("focus", handleFocus);
     return () => window.removeEventListener("focus", handleFocus);
   }, [loadFonts]);
 
   const handleOpenFontsFolder = useCallback(async () => {
+    fontsFolderOpenedSinceLastCheck = true;
     try {
       await invoke("open_fonts_folder");
     } catch (e) {

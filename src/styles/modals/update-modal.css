@@ -1099,3 +1099,9 @@
   }
 }
 
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.version-picker-list.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil);
+  --hover-rail-radius: var(--radius-list-row);
+}

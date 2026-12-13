@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useIsPresent } from "motion/react";
+import { hoverRailHostClass, useHoverRail } from "../motion/useHoverRail";
+import { HoverRailTrack } from "../motion/HoverRailTrack";
 import { getActiveUiScale } from "../../theme/tokens";
 import { getSavedControlBarStyle } from "../../theme/controlBarStyle";
 import "../../styles/player/navigation-popover.css";
@@ -16,6 +18,12 @@ export function NavigationPopover({ anchor, onClose, children, label, role = "me
   const close = useRef(onClose); close.current = onClose;
   const [position, setPosition] = useState({ left: 0, top: 0, width: 240, maxHeight: 320, zoom: getActiveUiScale(), ready: false });
   const [style, setStyle] = useState(getSavedControlBarStyle);
+  const isMenuList = role !== "dialog";
+  const hoverRail = useHoverRail({
+    containerRef: panel,
+    targetSelector: 'button[role^="option"], button[role^="menuitem"], .navigation-popover__option',
+    syncKey: `${role}:${style}:${position.ready}`,
+  });
   useLayoutEffect(() => {
     if (!isPresent) return;
     let frame: number | null = null;
@@ -62,9 +70,17 @@ export function NavigationPopover({ anchor, onClose, children, label, role = "me
       window.removeEventListener("l-mpv-ui-scale-changed", refresh);
     };
   }, [anchor, isPresent, matchWidth, role]);
+  const className = isMenuList
+    ? hoverRailHostClass("navigation-popover", hoverRail.hoverEnabled)
+    : "navigation-popover";
+
   return createPortal(<div ref={panel} id={id} role={role} aria-label={label} data-style={style}
-    data-navigation-popover data-saved-playlist-editor className="navigation-popover"
+    data-navigation-popover data-saved-playlist-editor
+    className={className}
     inert={!isPresent} aria-hidden={!isPresent || undefined}
+    onPointerMove={isMenuList ? hoverRail.handlePointerMove : undefined}
+    onPointerLeave={isMenuList ? hoverRail.handlePointerLeave : undefined}
+    onScroll={isMenuList ? hoverRail.handleScroll : undefined}
     style={{ left: position.left, top: position.top, width: position.width, maxHeight: position.maxHeight,
       zoom: position.zoom, visibility: position.ready ? "visible" : "hidden" }}
     onKeyDown={event => {
@@ -80,5 +96,8 @@ export function NavigationPopover({ anchor, onClose, children, label, role = "me
       const index = items.indexOf(document.activeElement as HTMLButtonElement);
       const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
-    }}>{children}</div>, document.body);
+    }}>
+      {isMenuList && <HoverRailTrack rail={hoverRail} />}
+      {children}
+    </div>, document.body);
 }

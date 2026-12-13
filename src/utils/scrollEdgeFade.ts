@@ -1,5 +1,5 @@
-// Scrollports defined by the shared styles, plus locally styled scrollports.
-const SCROLLPORTS = [
+// Scrollports defined by shared class selectors; inline overflow containers are matched via O(1) style checks.
+const CLASS_SCROLLPORTS = [
   ".chapters-list", ".cmenu-editor__list", ".cmenu-editor__available-list",
   ".controls-overflow", ".explorer-panel__entries", ".navigation-popover",
   ".modal__body", ".version-picker-list",
@@ -8,12 +8,31 @@ const SCROLLPORTS = [
   ".settings-tabs", ".settings-card__scroll-container", ".settings-side-panel__nav",
   ".settings-side-panel__scroll", ".system-settings__log",
   ".subtitles-search-card__list", ".track-popover__list",
-  '[style*="overflow: auto"]', '[style*="overflow-y: auto"]', '[style*="overflow-x: auto"]',
-  '[style*="overflow: scroll"]', '[style*="overflow-y: scroll"]', '[style*="overflow-x: scroll"]',
 ].join(", ");
+const DISCOVERY_SCROLLPORTS = `${CLASS_SCROLLPORTS}, [style*="overflow"]`;
 
 const ATTRIBUTE = "data-scroll-fade";
 const isScrollable = (overflow: string) => overflow === "auto" || overflow === "scroll";
+
+function hasInlineScrollableOverflow(el: HTMLElement): boolean {
+  const s = el.style;
+  return isScrollable(s.overflow) || isScrollable(s.overflowY) || isScrollable(s.overflowX);
+}
+
+function isScrollportCandidate(el: HTMLElement): boolean {
+  return el.matches(CLASS_SCROLLPORTS) || hasInlineScrollableOverflow(el);
+}
+
+function findClosestScrollport(node: Element | null, registered: Set<HTMLElement>): HTMLElement | null {
+  let cur: Element | null = node;
+  while (cur) {
+    if (cur instanceof HTMLElement && (registered.has(cur) || isScrollportCandidate(cur))) {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return null;
+}
 
 function updateEdges(element: HTMLElement) {
   // Context menus, update modal, and MediaInfo window should not show scroll edge fades
@@ -89,22 +108,44 @@ export function initScrollEdgeFade(root: HTMLElement = document.body): () => voi
 
   const visit = (node: Node, callback: (element: HTMLElement) => void) => {
     if (!(node instanceof HTMLElement)) return;
-    if (node.matches(SCROLLPORTS)) callback(node);
-    node.querySelectorAll<HTMLElement>(SCROLLPORTS).forEach(callback);
+    if (isScrollportCandidate(node)) callback(node);
+    node.querySelectorAll<HTMLElement>(DISCOVERY_SCROLLPORTS).forEach((el) => {
+      if (isScrollportCandidate(el)) callback(el);
+    });
   };
 
   const HIGH_FREQ_TARGETS = ".timeline__track, .timeline__segments, .timeline__thumb, .time-display, .audio-visualizer, .volume-slider, .media-info__sparkline";
 
   const mutations = new MutationObserver(records => {
     for (const record of records) {
+      if (record.type === "attributes" && record.attributeName === "style") {
+        // Ignore high-frequency inline transform/opacity/variable animations on non-scrollport elements.
+        const el = record.target;
+        if (!(el instanceof HTMLElement)) continue;
+        const nowCandidate = hasInlineScrollableOverflow(el) || el.matches(CLASS_SCROLLPORTS);
+        if (registered.has(el)) {
+          if (nowCandidate) {
+            queue(el);
+          } else {
+            resize.unobserve(el);
+            registered.delete(el);
+            pending.delete(el);
+            el.removeAttribute(ATTRIBUTE);
+          }
+        } else if (nowCandidate) {
+          register(el);
+        }
+        continue;
+      }
+
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
       if (target && target.closest(HIGH_FREQ_TARGETS)) continue;
-      const scrollport = target?.closest<HTMLElement>(SCROLLPORTS);
+      const scrollport = findClosestScrollport(target, registered);
       if (scrollport) {
         if (registered.has(scrollport)) queue(scrollport);
         else register(scrollport);
       }
-      if (target instanceof HTMLElement && registered.has(target) && !target.matches(SCROLLPORTS)) {
+      if (target instanceof HTMLElement && registered.has(target) && !isScrollportCandidate(target)) {
         resize.unobserve(target);
         registered.delete(target);
         pending.delete(target);
@@ -130,7 +171,7 @@ export function initScrollEdgeFade(root: HTMLElement = document.body): () => voi
   const onLayoutChange = () => registered.forEach(queue);
   const onLoad = (event: Event) => {
     const element = event.target;
-    const scrollport = element instanceof Element ? element.closest<HTMLElement>(SCROLLPORTS) : null;
+    const scrollport = element instanceof Element ? findClosestScrollport(element, registered) : null;
     if (scrollport) queue(scrollport);
   };
 

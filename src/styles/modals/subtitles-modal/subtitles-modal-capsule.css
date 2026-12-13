@@ -466,3 +466,8 @@
   border-color: var(--border-pill) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8) !important;
 }
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.subtitles-search-card--capsule .subtitles-search-card__track-picker-menu.hover-rail-host {
+  --hover-rail-radius: max(0px, calc(var(--radius-controls, 16px) - 7px));
+}

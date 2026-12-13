@@ -630,3 +630,9 @@ html.no-animations .playing-equalizer-bars__bar {
   box-shadow: 0 0 4px rgba(74, 222, 128, 0.4);
 }
 
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.playlist-drawer__content.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil);
+  --hover-rail-radius: var(--radius-list-row);
+}

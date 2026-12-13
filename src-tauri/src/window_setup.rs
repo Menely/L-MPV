@@ -11,8 +11,7 @@ use tauri::Manager;
 
 /// Sizes the window, applies the saved icon, binds the HWND to mpv and
 /// initializes ambient blur plus SMTC. Mirrors the former `setup` prefix.
-pub fn apply_window_setup(app: &tauri::AppHandle) {
-    app_icon::cleanup_stale_exe_icon_backups();
+pub fn apply_window_setup(app: &tauri::AppHandle, initial_icon_variant: &'static str) {
     let window = app.get_webview_window("main").unwrap();
     let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
         width: 1280.0,
@@ -20,10 +19,9 @@ pub fn apply_window_setup(app: &tauri::AppHandle) {
     }));
 
     // Explicitly set the main window icon before attaching mpv and before showing the window,
-    // so Windows Shell is guaranteed to receive the HICON without racing with D3D11/WebView2.
-    let initial_icon_variant = app_icon::get_saved_app_icon_variant();
+    // so Windows Shell receives the HICON without racing with D3D11/WebView2.
+    // Disk/PE/registry icon maintenance is deferred to `lmpv-maintenance` after window reveal.
     app_icon::apply_app_icon_to_window(&window, initial_icon_variant);
-    app_icon::sync_icon_assets_on_startup(initial_icon_variant);
 
 
     #[cfg(target_os = "windows")]

@@ -11,6 +11,8 @@ import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
 import { AnimatePresence } from "motion/react";
 import { MotionSurface } from "../motion/MotionSurface";
+import { hoverRailHostClass, useHoverRail } from "../motion/useHoverRail";
+import { HoverRailTrack } from "../motion/HoverRailTrack";
 import { getActiveUiScale } from "../../theme/tokens";
 import { X, Search, Clapperboard, GripVertical } from "lucide-react";
 import { PinMorphIcon } from "./controls/PinMorphIcon";
@@ -80,6 +82,7 @@ const PlaylistItemRow = React.memo(function PlaylistItemRow({
     <button
       type="button"
       ref={itemRef}
+      data-hover-rail-target="true"
       className={`playlist-item ${
         isCurrent ? "playlist-item--current" : ""
       } ${isWatched ? "playlist-item--watched" : ""}`}
@@ -142,6 +145,10 @@ export function PlaylistDrawer() {
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<NavigationPanelTab>(savedNavigationTab);
+  const [hasExplorerOpened, setHasExplorerOpened] = useState(() => activeTab === "explorer");
+  if (activeTab === "explorer" && !hasExplorerOpened) {
+    setHasExplorerOpened(true);
+  }
   const [explorerSearch, setExplorerSearch] = useState("");
   const [explorerPath, setExplorerPath] = useState<string>();
   const [savedSource, setSavedSource] = useState(() => Boolean(savedPlaylistSource()));
@@ -371,13 +378,18 @@ export function PlaylistDrawer() {
   const [viewHeight, setViewHeight] = useState(600);
   const wasPlaylistOpenRef = useRef(false);
   const prevTrackIndexRef = useRef<number>(-1);
+  const hoverRail = useHoverRail({
+    containerRef: contentContainerRef,
+    syncKey: `${filteredPlaylist.length}:${controlBarStyle}`,
+  });
 
   const handleListScroll = useCallback(() => {
     const el = contentContainerRef.current;
     if (!el) return;
     setScrollTop(el.scrollTop);
     setViewHeight(el.clientHeight || 600);
-  }, []);
+    hoverRail.handleScroll();
+  }, [hoverRail]);
 
   useEffect(() => {
     const el = contentContainerRef.current;
@@ -617,12 +629,14 @@ export function PlaylistDrawer() {
             </div>
           </div>
 
-          <div className="navigation-panel__explorer-host" hidden={activeTab !== "explorer"}
-            style={activeTab !== "explorer" ? { display: "none" } : undefined} aria-hidden={activeTab !== "explorer"}>
-            <ExplorerPanel active={isPlaylistOpen && activeTab === "explorer"} panelActive={isPlaylistOpen}
-              onRequestActivate={() => changeTab("explorer")} search={explorerSearch} onSearch={setExplorerSearch}
-              initialPath={explorerPath} onLocation={setExplorerPath} />
-          </div>
+          {hasExplorerOpened && (
+            <div className="navigation-panel__explorer-host" hidden={activeTab !== "explorer"}
+              style={activeTab !== "explorer" ? { display: "none" } : undefined} aria-hidden={activeTab !== "explorer"}>
+              <ExplorerPanel active={isPlaylistOpen && activeTab === "explorer"} panelActive={isPlaylistOpen}
+                onRequestActivate={() => changeTab("explorer")} search={explorerSearch} onSearch={setExplorerSearch}
+                initialPath={explorerPath} onLocation={setExplorerPath} />
+            </div>
+          )}
           {activeTab === "playlist" && <SavedPlaylistPanel active={isPlaylistOpen} folderPaths={folderPaths}
             mediaPath={mediaInfo?.path ?? ""} refreshPlaylist={refreshPlaylist} onSourceChange={setSavedSource}
             onFolderRequested={async () => { await invoke("reload_folder_playlist"); await refreshPlaylist(); }}>
@@ -660,7 +674,14 @@ export function PlaylistDrawer() {
 
           {isPlaylistOpen && <PlaylistProgressObserver onChange={setLiveProgress} />}
           <div className="scroll-surface playlist-drawer__list-surface">
-            <div ref={contentContainerRef} className="playlist-drawer__content" onScroll={handleListScroll}>
+            <div
+              ref={contentContainerRef}
+              className={hoverRailHostClass("playlist-drawer__content", hoverRail.hoverEnabled)}
+              onScroll={handleListScroll}
+              onPointerMove={hoverRail.handlePointerMove}
+              onPointerLeave={hoverRail.handlePointerLeave}
+            >
+              <HoverRailTrack rail={hoverRail} />
               {filteredPlaylist.length === 0 ? (
                 <EmptyState
                   icon={<Clapperboard size={24} />}

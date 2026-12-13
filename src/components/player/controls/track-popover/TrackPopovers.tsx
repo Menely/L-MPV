@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useRef } from "react";
 import { MotionSurface } from "../../../motion/MotionSurface";
+import { hoverRailHostClass, useHoverRail } from "../../../motion/useHoverRail";
+import { HoverRailTrack } from "../../../motion/HoverRailTrack";
 import type {
   TrackDownloadState,
   TrackInfo,
@@ -67,6 +69,12 @@ export const TrackPopovers: React.FC<TrackPopoversProps> = ({
   onOpenSubtitlesSearch,
 }) => {
   const { dict } = useTranslation();
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const hoverRail = useHoverRail({
+    containerRef: listRef,
+    syncKey: `${displayedPopover ?? "none"}:${tracks.length}`,
+  });
 
   if (displayedPopover !== "audio" && displayedPopover !== "sub") {
     return null;
@@ -143,7 +151,14 @@ export const TrackPopovers: React.FC<TrackPopoversProps> = ({
       )}
 
       <div className="scroll-surface track-popover__list-surface">
-        <div className="track-popover__list">
+        <div
+          ref={listRef}
+          className={hoverRailHostClass("track-popover__list", hoverRail.hoverEnabled)}
+          onPointerMove={hoverRail.handlePointerMove}
+          onPointerLeave={hoverRail.handlePointerLeave}
+          onScroll={hoverRail.handleScroll}
+        >
+          <HoverRailTrack rail={hoverRail} />
           {isAudio && kindTracks.length === 0 && (
             <div className="track-popover__empty">
               {dict.controls.noAudioTracks}

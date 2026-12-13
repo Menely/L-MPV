@@ -39,12 +39,17 @@ import {
   getSavedSkipOpeningSeconds,
 } from "../../utils/seekUtils";
 import { UpdateInfo } from "./UpdateModal";
+import { GeneralSettingsTab } from "../settings/tabs/GeneralSettingsTab";
+import { AppearanceSettingsTab } from "../settings/tabs/AppearanceSettingsTab";
 import { PresetsSection } from "../settings/sections/PresetsSection";
 import { UpscalingSettingsSection } from "../settings/sections/UpscalingSettingsSection";
 import { HotkeysSettingsTab } from "../settings/tabs/HotkeysSettingsTab";
-import { IntegrationSettingsTab } from "../settings/tabs/IntegrationSettingsTab";
-import { AppearanceSettingsTab } from "../settings/tabs/AppearanceSettingsTab";
-import { GeneralSettingsTab } from "../settings/tabs/GeneralSettingsTab";
+import { SystemSettingsTab } from "../settings/tabs/SystemSettingsTab";
+import {
+  applySettingsModalSnapshot,
+  fetchSettingsModalSnapshot,
+  type VideoAudioSnapshotState,
+} from "../settings/lib/settingsModalSnapshot";
 import { useSettingsTabTransition } from "../settings/lib/useSettingsTabTransition";
 import { useSettingsState } from "../settings/lib/useSettingsState";
 import {
@@ -98,7 +103,7 @@ const MemoizedAppearanceSettingsTab = React.memo(AppearanceSettingsTab);
 const MemoizedPresetsSection = React.memo(PresetsSection);
 const MemoizedUpscalingSettingsSection = React.memo(UpscalingSettingsSection);
 const MemoizedHotkeysSettingsTab = React.memo(HotkeysSettingsTab);
-const MemoizedIntegrationSettingsTab = React.memo(IntegrationSettingsTab);
+const MemoizedIntegrationSettingsTab = React.memo(SystemSettingsTab);
 
 export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
   const {
@@ -371,14 +376,54 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
   }, [bodyRef]);
 
   const toggleSection = useCallback((id: string) => {
-    notifyLiquidGlassAnimation(280);
     setOpenSections((prev) => {
-      if (prev[id]) {
-        return {};
+      const isClosing = Boolean(prev[id]);
+      if (document.documentElement.getAttribute("data-interface-theme") === "glass") {
+        const scrollEl = bodyRef.current;
+        const alreadyClampedAtMaxHeight =
+          !isClosing &&
+          scrollEl !== null &&
+          scrollEl.scrollHeight > scrollEl.clientHeight + 2;
+        if (!alreadyClampedAtMaxHeight) {
+          notifyLiquidGlassAnimation(280);
+        }
       }
-      return { [id]: true };
+      return isClosing ? {} : { [id]: true };
     });
+  }, [bodyRef]);
+
+  const [videoAudioSnapshotState, setVideoAudioSnapshotState] =
+    useState<VideoAudioSnapshotState>({ status: "loading" });
+  const tabHoverPreloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTabHoverPreload = useCallback(() => {
+    if (tabHoverPreloadTimerRef.current !== null) {
+      clearTimeout(tabHoverPreloadTimerRef.current);
+      tabHoverPreloadTimerRef.current = null;
+    }
   }, []);
+
+  const scheduleTabHoverPreload = useCallback(
+    (tabId: SettingsTabId) => {
+      clearTabHoverPreload();
+      if (tabId !== "presets" && tabId !== "upscaling" && tabId !== "integration") {
+        return;
+      }
+      tabHoverPreloadTimerRef.current = setTimeout(() => {
+        tabHoverPreloadTimerRef.current = null;
+        if (tabId === "presets") preloadPresetsSettings();
+        if (tabId === "upscaling") preloadUpscaleSettings();
+        if (tabId === "integration") preloadSystemDiagnostics();
+      }, 180);
+    },
+    [clearTabHoverPreload],
+  );
+
+  useEffect(() => {
+    return () => {
+      clearTabHoverPreload();
+    };
+  }, [clearTabHoverPreload]);
 
   const updateMountedRef = useRef(false);
   const updateRequestRef = useRef(0);
@@ -525,19 +570,35 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
         .catch((e) => console.error("Ошибка загрузки настроек Blur:", e));
     };
 
-    invoke<string>("get_screenshot_dir").then(setScreenshotDir).catch(console.error);
-    invoke<boolean>("get_multi_instance").then(setMultiInstance).catch(console.error);
-    invoke<boolean>("get_auto_load_tracks").then(setAutoLoadTracks).catch(console.error);
-    invoke<boolean>("get_auto_select_external_audio").then(setAutoSelectExternalAudio).catch(console.error);
-    invoke<boolean>("get_play_next_on_end").then(setPlayNextOnEnd).catch(console.error);
-    invoke<boolean>("get_subtitles_avoid_ui").then((val) => {
-      setSubtitlesAvoidUi(val);
-      localStorage.setItem("l-mpv-subtitles-avoid-ui", val ? "true" : "false");
-    }).catch(console.error);
-    invoke<boolean>("get_screenshot_subtitles").then(setScreenshotSubtitles).catch(console.error);
-    invoke<string>("get_app_version").then(setAppVersion).catch(console.error);
-    loadAmbient();
-
+    let snapshotCancelled = false;
+    fetchSettingsModalSnapshot()
+      .then((snap) => {
+        if (snapshotCancelled) return;
+        applySettingsModalSnapshot(snap, {
+          setScreenshotDir,
+          setMultiInstance,
+          setAutoLoadTracks,
+          setAutoSelectExternalAudio,
+          setPlayNextOnEnd,
+          setSubtitlesAvoidUi,
+          setScreenshotSubtitles,
+          setAppVersion,
+          applyAmbient: (ambient) => {
+            if (!isAmbientDirtyRef.current) {
+              const normalized = normalizeAmbientSettings(ambient);
+              ambientSettingsRef.current = normalized;
+              setAmbientSettings(normalized);
+            }
+          },
+          setVideoAudioSnapshotState,
+        });
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!snapshotCancelled) {
+          setVideoAudioSnapshotState({ status: "error" });
+        }
+      });
 
     const savedShowTracks = localStorage.getItem("l-mpv-show-track-names");
     if (savedShowTracks !== null) setShowTrackNames(savedShowTracks === "true");
@@ -552,6 +613,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
 
     window.addEventListener("l-mpv-ambient-changed", loadAmbient);
     return () => {
+      snapshotCancelled = true;
       window.removeEventListener("l-mpv-ambient-changed", loadAmbient);
     };
   }, []);
@@ -725,48 +787,49 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           setShowTrackNames={setShowTrackNames}
           subtitlesAvoidUi={subtitlesAvoidUi}
           setSubtitlesAvoidUi={setSubtitlesAvoidUi}
+          videoAudioSnapshotState={videoAudioSnapshotState}
         />
       )}
 
       {activeTab === "appearance" && (
-        <MemoizedAppearanceSettingsTab
-          uiRadius={uiRadius} saveUiRadius={saveUiRadius} setUiRadius={setUiRadius}
-          uiScale={uiScale} saveUiScale={saveUiScale} setUiScale={setUiScale}
-          uiOpacity={uiOpacity} saveUiOpacity={saveUiOpacity} setUiOpacity={setUiOpacity}
-          uiFont={uiFont} saveUiFont={saveUiFont} setUiFont={setUiFont}
-          timePosition={timePosition} saveTimePosition={saveTimePosition} setTimePosition={setTimePosition}
-          timeFormat={timeFormat} saveTimeFormat={saveTimeFormat} setTimeFormat={setTimeFormat}
-          controlBarStyle={controlBarStyle} saveControlBarStyle={saveControlBarStyle} setControlBarStyle={setControlBarStyle}
-          ambientSettings={ambientSettings} updateAmbient={updateAmbient}
-          visibleButtons={visibleButtons} setVisibleButtons={setVisibleButtons}
-          skipOpeningSeconds={skipOpeningSeconds} setSkipOpeningSeconds={setSkipOpeningSeconds}
-          seekStepSeconds={seekStepSeconds} setSeekStepSeconds={setSeekStepSeconds}
-          animationsEnabled={animationsEnabled} setAnimationsEnabled={setAnimationsEnabled}
-          openSections={openSections} onToggleSection={toggleSection}
-        />
-      )}
+          <MemoizedAppearanceSettingsTab
+            uiRadius={uiRadius} saveUiRadius={saveUiRadius} setUiRadius={setUiRadius}
+            uiScale={uiScale} saveUiScale={saveUiScale} setUiScale={setUiScale}
+            uiOpacity={uiOpacity} saveUiOpacity={saveUiOpacity} setUiOpacity={setUiOpacity}
+            uiFont={uiFont} saveUiFont={saveUiFont} setUiFont={setUiFont}
+            timePosition={timePosition} saveTimePosition={saveTimePosition} setTimePosition={setTimePosition}
+            timeFormat={timeFormat} saveTimeFormat={saveTimeFormat} setTimeFormat={setTimeFormat}
+            controlBarStyle={controlBarStyle} saveControlBarStyle={saveControlBarStyle} setControlBarStyle={setControlBarStyle}
+            ambientSettings={ambientSettings} updateAmbient={updateAmbient}
+            visibleButtons={visibleButtons} setVisibleButtons={setVisibleButtons}
+            skipOpeningSeconds={skipOpeningSeconds} setSkipOpeningSeconds={setSkipOpeningSeconds}
+            seekStepSeconds={seekStepSeconds} setSeekStepSeconds={setSeekStepSeconds}
+            animationsEnabled={animationsEnabled} setAnimationsEnabled={setAnimationsEnabled}
+            openSections={openSections} onToggleSection={toggleSection}
+          />
+        )}
 
-      {activeTab === "presets" && (
-        <MemoizedPresetsSection onPresetApplied={handlePresetApplied} />
-      )}
+        {activeTab === "presets" && (
+          <MemoizedPresetsSection onPresetApplied={handlePresetApplied} />
+        )}
 
-      {activeTab === "upscaling" && (
-        <div className="modal__section col">
-          <MemoizedUpscalingSettingsSection onRecordingChange={setIsRecordingHotkey} />
-        </div>
-      )}
+        {activeTab === "upscaling" && (
+          <div className="modal__section col">
+            <MemoizedUpscalingSettingsSection onRecordingChange={setIsRecordingHotkey} />
+          </div>
+        )}
 
-      {activeTab === "hotkeys" && (
-        <MemoizedHotkeysSettingsTab
-          openSections={openSections}
-          onToggleSection={toggleSection}
-          onRecordingChange={setIsRecordingHotkey}
-        />
-      )}
+        {activeTab === "hotkeys" && (
+          <MemoizedHotkeysSettingsTab
+            openSections={openSections}
+            onToggleSection={toggleSection}
+            onRecordingChange={setIsRecordingHotkey}
+          />
+        )}
 
-      {activeTab === "integration" && (
-        <MemoizedIntegrationSettingsTab />
-      )}
+        {activeTab === "integration" && (
+          <MemoizedIntegrationSettingsTab />
+        )}
     </div>
   );
 
@@ -838,11 +901,8 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
                 <button
                   key={tab.id}
                   onClick={() => handleTabChange(tab.id)}
-                  onMouseEnter={() => {
-                    if (tab.id === "presets") preloadPresetsSettings();
-                    if (tab.id === "upscaling") preloadUpscaleSettings();
-                    if (tab.id === "integration") preloadSystemDiagnostics();
-                  }}
+                  onMouseEnter={() => scheduleTabHoverPreload(tab.id)}
+                  onMouseLeave={clearTabHoverPreload}
                   className={`settings-tab-btn ${isActive ? "settings-tab-btn--active" : ""}`}
                   aria-current={isActive ? "true" : undefined}
                 >
@@ -904,11 +964,8 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
                   <button
                     key={tab.id}
                     onClick={() => handleTabChange(tab.id)}
-                    onMouseEnter={() => {
-                      if (tab.id === "presets") preloadPresetsSettings();
-                      if (tab.id === "upscaling") preloadUpscaleSettings();
-                      if (tab.id === "integration") preloadSystemDiagnostics();
-                    }}
+                    onMouseEnter={() => scheduleTabHoverPreload(tab.id)}
+                    onMouseLeave={clearTabHoverPreload}
                     className={`settings-tab-btn ${isActive ? "settings-tab-btn--active" : ""}`}
                     aria-label={tab.label}
                     aria-current={isActive ? "true" : undefined}

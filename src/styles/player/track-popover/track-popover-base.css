@@ -485,3 +485,9 @@ html.no-animations .track-download-btn__done {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
 }
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.track-popover__list.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+  --hover-rail-radius: max(0px, calc(var(--radius-controls, 16px) - 7px));
+}

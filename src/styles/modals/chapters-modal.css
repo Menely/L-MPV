@@ -510,3 +510,23 @@ html.no-animations .chapter-item__thumb--loading::after {
     animation: none !important;
   }
 }
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.chapters-list.selection-rail > .selection-rail__marker {
+  z-index: 0;
+}
+
+.chapters-list.hover-rail-host > .chapter-item {
+  position: relative;
+  z-index: 1;
+}
+
+.chapters-list.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil);
+  --hover-rail-radius: var(--radius-list-row);
+}
+
+.chapters-modal-card--capsule .chapters-list.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+  --hover-rail-radius: max(0px, calc(var(--radius-controls, 16px) - 7px));
+}

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useIsPresent } from "motion/react";
+import { hoverRailHostClass, useHoverRail } from "../motion/useHoverRail";
+import { HoverRailTrack } from "../motion/HoverRailTrack";
 import { ArrowUp, Folder, FolderOpen, Clapperboard, FileAudio, FileImage, File, ListMusic, Subtitles, Search, X, MoreHorizontal, Check } from "lucide-react";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { PlayingEqualizerBars } from "../common/PlayingEqualizerBars";
@@ -45,8 +47,13 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const optionsAnchor = useRef<HTMLButtonElement>(null);
   const entriesContainerRef = useRef<HTMLDivElement>(null);
+  const entriesListRef = useRef<HTMLDivElement>(null);
   const motionAllowed = useMotionAllowed();
   const prevMediaPathRef = useRef<string>("");
+  const hoverRail = useHoverRail({
+    containerRef: entriesListRef,
+    syncKey: `${directory?.path ?? ""}:${directory?.entries.length ?? 0}:${search}:${loading}:${opening ?? ""}`,
+  });
   useEffect(() => { if (!active) setOptionsOpen(false); }, [active]);
   useEffect(() => {
     const sync = () => setPlayableOnly(savedExplorerFilter());
@@ -151,18 +158,30 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
     </div>
     {(error || openError) && <p className="explorer-panel__message explorer-panel__message--error" role="alert">{openError || error}</p>}
     <div className="scroll-surface playlist-drawer__list-surface">
-      <div ref={entriesContainerRef} className="explorer-panel__entries" aria-busy={loading}>
+      <div
+        ref={entriesContainerRef}
+        className="explorer-panel__entries"
+        aria-busy={loading}
+        onScroll={hoverRail.handleScroll}
+      >
         {loading && !entries.length && <ExplorerSkeleton label={text.loading} />}
         {loading && entries.length > 0 && <div className="explorer-panel__message" role="status"><RefreshMorphIcon size={17} spinning />{text.loading}</div>}
         {!loading && !entries.length && !error && <p className="explorer-panel__message">{search ? dict.playlist.nothingFound : text.empty}</p>}
-        <div key={directory?.path || "empty"} className="explorer-panel__entries-list">
+        <div
+          key={directory?.path || "empty"}
+          ref={entriesListRef}
+          className={hoverRailHostClass("explorer-panel__entries-list", hoverRail.hoverEnabled)}
+          onPointerMove={hoverRail.handlePointerMove}
+          onPointerLeave={hoverRail.handlePointerLeave}
+        >
+          <HoverRailTrack rail={hoverRail} />
           {entries.map(entry => {
             const current = isExplorerCurrentFile(entry, mediaInfo?.path ?? "");
             const video = entry.kind === "video";
             const percent = video ? watchHistory[entry.path]?.progress_percent ?? 0 : 0;
             const isWatched = !current && percent >= 90;
             const Icon = icons[entry.kind];
-            return <button key={entry.path} type="button" className="explorer-panel__entry" title={entry.name} aria-current={current ? "true" : undefined}
+            return <button key={entry.path} type="button" className="explorer-panel__entry" title={entry.name} aria-current={current ? "true" : undefined} data-hover-rail-target="true"
               draggable={entry.kind === "video" || entry.kind === "audio"} onDragStart={event => {
                 event.dataTransfer.setData("application/x-lmpv-media-paths", JSON.stringify([entry.path])); event.dataTransfer.effectAllowed = "copy";
               }}

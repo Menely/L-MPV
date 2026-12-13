@@ -19,11 +19,6 @@ import {
   reportDiagnostic,
 } from "./utils/appLogger";
 
-const PlayerRoot = React.lazy(() => import("./PlayerRoot"));
-const StandaloneMediaInfoWindow = React.lazy(() =>
-  import("./components/modals/StandaloneMediaInfoWindow").then(module => ({ default: module.StandaloneMediaInfoWindow }))
-);
-
 // Safe detection of the current Tauri window (main player window or standalone MediaInfo window)
 const checkIsMediaInfoWindow = (): boolean => {
   if (typeof window !== "undefined") {
@@ -42,6 +37,24 @@ const checkIsMediaInfoWindow = (): boolean => {
 };
 
 const isMediaInfoWindow = checkIsMediaInfoWindow();
+
+// Fire the active window's root chunk download immediately in parallel with runtime setup
+// rather than waiting for React to mount and hit `<Suspense>`.
+const playerRootPromise = isMediaInfoWindow ? null : import("./PlayerRoot");
+const standaloneMediaInfoPromise = isMediaInfoWindow
+  ? import("./components/modals/StandaloneMediaInfoWindow").then((module) => ({
+      default: module.StandaloneMediaInfoWindow,
+    }))
+  : null;
+
+const PlayerRoot = React.lazy(() => playerRootPromise ?? import("./PlayerRoot"));
+const StandaloneMediaInfoWindow = React.lazy(
+  () =>
+    standaloneMediaInfoPromise ??
+    import("./components/modals/StandaloneMediaInfoWindow").then((module) => ({
+      default: module.StandaloneMediaInfoWindow,
+    })),
+);
 
 if (typeof document !== "undefined") {
   if (isMediaInfoWindow) {

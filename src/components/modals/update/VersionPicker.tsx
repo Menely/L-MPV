@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useRef } from "react";
 import { ArrowRight, Check } from "lucide-react";
+import { hoverRailHostClass, useHoverRail } from "../../motion/useHoverRail";
+import { HoverRailTrack } from "../../motion/HoverRailTrack";
 import { ChevronMorphIcon } from "../../common/ChevronMorphIcon";
 import { UpdateInfo, normalizeVersion } from "./updateTypes";
 import type { Locale, TranslationDict } from "../../../i18n/types";
@@ -38,7 +40,14 @@ export const VersionPicker: React.FC<VersionPickerProps> = React.memo(({
   onSelectRelease,
   pickerRef,
   dict,
-}) => (
+}) => {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const hoverRail = useHoverRail({
+    containerRef: listRef,
+    syncKey: `${isPickerOpen}:${releases.length}:${targetVersion}`,
+  });
+
+  return (
   <div className="version-picker-wrap" ref={pickerRef}>
     <button
       type="button"
@@ -66,7 +75,14 @@ export const VersionPicker: React.FC<VersionPickerProps> = React.memo(({
             ? dict.updateModal.loadingReleases
             : dict.updateModal.availableReleases(releases.length)}
         </div>
-        <div className="version-picker-list custom-scrollbar">
+        <div
+          ref={listRef}
+          className={hoverRailHostClass("version-picker-list custom-scrollbar", hoverRail.hoverEnabled)}
+          onPointerMove={hoverRail.handlePointerMove}
+          onPointerLeave={hoverRail.handlePointerLeave}
+          onScroll={hoverRail.handleScroll}
+        >
+          <HoverRailTrack rail={hoverRail} />
           {releases.length === 0 && !isLoadingReleases ? (
             <div style={{ padding: "8px 10px", fontSize: "var(--fs-xs)", color: "var(--text-muted)", fontStyle: "italic" }}>
               {dict.updateModal.releasesUnavailable}
@@ -79,6 +95,8 @@ export const VersionPicker: React.FC<VersionPickerProps> = React.memo(({
               return (
                 <div
                   key={rel.latest_version}
+                  data-hover-rail-target="true"
+                  data-hover-rail-preserve-bg={isRelSelected ? "true" : undefined}
                   onClick={() => onSelectRelease(rel)}
                   className={`version-picker-item ${isRelSelected ? "version-picker-item--active" : ""}`}
                   role="menuitem"
@@ -112,6 +130,7 @@ export const VersionPicker: React.FC<VersionPickerProps> = React.memo(({
       </div>
     )}
   </div>
-));
+  );
+});
 
 VersionPicker.displayName = "VersionPicker";

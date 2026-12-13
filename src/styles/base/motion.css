@@ -59,3 +59,54 @@ html.no-animations :is(.control-btn, .control-btn--with-label svg, .titlebar__bt
     will-change: auto;
   }
 }
+
+/* ─── Shared Sliding Row Hover Rail ─────────────────────────────────────── */
+@layer hover-rail, selection-rail;
+
+@layer hover-rail {
+  .hover-rail-host {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .hover-rail-host--active
+    [data-hover-rail-target="true"]:hover:not([data-hover-rail-preserve-bg="true"]) {
+    background: transparent !important;
+    border-color: transparent !important;
+  }
+}
+
+.hover-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  box-sizing: border-box;
+  border-radius: var(--hover-rail-radius, var(--radius-control, 8px));
+  background: var(--hover-rail-bg, var(--hover-veil-float));
+  border: var(--hover-rail-border, 1px solid transparent);
+  box-shadow: var(--hover-rail-shadow, none);
+  pointer-events: none;
+  z-index: var(--hover-rail-z, -1);
+  will-change: transform, width, height, opacity;
+  transition:
+    transform 96ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    width 96ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    height 96ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 90ms var(--ease-smooth);
+}
+
+html.no-animations .hover-rail,
+html.no-animations [data-motion="off"] .hover-rail {
+  display: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hover-rail {
+    display: none !important;
+    transition: none !important;
+  }
+}

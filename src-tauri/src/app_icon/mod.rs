@@ -39,15 +39,11 @@ pub fn get_saved_app_icon_variant() -> &'static str {
     }
 }
 
-/// Synchronizes file-association `.ico` files and `.exe` state on a background thread at startup.
-pub fn sync_icon_assets_on_startup(variant_id: &'static str) {
-    std::thread::Builder::new()
-        .name("lmpv-icon-startup-sync".to_string())
-        .spawn(move || {
-            win_assoc_icon::update_registered_file_associations_icon(variant_id);
-            win_exe_resource::ensure_exe_icon_matches_saved(variant_id);
-        })
-        .ok();
+/// Synchronizes file-association `.ico` files and `.exe` state synchronously on a maintenance worker.
+pub fn sync_icon_assets_deferred(variant_id: &'static str) {
+    cleanup_stale_exe_icon_backups();
+    win_assoc_icon::update_registered_file_associations_icon(variant_id);
+    win_exe_resource::ensure_exe_icon_matches_saved(variant_id);
 }
 
 /// Reapplies the saved colorway to all open windows (e.g., right after `ShowWindow`).
@@ -55,6 +51,7 @@ pub fn sync_icon_assets_on_startup(variant_id: &'static str) {
 pub fn sync_window_app_icon(app: AppHandle) -> String {
     let saved = get_saved_app_icon_variant();
     apply_app_icon_to_all_windows(&app, saved);
+    crate::startup_runtime::schedule_maintenance(&app);
     saved.to_string()
 }
 

@@ -47,12 +47,6 @@ export function useStartupReveal({
   }, [hasMedia]);
 
   useEffect(() => {
-    invoke<boolean>("is_standalone_mode")
-      .then((isStandalone) => {
-        isStandaloneModeRef.current = isStandalone;
-      })
-      .catch(console.error);
-
     const unlistenFile = listen<string>('open-file-cli', (event) => {
       invoke("open_file", { path: event.payload }).catch((err) => {
         console.error("Ошибка открытия файла из CLI:", err);
@@ -221,48 +215,35 @@ export function useStartupReveal({
     revealWindow,
   ]);
 
-  // Safety fallback timer (in case of slow decoder response or errors)
+  // ─── Single batched startup check (standalone MediaInfo vs empty launch vs pending media) ────
   useEffect(() => {
-    let timer: number | null = null;
+    let cancelled = false;
+    let fallbackTimer: number | null = null;
 
-    invoke<boolean>("is_standalone_mode")
-      .then((isStandalone) => {
-        isStandaloneModeRef.current = isStandalone;
-        if (!isStandalone) {
-          timer = window.setTimeout(() => {
-            revealWindow();
+    invoke<{ standalone: boolean; startup_pending: boolean }>("get_startup_window_mode")
+      .then(({ standalone, startup_pending }) => {
+        isStandaloneModeRef.current = standalone;
+        if (cancelled || standalone) return;
+
+        if (!startup_pending) {
+          // Two frames: DOM commit is done, let the browser paint before show().
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              if (!cancelled) void revealWindow();
+            }),
+          );
+        } else {
+          // Safety fallback timer in case decoder initialization stalls or errors.
+          fallbackTimer = window.setTimeout(() => {
+            if (!cancelled) void revealWindow();
           }, 1500);
         }
       })
       .catch(console.error);
 
     return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, [revealWindow]);
-
-  // ─── Show window after first frame on empty launch ────
-  // Backend does not show the window in this case (prevents transparent window flash).
-  // If a media file is expected — do nothing, the existing flow shows the window.
-  useEffect(() => {
-    let cancelled = false;
-    invoke<boolean>("is_standalone_mode")
-      .then((isStandalone) => {
-        if (isStandalone) return false;
-        return invoke<boolean>("startup_pending");
-      })
-      .then((pending) => {
-        if (cancelled || pending !== false) return;
-        // Two frames: DOM commit is done, let the browser paint before show().
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            if (!cancelled) revealWindow();
-          }),
-        );
-      })
-      .catch(console.error);
-    return () => {
       cancelled = true;
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
     };
   }, [revealWindow]);
 

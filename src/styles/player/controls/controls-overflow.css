@@ -125,3 +125,9 @@ button.controls-island--compact-time,
   .controls-islands-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   button.controls-island--time { display: none; }
 }
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.controls-overflow__actions.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil);
+  --hover-rail-radius: var(--radius-control);
+}

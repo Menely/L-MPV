@@ -1,5 +1,6 @@
-import { memo, useCallback, useId, useState } from "react";
+import { memo, useCallback, useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { isMotionAllowed } from "../../../utils/animationUtils";
 import { SettingsIcon } from "./SettingsIcon";
 
 export interface AccordionSectionProps {
@@ -25,10 +26,43 @@ export const AccordionSection = memo(function AccordionSection({
 }: AccordionSectionProps) {
   const contentId = useId();
   const [hasOpened, setHasOpened] = useState(isOpen);
-  if (isOpen && !hasOpened) {
-    // Latch synchronously during render so children mount in the same commit as the CSS expand transition.
-    setHasOpened(true);
-  }
+  const [isRestingClosed, setIsRestingClosed] = useState(!isOpen);
+
+  useEffect(() => {
+    if (isOpen) {
+      if (!hasOpened) {
+        setHasOpened(true);
+      }
+      if (isRestingClosed) {
+        setIsRestingClosed(false);
+      }
+      return;
+    }
+
+    if (!hasOpened || isRestingClosed) {
+      return;
+    }
+
+    if (!isMotionAllowed()) {
+      setIsRestingClosed(true);
+      return;
+    }
+
+    // Fallback in case the parent tab hides before `transitionend` fires.
+    const timer = window.setTimeout(() => {
+      setIsRestingClosed(true);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, hasOpened, isRestingClosed]);
+
+  const handleCollapseTransitionEnd = useCallback(
+    (e: React.TransitionEvent<HTMLDivElement>) => {
+      if (e.target === e.currentTarget && e.propertyName === "grid-template-rows" && !isOpen) {
+        setIsRestingClosed(true);
+      }
+    },
+    [isOpen],
+  );
 
   const handleToggle = useCallback(() => {
     if (onToggleSection && sectionId !== undefined) {
@@ -38,6 +72,9 @@ export const AccordionSection = memo(function AccordionSection({
     onToggle?.();
   }, [onToggle, onToggleSection, sectionId]);
 
+  const shouldRenderChildren = isOpen || hasOpened;
+  const applyRestingHidden = !isOpen && isRestingClosed;
+
   return (
     <div className={`settings-accordion ${isOpen ? "settings-accordion--open" : ""}`}>
       <button
@@ -46,9 +83,11 @@ export const AccordionSection = memo(function AccordionSection({
         onClick={handleToggle}
         aria-expanded={isOpen}
         aria-controls={contentId}
-        >
+      >
         <div className="settings-accordion__title">
-          <span className="settings-accordion__icon"><SettingsIcon section>{icon}</SettingsIcon></span>
+          <span className="settings-accordion__icon">
+            <SettingsIcon section>{icon}</SettingsIcon>
+          </span>
           <span className="settings-accordion__label">{title}</span>
           {badge}
         </div>
@@ -59,10 +98,15 @@ export const AccordionSection = memo(function AccordionSection({
         className="settings-accordion__collapse"
         aria-hidden={!isOpen}
         inert={!isOpen}
-        >
+        onTransitionEnd={handleCollapseTransitionEnd}
+      >
         <div className="settings-accordion__inner">
-          <div className="settings-accordion__body">
-            {(isOpen || hasOpened) ? children : null}
+          <div
+            className={`settings-accordion__body${
+              applyRestingHidden ? " settings-accordion__body--resting-closed" : ""
+            }`}
+          >
+            {shouldRenderChildren ? children : null}
           </div>
         </div>
       </div>

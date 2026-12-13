@@ -13,4 +13,6 @@ assert.equal(delay({ ...video, has_video: false }, true), 1000, 'Explicitly disa
 assert.equal(delay({ ...video, path: '' }, false), 150, 'First file still loading must not use paused idle delay');
 assert.equal(delay({ ...video, path: '' }, true), 1000);
 assert.equal(delay({ ...video, paused: false, video_ready: true }, true), 100);
+assert.equal(delay({ ...video, paused: false, video_ready: true }, true, true), 500, 'Hidden chrome during steady playback throttles background polling');
+assert.equal(delay({ ...video, paused: false, video_ready: false }, true, true), 100, 'Awaiting video output stays responsive even while idle');
 console.log('PASS playback polling: startup, unknown tracks, audio, disabled video, ready pause and idle');

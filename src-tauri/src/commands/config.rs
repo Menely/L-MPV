@@ -229,28 +229,118 @@ pub fn get_ui_settings() -> Result<UiSettings, String> {
     Ok(AppSettings::load_portable_result()?.ui)
 }
 
-/// Saves user interface settings to config/settings.json.
+/// Saves user interface settings to config/settings.json without blocking the main Win32 UI thread.
 #[tauri::command]
-pub fn save_ui_settings(
+pub async fn save_ui_settings(
     ui: UiSettings,
 ) -> Result<(), String> {
-    AppSettings::update_portable(|settings| {
-        let mut new_ui = ui;
-        if new_ui.language.is_none() {
-            new_ui.language = settings.ui.language.clone();
-        }
-        if new_ui.settings_style.is_none() {
-            new_ui.settings_style = settings.ui.settings_style.clone();
-        }
-        if new_ui.app_icon_variant.is_none() {
-            new_ui.app_icon_variant = settings.ui.app_icon_variant.clone();
-        }
-        settings.ui = new_ui;
-        crate::analytics::set_liquid_glass_active(
-            settings.ui.player_interface_theme.as_deref() == Some("glass"),
-        );
+    tauri::async_runtime::spawn_blocking(move || {
+        AppSettings::update_portable(|settings| {
+            let mut new_ui = ui;
+            if new_ui.language.is_none() {
+                new_ui.language = settings.ui.language.clone();
+            }
+            if new_ui.settings_style.is_none() {
+                new_ui.settings_style = settings.ui.settings_style.clone();
+            }
+            if new_ui.app_icon_variant.is_none() {
+                new_ui.app_icon_variant = settings.ui.app_icon_variant.clone();
+            }
+            settings.ui = new_ui;
+            crate::analytics::set_liquid_glass_active(
+                settings.ui.player_interface_theme.as_deref() == Some("glass"),
+            );
+        })
+        .map(|_| ())
     })
-    .map(|_| ())
+    .await
+    .map_err(|e| format!("Ошибка фонового сохранения настроек интерфейса: {e}"))?
+}
+
+/// Video and audio pipeline optimization snapshot shared by settings commands.
+#[derive(serde::Serialize, Debug, Clone)]
+pub struct VideoAudioSettingsSnapshot {
+    pub audio_limiter_enabled: bool,
+    pub tone_mapping: String,
+    pub hdr_contrast_recovery: f64,
+    pub dither_depth: String,
+    pub deband_enabled: bool,
+    pub deband_preset: String,
+    pub audio_latency_fix: bool,
+    pub deinterlace_mode: String,
+    pub hwdec_mode: String,
+    pub audio_normalize: String,
+    pub demuxer_cache_mb: String,
+}
+
+impl VideoAudioSettingsSnapshot {
+    pub fn from_settings(s: &AppSettings) -> Self {
+        Self {
+            audio_limiter_enabled: s.audio_limiter_enabled.unwrap_or(true),
+            tone_mapping: s.tone_mapping.clone().unwrap_or_else(|| "auto".to_string()),
+            hdr_contrast_recovery: s.hdr_contrast_recovery.unwrap_or(0.0),
+            dither_depth: s.dither_depth.clone().unwrap_or_else(|| "auto".to_string()),
+            deband_enabled: s.deband_enabled.unwrap_or(false),
+            deband_preset: s.deband_preset.clone().unwrap_or_else(|| "balanced".to_string()),
+            audio_latency_fix: s.audio_latency_fix.unwrap_or(true),
+            deinterlace_mode: s.deinterlace_mode.clone().unwrap_or_else(|| "auto".to_string()),
+            hwdec_mode: s.hwdec_mode.clone().unwrap_or_else(|| "auto-safe".to_string()),
+            audio_normalize: AudioNormalizeMode::from_str_or_default(
+                s.audio_normalize.as_deref().unwrap_or("no"),
+            )
+            .as_str()
+            .to_string(),
+            demuxer_cache_mb: s.demuxer_cache_mb.clone().unwrap_or_else(|| "64".to_string()),
+        }
+    }
+}
+
+/// Aggregated snapshot for opening `SettingsModal` or `SettingsPanel` in a single IPC call.
+#[derive(serde::Serialize, Debug, Clone)]
+pub struct SettingsModalSnapshot {
+    pub screenshot_dir: String,
+    pub multi_instance: bool,
+    pub auto_load_tracks: bool,
+    pub auto_select_external_audio: bool,
+    pub play_next_on_end: bool,
+    pub subtitles_avoid_ui: bool,
+    pub screenshot_subtitles: bool,
+    pub app_version: String,
+    pub ambient: crate::ambient::AmbientSettings,
+    pub video_audio: VideoAudioSettingsSnapshot,
+}
+
+/// Returns all initial settings fields required by the Settings UI in one batched IPC call off the UI thread.
+#[tauri::command]
+pub async fn get_settings_modal_snapshot(
+    state: State<'_, PlayerState>,
+) -> Result<SettingsModalSnapshot, String> {
+    let mpv = state.mpv.clone();
+    let ambient_controller = state.ambient_controller.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = AppSettings::load_portable_result()?;
+        let screenshot_dir = mpv
+            .get_property_string("screenshot-directory")
+            .unwrap_or_else(|_| {
+                s.screenshot_directory
+                    .clone()
+                    .unwrap_or_else(|| "screenshots".to_string())
+            });
+        Ok(SettingsModalSnapshot {
+            screenshot_dir,
+            multi_instance: s.allow_multi_instance,
+            auto_load_tracks: s.auto_load_tracks,
+            auto_select_external_audio: s.auto_select_external_audio,
+            play_next_on_end: s.play_next_on_end,
+            subtitles_avoid_ui: s.subtitles_avoid_ui,
+            screenshot_subtitles: s.screenshot_subtitles,
+            app_version: env!("CARGO_PKG_VERSION").to_string(),
+            ambient: ambient_controller.get_settings(),
+            video_audio: VideoAudioSettingsSnapshot::from_settings(&s),
+        })
+    })
+    .await
+    .map_err(|e| format!("Ошибка загрузки снимка настроек: {e}"))?
 }
 
 /// Returns the current application version (from Cargo.toml).
@@ -263,24 +353,9 @@ pub fn get_app_version() -> Result<String, String> {
 
 /// Returns current video/audio optimization settings from config/settings.json.
 #[tauri::command]
-pub fn get_video_audio_settings() -> Result<serde_json::Value, String> {
+pub fn get_video_audio_settings() -> Result<VideoAudioSettingsSnapshot, String> {
     let s = AppSettings::load_portable_result()?;
-    Ok(serde_json::json!({
-        "audio_limiter_enabled": s.audio_limiter_enabled.unwrap_or(true),
-        "tone_mapping": s.tone_mapping.unwrap_or_else(|| "auto".to_string()),
-        "hdr_contrast_recovery": s.hdr_contrast_recovery.unwrap_or(0.0),
-        "dither_depth": s.dither_depth.unwrap_or_else(|| "auto".to_string()),
-        "deband_enabled": s.deband_enabled.unwrap_or(false),
-        "deband_preset": s.deband_preset.unwrap_or_else(|| "balanced".to_string()),
-        "audio_latency_fix": s.audio_latency_fix.unwrap_or(true),
-        "deinterlace_mode": s.deinterlace_mode.unwrap_or_else(|| "auto".to_string()),
-        "hwdec_mode": s.hwdec_mode.unwrap_or_else(|| "auto-safe".to_string()),
-        "audio_normalize": AudioNormalizeMode::from_str_or_default(
-            s.audio_normalize.as_deref().unwrap_or("no")
-        )
-        .as_str(),
-        "demuxer_cache_mb": s.demuxer_cache_mb.unwrap_or_else(|| "64".to_string()),
-    }))
+    Ok(VideoAudioSettingsSnapshot::from_settings(&s))
 }
 
 /// Enables / disables the audio peak limiter (lavfi alimiter).

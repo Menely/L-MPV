@@ -28,3 +28,19 @@
 .saved-playlists__source-trigger { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; padding: 7px 9px; color: var(--text-primary); background: transparent; border: 1px solid transparent; border-radius: var(--radius-control); text-align: left; cursor: pointer; font: inherit; }
 .saved-playlists__source-trigger > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .saved-playlists__source-trigger:hover { background: var(--hover-veil-float); }
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.navigation-popover.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+  --hover-rail-border: 1px solid var(--border-pill-hover);
+  --hover-rail-radius: var(--radius-control, 8px);
+}
+
+.navigation-popover.hover-rail-host[data-style="capsule"] {
+  --hover-rail-radius: max(0px, calc(var(--radius-controls, 16px) - 7px));
+}
+
+.navigation-popover.hover-rail-host--active :is(button, .navigation-popover__option):hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}

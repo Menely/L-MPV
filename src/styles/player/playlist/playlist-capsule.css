@@ -306,3 +306,9 @@
   width: 12px;
 }
 
+
+/* ─── Sliding Hover Rail ────────────────────────────────────────────────── */
+.playlist-drawer--capsule .playlist-drawer__content.hover-rail-host {
+  --hover-rail-bg: var(--hover-veil-float);
+  --hover-rail-radius: max(0px, calc(var(--radius-controls, 16px) - 9px));
+}

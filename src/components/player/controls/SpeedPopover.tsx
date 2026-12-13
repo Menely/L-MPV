@@ -1,6 +1,8 @@
-import React, { useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { MotionSurface } from "../../motion/MotionSurface";
+import { hoverRailHostClass, useHoverRail } from "../../motion/useHoverRail";
+import { HoverRailTrack } from "../../motion/HoverRailTrack";
 import { SpeedIcon } from "./SpeedIcon";
 import { TrackRadioDot } from "../../common/TrackRadioDot";
 import { useTranslation } from "../../../i18n/LanguageContext";
@@ -144,6 +146,12 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
   }, [anchorRef, containerRef, popoverRef]);
 
   const isCapsule = controlBarStyle === "capsule";
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const hoverRail = useHoverRail({
+    containerRef: listRef,
+    syncKey: `${controlBarStyle}:${currentSpeed}`,
+  });
+
   const rootClass = [
     "track-popover",
     "track-popover--speed",
@@ -188,7 +196,14 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
 
       {/* Compact list of speeds */}
       <div className="scroll-surface track-popover__list-surface">
-        <div className="track-popover__list speed-popover__list">
+        <div
+          ref={listRef}
+          className={hoverRailHostClass("track-popover__list speed-popover__list", hoverRail.hoverEnabled)}
+          onPointerMove={hoverRail.handlePointerMove}
+          onPointerLeave={hoverRail.handlePointerLeave}
+          onScroll={hoverRail.handleScroll}
+        >
+          <HoverRailTrack rail={hoverRail} />
           {SPEED_PRESETS.map((speed) => {
             const isActive = Math.abs(currentSpeed - speed) < 0.01;
             const isNormal = Math.abs(speed - 1.0) < 0.01;
@@ -196,6 +211,8 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
               <button
                 key={speed}
                 type="button"
+                data-hover-rail-target="true"
+                data-hover-rail-preserve-bg={isActive && !isCapsule ? "true" : undefined}
                 className={`track-popover__item speed-popover__item ${
                   isActive
                     ? "track-popover__item--active speed-popover__item--active"

@@ -83,6 +83,12 @@ pub fn run() {
     }
 
     let initial_glass_theme = settings.ui.player_interface_theme.as_deref() == Some("glass");
+    let initial_icon_variant = settings
+        .ui
+        .app_icon_variant
+        .as_deref()
+        .map(app_icon::normalize_variant_id)
+        .unwrap_or(app_icon::DEFAULT_APP_ICON_VARIANT);
     let resume_exe_dir = exe_dir.clone();
     builder
         .plugin(startup_runtime::player_plugin(exe_dir, settings, cli_initial))
@@ -114,6 +120,7 @@ pub fn run() {
             commands::play_saved_playlist,
             commands::complete_startup_playback,
             commands::startup_pending,
+            commands::get_startup_window_mode,
             commands::toggle_pause,
             commands::set_pause,
             commands::seek,
@@ -220,6 +227,7 @@ pub fn run() {
             commands::update_subtitles_avoid_ui,
             commands::get_ui_settings,
             commands::save_ui_settings,
+            commands::get_settings_modal_snapshot,
             commands::load_external_tracks_for_file,
             commands::get_app_version,
             // Video and audio pipeline optimization
@@ -315,7 +323,7 @@ pub fn run() {
             _ => {}
         })
         .setup(move |app| {
-            window_setup::apply_window_setup(app.handle());
+            window_setup::apply_window_setup(app.handle(), initial_icon_variant);
             cli_dispatch::dispatch_cli_after_setup(app.handle(), &resume_exe_dir, initial_glass_theme)?;
             startup_runtime::schedule_maintenance(app.handle());
             

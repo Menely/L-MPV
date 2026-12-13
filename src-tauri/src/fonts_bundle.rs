@@ -17,6 +17,23 @@ const MONO_FONT: &[u8] = include_bytes!("../../src/assets/fonts/JetBrainsMono-Va
 const MARKER_FONT: &[u8] = include_bytes!("../../src/assets/fonts/PermanentMarker-Regular.ttf");
 const README_TXT: &[u8] = include_bytes!("../../src/assets/fonts/README.txt");
 static FONT_INSTALL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static VERIFIED_FONTS_EXE_DIR: std::sync::OnceLock<
+    std::sync::Mutex<Option<std::path::PathBuf>>,
+> = std::sync::OnceLock::new();
+
+fn verified_fonts_cache() -> &'static std::sync::Mutex<Option<std::path::PathBuf>> {
+    VERIFIED_FONTS_EXE_DIR.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+fn is_fonts_dir_verified(exe_dir: &Path, fonts_dir: &Path) -> bool {
+    if !fonts_dir.is_dir() {
+        return false;
+    }
+    let guard = verified_fonts_cache()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard.as_deref() == Some(exe_dir)
+}
 
 /// Font item descriptor passed to the frontend.
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -38,8 +55,16 @@ pub struct CustomFontItem {
 /// Ensures the `fonts/` folder and font files exist next to the player executable.
 /// Runs both on first portable launch and after a user updates only l-mpv.exe.
 pub fn ensure_fonts_installed(exe_dir: &Path) {
-    let Ok(_installation) = FONT_INSTALL_LOCK.lock() else { return; };
     let fonts_dir = exe_dir.join("fonts");
+    if is_fonts_dir_verified(exe_dir, &fonts_dir) {
+        return;
+    }
+    let _installation = FONT_INSTALL_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if is_fonts_dir_verified(exe_dir, &fonts_dir) {
+        return;
+    }
     if let Err(e) = std::fs::create_dir_all(&fonts_dir) {
         eprintln!("[Fonts] Не удалось создать директорию fonts: {e}");
         return;
@@ -55,6 +80,7 @@ pub fn ensure_fonts_installed(exe_dir: &Path) {
         ("README.txt", README_TXT),
     ];
 
+    let mut all_ok = true;
     for &(filename, bytes) in files {
         let dest = fonts_dir.join(filename);
         let need_write = match std::fs::metadata(&dest) {
@@ -65,8 +91,15 @@ pub fn ensure_fonts_installed(exe_dir: &Path) {
         if need_write {
             if let Err(e) = std::fs::write(&dest, bytes) {
                 eprintln!("[Fonts] Ошибка записи шрифта {filename}: {e}");
+                all_ok = false;
             }
         }
+    }
+    if all_ok {
+        let mut guard = verified_fonts_cache()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *guard = Some(exe_dir.to_path_buf());
     }
 }
 
@@ -103,9 +136,7 @@ fn sanitize_font_family(name: &str) -> String {
     format!("LMPV_Custom_{cleaned}")
 }
 
-/// Lists all available fonts from fonts/ (both built-in and user-added).
-#[tauri::command]
-pub fn get_custom_fonts() -> Result<Vec<CustomFontItem>, String> {
+fn collect_custom_fonts_sync() -> Result<Vec<CustomFontItem>, String> {
     ensure_fonts_installed(&crate::commands::get_app_dir()?);
     let fonts_dir = get_fonts_dir()?;
     let mut fonts = Vec::new();
@@ -211,9 +242,15 @@ pub fn get_custom_fonts() -> Result<Vec<CustomFontItem>, String> {
     Ok(fonts)
 }
 
-/// Reads and base64-encodes a font file for dynamic registration via the FontFace API.
+/// Lists all available fonts from fonts/ (both built-in and user-added) off the main UI thread.
 #[tauri::command]
-pub fn load_font_data(file_name: String) -> Result<String, String> {
+pub async fn get_custom_fonts() -> Result<Vec<CustomFontItem>, String> {
+    tauri::async_runtime::spawn_blocking(collect_custom_fonts_sync)
+        .await
+        .map_err(|e| format!("Ошибка чтения списка шрифтов: {e}"))?
+}
+
+fn load_font_data_sync(file_name: String) -> Result<String, String> {
     // Strict validation against Path Traversal attacks
     if file_name.contains("..") || file_name.contains('/') || file_name.contains('\\') {
         return Err("Недопустимое имя файла шрифта".to_string());
@@ -241,4 +278,42 @@ pub fn load_font_data(file_name: String) -> Result<String, String> {
 
     let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
     Ok(encoded)
+}
+
+/// Reads and base64-encodes a font file for dynamic registration via the FontFace API.
+#[tauri::command]
+pub async fn load_font_data(file_name: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || load_font_data_sync(file_name))
+        .await
+        .map_err(|e| format!("Ошибка загрузки файла шрифта: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ensure_fonts_installed;
+
+    #[test]
+    fn ensure_fonts_installed_writes_fonts_independently_per_directory() {
+        let base = std::env::temp_dir().join(format!(
+            "lmpv_fonts_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let dir_a = base.join("a");
+        let dir_b = base.join("b");
+        std::fs::create_dir_all(&dir_a).unwrap();
+        std::fs::create_dir_all(&dir_b).unwrap();
+
+        ensure_fonts_installed(&dir_a);
+        assert!(dir_a.join("fonts").join("Inter-Variable.ttf").is_file());
+
+        // Switching to another directory must not falsely hit a global session flag.
+        ensure_fonts_installed(&dir_b);
+        assert!(dir_b.join("fonts").join("Inter-Variable.ttf").is_file());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

@@ -706,39 +706,66 @@ fn find_libmpv_dll(root: &Path) -> Option<PathBuf> {
 
 static HAS_ANIMEJANAI_FILTER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
-/// Checks for the vf_animejanai binary marker in libmpv-2.dll.
+fn slice_contains_marker(haystack: &[u8], needle: &[u8], anchor_offset: usize) -> bool {
+    if haystack.len() < needle.len() || needle.is_empty() || anchor_offset >= needle.len() {
+        return false;
+    }
+    let anchor = needle[anchor_offset];
+    let tail_len = needle.len() - anchor_offset;
+    let mut search_from = anchor_offset;
+    while search_from + tail_len <= haystack.len() {
+        let Some(rel_idx) = haystack[search_from..=haystack.len() - tail_len]
+            .iter()
+            .position(|&b| b == anchor)
+        else {
+            return false;
+        };
+        let anchor_pos = search_from + rel_idx;
+        let start = anchor_pos - anchor_offset;
+        if &haystack[start..start + needle.len()] == needle {
+            return true;
+        }
+        search_from = anchor_pos + 1;
+    }
+    false
+}
+
+fn scan_reader_for_marker(
+    reader: &mut impl std::io::Read,
+    needle: &[u8],
+    anchor_offset: usize,
+    chunk_size: usize,
+) -> bool {
+    if needle.is_empty() || chunk_size == 0 || anchor_offset >= needle.len() {
+        return false;
+    }
+    let overlap = needle.len() - 1;
+    let mut buf = vec![0u8; chunk_size + overlap];
+    let mut carry = 0usize;
+    while let Ok(n) = reader.read(&mut buf[carry..]) {
+        if n == 0 {
+            break;
+        }
+        let total = carry + n;
+        if slice_contains_marker(&buf[..total], needle, anchor_offset) {
+            return true;
+        }
+        carry = overlap.min(total);
+        buf.copy_within(total - carry..total, 0);
+    }
+    false
+}
+
+/// Checks for the vf_animejanai binary marker in libmpv-2.dll without per-chunk heap allocations.
 fn check_libmpv_has_animejanai(dll_path: Option<&Path>) -> bool {
     *HAS_ANIMEJANAI_FILTER.get_or_init(|| {
-        if let Some(path) = dll_path {
-            use std::io::Read;
-            if let Ok(mut file) = std::fs::File::open(path) {
-                let needle = b"animejanai";
-                let mut buf = [0u8; 64 * 1024];
-                let mut overlap = Vec::new();
-                while let Ok(n) = file.read(&mut buf) {
-                    if n == 0 {
-                        break;
-                    }
-                    let slice = &buf[..n];
-                    if !overlap.is_empty() {
-                        let mut combined = overlap.clone();
-                        combined.extend_from_slice(&slice[..needle.len().min(slice.len())]);
-                        if combined.windows(needle.len()).any(|w| w == needle) {
-                            return true;
-                        }
-                    }
-                    if slice.windows(needle.len()).any(|w| w == needle) {
-                        return true;
-                    }
-                    overlap.clear();
-                    let keep = needle.len().saturating_sub(1);
-                    if slice.len() >= keep {
-                        overlap.extend_from_slice(&slice[slice.len() - keep..]);
-                    }
-                }
-            }
-        }
-        false
+        let Some(path) = dll_path else {
+            return false;
+        };
+        let Ok(mut file) = std::fs::File::open(path) else {
+            return false;
+        };
+        scan_reader_for_marker(&mut file, b"animejanai", 5, 256 * 1024)
     })
 }
 
@@ -855,7 +882,16 @@ fn collect_runtime_validity(
     }
 }
 
-/// Collects diagnostic information about the FFmpeg utility.
+#[derive(Clone)]
+struct CachedFfmpegDiagnostics {
+    stamp: (PathBuf, Option<std::time::SystemTime>, u64),
+    result: (bool, String, String),
+}
+
+static FFMPEG_DIAG_CACHE: std::sync::OnceLock<std::sync::Mutex<Option<CachedFfmpegDiagnostics>>> =
+    std::sync::OnceLock::new();
+
+/// Collects diagnostic information about the FFmpeg utility, caching successful resolved-binary probes by file stamp.
 fn get_ffmpeg_diagnostics(root: &Path) -> (bool, String, String) {
     let candidates = [
         root.join("ffmpeg.exe"),
@@ -866,9 +902,42 @@ fn get_ffmpeg_diagnostics(root: &Path) -> (bool, String, String) {
     ];
 
     let found_path = candidates.into_iter().find(|p| p.is_file());
+    let current_stamp = found_path.as_ref().and_then(|path| {
+        std::fs::metadata(path)
+            .ok()
+            .map(|meta| (path.clone(), meta.modified().ok(), meta.len()))
+    });
+
+    let cache_mutex = FFMPEG_DIAG_CACHE.get_or_init(|| std::sync::Mutex::new(None));
+    if let Some(ref stamp) = current_stamp {
+        let guard = cache_mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(cached) = guard.as_ref() {
+            if &cached.stamp == stamp {
+                return cached.result.clone();
+            }
+        }
+    }
+
     let (exe_name, resolved_path) = match &found_path {
         Some(p) => (p.as_os_str(), p.display().to_string()),
         None => (std::ffi::OsStr::new("ffmpeg.exe"), "ffmpeg.exe (PATH)".to_string()),
+    };
+
+    let store_if_verified = |res: (bool, String, String)| -> (bool, String, String) {
+        if let Some(ref stamp) = current_stamp {
+            if res.0 && res.1 != "installed_unknown" {
+                let mut guard = cache_mutex
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                *guard = Some(CachedFfmpegDiagnostics {
+                    stamp: stamp.clone(),
+                    result: res.clone(),
+                });
+            }
+        }
+        res
     };
 
     #[cfg(windows)]
@@ -884,7 +953,7 @@ fn get_ffmpeg_diagnostics(root: &Path) -> (bool, String, String) {
             if output.status.success() {
                 let text = String::from_utf8_lossy(&output.stdout);
                 if let Some(line) = text.lines().next() {
-                    return (true, line.trim().to_string(), resolved_path);
+                    return store_if_verified((true, line.trim().to_string(), resolved_path));
                 }
             }
         }
@@ -896,7 +965,7 @@ fn get_ffmpeg_diagnostics(root: &Path) -> (bool, String, String) {
             if output.status.success() {
                 let text = String::from_utf8_lossy(&output.stdout);
                 if let Some(line) = text.lines().next() {
-                    return (true, line.trim().to_string(), resolved_path);
+                    return store_if_verified((true, line.trim().to_string(), resolved_path));
                 }
             }
         }
@@ -1352,6 +1421,30 @@ mod association_tests {
         for ext in VIDEO_EXTENSIONS.iter().chain(AUDIO_EXTENSIONS.iter()) {
             assert!(ext.starts_with('.') && ext.len() > 1, "{ext}");
             assert!(!ext.contains(['\\', '/', ' ']), "{ext}");
+        }
+    }
+
+    #[test]
+    fn marker_scanner_detects_all_alignments_and_chunk_boundaries() {
+        for pad_len in 0..=32 {
+            let mut payload = vec![b'_'; pad_len];
+            payload.extend_from_slice(b"animej");
+            payload.extend_from_slice(b"zzzzanimejana");
+            payload.extend_from_slice(b"_animejanai_tail");
+
+            for chunk_size in [10, 11, 16, 32, 64] {
+                let mut cursor = std::io::Cursor::new(&payload);
+                assert!(
+                    scan_reader_for_marker(&mut cursor, b"animejanai", 5, chunk_size),
+                    "pad_len={pad_len}, chunk_size={chunk_size}"
+                );
+            }
+        }
+
+        let negative = b"animej_animejana_anxmejanai_jjjjjjjjjj";
+        for chunk_size in [10, 13, 32] {
+            let mut cursor = std::io::Cursor::new(&negative[..]);
+            assert!(!scan_reader_for_marker(&mut cursor, b"animejanai", 5, chunk_size));
         }
     }
 }
