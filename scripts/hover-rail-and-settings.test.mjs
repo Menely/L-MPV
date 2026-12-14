@@ -165,3 +165,15 @@ test("hover rail styles preserve SelectionRail priority in motion.css and use sh
     assert.match(source, /HoverRailTrack/, `${file} must render HoverRailTrack`);
   }
 });
+
+test("ContextMenu and useMenuHoverRail share matching target and submenu anchor selectors", () => {
+  const contextMenu = read("src/components/player/ContextMenu.tsx");
+  const menuRail = read("src/components/player/contextMenu/useMenuHoverRail.ts");
+
+  assert.doesNotMatch(contextMenu, /data-menu-hover-target/);
+  assert.match(contextMenu, /data-hover-rail-target="true"/);
+  assert.match(contextMenu, /data-context-menu-anchor=\{submenuId\}/);
+  assert.match(menuRail, /targetSelector:\s*'\[data-hover-rail-target="true"\]'/);
+  assert.match(menuRail, /\[data-context-menu-anchor\]/);
+  assert.match(menuRail, /\.context-menu__submenu:not\(\[data-submenu-exiting="true"\]\):hover/);
+});
