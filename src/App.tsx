@@ -136,7 +136,7 @@ function App() {
   }, [appUpdater.phase, showUpdateModal]);
   const { osdText, osdIcon, isOsdClosing, isOsdError, triggerOsd, clearOsd, getOsdText } = useOsd();
   // Window reveal, auto-sizing, CLI/deep-link handling and recent-file tracking.
-  useStartupReveal({
+  const { startupPending } = useStartupReveal({
     hasMedia,
     mediaInfo,
     setIsMediaInfoOpen,
@@ -198,13 +198,13 @@ function App() {
       document.documentElement.style.setProperty('--ui-opacity', savedOpacity);
     }
 
+    // Static accents are already applied synchronously in `main.tsx` before first render;
+    // only refresh dynamic Windows system accent asynchronously here.
     const savedAccent = localStorage.getItem('l-mpv-accent-color') || "#7fc7ff";
     if (savedAccent === 'windows') {
       invoke<string>("get_windows_accent_color")
         .then(color => applyAccentColor(color))
         .catch(() => applyAccentColor("#7fc7ff"));
-    } else {
-      applyAccentColor(savedAccent);
     }
 
     // Upscaling is guaranteed to be disabled by default on every player launch
@@ -1051,7 +1051,7 @@ function App() {
           videoReady={Boolean(mediaInfo?.video_ready)}
         />
 
-        {!hasMedia && <EmptyScreen paused={showSettings || showUpdateModal} />}
+        {!hasMedia && !startupPending && <EmptyScreen paused={showSettings || showUpdateModal} />}
       </div>
 
       <LiquidGlassSync

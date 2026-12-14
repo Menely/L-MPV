@@ -44,41 +44,59 @@ pub fn player_plugin<R: Runtime>(
     tauri::plugin::Builder::new("player-runtime")
         .setup(move |app, _| {
             let began = Instant::now();
-            crate::app_cache::finish_pending(&exe_dir);
-            if let Err(error) = crate::app_cache::migrate(&exe_dir) {
-                logging::log_error("Cache migration", &error);
-            }
-            for relative in [
-                "screenshots",
-                "config",
-                "data/cache",
-            ] {
-                let _ = std::fs::create_dir_all(exe_dir.join(relative));
-            }
-            let logs = logging::init_logging_config(&exe_dir, &settings);
-            // Rotate session files before libmpv opens its log, never afterwards.
-            logging::prepare_session_logs(&logs);
-            logging::setup_panic_hook(&logs);
-            invalidate_stale_webview_cache(&exe_dir);
+            crate::startup_profiler::mark("runtime_plugin_enter");
+            crate::startup_profiler::measure("cache_and_dirs", || {
+                crate::app_cache::finish_pending(&exe_dir);
+                if let Err(error) = crate::app_cache::migrate(&exe_dir) {
+                    logging::log_error("Cache migration", &error);
+                }
+                for relative in [
+                    "screenshots",
+                    "config",
+                    "data/cache",
+                ] {
+                    let _ = std::fs::create_dir_all(exe_dir.join(relative));
+                }
+            });
+            crate::startup_profiler::mark("cache_and_dirs_done");
+            crate::startup_profiler::measure("logs_init_and_rotate", || {
+                let logs = logging::init_logging_config(&exe_dir, &settings);
+                // Rotate session files before libmpv opens its log, never afterwards.
+                logging::prepare_session_logs(&logs);
+                logging::setup_panic_hook(&logs);
+            });
+            crate::startup_profiler::measure("webview_cache_invalidate", || {
+                invalidate_stale_webview_cache(&exe_dir);
+            });
+            crate::startup_profiler::mark("logs_and_webview_cache_done");
             let mpv =
                 Arc::new(MpvManager::new(&exe_dir, &settings).map_err(std::io::Error::other)?);
-            let _ = mpv.set_property_string(
-                "keep-open",
-                if settings.play_next_on_end {
-                    "yes"
-                } else {
-                    "always"
-                },
-            );
-            let ambient_controller = Arc::new(ambient::AmbientController::new(
-                mpv.clone(),
-                settings.ambient.clone(),
-            ));
+            crate::startup_profiler::measure("mpv_set_keep_open", || {
+                let _ = mpv.set_property_string(
+                    "keep-open",
+                    if settings.play_next_on_end {
+                        "yes"
+                    } else {
+                        "always"
+                    },
+                );
+            });
+            crate::startup_profiler::mark("mpv_new_done");
+            let (ambient_controller, ebu128) =
+                crate::startup_profiler::measure("ambient_and_ebu_init", || {
+                    (
+                        Arc::new(ambient::AmbientController::new(
+                            mpv.clone(),
+                            settings.ambient.clone(),
+                        )),
+                        commands::ebu128::Ebu128::new(
+                            &exe_dir,
+                            settings.audio_normalize.as_deref(),
+                        ),
+                    )
+                });
             app.manage(commands::PlayerState {
-                ebu128: commands::ebu128::Ebu128::new(
-                    &exe_dir,
-                    settings.audio_normalize.as_deref(),
-                ),
+                ebu128,
                 startup_playback: std::sync::Mutex::new(None),
                 mpv,
                 ambient_controller,
@@ -89,6 +107,7 @@ pub fn player_plugin<R: Runtime>(
                 exe_dir: exe_dir.clone(),
                 started: Arc::new(AtomicBool::new(false)),
             });
+            crate::startup_profiler::mark("runtime_plugin_done");
             println!(
                 "[Startup] native runtime ready in {} ms",
                 began.elapsed().as_millis()

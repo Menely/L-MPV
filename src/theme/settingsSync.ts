@@ -163,6 +163,7 @@ let isHydrating = false;
 let hydrationBlocked = false;
 let hydrationRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let isApplyingHydration = false;
+let isApplyingVisualSettings = false;
 let pendingHydrationSnapshot: UiSettings | null = null;
 let pendingDiskSnapshot: UiSettings | null = null;
 let syncWriteInFlight: Promise<void> | null = null;
@@ -170,10 +171,23 @@ let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let syncRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let syncRetryDelay = 500;
 
+/** Returns true while a settings snapshot from disk is being applied to localStorage. */
+export function isApplyingSettingsHydration(): boolean {
+  return isApplyingHydration;
+}
+
 function markUiSyncPending(): void {
   try {
     localStorage.setItem(UI_SYNC_PENDING_KEY, "true");
   } catch {}
+}
+
+function hasUiSyncPending(): boolean {
+  try {
+    return localStorage.getItem(UI_SYNC_PENDING_KEY) === "true";
+  } catch {
+    return false;
+  }
 }
 
 function scheduleSyncRetry(): void {
@@ -360,52 +374,57 @@ export function syncUiSettingsToDisk(delayMs = 400): void {
  * Apply visual styling parameters across all DOM elements of the player.
  */
 export function applyAllVisualSettings(): void {
-  // Animations — single source of truth (class + data attribute + localStorage)
-  applyAnimationsFlagToDom();
+  if (isApplyingVisualSettings) return;
+  isApplyingVisualSettings = true;
+  try {
+    // Animations — single source of truth (class + data attribute + localStorage)
+    applyAnimationsFlagToDom();
 
-  // Window theme and Liquid Glass tint (applied immediately before first React render)
-  applyPlayerTheme(getSavedPlayerTheme());
-  const root = document.documentElement;
-  if (getPlayerTheme() === "glass") {
-    root.setAttribute("data-interface-theme", "glass");
-    root.style.setProperty(
-      "--glass-tint-rgb",
-      getGlassTintShaderParams(getGlassTint()).fallbackRgb,
-    );
-  } else {
-    root.removeAttribute("data-interface-theme");
-    root.removeAttribute("data-liquid-glass-active");
-    root.style.removeProperty("--glass-tint-rgb");
-  }
+    // Window theme and Liquid Glass tint (applied immediately before first React render).
+    // `applyPlayerTheme` already computes and applies the active accent color synchronously.
+    applyPlayerTheme(getSavedPlayerTheme());
+    const root = document.documentElement;
+    if (getPlayerTheme() === "glass") {
+      root.setAttribute("data-interface-theme", "glass");
+      root.style.setProperty(
+        "--glass-tint-rgb",
+        getGlassTintShaderParams(getGlassTint()).fallbackRgb,
+      );
+    } else {
+      root.removeAttribute("data-interface-theme");
+      root.removeAttribute("data-liquid-glass-active");
+      root.style.removeProperty("--glass-tint-rgb");
+    }
 
-  // Border radii
-  const curRadius = getSavedUiRadius();
-  applyUiRadius(curRadius.level, curRadius.value);
+    // Border radii
+    const curRadius = getSavedUiRadius();
+    applyUiRadius(curRadius.level, curRadius.value);
 
-  // Scaling
-  const curScale = getSavedUiScale();
-  applyUiScale(curScale.mode, curScale.value);
+    // Scaling
+    const curScale = getSavedUiScale();
+    applyUiScale(curScale.mode, curScale.value);
 
-  // Opacity (Glassmorphism)
-  applyUiOpacity(getSavedUiOpacity());
+    // Opacity (Glassmorphism)
+    applyUiOpacity(getSavedUiOpacity());
 
-  // Font
-  applyUiFont(getSavedUiFont());
-  initActiveCustomFont().catch(() => {});
+    // Font
+    applyUiFont(getSavedUiFont());
+    initActiveCustomFont().catch(() => {});
 
-  // Accent color
-  const savedAccent = localStorage.getItem("l-mpv-accent-color") || "#7fc7ff";
-  if (savedAccent === "windows") {
-    invoke<string>("get_windows_accent_color")
-      .then((winHex) => {
-        localStorage.setItem("l-mpv-accent-color-windows", winHex);
-        applyAccentColor(winHex);
-      })
-      .catch(() => {
-        applyAccentColor("#7fc7ff");
-      });
-  } else {
-    applyAccentColor(savedAccent);
+    // Refresh live Windows accent asynchronously when system accent mode is selected
+    const savedAccent = localStorage.getItem("l-mpv-accent-color") || "#7fc7ff";
+    if (savedAccent === "windows") {
+      invoke<string>("get_windows_accent_color")
+        .then((winHex) => {
+          localStorage.setItem("l-mpv-accent-color-windows", winHex);
+          applyAccentColor(winHex);
+        })
+        .catch(() => {
+          applyAccentColor("#7fc7ff");
+        });
+    }
+  } finally {
+    isApplyingVisualSettings = false;
   }
 }
 
@@ -683,6 +702,13 @@ export function flushUiSettingsNow(): void {
   if (isHydrating || hydrationBlocked) {
     return;
   }
+  const hasPendingLocalChanges =
+    syncDebounceTimer !== null ||
+    pendingDiskSnapshot !== null ||
+    hasUiSyncPending();
+  if (!hasPendingLocalChanges) {
+    return;
+  }
   if (syncDebounceTimer !== null) {
     clearTimeout(syncDebounceTimer);
     syncDebounceTimer = null;
@@ -697,6 +723,7 @@ export function flushUiSettingsNow(): void {
  */
 export function initUiSettingsAutoSync(): () => void {
   const handleSettingsChanged = () => {
+    if (isApplyingHydration || isApplyingVisualSettings) return;
     syncUiSettingsToDisk(400);
   };
 
@@ -704,13 +731,14 @@ export function initUiSettingsAutoSync(): () => void {
     flushUiSettingsNow();
   };
 
+  // Pure DOM-apply events (e.g. `l-mpv-accent-color-changed`) must not trigger disk writes;
+  // every user mutation emits `l-mpv-settings-changed`.
   const events = [
     "l-mpv-settings-changed",
     UTILITY_CARDS_CHANGED_EVENT,
     HEATMAP_CONFIG_CHANGED_EVENT,
     "l-mpv-player-theme-changed",
     "l-mpv-ui-scale-changed",
-    "l-mpv-accent-color-changed",
     "l-mpv-glow-intensity-changed",
     "l-mpv-ui-opacity-changed",
     "l-mpv-ui-radius-changed",

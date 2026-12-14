@@ -329,6 +329,7 @@ export function PlaylistDrawer() {
     setDrawerWidth(DEFAULT_PLAYLIST_WIDTH);
     try {
       localStorage.setItem(PLAYLIST_WIDTH_STORAGE_KEY, DEFAULT_PLAYLIST_WIDTH.toString());
+      window.dispatchEvent(new Event("l-mpv-settings-changed"));
     } catch (err) {
       console.error("Ошибка сброса ширины плейлиста:", err);
     }

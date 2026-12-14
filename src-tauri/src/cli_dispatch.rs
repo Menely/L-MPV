@@ -113,16 +113,24 @@ pub fn dispatch_cli_after_setup(
     resume_exe_dir: &std::path::Path,
     initial_glass_theme: bool,
 ) -> Result<(), std::io::Error> {
-    let cli = parse_cli_args(std::env::args());
+    let cli = crate::startup_profiler::measure("cli_parse_second", || {
+        parse_cli_args(std::env::args())
+    });
     if !cli.open_mediainfo {
-        analytics::on_app_launch(initial_glass_theme);
+        crate::startup_profiler::measure("analytics_on_launch", || {
+            analytics::on_app_launch(initial_glass_theme);
+        });
     }
     if initial_glass_theme && !cli.open_mediainfo {
         let state = app.state::<PlayerState>();
         let glass_state = app.state::<liquid_glass::LiquidGlass>();
-        liquid_glass::prewarm_liquid_glass(&state, &glass_state, true);
+        crate::startup_profiler::measure("liquid_glass_prewarm", || {
+            liquid_glass::prewarm_liquid_glass(&state, &glass_state, true);
+        });
     }
+    crate::startup_profiler::mark("dispatch_pre_route_done");
     if cli.open_mediainfo {
+        crate::startup_profiler::set_launch_mode("mediainfo");
         let target_path = cli.file_path.as_deref().unwrap_or("");
         let app_handle = app.clone();
         if let Err(e) = mediainfo::open_or_update_mediainfo_window(&app_handle, target_path) {
@@ -132,11 +140,15 @@ pub fn dispatch_cli_after_setup(
         }
         // Main player window stays hidden in standalone MediaInfo mode
     } else if let Some(ref path) = cli.file_path {
+        crate::startup_profiler::set_launch_mode("media");
         let state = app.state::<PlayerState>();
         let app_h = app.clone();
         commands::arm_startup_playback(&state, path)
             .map_err(std::io::Error::other)?;
-        if let Err(e) = commands::open_file_internal(&state, path, Some(&app_h)) {
+        let open_res = crate::startup_profiler::measure("dispatch_open_file", || {
+            commands::open_file_internal(&state, path, Some(&app_h))
+        });
+        if let Err(e) = open_res {
             let _ = commands::cancel_startup_playback(&state, true);
             let msg = format!("Ошибка открытия файла при запуске ({path}): {}", e);
             eprintln!("[L-MPV] {msg}");
@@ -145,6 +157,7 @@ pub fn dispatch_cli_after_setup(
             window.show().ok();
         }
     } else if let Some(resume) = updater::take_update_resume_session(resume_exe_dir) {
+        crate::startup_profiler::set_launch_mode("update-resume");
         if std::path::Path::new(&resume.path).is_file() {
             let state = app.state::<PlayerState>();
             let app_h = app.clone();
@@ -173,9 +186,11 @@ pub fn dispatch_cli_after_setup(
             window.show().ok();
         }
     } else {
+        crate::startup_profiler::set_launch_mode("empty");
         // Launch without a file: do NOT show the window here — a transparent window
         // before WebView renders causes a flash. The frontend will show the window
         // after the first frame (see startup_pending in App.tsx).
     }
+    crate::startup_profiler::mark("dispatch_done");
     Ok(())
 }

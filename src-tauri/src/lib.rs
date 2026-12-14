@@ -22,6 +22,7 @@ mod mpv_manager;
 pub mod smtc;
 #[cfg(windows)]
 mod process_job;
+mod startup_profiler;
 mod startup_runtime;
 mod subtitle_position;
 pub mod upscale;
@@ -36,6 +37,7 @@ pub use cli_dispatch::ParsedCliArgs;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let raw_args: Vec<String> = std::env::args().collect();
+    startup_profiler::init(&raw_args);
     if cli_dispatch::run_context_menu_cli_command(&raw_args) {
         std::process::exit(0);
     }
@@ -53,7 +55,9 @@ pub fn run() {
     // The profile path must be set before WebView2 creation. Heavy native setup
     // runs in a plugin after single-instance has forwarded any secondary launch.
     // Guaranteed selection of a writable WebView2 profile directory (portable or AppData fallback)
-    let webview_dir = logging::resolve_webview_data_dir(&exe_dir);
+    let webview_dir = startup_profiler::measure("resolve_webview_dir_first", || {
+        logging::resolve_webview_data_dir(&exe_dir)
+    });
 
     // Full WebView2 isolation: localStorage, cache, and profile are stored in the selected directory
     std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &webview_dir);
@@ -66,8 +70,14 @@ pub fn run() {
         );
     }
 
-    let settings = commands::AppSettings::load_portable();
-    let cli_initial = cli_dispatch::parse_cli_args(raw_args);
+    startup_profiler::mark("env_and_paths");
+    let settings = startup_profiler::measure("load_portable_settings", || {
+        commands::AppSettings::load_portable()
+    });
+    let cli_initial = startup_profiler::measure("cli_parse_first", || {
+        cli_dispatch::parse_cli_args(raw_args)
+    });
+    startup_profiler::mark("settings_and_cli");
 
     println!("[L-MPV] Инициализация Tauri Builder...");
 
@@ -121,6 +131,7 @@ pub fn run() {
             commands::complete_startup_playback,
             commands::startup_pending,
             commands::get_startup_window_mode,
+            startup_profiler::report_startup_profile,
             commands::toggle_pause,
             commands::set_pause,
             commands::seek,
@@ -323,10 +334,12 @@ pub fn run() {
             _ => {}
         })
         .setup(move |app| {
+            startup_profiler::mark("app_setup_enter");
             window_setup::apply_window_setup(app.handle(), initial_icon_variant);
             cli_dispatch::dispatch_cli_after_setup(app.handle(), &resume_exe_dir, initial_glass_theme)?;
             startup_runtime::schedule_maintenance(app.handle());
-            
+            startup_profiler::mark("tauri_setup_done");
+
             println!("[L-MPV] Tauri Setup завершен!");
             Ok(())
         })

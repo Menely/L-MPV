@@ -114,16 +114,55 @@ function shiftReadableTone(hex: string, delta: number): string {
   return fromOklch(targetL, oldC, h);
 }
 
-export function readableColor(color: string, backgrounds: string[], minimum = 4.5): string {
-  const source = normalizeHex(color) || "#7fc7ff";
-  const passes = (candidate: string) => backgrounds.every(bg => contrastRatio(candidate, bg) >= minimum);
-  if (passes(source)) return source;
-  const [L] = toOklch(source);
-  for (let i = 1; i <= 100; i++) {
-    const candidate = shiftReadableTone(source, (1 - L) * i / 100);
-    if (passes(candidate)) return candidate;
+const MAX_READABLE_CACHE = 256;
+const MAX_THEME_ROLES_CACHE = 64;
+
+const readableColorCache = new Map<string, string>();
+const themeRolesCache = new Map<string, ThemeRoles>();
+
+export interface ThemeRoles {
+  readonly elevated: string;
+  readonly backgrounds: readonly string[];
+  readonly levels: readonly string[];
+  readonly hoverLevels: readonly string[];
+  readonly insetLevels: readonly string[];
+  readonly selectedLevels: readonly string[];
+  readonly selectedHoverLevels: readonly string[];
+  readonly primary: string;
+  readonly secondary: string;
+  readonly muted: string;
+  readonly accentText: string;
+}
+
+function setBoundedCache<K, V>(cache: Map<K, V>, key: K, value: V, limit: number): void {
+  if (cache.size >= limit) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
   }
-  return "#ffffff";
+  cache.set(key, value);
+}
+
+export function readableColor(color: string, backgrounds: readonly string[], minimum = 4.5): string {
+  const source = normalizeHex(color) || "#7fc7ff";
+  const cacheKey = `${source}|${minimum}|${backgrounds.join(",")}`;
+  const cached = readableColorCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const passes = (candidate: string) => backgrounds.every(bg => contrastRatio(candidate, bg) >= minimum);
+  let result = "#ffffff";
+  if (passes(source)) {
+    result = source;
+  } else {
+    const [L] = toOklch(source);
+    for (let i = 1; i <= 100; i++) {
+      const candidate = shiftReadableTone(source, (1 - L) * i / 100);
+      if (passes(candidate)) {
+        result = candidate;
+        break;
+      }
+    }
+  }
+  setBoundedCache(readableColorCache, cacheKey, result, MAX_READABLE_CACHE);
+  return result;
 }
 
 export function onColor(background: string): string {
@@ -133,7 +172,10 @@ export function onColor(background: string): string {
 }
 
 /** Five clamped surface tones: depth adjusts lightness without alpha accumulation. */
-export function buildThemeRoles(surface: string, glassRgb: string, accent: string) {
+export function buildThemeRoles(surface: string, glassRgb: string, accent: string): ThemeRoles {
+  const cacheKey = `${surface}|${glassRgb}|${accent}`;
+  const cached = themeRolesCache.get(cacheKey);
+  if (cached !== undefined) return cached;
   const glass = colorHex(glassRgb.split(",").map(Number) as Rgb);
   const [baseL] = toOklch(glass);
   const [accentL] = toOklch(accent);
@@ -168,11 +210,19 @@ export function buildThemeRoles(surface: string, glassRgb: string, accent: strin
   const veilProbeBases = [levels[1], levels[2], levels[4]];
   const veilProbes = [0.16, 0.23].flatMap(a => veilProbeBases.map(b => mixColor(b, accent, a)));
   const backgrounds = [surface, brightestGlass, ...levels, ...hoverLevels, ...selectedHoverLevels, ...veilProbes];
-  return {
-    elevated, backgrounds, levels, hoverLevels, insetLevels, selectedLevels, selectedHoverLevels,
+  const roles: ThemeRoles = Object.freeze({
+    elevated,
+    backgrounds: Object.freeze(backgrounds),
+    levels: Object.freeze(levels),
+    hoverLevels: Object.freeze(hoverLevels),
+    insetLevels: Object.freeze(insetLevels),
+    selectedLevels: Object.freeze(selectedLevels),
+    selectedHoverLevels: Object.freeze(selectedHoverLevels),
     primary: readableColor("#e8ebf0", backgrounds, 7),
     secondary: readableColor("#b8c2cf", backgrounds, 5.5),
     muted: readableColor("#9da8b7", backgrounds, 4.5),
     accentText: readableColor(accent, backgrounds, 4.5),
-  };
+  });
+  setBoundedCache(themeRolesCache, cacheKey, roles, MAX_THEME_ROLES_CACHE);
+  return roles;
 }

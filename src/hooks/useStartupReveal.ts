@@ -1,10 +1,26 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, PhysicalSize } from "@tauri-apps/api/window";
 import { addRecentFile } from "../utils/recentFilesUtils";
 import { getDict, getEffectiveLocale } from "../i18n";
+import { preloadStartupWindowMode } from "../utils/startupMode";
+import {
+  enableStartupProfiling,
+  flushStartupProfile,
+  markStartupPhase,
+  scheduleStartupProfileFallback,
+} from "../utils/startupProfiler";
 import type { HudIconType } from "./useOsd";
+
+const STARTUP_FAST_RETRY_MS = 25;
+const STARTUP_FAST_RETRY_LIMIT = 12;
+const STARTUP_SLOW_RETRY_MS = 100;
+
+/** Computes the next startup playback release retry delay (fast probe first, then 100ms). */
+export function getStartupRetryDelayMs(attempt: number): number {
+  return attempt < STARTUP_FAST_RETRY_LIMIT ? STARTUP_FAST_RETRY_MS : STARTUP_SLOW_RETRY_MS;
+}
 
 export type TriggerOsdFn = (
   text: string,
@@ -39,8 +55,10 @@ export function useStartupReveal({
   setIsMediaInfoOpen,
   triggerOsd,
 }: StartupRevealDeps) {
+  const [startupPending, setStartupPending] = useState(true);
   const isStandaloneModeRef = useRef(false);
   const hasMediaRef = useRef(hasMedia);
+  const startupRetryCountRef = useRef(0);
 
   useEffect(() => {
     hasMediaRef.current = hasMedia;
@@ -83,6 +101,7 @@ export function useStartupReveal({
   const startupRetryActiveRef = useRef(true);
   useEffect(() => {
     startupRetryActiveRef.current = true;
+    startupRetryCountRef.current = 0;
     return () => {
       startupRetryActiveRef.current = false;
       if (startupRetryRef.current !== null) window.clearTimeout(startupRetryRef.current);
@@ -94,8 +113,14 @@ export function useStartupReveal({
       try {
         await getCurrentWindow().show();
         isWindowRevealedRef.current = true;
+        markStartupPhase("window_shown_ms");
         void invoke("sync_window_app_icon").catch(() => {});
         window.dispatchEvent(new Event("l-mpv-window-revealed"));
+        if (!hasMediaRef.current) {
+          flushStartupProfile("empty");
+        } else {
+          scheduleStartupProfileFallback("media");
+        }
       } catch { return; }
     }
     if (isWindowRevealedRef.current && hasMediaRef.current && !isStandaloneModeRef.current) {
@@ -103,15 +128,23 @@ export function useStartupReveal({
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       try {
         if (await invoke<boolean>("complete_startup_playback")) {
+          markStartupPhase("playback_released_ms");
+          flushStartupProfile("media");
+          startupRetryCountRef.current = 0;
+          if (!hasMediaRef.current) {
+            setStartupPending(false);
+          }
           if (startupRetryRef.current !== null) window.clearTimeout(startupRetryRef.current);
           startupRetryRef.current = null;
           window.dispatchEvent(new Event("l-mpv-force-poll"));
         } else if (startupRetryRef.current === null && startupRetryActiveRef.current) {
           // Track auto-selection may finish without changing video dimensions.
+          const delayMs = getStartupRetryDelayMs(startupRetryCountRef.current);
+          startupRetryCountRef.current += 1;
           startupRetryRef.current = window.setTimeout(() => {
             startupRetryRef.current = null;
             void revealWindow();
-          }, 100);
+          }, delayMs);
         }
       } catch (error) { console.error("Startup playback completion failed:", error); }
     }
@@ -161,8 +194,10 @@ export function useStartupReveal({
           let physHeight = Math.round(physWidth / videoAspect);
           if (physHeight % 2 !== 0) physHeight += 1;
 
+          markStartupPhase("resize_start_ms");
           await appWindow.setSize(new PhysicalSize(physWidth, physHeight));
           await appWindow.center();
+          markStartupPhase("resize_done_ms");
         }
       }
 
@@ -220,26 +255,43 @@ export function useStartupReveal({
     let cancelled = false;
     let fallbackTimer: number | null = null;
 
-    invoke<{ standalone: boolean; startup_pending: boolean }>("get_startup_window_mode")
-      .then(({ standalone, startup_pending }) => {
-        isStandaloneModeRef.current = standalone;
-        if (cancelled || standalone) return;
-
-        if (!startup_pending) {
-          // Two frames: DOM commit is done, let the browser paint before show().
+    void preloadStartupWindowMode().then((mode) => {
+      markStartupPhase("reveal_ipc_resolved_ms");
+      if (!mode) {
+        if (!cancelled) {
+          setStartupPending(false);
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
               if (!cancelled) void revealWindow();
             }),
           );
-        } else {
-          // Safety fallback timer in case decoder initialization stalls or errors.
-          fallbackTimer = window.setTimeout(() => {
-            if (!cancelled) void revealWindow();
-          }, 1500);
         }
-      })
-      .catch(console.error);
+        return;
+      }
+      const { standalone, startup_pending, profile_enabled } = mode;
+      enableStartupProfiling(Boolean(profile_enabled));
+      isStandaloneModeRef.current = standalone;
+      if (cancelled || standalone) return;
+
+      if (!startup_pending) {
+        setStartupPending(false);
+        // Two frames: DOM commit is done, let the browser paint before show().
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (!cancelled) void revealWindow();
+          }),
+        );
+      } else {
+        scheduleStartupProfileFallback("media");
+        // Safety fallback timer in case decoder initialization stalls or errors.
+        fallbackTimer = window.setTimeout(() => {
+          if (!cancelled) {
+            setStartupPending(false);
+            void revealWindow();
+          }
+        }, 1500);
+      }
+    });
 
     return () => {
       cancelled = true;
@@ -247,5 +299,5 @@ export function useStartupReveal({
     };
   }, [revealWindow]);
 
-  return { revealWindow, resizeWindowForVideo };
+  return { revealWindow, resizeWindowForVideo, startupPending };
 }

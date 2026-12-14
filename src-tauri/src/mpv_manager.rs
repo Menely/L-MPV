@@ -295,8 +295,11 @@ impl MpvManager {
     /// Creates a new mpv manager instance.
     pub fn new(portable_dir: &Path, saved_settings: &crate::commands::AppSettings) -> Result<Self, String> {
         unsafe {
-            let api = Self::load_mpv_api(portable_dir)?;
+            let api = crate::startup_profiler::measure("mpv_api_load", || {
+                Self::load_mpv_api(portable_dir)
+            })?;
 
+            let options_started = std::time::Instant::now();
             let handle = (api.create)();
             if handle.is_null() {
                 return Err("Ошибка создания контекста mpv".to_string());
@@ -573,9 +576,12 @@ impl MpvManager {
             Self::set_option(&api, handle, "input-default-bindings", "no");
             Self::set_option(&api, handle, "input-vo-keyboard", "no");
             Self::set_option(&api, handle, "input-drag-and-drop", "no");
+            crate::startup_profiler::span("mpv_create_and_options", options_started.elapsed());
 
             // Initialize mpv context
-            let err = (api.initialize)(handle);
+            let err = crate::startup_profiler::measure("mpv_initialize", || {
+                (api.initialize)(handle)
+            });
             if err < 0 {
                 (api.destroy)(handle);
                 return Err(format!("Ошибка инициализации mpv: код {}", err));
@@ -585,7 +591,9 @@ impl MpvManager {
 
             if let Some(ref mode) = saved_settings.deinterlace_mode {
                 if matches!(mode.as_str(), "no" | "auto" | "yadif" | "yadif2x") {
-                    let _ = manager.set_deinterlace_mode(mode);
+                    crate::startup_profiler::measure("mpv_deinterlace", || {
+                        let _ = manager.set_deinterlace_mode(mode);
+                    });
                 }
             }
 

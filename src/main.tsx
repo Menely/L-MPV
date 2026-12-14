@@ -11,6 +11,7 @@ import {
   hydrateUiSettingsFromDisk,
   initUiSettingsAutoSync,
   applyAllVisualSettings,
+  isApplyingSettingsHydration,
 } from "./theme/settingsSync";
 import { PlayerMotionProvider } from "./components/motion/PlayerMotionProvider";
 import {
@@ -18,6 +19,10 @@ import {
   installMotionDiagnostics,
   reportDiagnostic,
 } from "./utils/appLogger";
+import { markStartupPhase } from "./utils/startupProfiler";
+import { preloadStartupWindowMode } from "./utils/startupMode";
+
+markStartupPhase("main_module_ms");
 
 // Safe detection of the current Tauri window (main player window or standalone MediaInfo window)
 const checkIsMediaInfoWindow = (): boolean => {
@@ -38,9 +43,12 @@ const checkIsMediaInfoWindow = (): boolean => {
 
 const isMediaInfoWindow = checkIsMediaInfoWindow();
 
-// Fire the active window's root chunk download immediately in parallel with runtime setup
-// rather than waiting for React to mount and hit `<Suspense>`.
+// Fire the active window's root chunk download (and startup mode check for the main window)
+// immediately in parallel with runtime setup rather than waiting for React to mount.
 const playerRootPromise = isMediaInfoWindow ? null : import("./PlayerRoot");
+if (!isMediaInfoWindow) {
+  void preloadStartupWindowMode();
+}
 const standaloneMediaInfoPromise = isMediaInfoWindow
   ? import("./components/modals/StandaloneMediaInfoWindow").then((module) => ({
       default: module.StandaloneMediaInfoWindow,
@@ -90,13 +98,21 @@ if (typeof document !== "undefined") {
     }
     event.preventDefault();
   };
+  const handleSettingsChanged = () => {
+    // Hydration calls `applyAllVisualSettings()` once after applying the full snapshot,
+    // avoiding ~20 redundant CSS/theme recomputations during startup.
+    if (!isApplyingSettingsHydration()) {
+      applyAllVisualSettings();
+    }
+  };
   window.addEventListener("storage", handleStorage);
   window.addEventListener("l-mpv-player-theme-changed", handlePlayerThemeChanged);
-  window.addEventListener("l-mpv-settings-changed", applyAllVisualSettings);
+  window.addEventListener("l-mpv-settings-changed", handleSettingsChanged);
   window.addEventListener("contextmenu", handleContextMenu);
 
   let cleanupUiSync = () => {};
   applyAllVisualSettings();
+  markStartupPhase("visual_settings_ms");
   if (!isMediaInfoWindow) {
     void hydrateUiSettingsFromDisk();
     cleanupUiSync = initUiSettingsAutoSync();
@@ -114,7 +130,7 @@ if (typeof document !== "undefined") {
     cleanupUiSync();
     window.removeEventListener("storage", handleStorage);
     window.removeEventListener("l-mpv-player-theme-changed", handlePlayerThemeChanged);
-    window.removeEventListener("l-mpv-settings-changed", applyAllVisualSettings);
+    window.removeEventListener("l-mpv-settings-changed", handleSettingsChanged);
     window.removeEventListener("contextmenu", handleContextMenu);
   };
 }
@@ -207,3 +223,4 @@ ReactDOM.createRoot(
     </GlobalErrorBoundary>
   </React.StrictMode>
   );
+markStartupPhase("react_root_render_ms");

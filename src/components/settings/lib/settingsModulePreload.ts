@@ -31,5 +31,7 @@ export function useSettingsModulePreload(
     void (style === "modal" ? loadSettingsModal() : loadSettingsPanel()).catch(() => {});
   }, [style]);
 
-  useIdlePreload(!hasMedia || playbackReady, hasMedia ? 0 : 1100, preload);
+  // Defer settings chunk warmup on media launches so `useSettingsState` does not
+  // compete with the initial video frame reveal/release.
+  useIdlePreload(!hasMedia || playbackReady, hasMedia ? 600 : 1100, preload);
 }

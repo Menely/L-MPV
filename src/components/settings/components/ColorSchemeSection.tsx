@@ -202,6 +202,7 @@ export const ColorSchemeSection: React.FC<ColorSchemeSectionProps> = React.memo(
     const nextColors = customColors.filter((_, i) => i !== idx);
     setCustomColors(nextColors);
     saveCustomColors(nextColors);
+    window.dispatchEvent(new Event("l-mpv-settings-changed"));
   }, [customColors]);
 
   // Change glow intensity
