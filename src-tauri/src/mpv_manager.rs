@@ -13,6 +13,7 @@ use std::sync::Mutex;
 
 use crate::audio_filter::{audio_filter_chain, AudioNormalizeMode};
 
+mod audio_sync;
 pub(crate) mod preview;
 mod preview_image;
 mod frame_capture;
@@ -251,12 +252,24 @@ pub struct MpvManager {
     api: MpvApi,
     track_cache: Mutex<Option<track_queries::CachedTrackInfo>>,
     ai_upscale_active: std::sync::atomic::AtomicBool,
+    audio_switch_generation: std::sync::atomic::AtomicU64,
 }
 
 unsafe impl Send for MpvManager {}
 unsafe impl Sync for MpvManager {}
 
 impl MpvManager {
+    /// Wraps an already created mpv handle and loaded dynamic API table.
+    fn from_raw_parts(handle: *mut MpvHandle, api: MpvApi) -> Self {
+        Self {
+            handle: Mutex::new(handle),
+            api,
+            track_cache: Mutex::new(None),
+            ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
+            audio_switch_generation: std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+
     /// Loads the API from the first available mpv library.
     unsafe fn load_mpv_api(portable_dir: &Path) -> Result<MpvApi, String> {
         let dll_names = ["libmpv-2.dll", "mpv-2.dll", "libmpv-1.dll", "mpv-1.dll"];
@@ -568,12 +581,7 @@ impl MpvManager {
                 return Err(format!("Ошибка инициализации mpv: код {}", err));
             }
 
-            let manager = Self {
-                handle: Mutex::new(handle),
-                api,
-                track_cache: Mutex::new(None),
-                ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
-            };
+            let manager = Self::from_raw_parts(handle, api);
 
             if let Some(ref mode) = saved_settings.deinterlace_mode {
                 if matches!(mode.as_str(), "no" | "auto" | "yadif" | "yadif2x") {
@@ -736,6 +744,15 @@ impl MpvManager {
 
     #[inline]
     unsafe fn get_double_raw(api: &MpvApi, handle: *mut MpvHandle, name: &CStr) -> f64 {
+        Self::get_double_opt_raw(api, handle, name).unwrap_or(0.0)
+    }
+
+    #[inline]
+    unsafe fn get_double_opt_raw(
+        api: &MpvApi,
+        handle: *mut MpvHandle,
+        name: &CStr,
+    ) -> Option<f64> {
         let mut value: c_double = 0.0;
         let err = (api.get_property)(
             handle,
@@ -743,10 +760,10 @@ impl MpvManager {
             MpvFormat::Double,
             &mut value as *mut c_double as *mut c_void,
         );
-        if err >= 0 {
-            value
+        if err >= 0 && value.is_finite() {
+            Some(value)
         } else {
-            0.0
+            None
         }
     }
 
@@ -1021,12 +1038,7 @@ mod tests {
             MpvManager::set_option(&api, handle, "terminal", "no");
             assert_eq!((api.initialize)(handle), 0);
 
-            let mgr = MpvManager {
-                handle: Mutex::new(handle),
-                api,
-                track_cache: Mutex::new(None),
-                ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
-            };
+            let mgr = MpvManager::from_raw_parts(handle, api);
 
             mgr.set_deinterlace_mode("yadif").unwrap();
             assert_eq!(mgr.get_property_string("deinterlace").unwrap(), "no");

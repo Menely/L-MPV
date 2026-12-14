@@ -105,6 +105,7 @@ fn open_file_internal_with_resume(
     let _ = state.mpv.set_property_string("sub-auto", "no");
     let _ = state.mpv.set_property_string("audio-file-auto", "no");
 
+    state.mpv.cancel_pending_audio_sync();
     let generation = next_open_generation();
     let open_work = super::background_io::OpenWork::begin(generation, true);
 
@@ -265,6 +266,7 @@ pub fn seek(
     state: State<'_, PlayerState>,
     seconds: f64,
 ) -> Result<(), String> {
+    state.mpv.cancel_pending_audio_sync();
     let result = state.mpv.command(&format!(
         "seek {} relative+exact",
         seconds
@@ -278,6 +280,7 @@ pub fn seek_absolute(
     state: State<'_, PlayerState>,
     seconds: f64,
 ) -> Result<(), String> {
+    state.mpv.cancel_pending_audio_sync();
     let safe_seconds =
         if seconds.is_nan() || seconds.is_infinite() {
             0.0
@@ -305,6 +308,7 @@ pub fn seek_preview(
     if seconds.is_nan() || seconds.is_infinite() {
         return Ok(());
     }
+    state.mpv.cancel_pending_audio_sync();
     let safe_seconds = seconds.max(0.0);
 
     let mode = if exact.unwrap_or(false) {

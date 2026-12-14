@@ -21,7 +21,7 @@ use super::types::{
 use crate::mpv_manager::MpvManager;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 use tauri::State;
 
@@ -39,13 +39,7 @@ pub fn set_audio_track(
     track_id: i64,
 ) -> Result<(), String> {
     state.ebu128.before_audio_change(&state.mpv, track_id);
-    if track_id <= 0 {
-        state.mpv.set_property_string("aid", "no")
-    } else {
-        state
-            .mpv
-            .set_property_string("aid", &track_id.to_string())
-    }
+    state.mpv.set_audio_track_synced(track_id)
 }
 
 /// Switches subtitle track by ID.
@@ -185,14 +179,18 @@ pub fn load_audio_file(
                     i
                 ))
             {
-                let _ = state.mpv.set_property_string(
-                    "aid",
-                    &(id as i64).to_string(),
-                );
+                let aid = id as i64;
+                state.ebu128.before_audio_change(&state.mpv, aid);
+                if let Err(err) = state.mpv.set_audio_track_synced(aid) {
+                    crate::logging::log_warn(
+                        "tracks",
+                        &format!("Failed to select hot-loaded audio track id={aid}: {err}"),
+                    );
+                }
                 println!(
                     "[L-MPV] Хотлоад: переключено на \
                      аудиодорожку id={}",
-                    id as i64
+                    aid
                 );
                 break;
             }
@@ -1245,7 +1243,7 @@ fn scan_external_tracks(
 /// (see `task_still_current`); addition phase is serialized by a global
 /// mutex against duplicates on parallel calls.
 pub fn load_external_tracks_internal(
-    mpv: &MpvManager,
+    mpv: &Arc<MpvManager>,
     video_path: &std::path::Path,
     auto_select_audio: bool,
     generation: Option<u64>,
@@ -1347,11 +1345,12 @@ pub fn load_external_tracks_internal(
         if !task_still_current(mpv, video_path, "", generation) { return Ok(()); }
         if !auto_select_audio {
             if !original_aid.is_empty() {
-                let _ = mpv
-                    .set_property_string(
-                        "aid",
-                        &original_aid,
+                if let Err(err) = mpv.set_aid_string_synced(&original_aid) {
+                    crate::logging::log_warn(
+                        "tracks",
+                        &format!("Failed to restore original audio track '{original_aid}': {err}"),
                     );
+                }
             }
         } else {
             // Switch to the loaded audio track (last added ID in track-list)
@@ -1372,11 +1371,12 @@ pub fn load_external_tracks_internal(
                             i
                         ))
                     {
-                        let _ = mpv
-                            .set_property_string(
-                                "aid",
-                                &(id as i64).to_string(),
+                        if let Err(err) = mpv.set_audio_track_synced(id as i64) {
+                            crate::logging::log_warn(
+                                "tracks",
+                                &format!("Failed to auto-select external audio track id={}: {err}", id as i64),
                             );
+                        }
                         break;
                     }
                 }

@@ -143,12 +143,7 @@ impl PreviewCore {
             if handle.is_null() {
                 return Err("THUMBNAIL_MPV_CREATE".into());
             }
-            MpvManager {
-                handle: Mutex::new(handle),
-                api,
-                track_cache: Mutex::new(None),
-                ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
-            }
+            MpvManager::from_raw_parts(handle, api)
         };
         for (key, value) in options {
             let key = CString::new(key.as_str()).map_err(|e| e.to_string())?;
