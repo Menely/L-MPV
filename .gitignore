@@ -26,7 +26,7 @@ lerna-debug.log*
 data/
 config/
 downloads/
-screenshots/
+/screenshots/
 models/
 inference/
 

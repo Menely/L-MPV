@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /** DOM selectors that keep the UI awake while overlays are open. */
 const IDLE_BLOCKING_SELECTORS =
-  "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay";
+  "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay, .screenshots-modal-overlay";
 const DRAG_SELECTORS = "[data-liquid-glass-drag], .timeline--dragging";
 
 /**

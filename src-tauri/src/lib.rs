@@ -163,6 +163,12 @@ pub fn run() {
             // Screenshots & Settings
             commands::take_screenshot,
             commands::take_screenshot_with_subtitles,
+            commands::get_screenshots_folder_snapshot,
+            commands::get_screenshot_thumbnail,
+            commands::copy_screenshot_to_clipboard,
+            commands::delete_screenshots,
+            commands::open_screenshot_in_viewer,
+            commands::open_screenshot_in_explorer,
             commands::get_screenshot_dir,
             commands::set_screenshot_dir,
             commands::get_screenshot_subtitles,

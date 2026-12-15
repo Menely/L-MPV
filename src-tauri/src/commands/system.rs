@@ -46,7 +46,12 @@ fn capture_frame(
     state.mpv.set_property_string("screenshot-high-bit-depth", if depth == "8-bit" { "no" } else { "yes" })?;
     // `subtitles` burns rendered subs into the file, `video` keeps video only.
     // Behavior for each flag is VO-dependent, same as the plain `screenshot` command.
-    state.mpv.capture_clean_frame(if with_subtitles { "screenshot subtitles" } else { "screenshot video" })
+    let target_path = super::screenshots::resolve_title_screenshot_path(state)?;
+    let safe_path = escape_mpv_path(&target_path.to_string_lossy());
+    let mode = if with_subtitles { "subtitles" } else { "video" };
+    state
+        .mpv
+        .capture_clean_frame(&format!("screenshot-to-file \"{safe_path}\" {mode}"))
 }
 
 /// Copies the current frame to the Windows clipboard.

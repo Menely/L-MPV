@@ -51,6 +51,7 @@
 
 @import "./styles/player/drop-overlay.css";
 @import "./styles/modals/chapters-modal.css";
+@import "./styles/modals/screenshots-modal.css";
 
 /* 6. Responsiveness, visualizer, presets */
 @import "./styles/base/responsive.css";

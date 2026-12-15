@@ -1101,6 +1101,8 @@ export interface TranslationDict {
       topDesc: string;
       screenshot: string;
       screenshotDesc: string;
+      screenshotsGallery: string;
+      screenshotsGalleryDesc: string;
       fileInfo: string;
       fileInfoDesc: string;
       mediaInfo: string;
@@ -1304,6 +1306,51 @@ export interface TranslationDict {
     noSubTracks: string;
     noChapters: string;
     chapterCount: (current: number, total: number) => string;
+  };
+
+  // ─── Screenshots gallery modal (ScreenshotsModal) ────────────────
+  screenshotsGallery: {
+    title: string;
+    buttonTooltip: string;
+    close: string;
+    toggleSidebar: string;
+    allScreenshots: string;
+    allScreenshotsTitle: string;
+    refresh: string;
+    openInExplorer: string;
+    multiSelect: string;
+    clearSelection: string;
+    folderSearchPlaceholder: string;
+    fileFilterPlaceholder: string;
+    folderSortTitle: string;
+    sortRecent: string;
+    sortAlpha: string;
+    sortNewest: string;
+    sortOldest: string;
+    gridDensity: string;
+    noSubfolders: string;
+    noFolderMatches: string;
+    truncatedFolders: string;
+    loading: string;
+    emptyFolder: string;
+    onlySubfolders: string;
+    noFileMatches: string;
+    loadError: (err: string) => string;
+    copyAction: string;
+    openExternalAction: string;
+    revealAction: string;
+    deleteAction: string;
+    backToGrid: string;
+    prevScreenshot: string;
+    nextScreenshot: string;
+    previewError: string;
+    selectedCount: (count: number) => string;
+    copiedToast: (name: string) => string;
+    copyError: (err: string) => string;
+    openError: (err: string) => string;
+    deletedToast: (count: number) => string;
+    deletePartialError: (count: number) => string;
+    deleteError: (err: string) => string;
   };
 
   // ─── Subtitles search modal (SubtitlesSearchModal) ─────────────

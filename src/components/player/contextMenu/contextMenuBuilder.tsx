@@ -10,6 +10,7 @@ import {
   Film,
   Search,
   Flame,
+  Images,
 } from "lucide-react";
 import {
   MenuFolderIcon,
@@ -115,6 +116,7 @@ export const STATIC_ICONS = {
   shuffle: <Shuffle size={18} />,
   alwaysOnTop: <MenuPinIcon />,
   screenshot: <MenuCameraIcon />,
+  screenshotsGallery: <Images size={18} />,
   mediaInfo: <Info size={18} />,
   detailedMediaInfo: <MenuFileTextIcon />,
   presets: <MenuSlidersIcon />,
@@ -157,6 +159,7 @@ export interface ContextMenuBuilderParams {
   // Callbacks
   onOpenFile?: (filePath?: string) => void;
   onShowChapters: () => void;
+  onShowScreenshots?: () => void;
   onShowSubtitlesSearch?: () => void;
   onShowMediaInfo: () => void;
   onShowDetailedMediaInfo?: () => void;
@@ -244,6 +247,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
     hotkeys,
     onOpenFile,
     onShowChapters,
+    onShowScreenshots,
     onShowSubtitlesSearch,
     onShowMediaInfo,
     onShowDetailedMediaInfo,
@@ -650,6 +654,17 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
       label: dict.settings.cmenuUI.saveFrame,
       shortcut: getKeyDisplay(hotkeys.screenshot?.[0] || "KeyS"),
       action: handleTakeScreenshot,
+    }),
+
+    screenshots_gallery: () => ({
+      type: "item",
+      icon: STATIC_ICONS.screenshotsGallery,
+      label: dict.screenshotsGallery.title,
+      shortcut: getKeyDisplay(hotkeys.screenshotsGallery?.[0] || "Shift+KeyS"),
+      action: () => {
+        onShowScreenshots?.();
+        handleClose();
+      },
     }),
 
     media_info: () => ({

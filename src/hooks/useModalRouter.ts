@@ -24,6 +24,7 @@ export function useModalRouter() {
   const [showMediaInfo, setShowMediaInfo] = useState(false);
   const [isMediaInfoOpen, setIsMediaInfoOpen] = useState(false);
   const [showChapters, setShowChapters] = useState(false);
+  const [showScreenshots, setShowScreenshots] = useState(false);
   const [showSubtitlesSearch, setShowSubtitlesSearch] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [pendingUpdate, setPendingUpdate] = useState<UpdateInfo | null>(null);
@@ -37,6 +38,7 @@ export function useModalRouter() {
     setIsPlaylistOpen(false);
     setShowMediaInfo(false);
     setShowChapters(false);
+    setShowScreenshots(false);
     setShowSubtitlesSearch(false);
     setShowUpdateToast(false);
     setContextMenu(null);
@@ -54,6 +56,7 @@ export function useModalRouter() {
       setIsPlaylistOpen(false);
       setShowMediaInfo(false);
       setShowChapters(false);
+      setShowScreenshots(false);
       setShowSubtitlesSearch(false);
       setShowUpdateToast(false);
       setContextMenu(null);
@@ -111,6 +114,8 @@ export function useModalRouter() {
     setIsMediaInfoOpen,
     showChapters,
     setShowChapters,
+    showScreenshots,
+    setShowScreenshots,
     showSubtitlesSearch,
     setShowSubtitlesSearch,
     showSettings,

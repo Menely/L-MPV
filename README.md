@@ -489,8 +489,9 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 <summary><b>📋 Clipboard Integration & Clean Screenshots</b></summary>
 
 - **Frame to clipboard (`Ctrl+C`):** Copies the current video frame without the interface or OSD. The current implementation uses an intermediate JPEG file in the local `data/` folder.
-- **PNG screenshots:** Save a video frame with `S` or the camera button. The output depends on the source and mpv screenshot settings.
+- **PNG screenshots:** Save a video frame with `S` or the camera button into `<screenshots>/<title>/<filename>-0001.png` (episode/release tags are stripped for the subfolder name so episodes of one show group together). The output depends on the source and mpv screenshot settings.
 - **Custom Directory:** Set a custom screenshots directory in Settings or reset to the local `screenshots/` folder.
+- **Screenshots Gallery (`Shift+S` or right-click the camera button):** Compact in-player browser showing the real subfolder tree inside `screenshots/` (folder search, sorting by recent or name, an **All** button above the folders for recursive view, breadcrumbs, collapsible filename filter, `3 / 4 / 5`-column grid, multi-select). Clicking a screenshot opens it large inside the gallery with a scrollable filmstrip below (`←`/`→` navigate, `Ctrl+C` copies, `Delete` moves to Recycle Bin, `Esc` returns to the grid, double-click opens the default Windows viewer). Hover buttons on cards handle copy, Explorer reveal, and Recycle Bin deletion. Thumbnails are cached locally in `data/cache/screenshot_thumbs/`.
 
 </details>
 
@@ -703,6 +704,7 @@ Every keyboard shortcut and mouse button action can be customized to your prefer
 | | Toggle Blur | `B` (cycles: Off → Blur → Off) |
 | | Copy Current Frame to Clipboard | `Ctrl + C` |
 | | Save Lossless Screenshot (PNG) | `S` |
+| | Open Screenshots Gallery | `Shift + S` (or right-click the camera button) |
 | | Show Compact Video Info | `I` (bitrate with live Sparkline graph, color space, true source bit depth) — closes only via `X`, `Escape` or `I` |
 | | Inspect MediaInfo Properties | `Shift + F10` |
 | | Open Context Menu | Right Click on video |

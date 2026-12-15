@@ -13,6 +13,7 @@ import {
 } from "./controls/track-popover/TrackDownloadVisuals";
 import { getCustomHotkeys } from "../../utils/hotkeyUtils";
 import { triggerScreenshotEffect } from "../../utils/screenshotFeedback";
+import { emitScreenshotSaved } from "../modals/screenshots/types";
 import {
   type TimeDisplayPosition,
   saveTimePosition,
@@ -88,6 +89,8 @@ interface ContextMenuProps {
   onShowDetailedMediaInfo?: () => void;
   /** Open chapters panel. */
   onShowChapters: () => void;
+  /** Open screenshots gallery modal. */
+  onShowScreenshots?: () => void;
   /** Open subtitles search modal. */
   onShowSubtitlesSearch?: () => void;
   /** Open settings modal. */
@@ -140,6 +143,7 @@ export function ContextMenu({
   onShowMediaInfo,
   onShowDetailedMediaInfo,
   onShowChapters,
+  onShowScreenshots,
   onShowSubtitlesSearch,
   onShowSettings,
 }: ContextMenuProps) {
@@ -605,6 +609,7 @@ export function ContextMenu({
     try {
       await invoke("take_screenshot");
       triggerScreenshotEffect("save");
+      emitScreenshotSaved();
       showOsd(dict.settings.cmenuUI.osdScreenshot, { icon: "screenshot" });
     } catch (e) {
       console.error("Ошибка при сохранении кадра:", e);
@@ -844,6 +849,7 @@ export function ContextMenu({
         hotkeys,
         onOpenFile,
         onShowChapters,
+        onShowScreenshots,
         onShowSubtitlesSearch,
         onShowMediaInfo,
         onShowDetailedMediaInfo,
@@ -906,6 +912,7 @@ export function ContextMenu({
       hotkeys,
       onOpenFile,
       onShowChapters,
+      onShowScreenshots,
       onShowSubtitlesSearch,
       onShowMediaInfo,
       onShowDetailedMediaInfo,

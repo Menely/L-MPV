@@ -76,6 +76,17 @@ export function useKeydownDispatcher(
         return;
       }
 
+      if (document.querySelector(".screenshots-modal-overlay")) {
+        if (e.key === "Escape") return;
+        const galleryCodes = curHotkeys.screenshotsGallery || [];
+        if (!galleryCodes.some((code) => isKeyboardEventMatch(e, code))) {
+          return;
+        }
+        e.preventDefault();
+        executeAction("screenshotsGallery");
+        return;
+      }
+
       if (e.code === "Escape" && latestRef.current.isFullscreen) {
         e.preventDefault();
         latestRef.current.toggleFullscreen();

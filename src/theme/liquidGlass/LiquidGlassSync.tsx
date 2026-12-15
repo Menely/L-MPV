@@ -309,6 +309,18 @@ function collectGlassSurfaces(appContainer: HTMLElement | null): CollectedGlassS
     }
   });
 
+  // Screenshots gallery modal (.screenshots-modal-card) — max 3 macro slots
+  root.querySelectorAll(".screenshots-modal-card").forEach((card) => {
+    if (!(card instanceof HTMLElement)) return;
+    if (card.classList.contains("screenshots-modal-card--capsule")) {
+      push(card.querySelector(".screenshots-sidebar"), 1);
+      push(card.querySelector(".screenshots-toolbar"), 1);
+      push(card.querySelector(".screenshots-grid-panel"), 1);
+    } else {
+      push(card, 1);
+    }
+  });
+
   // Subtitles search modal (.subtitles-search-card)
   root.querySelectorAll(".subtitles-search-card").forEach((card) => {
     if (!(card instanceof HTMLElement)) return;
@@ -870,7 +882,7 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       if (!target) return true;
       if (
         target.closest(
-          ".timeline__track, .timeline__segments, .timeline__thumb, .volume-slider, .audio-visualizer, .media-info__sparkline",
+          ".timeline__track, .timeline__segments, .timeline__thumb, .volume-slider, .audio-visualizer, .media-info__sparkline, .screenshots-icon-btn__spin",
         )
       ) {
         return true;
@@ -897,7 +909,7 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       if (!target) return false;
       return Boolean(
         target.closest(
-          ".settings-accordion__body, .cmenu-editor__list, .cmenu-editor__available-list, .chapters-list, .subtitles-search-card__list, .playlist-drawer__content, .explorer-panel__entries, .saved-playlists__entries",
+          ".settings-accordion__body, .cmenu-editor__list, .cmenu-editor__available-list, .chapters-list, .subtitles-search-card__list, .playlist-drawer__content, .explorer-panel__entries, .saved-playlists__entries, .screenshots-sidebar__list, .screenshots-grid-scroll, .screenshots-subfolders-strip, .screenshots-viewer",
         ),
       );
     };

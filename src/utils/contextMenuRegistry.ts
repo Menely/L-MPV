@@ -22,6 +22,7 @@ export type MenuItemId =
   | "shuffle"
   | "always_on_top"
   | "screenshot"
+  | "screenshots_gallery"
   | "media_info"
   | "detailed_media_info"
   | "presets"
@@ -56,6 +57,7 @@ export const MENU_ITEM_REGISTRY: MenuItemDescriptor[] = [
   { id: "shuffle", label: "Случайный порядок", iconName: "Shuffle", hasSubmenu: false, description: "Переключить случайный порядок воспроизведения плейлиста" },
   { id: "always_on_top", label: "Поверх всех окон", iconName: "Pin", hasSubmenu: false, description: "Закрепить окно плеера поверх всех приложений" },
   { id: "screenshot", label: "Сохранить кадр", iconName: "Camera", hasSubmenu: false, description: "Сохранить текущий кадр в папку скриншотов (горячая клавиша S)" },
+  { id: "screenshots_gallery", label: "Скриншоты", iconName: "Images", hasSubmenu: false, description: "Открыть компактную галерею скриншотов (Shift+S)" },
   { id: "media_info", label: "Информация о файле", iconName: "Info", hasSubmenu: false, description: "Открыть компактное окно с техническими данными медиафайла" },
   { id: "detailed_media_info", label: "L-MPV MediaInfo", iconName: "FileText", hasSubmenu: false, description: "Открыть детальное окно MediaInfo (Shift+F10)" },
   { id: "presets", label: "Пресеты", iconName: "SlidersHorizontal", hasSubmenu: true, description: "Выбор пользовательских и встроенных пресетов настроек" },
@@ -115,6 +117,8 @@ export function getLocalizedMenuItem(
       return { label: reg.top, description: reg.topDesc };
     case "screenshot":
       return { label: reg.screenshot, description: reg.screenshotDesc };
+    case "screenshots_gallery":
+      return { label: reg.screenshotsGallery, description: reg.screenshotsGalleryDesc };
     case "media_info":
       return { label: reg.fileInfo, description: reg.fileInfoDesc };
     case "detailed_media_info":

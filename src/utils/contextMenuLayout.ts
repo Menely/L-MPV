@@ -29,6 +29,7 @@ export const DEFAULT_LAYOUT: LayoutEntry[] = [
   { type: "item", id: "subtitle_track" },
   { type: "divider" },
   { type: "item", id: "screenshot" },
+  { type: "item", id: "screenshots_gallery" },
   { type: "item", id: "chapters" },
   { type: "divider" },
   { type: "item", id: "control_buttons_visibility" },

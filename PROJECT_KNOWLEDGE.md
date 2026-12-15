@@ -9,7 +9,7 @@
 ### 1. Два глобальных режима оформления и распределение компонентов
 
 - **Выбор темы интерфейса (`l-mpv-player-interface-theme`: `"lmpv"` | `"glass"`):** управляется в [src/theme/liquidGlass/preferences.ts](src/theme/liquidGlass/preferences.ts), переключается из настроек («Цветовое оформление» / «Стиль плеера»), контекстного меню ПКМ и через пресеты.
-- **Единая WebView2-оболочка поверх видео:** и классический режим `L-MPV`, и тема `Liquid Glass` рендерят один и тот же UI на React + Vanilla CSS (`Titlebar`, `PlayerControls`, `ContextMenu`, `TrackPopovers`, `SpeedPopover`, `MediaInfoOverlay`, `ChaptersModal`, `SubtitlesSearchModal`, `PlaylistDrawer`, `ExplorerPanel`, `SavedPlaylistPanel`, `GlassHud`, `VolumeOsdCard`, `UpdateToast`). Прежний раздельный ASS-хост (`ClassicHost`) удалён.
+- **Единая WebView2-оболочка поверх видео:** и классический режим `L-MPV`, и тема `Liquid Glass` рендерят один и тот же UI на React + Vanilla CSS (`Titlebar`, `PlayerControls`, `ContextMenu`, `TrackPopovers`, `SpeedPopover`, `MediaInfoOverlay`, `ChaptersModal`, `ScreenshotsModal`, `SubtitlesSearchModal`, `PlaylistDrawer`, `ExplorerPanel`, `SavedPlaylistPanel`, `GlassHud`, `VolumeOsdCard`, `UpdateToast`). Прежний раздельный ASS-хост (`ClassicHost`) удалён.
 - **Три независимые раскладки панели управления во всех темах:**
   - `capsule` («Капсула») — раздельные островки таймлайна, времени и нижнего дока; в `Liquid Glass` каждому островку передаётся повышенный уровень размытия `frost = 1`.
   - `modern` («Classic · Плавающая») — единая парящая капсула.
@@ -112,6 +112,7 @@
       - `webview/` — изолированный пользовательский профиль и кэш движка WebView2.
       - `cache/` — дисковый кэш приложения:
         - `thumbnails/` — кадры предосмотра в подпапках видео с общим лимитом 356 МиБ / 30 000 файлов (`.jpg` и `.lmsb`).
+        - `screenshot_thumbs/` — кэш миниатюр галереи скриншотов (JPEG до `480 px`, ключ BLAKE3, ротация по `mtime` с лимитом 96 МиБ / 2 000 файлов; учитывается и очищается в категории кэша `other`).
         - `waveforms/audio/` и `waveforms/video_bitrate/` — профили тепловых карт.
         - `upscale-verification.json` — постоянный паспорт хешей файлов апскейлинга, привязанный к сборке, контракту зависимостей и каталогу плеера.
         - `shaders/` (`gpu-shader-cache-dir`) — портативный кэш скомпилированных GPU-шейдеров mpv / D3D11 / libmpv.
@@ -239,6 +240,8 @@ L-MPV/
 │   │   │   ├── StandaloneMediaInfoWindow.tsx # Автономное изолированное окно MediaInfo (655x685, Always on Top с Pin, Drag&Drop, запуск из Проводника, стиль «Капсула» с островной архитектурой и модульной сеткой 160px, наследование цвета темы плеера во всех стилях, холодная гидратация с диска)
 │   │   │   ├── ChaptersModal.tsx         # Окно навигации по главам (Chapters): минипревью первого кадра на таймкоде главы, автоскролл к активной главе, SelectionRail, адаптация под стиль «Капсула» (островок заголовка со счётчиком `номер / всего`, кнопка закрытия и карточка списка), «Модерн» и «Классический»
 │   │   │   ├── chapters/ChapterThumbnail.tsx # Карточка миниатюры главы с шиммером до onLoad и плавным blur-to-sharp проявлением
+│   │   │   ├── ScreenshotsModal.tsx      # Компактное окно галереи скриншотов в безопасном коридоре между Titlebar и PlayerControls (дерево реальных подпапок screenshots/, хлебные крошки, фильтр, сетка 3/4/5, мультивыбор, Liquid Glass до 3 слотов)
+│   │   │   ├── screenshots/              # Модули галереи: types.ts, useScreenshotThumbnails.ts (LRU-кэш ObjectURL с подсчётом ссылок и очередью до 4 запросов), FolderTreeSidebar.tsx, ScreenshotCard.tsx
 │   │   │   ├── UpdateModal.tsx           # Модальное окно информирования, Changelog и управления обновлениями/откатом (синхронизация с фоновым установщиком, адаптация под «Капсулу» и классические стили)
 │   │   │   ├── update/                   # Модульные компоненты подсистемы обновлений:
 │   │   │   │   ├── updateTypes.ts        # Типы (UpdateInfo, UpdateProgress) и чистые утилиты версий/байтов
@@ -531,6 +534,7 @@ L-MPV/
 │   │   │   ├── saved_playlists_format.rs # Парсер и генератор формата M3U8 (UTF-8, валидация локальных путей)
 │   │   │   ├── saved_playlists_playback.rs # Управление воспроизведением элементов сохраняемых подборок
 │   │   │   ├── saved_playlists_store.rs  # Персистентное хранение подборок в config/playlists/<id>.json
+│   │   │   ├── screenshots.rs            # IPC-команды галереи скриншотов: дерево папок, кэш JPEG-миниатюр (fast_image_resize + BLAKE3), буфер обмена, удаление в Корзину Windows, открытие в просмотрщике и Проводнике
 │   │   │   ├── history.rs                # Персистентная история воспроизведения и позиций файлов (config/history.json, флаг completed)
 │   │   │   ├── thumbnails/               # Модульная подсистема генерации миниатюр таймлайна:
 │   │   │   │   ├── disk.rs               # Фоновая очередь записи JPEG и файла раскадровки, touch mtime вне пути запроса, лимит диска
@@ -668,7 +672,8 @@ L-MPV/
 - **HDR & Color Management:** `target-colorspace-hint=yes`, `tone-mapping=auto` (настраиваемый: auto/bt.2446a/spline/bt.2390), `hdr-compute-peak=yes`, `gamut-mapping-mode=perceptual`, восстановление контраста `hdr-contrast-recovery` (0.0..2.0).
 - **Скриншоты и Тонмаппинг HDR/Dolby Vision:** `screenshot-format=png`, `screenshot-template=%F-%#04n`, `screenshot-tag-colorspace=no`; последняя опция отключает добавление исходных тегов цветового пространства к снимку. Фактический результат HDR-снимка зависит от версии mpv и параметров вывода; качество преобразования проверяется на конкретном материале.
   - При сохранении `take_screenshot` использует существующий разбор глубины декодированного и аппаратного пиксельных форматов: для 8 бит устанавливает `screenshot-high-bit-depth=no`, для большей или неизвестной глубины — `yes`. PNG хранит 8 либо 16 бит на канал, поэтому 10/12-битные кадры сохраняются в 16-битном контейнере без принудительного снижения до 8 бит. Текущий режим преобразования цветов в sRGB сохранён.
-  - Имя снимка: `<имя видео без расширения>-0001.png`. Штатный шаблон mpv `%F-%#04n` выбирает первый свободный номер для этого имени в выбранной папке, включая после перезапуска; существующие файлы не перезаписываются. Каталог задаётся через `screenshot-directory` и сохраняется в `config/settings.json`. Режим захвата задаёт настройка `screenshot_subtitles`: выключена — `screenshot video` (только видеоряд), включена — `screenshot subtitles`; отдельные команды `take_screenshot_with_subtitles` и `copy_frame_to_clipboard_with_subtitles` снимают с субтитрами при любом положении настройки. Флаг `subtitles` (дефолт mpv) рендерит субтитры силами libass, поэтому в кадр попадает ровно то, что видно на экране (скрытые субтитры не появятся), а OSD в кадр не попадает — для него понадобился бы флаг `window`. Поведение флагов зависит от VO и используется тот же механизм, что и раньше.
+  - Имя и путь снимка: `<папка скриншотов>/<название тайтла>/<имя видео без расширения>-0001.png` (`screenshot-to-file` через `resolve_title_screenshot_path` в `commands/screenshots.rs`, без перезаписи существующих файлов и без изменения базового `screenshot-directory`). Название подпапки тайтла очищается от тегов в квадратных скобках, технических тегов разрешения/кодеков и номеров серий (`S01E02`, `- 14`, `1x02`), а для файлов без имени используется `media-title` или `Unsorted`. Каталог задаётся через `screenshot-directory` и сохраняется в `config/settings.json`. Режим захвата задаёт настройка `screenshot_subtitles`: выключена — `video` (только видеоряд), включена — `subtitles`; отдельные команды `take_screenshot_with_subtitles` и `copy_frame_to_clipboard_with_subtitles` снимают с субтитрами при любом положении настройки. Флаг `subtitles` (дефолт mpv) рендерит субтитры силами libass, поэтому в кадр попадает ровно то, что видно на экране (скрытые субтитры не появятся), а OSD в кадр не попадает — для него понадобился бы флаг `window`. Поведение флагов зависит от VO и используется тот же механизм, что и раньше.
+  - **Галерея скриншотов (`ScreenshotsModal.tsx`, `commands/screenshots.rs`):** открывается по `Shift+S` (`screenshotsGallery`), ПКМ по кнопке камеры `#btn-screenshot` или пунктом ПКМ-меню `screenshots_gallery` (включая стартовый экран без видео). Размещается строго в безопасном коридоре между `Titlebar` и `PlayerControls` (`--titlebar-height + 10px` сверху, `--player-controls-top + 10px` снизу), в теме `Liquid Glass` использует не более `3` макро-слотов (в стиле «Капсула»: сайдбар, тулбар, полотно сетки). Левая панель отображает только реальное дерево подпапок `screenshot-directory` (без ссылок и скрытых папок); одиночный клик с защитой от двойного клика (`220 мс`) копирует файл в буфер обмена, двойной клик открывает его в системном просмотрщике, кнопки карточки копируют, выделяют в Проводнике и перемещают в Корзину Windows. Пока окно открыто, горячие клавиши воспроизведения блокируются (`useGlobalHotkeys.ts`), кроме `Escape` и переключателя `screenshotsGallery`.
 - **Аудиовывод и обработка:**
   - Драйвер Windows WASAPI: `ao=wasapi`, `audio-buffer=0.2`.
   - Авто-конфигурация каналов: `audio-channels=auto-safe`, `audio-pitch-correction=yes` (scaletempo2).
@@ -838,7 +843,7 @@ L-MPV/
 - **Запуск приложения (`startup_runtime.rs`):** плагин `single-instance` регистрируется до `player-runtime`. Повторный запуск передаёт аргументы существующему экземпляру и завершается до создания mpv, ротации логов и проверки шрифтов. Автономный MediaInfo и разрешённые несколько окон сохраняют отдельные экземпляры. Настройки, прочитанные для выбора режима экземпляров, передаются в `MpvManager::new` одним снимком; Blur при привязке окна берётся из уже созданного контроллера. Это снимок инициализации, не постоянный кэш настроек: последующие команды читают актуальный файл.
 - После показа любого окна `schedule_maintenance` один раз планирует необязательную установку встроенных шрифтов, удаление временных файлов старше 24 ч и очистку логов компиляции. Задача ждёт отсутствия фонового открытия и 500 мс допуска I/O; если допуск не появился за 60 с, обслуживание пропускается. Ротация текущих `mpv.log`/`error.log` остаётся до открытия логов mpv, в `prepare_session_logs`. Явный запрос списка/данных шрифтов обеспечивает установку сразу; мьютекс защищает её от конкурирующей фоновой распаковки.
 - **Загрузка интерфейса:** `main.tsx` применяет общую тему, затем через `React.lazy`/`Suspense` загружает `PlayerRoot` либо `StandaloneMediaInfoWindow`. `PlayerStateProvider` и `LanguageProvider` основного плеера находятся в `PlayerRoot`; автономное окно их не монтирует. Ошибки загрузки попадают в общий ErrorBoundary. В конфигурации Tauri у `mediainfo` стоит `create:false`: обычный запуск не создаёт второй WebView. Первый запрос строит окно через `WebviewWindowBuilder::from_config`; async-команды открытия/переключения сериализованы, чтобы создание не блокировало UI Windows. Закрытие сохраняет окно скрытым для повторного использования.
-- Регистрирует все **181 IPC-команд** в `tauri::Builder`.
+- Регистрирует все **194 IPC-команды** в `tauri::Builder`.
 
 </details>
 
@@ -1060,7 +1065,7 @@ L-MPV/
 |  | `get_video_zoom` | — | `Result<f64, String>` | Получение текущего коэффициента зума |
 |  | `get_video_dimensions` | — | `Result<(i64, i64), String>` | Получение реальных размеров видео (ширина, высота, aspect) |
 |  | `toggle_fullscreen` | — | `Result<bool, String>` | Нативное безопасное переключение полноэкранного режима |
-| **Скриншоты и Буфер** | `take_screenshot` | — | `Result<(), String>` | Сохранение текущего кадра без OSD; флаг выбирается по настройке `screenshot_subtitles`: `screenshot video` либо `screenshot subtitles`, PNG с именем видео и первым свободным номером (`%F-%#04n`) |
+| **Скриншоты и Буфер** | `take_screenshot` | — | `Result<(), String>` | Сохранение текущего кадра без OSD в подпапку `<screenshot-directory>/<название тайтла>/<имя>-NNNN.png` (`screenshot-to-file`, без перезаписи); флаг выбирается по настройке `screenshot_subtitles` |
 |  | `copy_frame_to_clipboard` | — | `Result<(), String>` | Копирование текущего кадра в буфер обмена Windows; флаг выбирается по настройке `screenshot_subtitles` |
 |  | `get_screenshot_dir` | — | `Result<String, String>` | Чтение текущей директории для скриншотов |
 |  | `set_screenshot_dir` | `path: String` | `Result<(), String>` | Изменение пути скриншотов с записью в `settings.json` |
@@ -1068,6 +1073,12 @@ L-MPV/
 |  | `copy_frame_to_clipboard_with_subtitles` | — | `Result<(), String>` | Копирование кадра с субтитрами в буфер обмена независимо от настройки |
 |  | `get_screenshot_subtitles` | — | `Result<bool, String>` | Чтение флага `screenshot_subtitles` из `settings.json` |
 |  | `set_screenshot_subtitles_setting` | `enabled: bool` | `Result<(), String>` | Запись флага `screenshot_subtitles` в `settings.json` |
+|  | `get_screenshots_folder_snapshot` | `rel_path: Option<String>, recursive: Option<bool>` | `Result<ScreenshotsFolderSnapshot, String>` | Чтение дерева реальных подпапок (до 8 уровней и 500 папок, без скрытых папок и ссылок) и прямых изображений активного каталога либо всех изображений рекурсивно (до 2000 файлов при `recursive=true`) внутри `screenshot-directory` |
+|  | `get_screenshot_thumbnail` | `rel_path: String, max_width: Option<u32>` | `Result<tauri::ipc::Response, String>` | Выдача JPEG-миниатюры (`240..1440 px`: `480 px` для сетки/ленты, `1440 px` для крупного просмотра) из кэша `data/cache/screenshot_thumbs/` с пережатием через `fast_image_resize` |
+|  | `copy_screenshot_to_clipboard` | `rel_path: String` | `Result<(), String>` | Копирование изображения из `screenshot-directory` в буфер обмена Windows (`arboard`) |
+|  | `delete_screenshots` | `rel_paths: Vec<String>` | `Result<DeleteScreenshotsResult, String>` | Перемещение выбранных изображений внутри `screenshot-directory` в Корзину Windows (`SHFileOperationW` с `FOF_ALLOWUNDO`) |
+|  | `open_screenshot_in_viewer` | `rel_path: String` | `Result<(), String>` | Открытие изображения в системном просмотрщике Windows (`ShellExecuteW`) |
+|  | `open_screenshot_in_explorer` | `rel_path: Option<String>, select_file: bool` | `Result<(), String>` | Открытие каталога или выделение файла в Проводнике Windows (поддерживает пользовательский путь вне каталога плеера) |
 | **Экземпляры Приложения** | `get_multi_instance` | — | `Result<bool, String>` | Проверка разрешения одновременного запуска нескольких окон |
 |  | `set_multi_instance` | `allow: bool` | `Result<(), String>` | Включение/выключение режима нескольких экземпляров |
 | **Главы** | `get_chapters` | — | `Result<Vec<ChapterInfo>, String>` | Получение списка всех глав текущего медиафайла |
