@@ -193,12 +193,12 @@ function drawLogoPatternBackground(
   width: number,
   height: number,
 ) {
-  const targetStep = 36;
+  const targetStep = 38;
   const cols = Math.max(1, Math.round(width / targetStep));
   const rows = Math.max(1, Math.round(height / targetStep));
   const stepX = width / cols;
   const stepY = height / rows;
-  const iconSize = 15;
+  const iconSize = 20;
   const scale = iconSize / 24;
   const compiled = APP_PLAY_ICON_PATHS.map((item) => ({
     path: new Path2D(item.d),
@@ -210,8 +210,9 @@ function drawLogoPatternBackground(
   ctx.globalAlpha = theme.isLight ? 0.08 : 0.075;
   for (let r = 0; r < rows; r++) {
     const gy = stepY * (r + 0.5);
-    for (let c = 0; c < cols; c++) {
-      const gx = stepX * (c + 0.5);
+    const shift = r % 2 === 1 ? stepX * 0.5 : 0;
+    for (let c = -1; c <= cols; c++) {
+      const gx = stepX * (c + 0.5) + shift;
       ctx.save();
       ctx.translate(gx, gy);
       ctx.scale(scale, scale);
@@ -477,9 +478,9 @@ function drawDailyChartCard(
   ctx.textAlign = "left";
 
   const plotX = x + 18;
-  const plotY = y + 52;
+  const plotY = y + 60;
   const plotW = w - 36;
-  const plotH = h - 116;
+  const plotH = h - 124;
 
   ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1.2;
@@ -514,12 +515,19 @@ function drawDailyChartCard(
 
       if (audioH > 0) {
         roundRectPath(ctx, bx, by, barW, audioH + 3, 4);
-        ctx.fillStyle = "#34d399";
+        const audioGrad = ctx.createLinearGradient(bx, by, bx, by + audioH + 3);
+        audioGrad.addColorStop(0, "#34d399");
+        audioGrad.addColorStop(1, "rgba(52, 211, 153, 0.50)");
+        ctx.fillStyle = audioGrad;
         ctx.fill();
       }
       if (videoH > 0) {
-        roundRectPath(ctx, bx, by + audioH, barW, videoH, 5);
-        ctx.fillStyle = theme.accent;
+        const vy = by + audioH;
+        roundRectPath(ctx, bx, vy, barW, videoH, 5);
+        const videoGrad = ctx.createLinearGradient(bx, vy, bx, vy + videoH);
+        videoGrad.addColorStop(0, theme.accent);
+        videoGrad.addColorStop(1, `rgba(${theme.accentRgb}, 0.46)`);
+        ctx.fillStyle = videoGrad;
         ctx.fill();
       }
       if (d.upscale_sec > 0) {
@@ -527,6 +535,15 @@ function drawDailyChartCard(
         ctx.arc(cx, by + 5, 3, 0, Math.PI * 2);
         ctx.fillStyle = "#e9d5ff";
         ctx.fill();
+      }
+      if (peakTotal > 0 && d.date === peakDay.date && total === peakTotal) {
+        const peakTxt = formatAnalyticsDuration(total, locale);
+        ctx.fillStyle = theme.accent;
+        ctx.font = `700 10.5px ${FONT_SANS}`;
+        const tw = ctx.measureText(peakTxt).width;
+        const clampedX = Math.max(plotX + tw / 2, Math.min(plotX + plotW - tw / 2, cx));
+        ctx.textAlign = "center";
+        ctx.fillText(peakTxt, clampedX, by - 14);
       }
     } else {
       roundRectPath(ctx, cx - barW * 0.38, plotY + plotH - 3, barW * 0.76, 3, 1.5);
@@ -656,6 +673,11 @@ function drawHourlyChartCard(
 
   if (hasAny) {
     const pk = pts[peakHour];
+    ctx.beginPath();
+    ctx.arc(pk.x, pk.y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${theme.accentRgb}, 0.22)`;
+    ctx.fill();
+
     ctx.beginPath();
     ctx.arc(pk.x, pk.y, 5.5, 0, Math.PI * 2);
     ctx.fillStyle = theme.accent;
@@ -1292,15 +1314,10 @@ export async function exportAnalyticsToPng({
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  // Background, uniform logo grid, and subtle corner light accent
+  // Background and uniform logo grid
   ctx.fillStyle = theme.bgPage;
   ctx.fillRect(0, 0, CARD_WIDTH, totalHeight);
   drawLogoPatternBackground(ctx, theme, CARD_WIDTH, totalHeight);
-  const glow = ctx.createRadialGradient(CARD_WIDTH * 0.88, 36, 20, CARD_WIDTH * 0.88, 36, 680);
-  glow.addColorStop(0, `rgba(${theme.accentRgb}, ${theme.isLight ? 0.13 : 0.08})`);
-  glow.addColorStop(1, `rgba(${theme.accentRgb}, 0)`);
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, CARD_WIDTH, 540);
 
   let y = 26;
   y = drawHeader(ctx, theme, summary, locale, labels, y);
@@ -1391,8 +1408,8 @@ export async function exportAnalyticsToPng({
   const versionBadge = appVersion ? ` v${appVersion}` : "";
   const isRu = locale === "ru";
   const footerLeft = isRu
-    ? `L-MPV${versionBadge} · Автор: Leo DiSanche · Локальная приватная аналитика`
-    : `L-MPV${versionBadge} · Created by Leo DiSanche · Local Private Analytics`;
+    ? `L-MPV${versionBadge} · Автор: Leo Di\`Sanche · Локальная приватная аналитика`
+    : `L-MPV${versionBadge} · Created by Leo Di\`Sanche · Local Private Analytics`;
   const footerRight = "github.com/Menely/L-MPV";
 
   ctx.fillStyle = theme.textMuted;
