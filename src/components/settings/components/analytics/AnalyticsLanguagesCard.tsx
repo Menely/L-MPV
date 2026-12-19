@@ -1,18 +1,10 @@
 import { memo, useMemo, type CSSProperties } from "react";
+import { ANALYTICS_SERIES_PALETTE } from "../../lib/analyticsPalette";
 import {
   formatAnalyticsDuration,
   formatLanguageLabel,
   type AnalyticsBreakdownRow,
 } from "../../lib/analytics";
-
-const LANG_PALETTE = [
-  "var(--accent)",
-  "#34d399",
-  "#a78bfa",
-  "#38bdf8",
-  "#f472b6",
-  "#94a3b8",
-];
 
 export interface AnalyticsLanguagesLabels {
   title: string;
@@ -46,7 +38,7 @@ function LanguageColumn({
       ) : (
         <div key={animateKey} className="system-analytics-lang-list">
           {visible.map((row, idx) => {
-            const color = LANG_PALETTE[idx % LANG_PALETTE.length];
+            const color = ANALYTICS_SERIES_PALETTE[idx % ANALYTICS_SERIES_PALETTE.length];
             const pct = Math.min(100, Math.max(0, row.share_pct));
             return (
               <div key={row.key} className="system-analytics-lang-row">

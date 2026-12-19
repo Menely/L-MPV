@@ -11,6 +11,7 @@ import {
   type AppIconVariantId,
 } from "../../../theme/appIcons";
 import { saveBinaryWithDialog } from "../../../utils/saveDialogExport";
+import { ANALYTICS_CHART_COLORS, ANALYTICS_SERIES_PALETTE } from "./analyticsPalette";
 import {
   formatAnalyticsDuration,
   formatAnalyticsNumber,
@@ -136,16 +137,7 @@ function resolveCanvasTheme(): CanvasTheme {
     textMuted: isLight ? "#64748b" : "#78879c",
     accent,
     accentRgb,
-    palette: [
-      accent,
-      "#34d399",
-      "#a78bfa",
-      "#38bdf8",
-      "#f472b6",
-      "#fbbf24",
-      "#fb7185",
-      "#94a3b8",
-    ],
+    palette: [...ANALYTICS_SERIES_PALETTE],
   };
 }
 
@@ -516,8 +508,8 @@ function drawDailyChartCard(
       if (audioH > 0) {
         roundRectPath(ctx, bx, by, barW, audioH + 3, 4);
         const audioGrad = ctx.createLinearGradient(bx, by, bx, by + audioH + 3);
-        audioGrad.addColorStop(0, "#34d399");
-        audioGrad.addColorStop(1, "rgba(52, 211, 153, 0.50)");
+        audioGrad.addColorStop(0, ANALYTICS_CHART_COLORS.audio);
+        audioGrad.addColorStop(1, `rgba(${ANALYTICS_CHART_COLORS.audioRgb}, 0.50)`);
         ctx.fillStyle = audioGrad;
         ctx.fill();
       }
@@ -525,20 +517,20 @@ function drawDailyChartCard(
         const vy = by + audioH;
         roundRectPath(ctx, bx, vy, barW, videoH, 5);
         const videoGrad = ctx.createLinearGradient(bx, vy, bx, vy + videoH);
-        videoGrad.addColorStop(0, theme.accent);
-        videoGrad.addColorStop(1, `rgba(${theme.accentRgb}, 0.46)`);
+        videoGrad.addColorStop(0, ANALYTICS_CHART_COLORS.video);
+        videoGrad.addColorStop(1, `rgba(${ANALYTICS_CHART_COLORS.videoRgb}, 0.46)`);
         ctx.fillStyle = videoGrad;
         ctx.fill();
       }
       if (d.upscale_sec > 0) {
         ctx.beginPath();
         ctx.arc(cx, by + 5, 3, 0, Math.PI * 2);
-        ctx.fillStyle = "#e9d5ff";
+        ctx.fillStyle = ANALYTICS_CHART_COLORS.upscaleDot;
         ctx.fill();
       }
       if (peakTotal > 0 && d.date === peakDay.date && total === peakTotal) {
         const peakTxt = formatAnalyticsDuration(total, locale);
-        ctx.fillStyle = theme.accent;
+        ctx.fillStyle = ANALYTICS_CHART_COLORS.video;
         ctx.font = `700 10.5px ${FONT_SANS}`;
         const tw = ctx.measureText(peakTxt).width;
         const clampedX = Math.max(plotX + tw / 2, Math.min(plotX + plotW - tw / 2, cx));
@@ -564,9 +556,9 @@ function drawDailyChartCard(
 
   const legY = y + h - 28;
   const legendItems = [
-    { color: theme.accent, label: labels.videoLabel },
-    { color: "#34d399", label: labels.audioLabel },
-    { color: "#c084fc", label: labels.upscaleLabel },
+    { color: ANALYTICS_CHART_COLORS.video, label: labels.videoLabel },
+    { color: ANALYTICS_CHART_COLORS.audio, label: labels.audioLabel },
+    { color: ANALYTICS_CHART_COLORS.upscale, label: labels.upscaleLabel },
   ];
   let lx = plotX;
   ctx.textAlign = "left";
@@ -660,13 +652,13 @@ function drawHourlyChartCard(
   ctx.lineTo(pts[0].x, plotY + plotH);
   ctx.closePath();
   const grad = ctx.createLinearGradient(0, plotY, 0, plotY + plotH);
-  grad.addColorStop(0, `rgba(${theme.accentRgb}, 0.44)`);
-  grad.addColorStop(1, `rgba(${theme.accentRgb}, 0.03)`);
+  grad.addColorStop(0, `rgba(${ANALYTICS_CHART_COLORS.hourlyRgb}, 0.44)`);
+  grad.addColorStop(1, `rgba(${ANALYTICS_CHART_COLORS.hourlyRgb}, 0.03)`);
   ctx.fillStyle = grad;
   ctx.fill();
 
   traceSmooth();
-  ctx.strokeStyle = theme.accent;
+  ctx.strokeStyle = ANALYTICS_CHART_COLORS.hourlyLine;
   ctx.lineWidth = 3.2;
   ctx.lineCap = "round";
   ctx.stroke();
@@ -675,12 +667,12 @@ function drawHourlyChartCard(
     const pk = pts[peakHour];
     ctx.beginPath();
     ctx.arc(pk.x, pk.y, 11, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(${theme.accentRgb}, 0.22)`;
+    ctx.fillStyle = `rgba(${ANALYTICS_CHART_COLORS.hourlyRgb}, 0.22)`;
     ctx.fill();
 
     ctx.beginPath();
     ctx.arc(pk.x, pk.y, 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = theme.accent;
+    ctx.fillStyle = ANALYTICS_CHART_COLORS.hourlyDot;
     ctx.fill();
     ctx.strokeStyle = theme.bgCard;
     ctx.lineWidth = 2.2;
@@ -745,31 +737,31 @@ function drawFeaturesPanel(
           ? `${labels.gpuShort} ${Math.round(gpuPct)}% · ${labels.cpuShort} ${Math.round(100 - gpuPct)}%`
           : "—",
       pct: gpuPct,
-      color: theme.accent,
+      color: ANALYTICS_CHART_COLORS.featureGpu,
     },
     {
       title: labels.upscaleLabel,
       right: `${formatAnalyticsDuration(summary.upscale_watch_sec, locale)} (${Math.round(summary.upscale_share_pct)}%)`,
       pct: summary.upscale_share_pct,
-      color: "#c084fc",
+      color: ANALYTICS_CHART_COLORS.featureUpscale,
     },
     {
       title: labels.subtitlesLabel,
       right: `${formatAnalyticsDuration(summary.subtitles_watch_sec, locale)} (${Math.round(subPct)}%)`,
       pct: subPct,
-      color: "#34d399",
+      color: ANALYTICS_CHART_COLORS.featureSubtitles,
     },
     {
       title: labels.lmpvThemeLabel,
       right: `${formatAnalyticsDuration(lmpvSec, locale)} (${Math.round(lmpvPct)}%)`,
       pct: lmpvPct,
-      color: "#fbbf24",
+      color: ANALYTICS_CHART_COLORS.featureLmpvTheme,
     },
     {
       title: labels.liquidGlassLabel,
       right: `${formatAnalyticsDuration(summary.liquid_glass_sec, locale)} (${Math.round(glassPct)}%)`,
       pct: glassPct,
-      color: "#38bdf8",
+      color: ANALYTICS_CHART_COLORS.featureLiquidGlass,
     },
   ];
 
@@ -1026,7 +1018,7 @@ function drawCompactFormatsCard(
     if (row.share_pct > 0) {
       const fillW = Math.max(6, (Math.min(100, row.share_pct) / 100) * barW);
       roundRectPath(ctx, x + 18, ry + 32, fillW, 4, 999);
-      ctx.fillStyle = theme.accent;
+      ctx.fillStyle = ANALYTICS_CHART_COLORS.formatsShare;
       ctx.fill();
     }
   });

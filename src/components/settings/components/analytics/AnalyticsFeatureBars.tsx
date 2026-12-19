@@ -1,4 +1,5 @@
 import { memo, type CSSProperties } from "react";
+import { ANALYTICS_CHART_COLORS } from "../../lib/analyticsPalette";
 import { formatAnalyticsDuration, type AnalyticsSummary } from "../../lib/analytics";
 
 export interface AnalyticsFeaturesLabels {
@@ -52,35 +53,35 @@ export const AnalyticsFeatureBars = memo(function AnalyticsFeatureBars({
           ? `${labels.gpuShort} ${Math.round(gpuPct)}% · ${labels.cpuShort} ${Math.round(100 - gpuPct)}%`
           : "—",
       pct: gpuPct,
-      color: "var(--accent)",
+      color: ANALYTICS_CHART_COLORS.featureGpu,
     },
     {
       id: "ai",
       title: labels.aiUpscale,
       right: `${formatAnalyticsDuration(summary.upscale_watch_sec, locale)} (${Math.round(summary.upscale_share_pct)}%)`,
       pct: summary.upscale_share_pct,
-      color: "#c084fc",
+      color: ANALYTICS_CHART_COLORS.featureUpscale,
     },
     {
       id: "subs",
       title: labels.subtitles,
       right: `${formatAnalyticsDuration(summary.subtitles_watch_sec, locale)} (${Math.round(subPct)}%)`,
       pct: subPct,
-      color: "#34d399",
+      color: ANALYTICS_CHART_COLORS.featureSubtitles,
     },
     {
       id: "lmpv",
       title: labels.lmpvTheme,
       right: `${formatAnalyticsDuration(lmpvSec, locale)} (${Math.round(lmpvPct)}%)`,
       pct: lmpvPct,
-      color: "#fbbf24",
+      color: ANALYTICS_CHART_COLORS.featureLmpvTheme,
     },
     {
       id: "glass",
       title: labels.liquidGlass,
       right: `${formatAnalyticsDuration(summary.liquid_glass_sec, locale)} (${Math.round(glassPct)}%)`,
       pct: glassPct,
-      color: "#38bdf8",
+      color: ANALYTICS_CHART_COLORS.featureLiquidGlass,
     },
   ];
 

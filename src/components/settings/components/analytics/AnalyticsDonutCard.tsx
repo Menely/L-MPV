@@ -1,22 +1,12 @@
 import { memo, useMemo, useState } from "react";
 import { CacheUsageRing, type CacheSlice } from "../CacheUsageRing";
 import { useCountUpValue } from "../../../motion/useCountUpValue";
+import { ANALYTICS_SERIES_PALETTE } from "../../lib/analyticsPalette";
 import {
   formatAnalyticsDuration,
   mergeBreakdownRows,
   type AnalyticsBreakdownRow,
 } from "../../lib/analytics";
-
-const RING_PALETTE = [
-  "var(--accent)",
-  "#34d399",
-  "#a78bfa",
-  "#38bdf8",
-  "#f472b6",
-  "#fbbf24",
-  "#fb7185",
-  "#94a3b8",
-];
 
 /**
  * Compact card with an interactive donut chart (reusing `CacheUsageRing`)
@@ -45,7 +35,7 @@ export const AnalyticsDonutCard = memo(function AnalyticsDonutCard({
     const ringSlices: CacheSlice[] = merged.map((row, idx) => ({
       id: row.key,
       bytes: row.seconds,
-      color: RING_PALETTE[idx % RING_PALETTE.length],
+      color: ANALYTICS_SERIES_PALETTE[idx % ANALYTICS_SERIES_PALETTE.length],
       name: row.key,
       formattedSize: formatAnalyticsDuration(row.seconds, locale),
     }));
@@ -78,7 +68,7 @@ export const AnalyticsDonutCard = memo(function AnalyticsDonutCard({
 
           <ul className="system-analytics-donut-list" onMouseLeave={() => setHoveredKey(null)}>
             {positive.map((row, idx) => {
-              const color = RING_PALETTE[idx % RING_PALETTE.length];
+              const color = ANALYTICS_SERIES_PALETTE[idx % ANALYTICS_SERIES_PALETTE.length];
               return (
                 <li
                   key={row.key}

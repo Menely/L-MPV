@@ -1181,17 +1181,17 @@
 
 .system-analytics-bar-col.is-hovered .system-analytics-bar-stack {
   filter: brightness(1.08);
-  box-shadow: 0 0 10px rgba(var(--accent-rgb, 127, 199, 255), 0.28);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.28);
 }
 
 .system-analytics-bar-video {
   width: 100%;
-  background: var(--accent-gradient, var(--accent));
+  background: linear-gradient(to bottom, #60a5fa, #3b82f6);
 }
 
 .system-analytics-bar-audio {
   width: 100%;
-  background: #34d399;
+  background: #10b981;
 }
 
 .system-analytics-bar-ai-dot {
@@ -1203,7 +1203,7 @@
   height: 5px;
   border-radius: 50%;
   background: #e9d5ff;
-  box-shadow: 0 0 5px #c084fc;
+  box-shadow: 0 0 5px #a855f7;
 }
 
 .system-analytics-bar-label {
@@ -1514,7 +1514,7 @@
 
 .system-analytics-mini-share__fill {
   height: 100%;
-  background: var(--accent);
+  background: #3b82f6;
   border-radius: 999px;
   transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }

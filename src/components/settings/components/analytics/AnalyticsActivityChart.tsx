@@ -1,4 +1,5 @@
 import { memo, useId, useMemo, useState, type CSSProperties } from "react";
+import { ANALYTICS_CHART_COLORS } from "../../lib/analyticsPalette";
 import {
   formatAnalyticsDuration,
   formatShortDate,
@@ -166,15 +167,15 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
 
         <div className="system-analytics-legend">
           <span>
-            <i style={{ background: "var(--accent)" }} />
+            <i style={{ background: ANALYTICS_CHART_COLORS.video }} />
             {labels.videoLabel}
           </span>
           <span>
-            <i style={{ background: "#34d399" }} />
+            <i style={{ background: ANALYTICS_CHART_COLORS.audio }} />
             {labels.audioLabel}
           </span>
           <span>
-            <i style={{ background: "#c084fc" }} />
+            <i style={{ background: ANALYTICS_CHART_COLORS.upscale }} />
             {labels.upscaleLabel}
           </span>
         </div>
@@ -205,8 +206,8 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
           >
             <defs>
               <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.42" />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+                <stop offset="0%" stopColor={ANALYTICS_CHART_COLORS.hourlyLine} stopOpacity="0.42" />
+                <stop offset="100%" stopColor={ANALYTICS_CHART_COLORS.hourlyLine} stopOpacity="0.02" />
               </linearGradient>
             </defs>
             <line
@@ -231,7 +232,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
               d={hourlySvg.linePath}
               pathLength={1000}
               fill="none"
-              stroke="var(--accent)"
+              stroke={ANALYTICS_CHART_COLORS.hourlyLine}
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -246,7 +247,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
                       cx={pt.x}
                       cy={pt.y}
                       r="4.2"
-                      fill="var(--accent-text)"
+                      fill={ANALYTICS_CHART_COLORS.hourlyDot}
                       stroke="var(--surface-card)"
                       strokeWidth="1.5"
                       className="system-analytics-hourly__dot"
