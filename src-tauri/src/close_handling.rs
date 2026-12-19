@@ -44,6 +44,7 @@ pub fn handle_main_close(window: &tauri::Window) {
     let state = window.state::<PlayerState>();
     commands::save_current_playback_position(&state);
     commands::save_history_to_disk();
+    commands::flush_screenshots_manifest();
     analytics::flush_to_disk();
     upscale::shutdown_active_processes();
     let staged_applied = match updater::apply_staged_update_on_exit() {
@@ -71,6 +72,7 @@ pub fn handle_exit_requested(app_handle: &tauri::AppHandle) {
     let state = app_handle.state::<PlayerState>();
     commands::save_current_playback_position(&state);
     commands::save_history_to_disk();
+    commands::flush_screenshots_manifest();
     let staged_applied = updater::apply_staged_update_on_exit().unwrap_or(false);
     if !staged_applied {
         app_icon::apply_pending_exe_icon_on_exit();

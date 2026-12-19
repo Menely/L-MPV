@@ -38,6 +38,7 @@ function observeCardVisibility(el: Element, onVisible: () => void): () => void {
 interface ScreenshotCardProps {
   file: ScreenshotFileItem;
   index: number;
+  animateEnter: boolean;
   locale: string;
   multiSelect: boolean;
   selected: boolean;
@@ -46,7 +47,6 @@ interface ScreenshotCardProps {
   deleteTitle: string;
   acquireThumbnail: (file: ScreenshotFileItem) => string | null;
   releaseThumbnail: (file: ScreenshotFileItem) => void;
-  retainResolvedThumbnail: (file: ScreenshotFileItem) => void;
   loadThumbnail: (file: ScreenshotFileItem, isCancelled: () => boolean) => Promise<string>;
   onCardClick: (file: ScreenshotFileItem) => void;
   onCopy: (file: ScreenshotFileItem) => void;
@@ -56,11 +56,12 @@ interface ScreenshotCardProps {
 
 /**
  * Compact 16:9 screenshot card using a single shared IntersectionObserver,
- * ref-counted ObjectURL lifecycle, and lightweight GPU opacity reveal.
+ * atomic ref-counted ObjectURL lifecycle, and lightweight GPU opacity reveal.
  */
 export const ScreenshotCard = memo(function ScreenshotCard({
   file,
   index,
+  animateEnter,
   locale,
   multiSelect,
   selected,
@@ -69,7 +70,6 @@ export const ScreenshotCard = memo(function ScreenshotCard({
   deleteTitle,
   acquireThumbnail,
   releaseThumbnail,
-  retainResolvedThumbnail,
   loadThumbnail,
   onCardClick,
   onCopy,
@@ -113,9 +113,11 @@ export const ScreenshotCard = memo(function ScreenshotCard({
     const unobserve = observeCardVisibility(el, () => {
       loadThumbnail(file, () => !active)
         .then((url) => {
-          if (!active) return;
+          if (!active) {
+            releaseThumbnail(file);
+            return;
+          }
           retained = true;
-          retainResolvedThumbnail(file);
           setThumbUrl(url);
         })
         .catch(() => {
@@ -128,18 +130,20 @@ export const ScreenshotCard = memo(function ScreenshotCard({
       unobserve();
       if (retained) releaseThumbnail(file);
     };
-  }, [file, acquireThumbnail, releaseThumbnail, retainResolvedThumbnail, loadThumbnail]);
+  }, [file, acquireThumbnail, releaseThumbnail, loadThumbnail]);
 
   const formattedDate = formatShortDate(file.modified_ms, locale);
-  const staggerDelayMs = Math.min(index, 9) * 16;
+  const staggerDelayMs = animateEnter ? Math.min(index, 9) * 16 : 0;
 
   return (
     <div
       ref={cardRef}
       role="button"
       tabIndex={0}
-      style={{ animationDelay: `${staggerDelayMs}ms` }}
-      className={`screenshots-card${selected ? " screenshots-card--selected" : ""}`}
+      style={animateEnter ? { animationDelay: `${staggerDelayMs}ms` } : undefined}
+      className={`screenshots-card${animateEnter ? "" : " screenshots-card--instant"}${
+        selected ? " screenshots-card--selected" : ""
+      }`}
       onClick={() => onCardClick(file)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {

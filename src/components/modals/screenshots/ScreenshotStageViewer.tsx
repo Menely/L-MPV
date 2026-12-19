@@ -22,7 +22,6 @@ interface FilmstripItemProps {
   active: boolean;
   acquireThumbnail: (file: ScreenshotFileItem) => string | null;
   releaseThumbnail: (file: ScreenshotFileItem) => void;
-  retainResolvedThumbnail: (file: ScreenshotFileItem) => void;
   loadThumbnail: (file: ScreenshotFileItem, isCancelled: () => boolean) => Promise<string>;
   onSelect: (file: ScreenshotFileItem) => void;
 }
@@ -33,7 +32,6 @@ const FilmstripItem = memo(function FilmstripItem({
   active,
   acquireThumbnail,
   releaseThumbnail,
-  retainResolvedThumbnail,
   loadThumbnail,
   onSelect,
 }: FilmstripItemProps) {
@@ -60,9 +58,11 @@ const FilmstripItem = memo(function FilmstripItem({
 
     loadThumbnail(file, () => !mounted)
       .then((url) => {
-        if (!mounted) return;
+        if (!mounted) {
+          releaseThumbnail(file);
+          return;
+        }
         retained = true;
-        retainResolvedThumbnail(file);
         setThumbUrl(url);
       })
       .catch(() => {
@@ -73,7 +73,7 @@ const FilmstripItem = memo(function FilmstripItem({
       mounted = false;
       if (retained) releaseThumbnail(file);
     };
-  }, [file, acquireThumbnail, releaseThumbnail, retainResolvedThumbnail, loadThumbnail]);
+  }, [file, acquireThumbnail, releaseThumbnail, loadThumbnail]);
 
   return (
     <button
@@ -119,9 +119,9 @@ interface ScreenshotStageViewerProps {
   previewErrorLabel: string;
   acquireThumbnail: (file: ScreenshotFileItem) => string | null;
   releaseThumbnail: (file: ScreenshotFileItem) => void;
-  retainResolvedThumbnail: (file: ScreenshotFileItem) => void;
   loadThumbnail: (file: ScreenshotFileItem, isCancelled: () => boolean) => Promise<string>;
-  getCachedPreview: (file: ScreenshotFileItem) => string | null;
+  peekCachedPreview: (file: ScreenshotFileItem) => string | null;
+  touchCachedPreview: (file: ScreenshotFileItem) => string | null;
   loadPreview: (file: ScreenshotFileItem) => Promise<string | null>;
   onSelect: (file: ScreenshotFileItem) => void;
   onPrev: () => void;
@@ -153,9 +153,9 @@ export function ScreenshotStageViewer({
   previewErrorLabel,
   acquireThumbnail,
   releaseThumbnail,
-  retainResolvedThumbnail,
   loadThumbnail,
-  getCachedPreview,
+  peekCachedPreview,
+  touchCachedPreview,
   loadPreview,
   onSelect,
   onPrev,
@@ -173,11 +173,16 @@ export function ScreenshotStageViewer({
     width: 860,
   });
 
-  const [stageUrl, setStageUrl] = useState<string | null>(
-    () => getCachedPreview(activeFile),
-  );
-  const [loadFailed, setLoadFailed] = useState(false);
-  const displayUrl = getCachedPreview(activeFile) ?? stageUrl;
+  const activeFileKey = `${activeFile.rel_path}:${activeFile.modified_ms}:${activeFile.size_bytes}`;
+  const [stageState, setStageState] = useState<{ key: string; url: string | null }>(() => ({
+    key: activeFileKey,
+    url: peekCachedPreview(activeFile),
+  }));
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const displayUrl =
+    peekCachedPreview(activeFile) ??
+    (stageState.key === activeFileKey ? stageState.url : null);
+  const loadFailed = failedKey === activeFileKey && !displayUrl;
 
   const hasPrev = activeIndex > 0;
   const hasNext = activeIndex < files.length - 1;
@@ -185,6 +190,7 @@ export function ScreenshotStageViewer({
   useEffect(() => {
     let active = true;
     let retainedThumb = false;
+    const targetKey = `${activeFile.rel_path}:${activeFile.modified_ms}:${activeFile.size_bytes}`;
 
     const prefetchNeighbors = () => {
       const nextFile = files[activeIndex + 1];
@@ -193,10 +199,10 @@ export function ScreenshotStageViewer({
       if (prevFile) void loadPreview(prevFile).catch(() => {});
     };
 
-    const cachedPreview = getCachedPreview(activeFile);
+    const cachedPreview = touchCachedPreview(activeFile);
     if (cachedPreview) {
-      setStageUrl(cachedPreview);
-      setLoadFailed(false);
+      setStageState({ key: targetKey, url: cachedPreview });
+      setFailedKey((prev) => (prev === targetKey ? null : prev));
       prefetchNeighbors();
       return () => {
         active = false;
@@ -206,21 +212,22 @@ export function ScreenshotStageViewer({
     const cachedThumb = acquireThumbnail(activeFile);
     if (cachedThumb) {
       retainedThumb = true;
-      setStageUrl(cachedThumb);
-      setLoadFailed(false);
+      setStageState({ key: targetKey, url: cachedThumb });
+      setFailedKey((prev) => (prev === targetKey ? null : prev));
     } else {
-      setLoadFailed(false);
+      setStageState({ key: targetKey, url: null });
+      setFailedKey((prev) => (prev === targetKey ? null : prev));
     }
 
     loadPreview(activeFile)
       .then((previewUrl) => {
         if (!active) return;
         if (previewUrl) {
-          setStageUrl(previewUrl);
-          setLoadFailed(false);
+          setStageState({ key: targetKey, url: previewUrl });
+          setFailedKey((prev) => (prev === targetKey ? null : prev));
           prefetchNeighbors();
         } else if (!cachedThumb) {
-          setLoadFailed(true);
+          setFailedKey(targetKey);
         }
       })
       .catch(() => {
@@ -228,13 +235,15 @@ export function ScreenshotStageViewer({
         if (!cachedThumb) {
           loadThumbnail(activeFile, () => !active)
             .then((thumbUrl) => {
-              if (!active) return;
+              if (!active) {
+                releaseThumbnail(activeFile);
+                return;
+              }
               retainedThumb = true;
-              retainResolvedThumbnail(activeFile);
-              setStageUrl(thumbUrl);
+              setStageState({ key: targetKey, url: thumbUrl });
             })
             .catch(() => {
-              if (active) setLoadFailed(true);
+              if (active) setFailedKey(targetKey);
             });
         }
       });
@@ -249,9 +258,8 @@ export function ScreenshotStageViewer({
     files,
     acquireThumbnail,
     releaseThumbnail,
-    retainResolvedThumbnail,
     loadThumbnail,
-    getCachedPreview,
+    touchCachedPreview,
     loadPreview,
   ]);
 
@@ -442,7 +450,6 @@ export function ScreenshotStageViewer({
                 active={idx === activeIndex}
                 acquireThumbnail={acquireThumbnail}
                 releaseThumbnail={releaseThumbnail}
-                retainResolvedThumbnail={retainResolvedThumbnail}
                 loadThumbnail={loadThumbnail}
                 onSelect={onSelect}
               />

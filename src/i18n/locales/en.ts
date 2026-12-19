@@ -1531,7 +1531,7 @@ export const en: TranslationDict = {
     gridDensity: "Grid columns",
     noSubfolders: "No subfolders",
     noFolderMatches: "No folders found",
-    truncatedFolders: "Showing first 500 folders",
+    truncatedFolders: "Too many folders — showing a partial list",
     loading: "Loading...",
     emptyFolder: "No screenshots in this folder",
     onlySubfolders: "Only subfolders here — pick one above or on the left",

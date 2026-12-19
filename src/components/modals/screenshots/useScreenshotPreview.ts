@@ -11,8 +11,9 @@ function filePreviewKey(file: ScreenshotFileItem): string {
 
 /**
  * Bounded LRU ObjectURL cache for stage previews (`1440px` SIMD-resized &
- * BLAKE3 disk-cached JPEG) with off-thread `HTMLImageElement.decode()` so
- * assigning `src` to the visible `<img>` never stalls the main UI thread.
+ * BLAKE3 disk-cached JPEG) with off-thread `HTMLImageElement.decode()`.
+ * Separates side-effect-free `peekCachedPreview` (safe inside render) from
+ * `touchCachedPreview` (called in effects).
  */
 export function useScreenshotPreview() {
   const cacheRef = useRef<Map<string, string>>(new Map());
@@ -30,7 +31,11 @@ export function useScreenshotPreview() {
     }
   }, []);
 
-  const getCachedPreview = useCallback((file: ScreenshotFileItem): string | null => {
+  const peekCachedPreview = useCallback((file: ScreenshotFileItem): string | null => {
+    return cacheRef.current.get(filePreviewKey(file)) ?? null;
+  }, []);
+
+  const touchCachedPreview = useCallback((file: ScreenshotFileItem): string | null => {
     const key = filePreviewKey(file);
     const cache = cacheRef.current;
     const url = cache.get(key);
@@ -64,14 +69,13 @@ export function useScreenshotPreview() {
           const blob = new Blob([bytes], { type: "image/jpeg" });
           const url = URL.createObjectURL(blob);
 
-          // Pre-decode on Chromium's background image worker before swapping into DOM.
           const pre = new Image();
           pre.decoding = "async";
           pre.src = url;
           try {
             await pre.decode();
           } catch {
-            // Even if decode() rejects on edge formats, let <img> try or fall back.
+            // Let <img> attempt fallback display or fire onError if decode rejects.
           }
 
           if (disposedRef.current) {
@@ -111,5 +115,5 @@ export function useScreenshotPreview() {
     };
   }, []);
 
-  return { getCachedPreview, loadPreview };
+  return { peekCachedPreview, touchCachedPreview, loadPreview };
 }

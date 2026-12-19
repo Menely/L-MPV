@@ -1535,7 +1535,7 @@ export const ru: TranslationDict = {
     gridDensity: "Колонок в сетке",
     noSubfolders: "Нет подпапок",
     noFolderMatches: "Папки не найдены",
-    truncatedFolders: "Показаны первые 500 папок",
+    truncatedFolders: "Папок слишком много — показана часть дерева",
     loading: "Загрузка...",
     emptyFolder: "В этой папке нет скриншотов",
     onlySubfolders: "В корне только подпапки — выберите папку выше или слева",

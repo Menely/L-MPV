@@ -17,41 +17,50 @@ use tauri::State;
 /// When `screenshot_subtitles` is enabled, rendered subtitles are
 /// burned into the file (`screenshot subtitles`); otherwise plain video.
 #[tauri::command]
-pub fn take_screenshot(
+pub async fn take_screenshot(
     state: State<'_, PlayerState>,
 ) -> Result<(), String> {
-    let with_subs = AppSettings::load_portable().screenshot_subtitles;
-    capture_frame(&state, with_subs)
+    capture_frame_async(&state, None).await
 }
 
 /// Saves the current frame with rendered subtitles burned in,
 /// regardless of the `screenshot_subtitles` setting.
 #[tauri::command]
-pub fn take_screenshot_with_subtitles(
+pub async fn take_screenshot_with_subtitles(
     state: State<'_, PlayerState>,
 ) -> Result<(), String> {
-    capture_frame(&state, true)
+    capture_frame_async(&state, Some(true)).await
 }
 
-fn capture_frame(
+async fn capture_frame_async(
     state: &State<'_, PlayerState>,
-    with_subtitles: bool,
+    forced_subtitles: Option<bool>,
 ) -> Result<(), String> {
-    let plane = state.mpv.get_property_string("video-params/plane-depth").unwrap_or_default();
-    let pixel = state.mpv.get_property_string("video-params/pixelformat").unwrap_or_default();
-    let hardware = state.mpv.get_property_string("video-params/hw-pixelformat").unwrap_or_default();
-    let depth = super::playback::resolve_bit_depth(&plane, &[&pixel, &hardware]);
-    // PNG has no 10/12-bit storage: preserve those sources in a 16-bit container.
-    // Unknown depth stays high precision rather than silently losing color information.
-    state.mpv.set_property_string("screenshot-high-bit-depth", if depth == "8-bit" { "no" } else { "yes" })?;
-    // `subtitles` burns rendered subs into the file, `video` keeps video only.
-    // Behavior for each flag is VO-dependent, same as the plain `screenshot` command.
-    let target_path = super::screenshots::resolve_title_screenshot_path(state)?;
-    let safe_path = escape_mpv_path(&target_path.to_string_lossy());
-    let mode = if with_subtitles { "subtitles" } else { "video" };
-    state
-        .mpv
-        .capture_clean_frame(&format!("screenshot-to-file \"{safe_path}\" {mode}"))
+    let mpv = std::sync::Arc::clone(&state.mpv);
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let with_subtitles =
+            forced_subtitles.unwrap_or_else(|| AppSettings::load_portable().screenshot_subtitles);
+        let plane = mpv.get_property_string("video-params/plane-depth").unwrap_or_default();
+        let pixel = mpv.get_property_string("video-params/pixelformat").unwrap_or_default();
+        let hardware = mpv.get_property_string("video-params/hw-pixelformat").unwrap_or_default();
+        let depth = super::playback::resolve_bit_depth(&plane, &[&pixel, &hardware]);
+        // PNG has no 10/12-bit storage: preserve those sources in a 16-bit container.
+        // Unknown depth stays high precision rather than silently losing color information.
+        mpv.set_property_string(
+            "screenshot-high-bit-depth",
+            if depth == "8-bit" { "no" } else { "yes" },
+        )?;
+        // `subtitles` burns rendered subs into the file, `video` keeps video only.
+        // Behavior for each flag is VO-dependent, same as the plain `screenshot` command.
+        let target = super::screenshots::resolve_title_screenshot_target_for_mpv(&mpv)?;
+        let safe_path = escape_mpv_path(&target.abs_path.to_string_lossy());
+        let mode = if with_subtitles { "subtitles" } else { "video" };
+        mpv.capture_clean_frame(&format!("screenshot-to-file \"{safe_path}\" {mode}"))?;
+        super::screenshots::register_player_screenshot(&target);
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Ошибка создания скриншота: {e}"))?
 }
 
 /// Copies the current frame to the Windows clipboard.

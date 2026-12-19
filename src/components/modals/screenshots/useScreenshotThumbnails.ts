@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ScreenshotFileItem } from "./types";
 
 const MAX_CONCURRENT_REQUESTS = 4;
-const MAX_MEMORY_CACHE_ENTRIES = 320;
+const MAX_MEMORY_CACHE_ENTRIES = 240;
 const THUMBNAIL_MAX_WIDTH = 480;
 
 interface CacheEntry {
@@ -28,9 +28,10 @@ function fileCacheKey(file: ScreenshotFileItem): string {
 }
 
 /**
- * Bounded-concurrency thumbnail loader with a ref-counted ObjectURL LRU cache.
- * Visible images keep a positive ref-count so eviction never revokes an active
- * `<img>` URL, and queued tasks are skipped only when every waiter cancelled.
+ * Bounded-concurrency thumbnail loader with atomic ref-counted ObjectURL LRU cache.
+ * Uses LIFO dispatch so cards scrolled most recently into view decode first,
+ * skips cancelled waiters before hitting IPC, and retains active URLs synchronously
+ * upon resolution to prevent premature revocation.
  */
 export function useScreenshotThumbnails() {
   const cacheRef = useRef<Map<string, CacheEntry>>(new Map());
@@ -53,7 +54,8 @@ export function useScreenshotThumbnails() {
 
   const pumpQueue = useCallback(() => {
     while (activeCountRef.current < MAX_CONCURRENT_REQUESTS && queueRef.current.length > 0) {
-      const task = queueRef.current.shift();
+      // Pop from the tail (LIFO) so freshly visible cards jump ahead of stale scrolled-past ones.
+      const task = queueRef.current.pop();
       if (!task) break;
       if (disposedRef.current || task.waiters.every((w) => w.isCancelled())) {
         inflightRef.current.delete(task.key);
@@ -71,18 +73,35 @@ export function useScreenshotThumbnails() {
             for (const w of task.waiters) w.reject(new Error("disposed"));
             return;
           }
-          const blob = new Blob([bytes], { type: "image/jpeg" });
-          const url = URL.createObjectURL(blob);
+
+          const liveWaiters = task.waiters.filter((w) => !w.isCancelled());
+          for (const w of task.waiters) {
+            if (w.isCancelled()) w.reject(new Error("cancelled"));
+          }
 
           const cache = cacheRef.current;
           const prev = cache.get(task.key);
+
+          // Avoid allocating an ObjectURL when every requester unmounted while IPC was in flight.
+          if (liveWaiters.length === 0 && (!prev || prev.refs === 0)) {
+            return;
+          }
+
+          const blob = new Blob([bytes], { type: "image/jpeg" });
+          const url = URL.createObjectURL(blob);
+
           if (prev) {
             URL.revokeObjectURL(prev.url);
             cache.delete(task.key);
           }
-          cache.set(task.key, { url, refs: prev ? prev.refs : 0 });
+
+          const entry: CacheEntry = {
+            url,
+            refs: (prev ? prev.refs : 0) + liveWaiters.length,
+          };
+          cache.set(task.key, entry);
           evictUnused();
-          for (const w of task.waiters) w.resolve(url);
+          for (const w of liveWaiters) w.resolve(url);
         })
         .catch((err) => {
           for (const w of task.waiters) w.reject(err);
@@ -119,18 +138,16 @@ export function useScreenshotThumbnails() {
     [evictUnused],
   );
 
-  const retainResolvedThumbnail = useCallback((file: ScreenshotFileItem): void => {
-    const key = fileCacheKey(file);
-    const entry = cacheRef.current.get(key);
-    if (entry) entry.refs += 1;
-  }, []);
-
   const loadThumbnail = useCallback(
     (file: ScreenshotFileItem, isCancelled: () => boolean): Promise<string> => {
       const key = fileCacheKey(file);
       const cache = cacheRef.current;
       const hit = cache.get(key);
       if (hit) {
+        if (isCancelled()) {
+          return Promise.reject(new Error("cancelled"));
+        }
+        hit.refs += 1;
         cache.delete(key);
         cache.set(key, hit);
         return Promise.resolve(hit.url);
@@ -141,6 +158,12 @@ export function useScreenshotThumbnails() {
         const existing = inflightRef.current.get(key);
         if (existing) {
           existing.waiters.push(waiter);
+          // Re-promote duplicate task in queue so visible waiters jump to the front.
+          const qIdx = queueRef.current.indexOf(existing);
+          if (qIdx >= 0 && qIdx < queueRef.current.length - 1) {
+            queueRef.current.splice(qIdx, 1);
+            queueRef.current.push(existing);
+          }
           return;
         }
         const task: QueueTask = {
@@ -172,7 +195,6 @@ export function useScreenshotThumbnails() {
   return {
     acquireThumbnail,
     releaseThumbnail,
-    retainResolvedThumbnail,
     loadThumbnail,
   };
 }
