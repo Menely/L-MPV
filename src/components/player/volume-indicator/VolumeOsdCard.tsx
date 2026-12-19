@@ -1,17 +1,28 @@
+import { memo } from "react";
 import { VolumeMorphIcon } from "../controls/VolumeMorphIcon";
 import { RollingDigits } from "../../common/RollingDigits";
+import { ElasticVolumeBar } from "./ElasticVolumeBar";
+import { OSD_RIBBON_GEOMETRY } from "./elasticRibbon";
 
 interface VolumeOsdCardProps {
   volume: number;
+  initialVolume?: number | null;
+  pulseKey?: number;
   label: string;
   closing: boolean;
 }
 
-/** Compact volume display mode in corner Glass HUD style. */
-export function VolumeOsdCard({ volume, label, closing }: VolumeOsdCardProps) {
-  const isMuted = volume === 0;
+/** Compact volume display mode in corner Glass HUD style with elastic ribbon bar. */
+export const VolumeOsdCard = memo(function VolumeOsdCard({
+  volume,
+  initialVolume = null,
+  pulseKey = 0,
+  label,
+  closing,
+}: VolumeOsdCardProps) {
+  const isMuted = volume <= 0;
   const isBoosted = volume > 100;
-  const fillPercent = Math.min(100, volume);
+  const roundedVolume = Math.round(volume);
 
   return (
     <div
@@ -39,18 +50,22 @@ export function VolumeOsdCard({ volume, label, closing }: VolumeOsdCardProps) {
               isBoosted ? " volume-feedback-osd__value--boost" : ""
             }`}
           >
-            <RollingDigits text={`${Math.round(volume)}%`} value={Math.round(volume)} />
+            <RollingDigits text={`${roundedVolume}%`} value={roundedVolume} />
           </span>
         </div>
         <div className="volume-feedback-osd__bar-track" aria-hidden="true">
-          <div
-            className={`volume-feedback-osd__bar-fill${
-              isBoosted ? " volume-feedback-osd__bar-fill--boost" : ""
-            }`}
-            style={{ width: `${fillPercent}%` }}
+          <ElasticVolumeBar
+            volume={volume}
+            initialVolume={initialVolume}
+            pulseKey={pulseKey}
+            geometry={OSD_RIBBON_GEOMETRY}
+            trackColor="rgba(255, 255, 255, 0.16)"
+            fillColor="var(--accent)"
+            showNominalTick
+            className="volume-feedback-osd__ribbon"
           />
         </div>
       </div>
     </div>
   );
-}
+});

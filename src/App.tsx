@@ -488,24 +488,27 @@ function App() {
       case "volumeUp":
         curProlongControlsIfActive();
         if (curMediaInfo) {
-          const volume = Math.min(150, (curMediaInfo.volume ?? 100) + 5);
+          const prevVolume = curMediaInfo.volume ?? 100;
+          const volume = Math.min(150, prevVolume + 5);
           curSetVolume(volume);
-          triggerVolumeFeedback(volume);
+          triggerVolumeFeedback(volume, prevVolume);
         }
         break;
       case "volumeDown":
         curProlongControlsIfActive();
         if (curMediaInfo) {
-          const volume = Math.max(0, (curMediaInfo.volume ?? 100) - 5);
+          const prevVolume = curMediaInfo.volume ?? 100;
+          const volume = Math.max(0, prevVolume - 5);
           curSetVolume(volume);
-          triggerVolumeFeedback(volume);
+          triggerVolumeFeedback(volume, prevVolume);
         }
         break;
       case "toggleMute":
         if (curMediaInfo) {
-          const volume = curMediaInfo.volume === 0 ? 100 : 0;
+          const prevVolume = curMediaInfo.volume;
+          const volume = prevVolume === 0 ? 100 : 0;
           curSetVolume(volume);
-          triggerVolumeFeedback(volume);
+          triggerVolumeFeedback(volume, prevVolume);
         }
         break;
       case "fullscreen":
@@ -1066,7 +1069,7 @@ function App() {
               const delta = e.deltaY < 0 ? 5 : -5;
               const newVol = Math.max(0, Math.min(150, currentVol + delta));
               setVolume(newVol);
-              triggerVolumeFeedback(newVol);
+              triggerVolumeFeedback(newVol, currentVol);
             }
           }
         }}

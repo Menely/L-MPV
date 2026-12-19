@@ -1,6 +1,11 @@
 export const VOLUME_FEEDBACK_EVENT = "l-mpv-volume-feedback";
 export const VOLUME_INDICATOR_STORAGE_KEY = "l-mpv-volume-indicator-enabled";
 
+export interface VolumeFeedbackDetail {
+  volume: number;
+  previousVolume?: number;
+}
+
 export function isVolumeIndicatorEnabled(): boolean {
   try {
     return localStorage.getItem(VOLUME_INDICATOR_STORAGE_KEY) === "true";
@@ -15,16 +20,27 @@ export function setVolumeIndicatorEnabled(enabled: boolean): void {
 }
 
 /** Explicit user feedback; restoring settings and playback polling stay silent. */
-export function triggerVolumeFeedback(volume: number): void {
+export function triggerVolumeFeedback(volume: number, previousVolume?: number): void {
   if (!isVolumeIndicatorEnabled() || !Number.isFinite(volume)) return;
-  window.dispatchEvent(new CustomEvent<number>(VOLUME_FEEDBACK_EVENT, {
-    detail: Math.max(0, Math.min(150, volume)),
-  }));
+  const clamped = Math.max(0, Math.min(150, volume));
+  const detail: VolumeFeedbackDetail = {
+    volume: clamped,
+    previousVolume:
+      typeof previousVolume === "number" && Number.isFinite(previousVolume)
+        ? Math.max(0, Math.min(150, previousVolume))
+        : undefined,
+  };
+  window.dispatchEvent(new CustomEvent<VolumeFeedbackDetail>(VOLUME_FEEDBACK_EVENT, { detail }));
 }
 
 export function isVolumeOsdEnabled(): boolean {
-  try { return localStorage.getItem("l-mpv-volume-osd") === "true"; } catch { return false; }
+  try {
+    return localStorage.getItem("l-mpv-volume-osd") === "true";
+  } catch {
+    return false;
+  }
 }
+
 export function setVolumeOsdEnabled(enabled: boolean): void {
   localStorage.setItem("l-mpv-volume-osd", String(enabled));
   window.dispatchEvent(new Event("l-mpv-settings-changed"));
