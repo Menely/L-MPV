@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.8.4-blueviolet?style=for-the-badge" alt="Version 2.8.4">
+  <img src="https://img.shields.io/badge/Version-2.8.5-blueviolet?style=for-the-badge" alt="Version 2.8.5">
   <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/github/downloads/Menely/L-MPV/total?style=for-the-badge&logo=github&logoColor=white&label=Downloads" alt="Downloads"></a>
   <a href="https://t.me/+_ngzHkrUNZs5YzQ6"><img src="https://img.shields.io/badge/Telegram-Channel-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel"></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
@@ -252,7 +252,7 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 - Volume adjustment up to 150% and an optional sample-peak limiter (`alimiter`, `limit=1`). Inter-sample peaks are not measured.
 - Audio device latency options to reduce missing audio at startup on some devices.
 - Sinc resampling (`audio-resample-filter-size=32`, `cutoff=0.97`) with high-pass triangular dithering (`triangular_hp`), gapless audio, normalized multichannel downmixing, and pitch correction when changing playback speed.
-- **Volume indicator:** An optional scale below the screen center or a text OSD in the upper-left corner. Disabled by default; enable it under Video & Audio Settings → Audio Path, then use the OSD checkbox to select its appearance.
+- **Volume indicator:** An optional elastic ribbon bar below the screen center or a compact OSD card in the upper-left corner. Disabled by default; enable it under Video & Audio Settings → Audio Path, then use the OSD checkbox to select its appearance.
 
 </details>
 
@@ -469,7 +469,7 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 - **Cursor-Centered Zoom:** Cursor-centered zooming via `Ctrl` + Mouse Wheel at up to 60 FPS.
 - **Magnetic Snap:** Automatically snaps to native scale (100%) when approaching zero zoom.
 - **Reset Zoom:** Return to 100% scale and center position with `0`.
-- **Volume wheel control:** The wheel over video without Ctrl adjusts volume in 5% steps, up to 150%, and saves the level. When the indicator is enabled, wheel and keyboard changes display either a scale with 50/100% references or a text OSD.
+- **Volume wheel control:** The wheel over video without Ctrl adjusts volume in 5% steps, up to 150%, and saves the level. When the indicator is enabled, wheel and keyboard changes display either the elastic ribbon bar (with a 100% boost boundary mark and subtle pulse at 0%/150%) or a compact OSD card.
 
 </details>
 
