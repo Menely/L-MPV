@@ -1,8 +1,10 @@
+<a id="top"></a>
+
 <p align="center">
-  <img src="./assets/banner.png" alt="L-MPV Banner" width="100%" style="border-radius: 12px;">
+  <img src="./assets/banner.png" alt="L-MPV Banner" width="100%">
 </p>
 
-<h1 align="center"> <img src="https://github.com/Menely/L-MPV/blob/main/src-tauri/icons/icon.png" width="50" height="50" align="absmiddle"> L-MPV — Modern & Portable Media Player</h1>
+<h1 align="center">L-MPV — Modern &amp; Portable Media Player</h1>
 
 <p align="center">
   <b>Настраиваемый медиаплеер для Windows.</b><br>
@@ -10,36 +12,59 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.8.5-blueviolet?style=for-the-badge" alt="Version 2.8.5">
-  <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/github/downloads/Menely/L-MPV/total?style=for-the-badge&logo=github&logoColor=white&label=Downloads" alt="Downloads"></a>
-  <a href="https://t.me/+_ngzHkrUNZs5YzQ6"><img src="https://img.shields.io/badge/Telegram-Channel-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel"></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
-  <img src="https://img.shields.io/badge/Tauri-v2-blue?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri v2">
-  <img src="https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19">
-  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Rust-2021-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
-  <img src="https://img.shields.io/badge/MPV-libmpv--2-red?style=for-the-badge&logo=mpv&logoColor=white" alt="libmpv">
-  <img src="https://img.shields.io/badge/AI%20Upscale-4K%20DirectML%20%7C%20TensorRT-success?style=for-the-badge" alt="AI Upscale">
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge" alt="GPLv3 License"></a>
+  <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/badge/Version-2.8.5-10b981?style=for-the-badge&labelColor=21262d" alt="Version 2.8.5"></a>
+  <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/github/downloads/Menely/L-MPV/total?style=for-the-badge&logo=github&logoColor=white&label=Downloads&color=0891b2&labelColor=21262d" alt="Downloads"></a>
+  <a href="https://t.me/+_ngzHkrUNZs5YzQ6"><img src="https://img.shields.io/badge/Telegram-Channel-229ed9?style=for-the-badge&logo=telegram&logoColor=white&labelColor=21262d" alt="Telegram Channel"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-4f46e5?style=for-the-badge&labelColor=21262d" alt="GPLv3 License"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64-374151?style=flat-square&logo=windows&logoColor=white&labelColor=21262d" alt="Windows">
+  <img src="https://img.shields.io/badge/Tauri-v2-374151?style=flat-square&logo=tauri&logoColor=24c8db&labelColor=21262d" alt="Tauri v2">
+  <img src="https://img.shields.io/badge/React-19.3-374151?style=flat-square&logo=react&logoColor=61dafb&labelColor=21262d" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-374151?style=flat-square&logo=typescript&logoColor=3178c6&labelColor=21262d" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Rust-2021-374151?style=flat-square&logo=rust&logoColor=e5e7eb&labelColor=21262d" alt="Rust">
+  <img src="https://img.shields.io/badge/MPV-libmpv--2-374151?style=flat-square&logo=mpv&logoColor=c084fc&labelColor=21262d" alt="libmpv">
+  <img src="https://img.shields.io/badge/AI%20Upscale-4K%20DirectML%20%7C%20TensorRT-0f766e?style=flat-square&labelColor=21262d" alt="AI Upscale">
 </p>
 
 <p align="center">
   <a href="README.md">English</a> | <b>Русский</b>
 </p>
 
+<p align="center">
+  <sub>
+    <a href="#about">О проекте</a> &nbsp;·&nbsp;
+    <a href="#acknowledgements">Благодарности</a> &nbsp;·&nbsp;
+    <a href="#screenshots">Скриншоты</a> &nbsp;·&nbsp;
+    <a href="#features">Возможности</a> &nbsp;·&nbsp;
+    <a href="#structure">Структура</a> &nbsp;·&nbsp;
+    <a href="#hotkeys">Горячие клавиши</a> &nbsp;·&nbsp;
+    <a href="#build">Сборка</a> &nbsp;·&nbsp;
+    <a href="#support">Поддержать</a> &nbsp;·&nbsp;
+    <a href="#community">Сообщество</a> &nbsp;·&nbsp;
+    <a href="#license">Лицензия</a> &nbsp;·&nbsp;
+    <a href="#star-history">Star History</a>
+  </sub>
+</p>
+
 ---
+
+<a id="about"></a>
 
 ## 🌟 О проекте
 
-<img src="https://github.com/Menely/L-MPV/blob/main/assets/L-MPV_icon_watercolor.png" width="30" height="30" align="absmiddle"> **[L-MPV](https://t.me/+_ngzHkrUNZs5YzQ6)** — это современный настольный медиаплеер для Windows, объединяющий возможности нативного видеодвижка **MPV** (`vo=gpu-next`, Direct3D 11, HDR, WASAPI, sinc-ресемплинг), аппаратный **Real-Time 4K AI Апскейлинг** (ONNX инференс через DirectML и TensorRT) и настраиваемый интерфейс в стилях **Glassmorphism** и **Liquid Glass** («Жидкое стекло»), созданный на **React 19** и **TypeScript**.
+**[L-MPV](https://t.me/+_ngzHkrUNZs5YzQ6)** — это современный настольный медиаплеер для Windows, объединяющий возможности нативного видеодвижка **MPV** (`vo=gpu-next`, Direct3D 11, HDR, WASAPI, sinc-ресемплинг), аппаратный **Real-Time 4K AI Апскейлинг** (ONNX инференс через DirectML и TensorRT) и настраиваемый интерфейс в стилях **Glassmorphism** и **Liquid Glass** («Жидкое стекло»), созданный на **React 19** и **TypeScript**.
 
 L-MPV хранит настройки, кэш, скриншоты, ONNX-модели и нативные библиотеки в папке приложения. Для работы нужен WebView2 Runtime; AI-компоненты загружаются отдельно. Ассоциации файлов и интеграция с Проводником включаются по желанию пользователя.
 
 <p align="center">
-  <img src="./assets/interface-player.png?v=2" alt="L-MPV Player Interface" width="100%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);">
+  <img src="./assets/interface-player.png?v=2" alt="L-MPV Player Interface" width="100%">
 </p>
 
 ---
+
+<a id="acknowledgements"></a>
 
 ## 💖 Благодарности
 
@@ -59,7 +84,10 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
 
 ---
 
-## 📸 Скриншоты Интерфейса
+<a id="screenshots"></a>
+
+<details>
+<summary><h2>📸 Скриншоты Интерфейса</h2></summary>
 
 ### 🎭 Демонстрация Тем Оформления
 
@@ -77,21 +105,21 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
   <tr>
     <td width="50%" align="center" valign="top">
       <b>Интерфейс плеера и окно MediaInfo:</b><br><br>
-      <a href="./assets/theme-lmpv-mediainfo.png"><img src="./assets/theme-lmpv-mediainfo.png" alt="Тема L-MPV с окном MediaInfo" width="100%" style="border-radius: 8px;"></a>
+      <a href="./assets/theme-lmpv-mediainfo.png"><img src="./assets/theme-lmpv-mediainfo.png" alt="Тема L-MPV с окном MediaInfo" width="100%"></a>
     </td>
     <td width="50%" align="center" valign="top">
       <b>Интерфейс плеера и окно MediaInfo:</b><br><br>
-      <a href="./assets/theme-liquid-glass-mediainfo.png"><img src="./assets/theme-liquid-glass-mediainfo.png" alt="Тема Liquid Glass с окном MediaInfo" width="100%" style="border-radius: 8px;"></a>
+      <a href="./assets/theme-liquid-glass-mediainfo.png"><img src="./assets/theme-liquid-glass-mediainfo.png" alt="Тема Liquid Glass с окном MediaInfo" width="100%"></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
       <b>Фирменное контекстное меню:</b><br><br>
-      <a href="./assets/theme-lmpv-context.png"><img src="./assets/theme-lmpv-context.png" alt="Контекстное меню темы L-MPV" style="border-radius: 8px; max-width: 340px; width: 85%;"></a>
+      <a href="./assets/theme-lmpv-context.png"><img src="./assets/theme-lmpv-context.png" alt="Контекстное меню темы L-MPV"></a>
     </td>
     <td width="50%" align="center" valign="top">
       <b>Стеклянное контекстное меню:</b><br><br>
-      <a href="./assets/theme-liquid-glass-context.png"><img src="./assets/theme-liquid-glass-context.png" alt="Контекстное меню темы Liquid Glass" style="border-radius: 8px; max-width: 340px; width: 85%;"></a>
+      <a href="./assets/theme-liquid-glass-context.png"><img src="./assets/theme-liquid-glass-context.png" alt="Контекстное меню темы Liquid Glass"></a>
     </td>
   </tr>
 </table>
@@ -103,61 +131,66 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
     <td width="50%" align="center">
       <b>🌌 Аппаратная Подсветка Полос</b><br>
       <sub>Шейдерное размытие краев видео (Ambient)</sub><br><br>
-      <a href="./assets/ambient-light-demo.png"><img src="./assets/ambient-light-demo.png" alt="Ambient Light" style="border-radius: 8px;"></a>
+      <a href="./assets/ambient-light-demo.png"><img src="./assets/ambient-light-demo.png" alt="Ambient Light"></a>
     </td>
     <td width="50%" align="center">
       <b>📑 Выдвижная Панель Плейлиста</b><br>
       <sub>Автоматическое сканирование каталога, фильтрация и живой поиск</sub><br><br>
-      <a href="./assets/playlist-drawer.png"><img src="./assets/playlist-drawer.png" alt="Playlist Drawer" style="border-radius: 8px;"></a>
+      <a href="./assets/playlist-drawer.png"><img src="./assets/playlist-drawer.png" alt="Playlist Drawer"></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <b>🎧 Управление Дорожками и Экспорт в 1 Клик</b><br>
       <sub>Быстрая смена аудио/субтитров и скачивание</sub><br><br>
-      <a href="./assets/audio-window.png"><img src="./assets/audio-window.png" alt="Audio & Subtitles" style="border-radius: 8px;"></a>
+      <a href="./assets/audio-window.png"><img src="./assets/audio-window.png" alt="Audio & Subtitles"></a>
     </td>
     <td width="50%" align="center">
       <b>🔖 Интерактивная Навигация по Главам</b><br>
       <sub>Список глав с таймкодами и подсветкой активной части видео</sub><br><br>
-      <a href="./assets/interface-chapter-player.png"><img src="./assets/interface-chapter-player.png" alt="Chapters Modal" style="border-radius: 8px;"></a>
+      <a href="./assets/interface-chapter-player.png"><img src="./assets/interface-chapter-player.png" alt="Chapters Modal"></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <b>⚙️ Центр Настроек</b><br>
       <sub>Выбор языка, горячих клавиш, управление аудио, сабами и меню</sub><br><br>
-      <a href="./assets/settings-general-player.png"><img src="./assets/settings-general-player.png" alt="General Settings" style="border-radius: 8px;"></a>
+      <a href="./assets/settings-general-player.png"><img src="./assets/settings-general-player.png" alt="General Settings"></a>
     </td>
     <td width="50%" align="center">
       <b>🎨 Кастомизация</b><br>
       <sub>Акцентные цвета, 14 палитр аудио-визуализатора</sub><br><br>
-      <a href="./assets/settings-customization-player.png"><img src="./assets/settings-customization-player.png" alt="Customization & Hotkeys" style="border-radius: 8px;"></a>
+      <a href="./assets/settings-customization-player.png"><img src="./assets/settings-customization-player.png" alt="Customization & Hotkeys"></a>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <b>💬 Интерактивный Поиск и Окно Субтитров</b><br>
       <sub>Полнотекстовый поиск, следование за речью и ASS-инспектор</sub><br><br>
-      <a href="./assets/subtitled-window-player.png"><img src="./assets/subtitled-window-player.png" alt="Searchable Subtitles Browser" style="border-radius: 8px;"></a>
+      <a href="./assets/subtitled-window-player.png"><img src="./assets/subtitled-window-player.png" alt="Searchable Subtitles Browser"></a>
     </td>
     <td width="50%" align="center">
       <b>⚡Real-Time 4K AI Upscaling (До и После)</b><br>
       <sub>Аппаратная реконструкция линий и текстур в реальном времени</sub><br><br>
-      <a href="./assets/ai-upscale.png"><img src="./assets/ai-upscale.png" alt="AI Upscaling Before and After" style="border-radius: 8px;"></a>
+      <a href="./assets/ai-upscale.png"><img src="./assets/ai-upscale.png" alt="AI Upscaling Before and After"></a>
     </td>
   </tr>
 </table>
 
+</details>
+
 ---
 
-## ✨ Ключевые Возможности
+<a id="features"></a>
+
+<details>
+<summary><h2>✨ Ключевые Возможности</h2></summary>
 
 <details>
 <summary><b>🚀 Real-Time 4K AI Upscaling (Нейросетевой Апскейлинг Аниме и Видео)</b></summary>
 
 <p align="center">
-  <img src="./assets/ai-upscale.png" alt="Real-Time 4K AI Upscaling Before / After" width="100%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);">
+  <img src="./assets/ai-upscale.png" alt="Real-Time 4K AI Upscaling Before / After" width="100%">
 </p>
 
 - **Нативный инференс в видеопотоке:** интеграция фильтра `vf_animejanai` на базе актуального стека `mpv-AnimeJaNai 3.10.0` (мост `aji` v0.25.0, NVIDIA TensorRT 11.4.0.106 и DirectML DirectX 12) с аппаратным выводом кадров в 4K Ultra HD в реальном времени.
@@ -288,7 +321,7 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
 <summary><b>💬 Интерактивный Поиск и Окно Субтитров (Searchable Subtitles Browser)</b></summary>
 
 <p align="center">
-  <img src="./assets/subtitled-window-player.png" alt="Searchable Subtitles Browser Interface" width="100%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);">
+  <img src="./assets/subtitled-window-player.png" alt="Searchable Subtitles Browser Interface" width="100%">
 </p>
 
 - **Встроенный высокоскоростной Rust-парсер Matroska (MKV / WebM):**
@@ -636,7 +669,11 @@ L-MPV хранит настройки, кэш, скриншоты, ONNX-моде
 
 </details>
 
+</details>
+
 ---
+
+<a id="structure"></a>
 
 ## 📂 Структура Проекта
 
@@ -669,8 +706,10 @@ L-MPV/
 
 ---
 
+<a id="hotkeys"></a>
+
 <details>
-<summary><b>⌨️ Горячие Клавиши (Default Hotkeys)</b></summary>
+<summary><h2>⌨️ Горячие Клавиши (Default Hotkeys)</h2></summary>
 
 Все сочетания клавиш и кнопок мыши можно настроить под себя в окне **Настроек** (*Горячие клавиши*).
 
@@ -718,7 +757,10 @@ L-MPV/
 
 ---
 
-## 🚀 Сборка и запуск
+<a id="build"></a>
+
+<details>
+<summary><h2>🚀 Сборка и запуск</h2></summary>
 
 Инструкция рассчитана на **Windows 10/11 x64** и PowerShell. Все команды после клонирования выполняются из корня репозитория. Для обычного использования скачайте готовый плеер на [странице релизов](https://github.com/Menely/L-MPV/releases).
 
@@ -760,7 +802,8 @@ foreach ($name in @("libmpv-2.dll", "ffmpeg.exe", "mediainfo.dll")) {
 }
 ```
 
-При недоступности загрузки откройте [релиз deps-v1](https://github.com/Menely/L-MPV/releases/tag/deps-v1), скачайте `mpv_libs.zip` вручную и распакуйте три файла непосредственно в `src-tauri/binaries/`.
+> [!TIP]
+> При недоступности загрузки откройте [релиз deps-v1](https://github.com/Menely/L-MPV/releases/tag/deps-v1), скачайте `mpv_libs.zip` вручную и распакуйте три файла непосредственно в `src-tauri/binaries/`.
 
 ### 3. Запуск в режиме разработки
 
@@ -803,9 +846,14 @@ npm run test:motion
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
-Vite может предупреждать о размере основного JavaScript-файла свыше 500 kB. Само по себе это предупреждение не означает ошибку сборки.
+> [!NOTE]
+> Vite может предупреждать о размере основного JavaScript-файла свыше 500 kB. Само по себе это предупреждение не означает ошибку сборки.
+
+</details>
 
 ---
+
+<a id="support"></a>
 
 ## ☕ Поддержать автора / На чай
 
@@ -820,14 +868,16 @@ Vite может предупреждать о размере основного 
 
 ---
 
+<a id="community"></a>
+
 ## 💬 Сообщество и Связь
 
 Присоединяйтесь к нашему комьюнити и Telegram-каналу: <br>
-<table>
+<table width="100%">
   <thead>
     <tr>
-      <th align="left">Russian</th>
-      <th align="left">English</th>
+      <th align="left" width="50%">Russian</th>
+      <th align="left" width="50%">English</th>
     </tr>
   </thead>
   <tbody>
@@ -846,6 +896,8 @@ Vite может предупреждать о размере основного 
 
 ---
 
+<a id="license"></a>
+
 ## 📄 Лицензия
 
 Проект распространяется под свободной лицензией **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Подробные условия доступны в файле [LICENSE](./LICENSE).
@@ -860,3 +912,39 @@ Vite может предупреждать о размере основного 
 - **dnd-kit (`@dnd-kit/*`)**: **MIT**. См. [licenses/dnd-kit-LICENSE.txt](./licenses/dnd-kit-LICENSE.txt).
 
 Основной файл [LICENSE](./LICENSE) и папка [licenses/](./licenses) автоматически включаются в корень дистрибутива и папки установки.
+
+---
+
+<a id="star-history"></a>
+
+<p align="center">
+  <a href="https://star-history.com/#Menely/L-MPV&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Menely/L-MPV&type=Date&theme=dark">
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Menely/L-MPV&type=Date">
+      <img src="https://api.star-history.com/svg?repos=Menely/L-MPV&type=Date" alt="Star History Chart" width="90%">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Menely/L-MPV/releases">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/stats/downloads-history-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="./assets/stats/downloads-history-light.svg">
+      <img src="./assets/stats/downloads-history-dark.svg" alt="Download History Chart" width="90%">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Menely/L-MPV/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=Menely/L-MPV" alt="Contributors">
+  </a>
+</p>
+
+---
+
+<p align="center">
+  <sub><a href="#top">↑ Наверх</a></sub>
+</p>

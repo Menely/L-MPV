@@ -1,0 +1,297 @@
+{
+  "repository": "Menely/L-MPV",
+  "updated_at": "2026-12-25",
+  "total_all_assets": 1691,
+  "total_packages": 821,
+  "history": [
+    {
+      "date": "2026-12-25",
+      "total_all_assets": 1691,
+      "total_packages": 821
+    }
+  ],
+  "releases": [
+    {
+      "tag": "v1.0.0",
+      "published_at": "2026-09-03T22:48:07Z",
+      "downloads_all_assets": 8,
+      "downloads_packages": 8
+    },
+    {
+      "tag": "v1.0.1",
+      "published_at": "2026-09-04T14:58:37Z",
+      "downloads_all_assets": 7,
+      "downloads_packages": 7
+    },
+    {
+      "tag": "v1.1.0",
+      "published_at": "2026-09-04T16:41:19Z",
+      "downloads_all_assets": 10,
+      "downloads_packages": 10
+    },
+    {
+      "tag": "v1.1.1",
+      "published_at": "2026-09-05T00:56:28Z",
+      "downloads_all_assets": 6,
+      "downloads_packages": 6
+    },
+    {
+      "tag": "v1.1.15",
+      "published_at": "2026-09-05T14:36:30Z",
+      "downloads_all_assets": 7,
+      "downloads_packages": 7
+    },
+    {
+      "tag": "v1.2.0",
+      "published_at": "2026-09-05T23:27:09Z",
+      "downloads_all_assets": 11,
+      "downloads_packages": 11
+    },
+    {
+      "tag": "v1.2.8",
+      "published_at": "2026-09-07T23:58:15Z",
+      "downloads_all_assets": 5,
+      "downloads_packages": 5
+    },
+    {
+      "tag": "v1.3.0",
+      "published_at": "2026-09-08T11:29:57Z",
+      "downloads_all_assets": 13,
+      "downloads_packages": 13
+    },
+    {
+      "tag": "v1.3.1",
+      "published_at": "2026-09-11T15:32:51Z",
+      "downloads_all_assets": 12,
+      "downloads_packages": 12
+    },
+    {
+      "tag": "v1.4.1",
+      "published_at": "2026-09-11T23:24:20Z",
+      "downloads_all_assets": 13,
+      "downloads_packages": 13
+    },
+    {
+      "tag": "v1.4.2",
+      "published_at": "2026-09-12T18:29:26Z",
+      "downloads_all_assets": 6,
+      "downloads_packages": 5
+    },
+    {
+      "tag": "v1.4.3",
+      "published_at": "2026-09-12T19:48:55Z",
+      "downloads_all_assets": 10,
+      "downloads_packages": 6
+    },
+    {
+      "tag": "v1.4.4",
+      "published_at": "2026-09-12T22:06:39Z",
+      "downloads_all_assets": 16,
+      "downloads_packages": 10
+    },
+    {
+      "tag": "v1.5.3",
+      "published_at": "2026-09-13T10:16:11Z",
+      "downloads_all_assets": 13,
+      "downloads_packages": 7
+    },
+    {
+      "tag": "v1.5.6",
+      "published_at": "2026-09-13T16:02:44Z",
+      "downloads_all_assets": 7,
+      "downloads_packages": 4
+    },
+    {
+      "tag": "v1.6.0",
+      "published_at": "2026-09-13T17:28:28Z",
+      "downloads_all_assets": 8,
+      "downloads_packages": 4
+    },
+    {
+      "tag": "v1.6.1",
+      "published_at": "2026-09-13T20:16:03Z",
+      "downloads_all_assets": 8,
+      "downloads_packages": 3
+    },
+    {
+      "tag": "v1.6.3",
+      "published_at": "2026-09-14T06:45:09Z",
+      "downloads_all_assets": 11,
+      "downloads_packages": 5
+    },
+    {
+      "tag": "v1.6.5",
+      "published_at": "2026-09-14T12:59:43Z",
+      "downloads_all_assets": 8,
+      "downloads_packages": 2
+    },
+    {
+      "tag": "v1.6.6",
+      "published_at": "2026-09-14T15:50:41Z",
+      "downloads_all_assets": 14,
+      "downloads_packages": 6
+    },
+    {
+      "tag": "v1.6.8",
+      "published_at": "2026-09-15T01:55:33Z",
+      "downloads_all_assets": 29,
+      "downloads_packages": 9
+    },
+    {
+      "tag": "v2.0.0",
+      "published_at": "2026-09-16T20:12:03Z",
+      "downloads_all_assets": 22,
+      "downloads_packages": 4
+    },
+    {
+      "tag": "v2.0.1",
+      "published_at": "2026-09-16T22:24:34Z",
+      "downloads_all_assets": 55,
+      "downloads_packages": 16
+    },
+    {
+      "tag": "v2.5.0",
+      "published_at": "2026-09-18T23:04:32Z",
+      "downloads_all_assets": 33,
+      "downloads_packages": 7
+    },
+    {
+      "tag": "v2.5.1",
+      "published_at": "2026-09-20T02:05:50Z",
+      "downloads_all_assets": 22,
+      "downloads_packages": 5
+    },
+    {
+      "tag": "v2.5.2",
+      "published_at": "2026-09-20T13:59:13Z",
+      "downloads_all_assets": 40,
+      "downloads_packages": 9
+    },
+    {
+      "tag": "v2.5.3",
+      "published_at": "2026-09-21T23:45:08Z",
+      "downloads_all_assets": 57,
+      "downloads_packages": 15
+    },
+    {
+      "tag": "v2.5.4",
+      "published_at": "2026-09-27T12:30:43Z",
+      "downloads_all_assets": 18,
+      "downloads_packages": 7
+    },
+    {
+      "tag": "v2.5.5",
+      "published_at": "2026-09-28T18:42:03Z",
+      "downloads_all_assets": 18,
+      "downloads_packages": 8
+    },
+    {
+      "tag": "v2.5.6",
+      "published_at": "2026-09-29T20:51:22Z",
+      "downloads_all_assets": 49,
+      "downloads_packages": 27
+    },
+    {
+      "tag": "v2.6.0",
+      "published_at": "2026-10-03T10:49:26Z",
+      "downloads_all_assets": 59,
+      "downloads_packages": 9
+    },
+    {
+      "tag": "v2.6.1",
+      "published_at": "2026-10-08T16:53:09Z",
+      "downloads_all_assets": 16,
+      "downloads_packages": 5
+    },
+    {
+      "tag": "v2.6.2",
+      "published_at": "2026-10-09T10:31:20Z",
+      "downloads_all_assets": 39,
+      "downloads_packages": 18
+    },
+    {
+      "tag": "v2.6.3",
+      "published_at": "2026-10-14T07:25:56Z",
+      "downloads_all_assets": 72,
+      "downloads_packages": 40
+    },
+    {
+      "tag": "v2.7.0",
+      "published_at": "2026-11-04T23:30:02Z",
+      "downloads_all_assets": 31,
+      "downloads_packages": 9
+    },
+    {
+      "tag": "v2.7.1",
+      "published_at": "2026-11-06T17:59:20Z",
+      "downloads_all_assets": 145,
+      "downloads_packages": 46
+    },
+    {
+      "tag": "v2.7.2",
+      "published_at": "2026-11-11T06:31:01Z",
+      "downloads_all_assets": 45,
+      "downloads_packages": 8
+    },
+    {
+      "tag": "v2.7.3",
+      "published_at": "2026-11-12T20:04:38Z",
+      "downloads_all_assets": 74,
+      "downloads_packages": 13
+    },
+    {
+      "tag": "v2.7.4",
+      "published_at": "2026-11-15T08:21:31Z",
+      "downloads_all_assets": 23,
+      "downloads_packages": 8
+    },
+    {
+      "tag": "v2.7.5",
+      "published_at": "2026-11-17T08:56:07Z",
+      "downloads_all_assets": 36,
+      "downloads_packages": 15
+    },
+    {
+      "tag": "v2.7.6",
+      "published_at": "2026-11-21T17:52:31Z",
+      "downloads_all_assets": 59,
+      "downloads_packages": 25
+    },
+    {
+      "tag": "v2.8.0",
+      "published_at": "2026-11-27T13:42:46Z",
+      "downloads_all_assets": 56,
+      "downloads_packages": 25
+    },
+    {
+      "tag": "v2.8.1",
+      "published_at": "2026-11-30T16:13:47Z",
+      "downloads_all_assets": 191,
+      "downloads_packages": 171
+    },
+    {
+      "tag": "v2.8.2",
+      "published_at": "2026-12-03T17:39:37Z",
+      "downloads_all_assets": 51,
+      "downloads_packages": 16
+    },
+    {
+      "tag": "v2.8.3",
+      "published_at": "2026-12-11T20:29:18Z",
+      "downloads_all_assets": 54,
+      "downloads_packages": 25
+    },
+    {
+      "tag": "v2.8.4",
+      "published_at": "2026-12-16T20:25:42Z",
+      "downloads_all_assets": 81,
+      "downloads_packages": 50
+    },
+    {
+      "tag": "v2.8.5",
+      "published_at": "2026-12-19T18:22:40Z",
+      "downloads_all_assets": 123,
+      "downloads_packages": 87
+    }
+  ]
+}

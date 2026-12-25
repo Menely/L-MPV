@@ -1,0 +1,48 @@
+name: "Update Downloads Chart"
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+concurrency:
+  group: downloads-chart
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update-chart:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      - name: Generate downloads history JSON and SVGs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/update-downloads-chart.mjs
+
+      - name: Commit updated chart files if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/stats/downloads-history.json assets/stats/downloads-history-dark.svg assets/stats/downloads-history-light.svg
+          if git diff --cached --quiet; then
+            echo "No download chart changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(stats): update release downloads history chart"
+          git pull --rebase origin main
+          git push origin main
