@@ -106,7 +106,7 @@ impl HeatmapTaskManager {
         let Ok(mut access) = self.read_access.lock() else {
             return false;
         };
-        if background_io::open_work_pending() {
+        if background_io::background_reads_blocked() {
             access.window = ReadWindow::default();
             access.checked = None;
             return false;

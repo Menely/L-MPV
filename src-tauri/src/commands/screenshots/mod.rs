@@ -33,7 +33,8 @@ use self::shell::{
     resolve_inside_root, resolve_screenshots_root_from_mpv, strip_windows_verbatim,
 };
 use self::thumbs::{
-    load_or_encode_thumbnail, DEFAULT_THUMB_WIDTH, MAX_THUMB_WIDTH, MIN_THUMB_WIDTH,
+    collect_thumbnail_cache_paths, load_or_encode_thumbnail, remove_thumbnail_cache_files,
+    DEFAULT_THUMB_WIDTH, MAX_THUMB_WIDTH, MIN_THUMB_WIDTH,
 };
 use crate::commands::types::PlayerState;
 use std::path::PathBuf;
@@ -75,7 +76,7 @@ pub async fn get_screenshots_folder_snapshot(
         })
     })
     .await
-    .map_err(|e| format!("Ошибка сканирования папки скриншотов: {e}"))?
+    .map_err(|e| format!("Failed to scan screenshots folder: {e}"))?
 }
 
 /// Returns a resized JPEG thumbnail for an image created by L-MPV.
@@ -95,7 +96,7 @@ pub async fn get_screenshot_thumbnail(
         load_or_encode_thumbnail(&root, &rel_path, width)
     })
     .await
-    .map_err(|e| format!("Ошибка генерации миниатюры: {e}"))??;
+    .map_err(|e| format!("Failed to generate thumbnail: {e}"))??;
 
     Ok(tauri::ipc::Response::new(bytes))
 }
@@ -112,12 +113,12 @@ pub async fn copy_screenshot_to_clipboard(
         let (rel, canonical) = resolve_inside_root(&root, &rel_path)?;
         let rel_slash = to_slash_string(&rel);
         if !is_file_tracked_for_root(&root, &rel_slash)? {
-            return Err("Файл не принадлежит галерее плеера".into());
+            return Err("File does not belong to the player gallery".into());
         }
         copy_image_file_to_clipboard(&canonical)
     })
     .await
-    .map_err(|e| format!("Ошибка копирования в буфер: {e}"))?
+    .map_err(|e| format!("Failed to copy to clipboard: {e}"))?
 }
 
 /// Moves selected screenshots inside the screenshots directory to the Recycle Bin.
@@ -157,7 +158,9 @@ pub async fn delete_screenshots(
         #[cfg(windows)]
         {
             let abs_paths: Vec<PathBuf> = resolved.iter().map(|(_, p)| p.clone()).collect();
+            let stale_cache_paths = collect_thumbnail_cache_paths(&abs_paths);
             shell::delete_paths_to_recycle_bin(&abs_paths)?;
+            remove_thumbnail_cache_files(&stale_cache_paths);
             let deleted: Vec<String> = resolved.into_iter().map(|(r, _)| r).collect();
             remove_deleted_from_manifest(&root, &deleted);
             Ok(DeleteScreenshotsResult { deleted, failed })
@@ -166,18 +169,24 @@ pub async fn delete_screenshots(
         #[cfg(not(windows))]
         {
             let mut deleted = Vec::new();
+            let mut deleted_abs = Vec::new();
             for (rel, abs) in resolved {
+                let stale = collect_thumbnail_cache_paths(std::slice::from_ref(&abs));
                 match std::fs::remove_file(&abs) {
-                    Ok(()) => deleted.push(rel),
+                    Ok(()) => {
+                        deleted.push(rel);
+                        deleted_abs.extend(stale);
+                    }
                     Err(_) => failed.push(rel),
                 }
             }
+            remove_thumbnail_cache_files(&deleted_abs);
             remove_deleted_from_manifest(&root, &deleted);
             Ok(DeleteScreenshotsResult { deleted, failed })
         }
     })
     .await
-    .map_err(|e| format!("Ошибка удаления скриншотов: {e}"))?
+    .map_err(|e| format!("Failed to delete screenshots: {e}"))?
 }
 
 /// Opens a screenshot file in the default OS image viewer without blocking UI threads.
@@ -191,15 +200,15 @@ pub async fn open_screenshot_in_viewer(
         let root = resolve_screenshots_root_from_mpv(&mpv)?;
         let (norm_rel, canonical) = resolve_inside_root(&root, &rel_path)?;
         if !is_file_tracked_for_root(&root, &to_slash_string(&norm_rel))? {
-            return Err("Файл не принадлежит галерее плеера".into());
+            return Err("File does not belong to the player gallery".into());
         }
         if !canonical.is_file() || !is_supported_image(&canonical) {
-            return Err("Файл скриншота не найден".into());
+            return Err("Screenshot file not found".into());
         }
         open_file_in_viewer(&canonical)
     })
     .await
-    .map_err(|e| format!("Ошибка запуска просмотрщика: {e}"))?
+    .map_err(|e| format!("Failed to launch image viewer: {e}"))?
 }
 
 /// Opens a directory or selects a screenshot file inside Windows Explorer asynchronously.
@@ -232,5 +241,5 @@ pub async fn open_screenshot_in_explorer(
         open_path_in_explorer(&root, &canonical, select_file)
     })
     .await
-    .map_err(|e| format!("Ошибка запуска Проводника: {e}"))?
+    .map_err(|e| format!("Failed to launch Explorer: {e}"))?
 }

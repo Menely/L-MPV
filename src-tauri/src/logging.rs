@@ -659,6 +659,15 @@ pub fn log_warn_throttled(context: &str, details: &str, window_secs: u64) {
     }
 }
 
+/// Logs an error at most once per `window_secs` for an identical message; the
+/// first occurrence always passes. Prevents repeating native filter errors
+/// from flooding `logs/error.log` while preserving every distinct failure line.
+pub fn log_error_throttled(context: &str, details: &str, window_secs: u64) {
+    if should_emit_throttled(throttle_key(context, details), window_secs) {
+        log_error(context, details);
+    }
+}
+
 /// Writes an INFO diagnostic event (e.g., subsystem recovery).
 pub fn log_info(context: &str, details: &str) {
     log_message("INFO", context, details);

@@ -348,8 +348,8 @@ impl ThumbnailService {
                 }
             }
         }
-        let healthy =
-            !background_io::open_work_pending() && background_io::playback_allows_read(mpv);
+        let healthy = !background_io::background_reads_blocked()
+            && background_io::playback_allows_read(mpv);
         {
             let Ok(mut boards) = inner.storyboards.lock() else {
                 return Step::Idle;
@@ -397,7 +397,7 @@ impl ThumbnailService {
                 return true;
             }
             checked.set(Instant::now());
-            let allowed = !background_io::open_work_pending()
+            let allowed = !background_io::background_reads_blocked()
                 && background_io::same_path(
                     &mpv.get_property_string("path").unwrap_or_default(),
                     &raw_path,

@@ -160,10 +160,12 @@ export function formatShortDate(ms: number, locale: string): string {
   return date.toLocaleDateString(locale, { day: "2-digit", month: "short" });
 }
 
-export function formatFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes))} B`;
+export function formatFileSize(bytes: number, locale = "en"): string {
+  const isRu = locale.toLowerCase().startsWith("ru");
+  const units = isRu ? { b: "Б", kb: "КБ", mb: "МБ" } : { b: "B", kb: "KB", mb: "MB" };
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes))} ${units.b}`;
   const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(0)} KB`;
+  if (kb < 1024) return `${kb.toFixed(0)} ${units.kb}`;
   const mb = kb / 1024;
-  return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
+  return `${mb.toFixed(mb >= 10 ? 0 : 1)} ${units.mb}`;
 }

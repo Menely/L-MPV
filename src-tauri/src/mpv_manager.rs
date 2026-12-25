@@ -14,12 +14,15 @@ use std::sync::Mutex;
 use crate::audio_filter::{audio_filter_chain, AudioNormalizeMode};
 
 mod audio_sync;
+mod event_monitor;
+pub use event_monitor::MonitorCallbacks;
 pub(crate) mod preview;
 mod preview_image;
 mod frame_capture;
 mod screenshot;
 mod track_queries;
 mod video_pipeline;
+pub use video_pipeline::AjiFilterState;
 
 // ─── FFI definitions for libmpv C API ───────────────────
 
@@ -250,6 +253,7 @@ impl Drop for MpvNodeResultGuard<'_> {
 pub struct MpvManager {
     handle: Mutex<*mut MpvHandle>,
     api: MpvApi,
+    event_monitor: Mutex<Option<event_monitor::EventMonitor>>,
     track_cache: Mutex<Option<track_queries::CachedTrackInfo>>,
     ai_upscale_active: std::sync::atomic::AtomicBool,
     audio_switch_generation: std::sync::atomic::AtomicU64,
@@ -264,10 +268,40 @@ impl MpvManager {
         Self {
             handle: Mutex::new(handle),
             api,
+            event_monitor: Mutex::new(None),
             track_cache: Mutex::new(None),
             ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
             audio_switch_generation: std::sync::atomic::AtomicU64::new(0),
         }
+    }
+
+    /// Starts the dedicated libmpv event/log monitor used for live upscale diagnostics.
+    pub fn start_event_monitor(&self, callbacks: event_monitor::MonitorCallbacks) -> Result<(), String> {
+        let mut monitor_slot = self
+            .event_monitor
+            .lock()
+            .map_err(|_| "Event monitor mutex poisoned".to_string())?;
+        if monitor_slot.is_some() {
+            return Ok(());
+        }
+        let handle = self
+            .handle
+            .lock()
+            .map_err(|_| "mpv handle mutex poisoned".to_string())?;
+        if handle.is_null() {
+            return Err("mpv context is not initialized".to_string());
+        }
+        // SAFETY: `handle` is live and `self.api` outlives `event_monitor` (which is explicitly
+        // shut down before `self.api.destroy(*handle)` in `Drop for MpvManager`).
+        let monitor = unsafe { event_monitor::EventMonitor::start(&self.api, *handle, callbacks)? };
+        *monitor_slot = Some(monitor);
+        Ok(())
+    }
+
+    /// Clears the cached `ai_upscale_active` flag without re-entering mpv commands.
+    pub fn clear_ai_upscale_active_flag(&self) {
+        self.ai_upscale_active
+            .store(false, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// Loads the API from the first available mpv library.
@@ -887,6 +921,15 @@ impl MpvManager {
 
 impl Drop for MpvManager {
     fn drop(&mut self) {
+        // Destroy the secondary monitor client before destroying the main handle.
+        let monitor = self
+            .event_monitor
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take());
+        if let Some(mut monitor) = monitor {
+            monitor.shutdown();
+        }
         if let Ok(handle) = self.handle.lock() {
             if !(*handle).is_null() {
                 unsafe {

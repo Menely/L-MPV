@@ -71,6 +71,30 @@ pub fn player_plugin<R: Runtime>(
             crate::startup_profiler::mark("logs_and_webview_cache_done");
             let mpv =
                 Arc::new(MpvManager::new(&exe_dir, &settings).map_err(std::io::Error::other)?);
+            let app_handle_for_upscale = app.clone();
+            crate::upscale::runtime_state::set_state_listener(move |snapshot| {
+                use tauri::Emitter;
+                let _ = app_handle_for_upscale.emit("upscale-runtime-state", snapshot.clone());
+            });
+            let mpv_for_monitor = Arc::downgrade(&mpv);
+            if let Err(err) = mpv.start_event_monitor(crate::mpv_manager::MonitorCallbacks {
+                on_log: Box::new(|prefix, level, text| {
+                    crate::upscale::runtime_state::handle_mpv_log(prefix, level, text);
+                }),
+                on_vf_state: Box::new(move |filter_state| {
+                    if filter_state == crate::mpv_manager::AjiFilterState::Disabled {
+                        if let Some(m) = mpv_for_monitor.upgrade() {
+                            m.clear_ai_upscale_active_flag();
+                        }
+                    }
+                    crate::upscale::runtime_state::handle_vf_property_change(filter_state);
+                }),
+            }) {
+                logging::log_warn(
+                    "upscale/monitor",
+                    &format!("Failed to start libmpv upscale monitor: {err}"),
+                );
+            }
             crate::startup_profiler::measure("mpv_set_keep_open", || {
                 let _ = mpv.set_property_string(
                     "keep-open",

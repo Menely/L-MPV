@@ -6,7 +6,7 @@ const block=source.slice(source.indexOf('  const persistSettings ='),source.inde
 assert(block.includes('const updateSettings'));
 const initial={mode:'ai',backend:'TensorRT',active_slot:1,selected_model:'healthy.onnx'};
 const status={aji_present:true,tensorrt_present:true,directml_present:true};
-const dict={settings:{upscaling:{runtimeUpdateRequired:'update required',playerUpdateRequired:'player update',upscaleBusy:'busy',trtRebuildRequired:'rebuild required',errNeedBackend:()=> 'missing'}}};
+const dict={settings:{upscaling:{runtimeUpdateRequired:'update required',playerUpdateRequired:'player update',upscaleBusy:'busy',trtRebuildRequired:'rebuild required',filterFailed:'filter failed',errNeedBackend:()=> 'missing'}}};
 function fixture(invoke,settings=initial,extraStatus={}) {
  const storage=new Map();let state={...settings},error;
  const context={...helper.exports,settings:{...settings},status:{...status,...extraStatus},dict,applyingSettingsRef:{current:false},setSettings:v=>{state=typeof v==='function'?v(state):v;},setErrorMessage:v=>{error=v;},localStorage:{setItem:(k,v)=>storage.set(k,v)},invoke,console:{error(){}}};
@@ -26,6 +26,13 @@ function fixture(invoke,settings=initial,extraStatus={}) {
  await absent.context.handlers.updateSettings({active_slot:2});assert.equal(calls.length,0);assert.equal(absent.state().selected_model,'healthy.onnx');
  const broken=fixture(async(cmd,args)=>{calls.push(args.settings.mode);if(args.settings.mode==='ai')throw Error('native filter failed');});
  await broken.context.handlers.updateSettings({active_slot:2});assert.deepEqual(calls,['ai','off']);assert.equal(broken.state().mode,'off');
+ calls=[];
+ const filterFailed=fixture(async(cmd,args)=>{calls.push(args.settings.mode);throw 'UPSCALE_FILTER_FAILED';});
+ await filterFailed.context.handlers.updateSettings({active_slot:2,selected_model:'broken.onnx'});
+ assert.deepEqual(calls,['ai'],'Backend already disabled failed filter');
+ assert.equal(filterFailed.state().mode,'off');
+ assert.equal(filterFailed.storage.get('l-mpv-upscale-mode'),'off');
+ assert.equal(filterFailed.error(),'filter failed');
  let release;
  const pending=fixture(()=>new Promise(resolve=>{release=resolve;}));
  const first=pending.context.handlers.updateSettings({active_slot:2});

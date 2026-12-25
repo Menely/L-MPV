@@ -295,6 +295,7 @@ pub fn run() {
             commands::save_context_menu_layout,
             // AI Upscaling & Models
             upscale::get_upscale_status,
+            upscale::get_upscale_runtime_state,
             upscale::get_system_gpu_info,
             upscale::scan_onnx_models,
             upscale::open_models_folder,

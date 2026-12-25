@@ -26,7 +26,7 @@ export function useAutoUpscale(mediaPath: string | undefined): void {
         || (localStorage.getItem("l-mpv-upscale-slot") || "1001") !== savedSlot
         || (localStorage.getItem("l-mpv-upscale-selected-model") || "") !== selectedModel) return;
 
-      if (/UPSCALE_(PLAYER_UPDATE|RUNTIME_UPDATE|MODEL_REBUILD|RESTART_REQUIRED)/.test(String(error))) {
+      if (/UPSCALE_(PLAYER_UPDATE|RUNTIME_UPDATE|MODEL_REBUILD|RESTART_REQUIRED|FILTER_FAILED)/.test(String(error))) {
         localStorage.setItem("l-mpv-upscale-mode", "off");
         window.dispatchEvent(new Event("l-mpv-settings-changed"));
       }

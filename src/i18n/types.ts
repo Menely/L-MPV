@@ -794,6 +794,36 @@ export interface TranslationDict {
       runtimeRestartRequired: string;
       downloadMismatch: string;
       upscaleBusy: string;
+      filterFailed: string;
+      runtime: {
+        starting: string;
+        idle: string;
+        active: string;
+        activeWithRes: (input: string, output: string) => string;
+        passthrough: string;
+        buildingEngine: string;
+        failedPrefix: (reason: string) => string;
+        openLogs: string;
+        technicalDetails: string;
+        restartHint: string;
+        logsSavedHint: string;
+        reasons: {
+          cuda_context_poisoned: string;
+          illegal_memory_access: string;
+          allocation_failed: string;
+          incompatible_hwdec: string;
+          shader_or_kernel_failed: string;
+          engine_load_failed: string;
+          runtime_missing: string;
+          runtime_update_required: string;
+          player_update_required: string;
+          model_missing: string;
+          model_rebuild_required: string;
+          filter_add_failed: string;
+          filter_disabled_by_mpv: string;
+          unknown: string;
+        };
+      };
       btnUpdateEngine: string;
       trtRebuildBadge: string;
       trtRebuildRequired: string;

@@ -6,10 +6,11 @@ import {
   ExternalLink,
   FolderOpen,
   Image as ImageIcon,
+  LayoutGrid,
   Trash2,
-  X,
 } from "lucide-react";
 import { formatFileSize, type ScreenshotFileItem } from "./types";
+import type { PreviewPriority } from "./useScreenshotPreview";
 
 const FILMSTRIP_ITEM_W = 100;
 const FILMSTRIP_GAP = 7;
@@ -35,31 +36,38 @@ const FilmstripItem = memo(function FilmstripItem({
   loadThumbnail,
   onSelect,
 }: FilmstripItemProps) {
+  const fileRef = useRef(file);
+  fileRef.current = file;
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+
+  const fileRelPath = file.rel_path;
+  const fileModifiedMs = file.modified_ms;
+  const fileSizeBytes = file.size_bytes;
 
   useLayoutEffect(() => {
     let mounted = true;
     let retained = false;
+    const targetFile = fileRef.current;
 
-    const cached = acquireThumbnail(file);
+    const cached = acquireThumbnail(targetFile);
     if (cached) {
       retained = true;
       setThumbUrl(cached);
       setFailed(false);
       return () => {
         mounted = false;
-        if (retained) releaseThumbnail(file);
+        if (retained) releaseThumbnail(targetFile);
       };
     }
 
     setThumbUrl(null);
     setFailed(false);
 
-    loadThumbnail(file, () => !mounted)
+    loadThumbnail(targetFile, () => !mounted)
       .then((url) => {
         if (!mounted) {
-          releaseThumbnail(file);
+          releaseThumbnail(targetFile);
           return;
         }
         retained = true;
@@ -71,9 +79,9 @@ const FilmstripItem = memo(function FilmstripItem({
 
     return () => {
       mounted = false;
-      if (retained) releaseThumbnail(file);
+      if (retained) releaseThumbnail(targetFile);
     };
-  }, [file, acquireThumbnail, releaseThumbnail, loadThumbnail]);
+  }, [fileRelPath, fileModifiedMs, fileSizeBytes, acquireThumbnail, releaseThumbnail, loadThumbnail]);
 
   return (
     <button
@@ -108,6 +116,7 @@ interface ScreenshotStageViewerProps {
   files: ScreenshotFileItem[];
   activeFile: ScreenshotFileItem;
   activeIndex: number;
+  locale: string;
   busy: boolean;
   copyLabel: string;
   openExternalLabel: string;
@@ -122,7 +131,10 @@ interface ScreenshotStageViewerProps {
   loadThumbnail: (file: ScreenshotFileItem, isCancelled: () => boolean) => Promise<string>;
   peekCachedPreview: (file: ScreenshotFileItem) => string | null;
   touchCachedPreview: (file: ScreenshotFileItem) => string | null;
-  loadPreview: (file: ScreenshotFileItem) => Promise<string | null>;
+  loadPreview: (
+    file: ScreenshotFileItem,
+    opts?: { priority?: PreviewPriority },
+  ) => Promise<string | null>;
   onSelect: (file: ScreenshotFileItem) => void;
   onPrev: () => void;
   onNext: () => void;
@@ -142,6 +154,7 @@ export function ScreenshotStageViewer({
   files,
   activeFile,
   activeIndex,
+  locale,
   busy,
   copyLabel,
   openExternalLabel,
@@ -166,12 +179,18 @@ export function ScreenshotStageViewer({
   onDelete,
   onBackToGrid,
 }: ScreenshotStageViewerProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const scrollRafRef = useRef<number | null>(null);
   const [stripWindow, setStripWindow] = useState<{ scrollLeft: number; width: number }>({
     scrollLeft: 0,
     width: 860,
   });
+
+  // Move keyboard focus onto the stage when opening from a now-hidden grid card.
+  useEffect(() => {
+    stageRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const activeFileKey = `${activeFile.rel_path}:${activeFile.modified_ms}:${activeFile.size_bytes}`;
   const [stageState, setStageState] = useState<{ key: string; url: string | null }>(() => ({
@@ -195,8 +214,8 @@ export function ScreenshotStageViewer({
     const prefetchNeighbors = () => {
       const nextFile = files[activeIndex + 1];
       const prevFile = files[activeIndex - 1];
-      if (nextFile) void loadPreview(nextFile).catch(() => {});
-      if (prevFile) void loadPreview(prevFile).catch(() => {});
+      if (nextFile) void loadPreview(nextFile, { priority: "prefetch" }).catch(() => {});
+      if (prevFile) void loadPreview(prevFile, { priority: "prefetch" }).catch(() => {});
     };
 
     const cachedPreview = touchCachedPreview(activeFile);
@@ -322,7 +341,7 @@ export function ScreenshotStageViewer({
   const visibleSlice = files.slice(startIdx, endIdx + 1);
 
   return (
-    <div className="screenshots-viewer">
+    <div ref={stageRef} className="screenshots-viewer" tabIndex={-1}>
       <div className="screenshots-stage">
         <div
           className="screenshots-stage__canvas"
@@ -348,7 +367,6 @@ export function ScreenshotStageViewer({
         <button
           type="button"
           className="screenshots-stage__nav screenshots-stage__nav--prev"
-          title={prevLabel}
           aria-label={prevLabel}
           disabled={!hasPrev}
           onClick={onPrev}
@@ -359,7 +377,6 @@ export function ScreenshotStageViewer({
         <button
           type="button"
           className="screenshots-stage__nav screenshots-stage__nav--next"
-          title={nextLabel}
           aria-label={nextLabel}
           disabled={!hasNext}
           onClick={onNext}
@@ -413,7 +430,7 @@ export function ScreenshotStageViewer({
             aria-label={backToGridLabel}
             onClick={onBackToGrid}
           >
-            <X size={16} strokeWidth={2.4} />
+            <LayoutGrid size={15} strokeWidth={2.2} />
           </button>
         </div>
 
@@ -425,7 +442,7 @@ export function ScreenshotStageViewer({
           </span>
           <span className="screenshots-stage__sep" aria-hidden="true">·</span>
           <span className="screenshots-stage__size">
-            {formatFileSize(activeFile.size_bytes)}
+            {formatFileSize(activeFile.size_bytes, locale)}
           </span>
         </div>
       </div>

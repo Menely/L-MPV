@@ -125,6 +125,7 @@ struct VramGuard {
     compile_succeeded: AtomicBool,
     prev_filename: Option<String>,
     compiled_filename: String,
+    bg_suspend: Option<crate::commands::background_io::BackgroundSuspendGuard>,
     operation: std::sync::Arc<super::operation::OperationGuard>,
 }
 
@@ -140,19 +141,27 @@ impl VramGuard {
         };
         let models = super::config::scan_onnx_models_internal();
         let target_slot = super::config::resolve_model_slot(&models, filename, fallback_slot)?;
-        if backend.eq_ignore_ascii_case("DirectML") || self.compile_succeeded.load(Ordering::Acquire) || self.had_active_ai.load(Ordering::Acquire) {
-            write_upscale_conf_locked(&self.operation, &backend, target_slot)?;
-        }
+        let conf_path = if backend.eq_ignore_ascii_case("DirectML") || self.compile_succeeded.load(Ordering::Acquire) || self.had_active_ai.load(Ordering::Acquire) {
+            Some(write_upscale_conf_locked(&self.operation, &backend, target_slot)?)
+        } else {
+            None
+        };
         if self.had_active_ai.load(Ordering::Acquire) {
             if let Some(state) = self.app.try_state::<crate::commands::PlayerState>() {
                 super::controller::prepare_activation(&backend, target_slot)?;
-                let conf = get_upscale_conf_path();
-                let models_dir = get_models_dir();
-                state.mpv.enable_ai_upscale(
-                    &conf.to_string_lossy(), &models_dir.to_string_lossy(), target_slot, false,
+                let conf = conf_path.unwrap_or_else(get_upscale_conf_path);
+                let target_model_name = models
+                    .iter()
+                    .find(|model| model.slot == target_slot)
+                    .map(|model| model.filename.clone());
+                super::controller::activate_ai_upscale(
+                    &state.mpv,
+                    &backend,
+                    target_slot,
+                    &conf,
+                    true,
+                    target_model_name,
                 )?;
-                super::controller::remember_applied(&backend, target_slot);
-                super::controller::force_frame_refresh(&state.mpv);
             }
         }
         Ok(())
@@ -162,12 +171,45 @@ impl Drop for VramGuard {
     fn drop(&mut self) {
         // operation is still owned here; restore never reacquires it recursively.
         if let Err(error) = self.restore_filter() {
-            eprintln!("[L-MPV][Upscale] Не удалось восстановить фильтр после компиляции: {error}");
+            let reason = super::runtime_state::current_failure_reason()
+                .unwrap_or_else(|| super::runtime_state::classify_controller_error(&error));
+            let already_failed = super::runtime_state::is_failed();
+            let (backend_opt, slot_opt, filename_opt) = if already_failed {
+                (None, None, None)
+            } else {
+                let compile_succeeded = self.compile_succeeded.load(Ordering::Acquire);
+                let (target_backend, target_slot) = resolve_post_compile_restore_target(
+                    &self.prev_backend,
+                    self.prev_slot,
+                    self.compiled_slot,
+                    compile_succeeded,
+                );
+                let target_filename = if target_backend.eq_ignore_ascii_case("TensorRT")
+                    && compile_succeeded
+                {
+                    Some(self.compiled_filename.clone())
+                } else {
+                    self.prev_filename.clone()
+                };
+                (Some(target_backend), Some(target_slot), target_filename)
+            };
+            super::runtime_state::record_background_failure(
+                reason,
+                &format!("Failed to restore filter after compilation: {error}"),
+                backend_opt.as_deref(),
+                slot_opt,
+                filename_opt,
+            );
         }
         if self.was_playing {
             if let Some(state) = self.app.try_state::<crate::commands::PlayerState>() {
                 let _ = state.mpv.set_property_string("pause", "no");
             }
+        }
+        // Release background worker suspension strictly after restoring @aji and playback state.
+        drop(self.bg_suspend.take());
+        if let Some(thumbs) = self.app.try_state::<crate::commands::ThumbnailService>() {
+            thumbs.resume_after_compile();
         }
     }
 }
@@ -228,10 +270,138 @@ fn configured_model_identity(raw: Option<&str>, slot: u32) -> Option<String> {
     None
 }
 
+const MIN_COMMIT_TO_COMPILE_MB: u64 = 2560;
+const LOW_COMMIT_LEAN_MB: u64 = 6144;
+const LOW_PHYS_LEAN_MB: u64 = 4096;
+const FULL_WORKSPACE_COMMIT_MB: u64 = 10240;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SystemMemorySnapshot {
+    avail_phys_mb: u64,
+    total_phys_mb: u64,
+    avail_commit_mb: u64,
+    total_commit_mb: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CompileMemoryPlan {
+    Full {
+        primary_workspace_mb: u32,
+        fallback_workspace_mb: u32,
+    },
+    Lean {
+        workspace_mb: u32,
+    },
+    Insufficient {
+        avail_commit_mb: u64,
+        avail_phys_mb: u64,
+    },
+}
+
+/// Queries physical RAM and remaining Windows commit charge (`RAM + page file`).
+fn query_system_memory() -> Option<SystemMemorySnapshot> {
+    #[cfg(windows)]
+    {
+        #[repr(C)]
+        struct MemoryStatusEx {
+            dw_length: u32,
+            dw_memory_load: u32,
+            ull_total_phys: u64,
+            ull_avail_phys: u64,
+            ull_total_page_file: u64,
+            ull_avail_page_file: u64,
+            ull_total_virtual: u64,
+            ull_avail_virtual: u64,
+            ull_avail_extended_virtual: u64,
+        }
+        extern "system" {
+            fn GlobalMemoryStatusEx(lp_buffer: *mut MemoryStatusEx) -> i32;
+        }
+        let mut status = MemoryStatusEx {
+            dw_length: std::mem::size_of::<MemoryStatusEx>() as u32,
+            dw_memory_load: 0,
+            ull_total_phys: 0,
+            ull_avail_phys: 0,
+            ull_total_page_file: 0,
+            ull_avail_page_file: 0,
+            ull_total_virtual: 0,
+            ull_avail_virtual: 0,
+            ull_avail_extended_virtual: 0,
+        };
+        // SAFETY: `status` is properly initialized with `dw_length == sizeof(MEMORYSTATUSEX)`
+        // and lives for the duration of the Win32 call.
+        let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
+        if ok == 0 {
+            return None;
+        }
+        let mib = 1024 * 1024;
+        Some(SystemMemorySnapshot {
+            avail_phys_mb: status.ull_avail_phys / mib,
+            total_phys_mb: status.ull_total_phys / mib,
+            avail_commit_mb: status.ull_avail_page_file / mib,
+            total_commit_mb: status.ull_total_page_file / mib,
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Chooses safe TensorRT build intensity from GPU VRAM and remaining Windows memory.
+fn choose_compile_memory_plan(
+    vram_gb: f64,
+    memory: Option<SystemMemorySnapshot>,
+) -> CompileMemoryPlan {
+    let (mut primary_ws, mut fallback_ws) = if vram_gb <= 6.5 {
+        (1024u32, 768u32)
+    } else if vram_gb <= 8.5 {
+        (2048u32, 1024u32)
+    } else if vram_gb <= 12.5 {
+        (3072u32, 1536u32)
+    } else {
+        (4096u32, 2048u32)
+    };
+
+    if let Some(mem) = memory {
+        if mem.avail_commit_mb < MIN_COMMIT_TO_COMPILE_MB {
+            return CompileMemoryPlan::Insufficient {
+                avail_commit_mb: mem.avail_commit_mb,
+                avail_phys_mb: mem.avail_phys_mb,
+            };
+        }
+        if mem.avail_commit_mb < LOW_COMMIT_LEAN_MB || mem.avail_phys_mb < LOW_PHYS_LEAN_MB {
+            return CompileMemoryPlan::Lean { workspace_mb: 1024 };
+        }
+        if mem.avail_commit_mb < FULL_WORKSPACE_COMMIT_MB {
+            primary_ws = primary_ws.min(2048);
+            fallback_ws = fallback_ws.min(1024);
+        }
+    }
+
+    CompileMemoryPlan::Full {
+        primary_workspace_mb: primary_ws,
+        fallback_workspace_mb: fallback_ws,
+    }
+}
+
+fn is_commit_limit_error(log_content: &str) -> bool {
+    let lower = log_content.to_lowercase();
+    lower.contains("0x5af")
+        || lower.contains("error 1455")
+        || lower.contains("error code 1455")
+        || lower.contains("commitment limit")
+        || lower.contains("paging file")
+        || lower.contains("page file")
+        || lower.contains("файл подкачки")
+}
+
 /// Checks whether the error log indicates out-of-VRAM (CUDA Out of Memory)
+/// or Windows commit charge / page file exhaustion.
 fn is_oom_error(log_content: &str) -> bool {
     let lower = log_content.to_lowercase();
-    lower.contains("out of memory")
+    is_commit_limit_error(&lower)
+        || lower.contains("out of memory")
         || lower.contains("cudaerror 2")
         || lower.contains("cuda error 2")
         || lower.contains("could not be allocated")
@@ -263,7 +433,7 @@ fn extract_trtexec_errors(log_txt: &str, exit_code: Option<i32>) -> String {
         })
         .collect();
 
-    if !err_lines.is_empty() {
+    let detail = if !err_lines.is_empty() {
         err_lines
             .iter()
             .rev()
@@ -292,6 +462,14 @@ fn extract_trtexec_errors(log_txt: &str, exit_code: Option<i32>) -> String {
         } else {
             joined
         }
+    };
+
+    if is_commit_limit_error(log_txt) {
+        format!(
+            "Недостаточно памяти Windows (лимит ОЗУ + файл подкачки, 0x5AF). Закройте тяжёлые приложения или увеличьте файл подкачки Windows.\n{detail}"
+        )
+    } else {
+        detail
     }
 }
 
@@ -576,9 +754,7 @@ pub async fn precompile_model_engine_1080p_impl(
             let _ = player_state.mpv.set_property_string("pause", "yes");
         }
 
-        let vf_str =
-            player_state.mpv.get_property_string("vf").unwrap_or_default();
-        let had_ai = if vf_str.contains("aji") {
+        let had_ai = if player_state.mpv.aji_filter_state() == crate::mpv_manager::AjiFilterState::Enabled {
             println!(
                 "[L-MPV][Upscale] Временное отключение фильтра AnimeJaNai в mpv для высвобождения VRAM..."
             );
@@ -593,7 +769,8 @@ pub async fn precompile_model_engine_1080p_impl(
         (false, false)
     };
 
-    // RAII guard guaranteeing restoration of filter and mpv pause state on completion
+    // RAII guard guaranteeing restoration of filter, pause state, and background workers on exit
+    let bg_suspend = crate::commands::background_io::BackgroundSuspendGuard::acquire();
     let vram_guard = std::sync::Arc::new(VramGuard {
         app: app.clone(),
         had_active_ai: AtomicBool::new(had_active_ai),
@@ -604,21 +781,107 @@ pub async fn precompile_model_engine_1080p_impl(
         compile_succeeded: AtomicBool::new(false),
         prev_filename,
         compiled_filename: filename.clone(),
+        bg_suspend: Some(bg_suspend),
         operation: operation.clone(),
     });
 
-    // Emit initial compilation start event
-    let _ = app.emit(
-        "upscale-compile-progress",
-        UpscaleCompileProgress {
-            slot,
-            filename: filename.clone(),
-            stage: "Инициализация параметров сборщика...".to_string(),
-            percent: 5.0,
-            is_finished: false,
-            error: None,
-        },
-    );
+    // Suspend heavy background media workers before probing free memory or launching trtexec.
+    if let Some(heatmap) = app.try_state::<crate::commands::HeatmapTaskManager>() {
+        heatmap.abort_current().await;
+    }
+    if let Some(bitrate) = app.try_state::<crate::commands::LiveVideoBitrateService>() {
+        bitrate.abort_active_preserving_cache();
+    }
+    if let Some(thumbs) = app.try_state::<crate::commands::ThumbnailService>() {
+        let thumbs = thumbs.inner().clone();
+        let _ = spawn_build_task(&operation, &vram_guard, move || {
+            thumbs.suspend_for_compile();
+        })
+        .await;
+    }
+
+    // Check remaining RAM and Windows commit charge BEFORE archiving the working engine
+    // or spawning fp16 converter / trtexec.
+    let vram_gb = gpu.vram_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
+    let mem_snapshot = query_system_memory();
+    let mem_plan = choose_compile_memory_plan(vram_gb, mem_snapshot);
+    if let Some(mem) = mem_snapshot {
+        crate::logging::log_info(
+            "upscale/compile",
+            &format!(
+                "Memory check before compiling {filename}: avail_phys={}MB/{}MB, avail_commit={}MB/{}MB, plan={mem_plan:?}",
+                mem.avail_phys_mb, mem.total_phys_mb, mem.avail_commit_mb, mem.total_commit_mb
+            ),
+        );
+    }
+
+    let (initial_opt_level, initial_workspace_pool, fallback_workspace_pool, initial_stage_prefix) =
+        match mem_plan {
+            CompileMemoryPlan::Insufficient {
+                avail_commit_mb,
+                avail_phys_mb,
+            } => {
+                let err_detail = format!(
+                    "Недостаточно свободной памяти для компиляции (доступно {avail_commit_mb} МБ из лимита ОЗУ + файл подкачки, свободной ОЗУ {avail_phys_mb} МБ, нужно минимум {MIN_COMMIT_TO_COMPILE_MB} МБ). Закройте тяжёлые приложения или увеличьте файл подкачки Windows. Текущий движок не затронут."
+                );
+                crate::logging::log_error("upscale/compile", &err_detail);
+                let _ = app.emit(
+                    "upscale-compile-progress",
+                    UpscaleCompileProgress {
+                        slot,
+                        filename: filename.clone(),
+                        stage: "Недостаточно памяти".to_string(),
+                        percent: 100.0,
+                        is_finished: true,
+                        error: Some(err_detail.clone()),
+                    },
+                );
+                return Err(err_detail);
+            }
+            CompileMemoryPlan::Lean { workspace_mb } => {
+                let _ = app.emit(
+                    "upscale-compile-progress",
+                    UpscaleCompileProgress {
+                        slot,
+                        filename: filename.clone(),
+                        stage: "Мало свободной памяти — сборка в экономном профиле (Level 3)...".to_string(),
+                        percent: 6.0,
+                        is_finished: false,
+                        error: None,
+                    },
+                );
+                (
+                    3u32,
+                    format!("{workspace_mb}M"),
+                    format!("{workspace_mb}M"),
+                    Some("Экономный профиль"),
+                )
+            }
+            CompileMemoryPlan::Full {
+                primary_workspace_mb,
+                fallback_workspace_mb,
+            } => (
+                5u32,
+                format!("{primary_workspace_mb}M"),
+                format!("{fallback_workspace_mb}M"),
+                None,
+            ),
+        };
+
+    // Emit initial compilation start event when running normal profile
+    if initial_stage_prefix.is_none() {
+        let _ = app.emit(
+            "upscale-compile-progress",
+            UpscaleCompileProgress {
+                slot,
+                filename: filename.clone(),
+                stage: "Инициализация параметров сборщика...".to_string(),
+                percent: 5.0,
+                is_finished: false,
+                error: None,
+            },
+        );
+    }
 
     println!(
         "[L-MPV][Upscale] Запуск предварительной компиляции 1080p для модели: {} (слот {})",
@@ -662,22 +925,11 @@ pub async fn precompile_model_engine_1080p_impl(
 
     // Save build logs to persistent logs/ folder so users can send them on errors
     let build_log_path = logs_dir.join(format!("compile_{}.log", engine_filename));
+    let attempt1_log_path = logs_dir.join(format!("compile_{}_attempt1.log", engine_filename));
 
-    // Pre-remove old log if left over from previous runs
+    // Pre-remove old logs if left over from previous runs
     let _ = std::fs::remove_file(&build_log_path);
-
-    // Calculate safe workspace memory pool size (--memPoolSize=workspace:<size>)
-    // Prevents uncontrolled allocation of gigabytes of VRAM for heavy TRT tactics
-    let vram_gb = gpu.vram_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
-    let (primary_workspace_pool, fallback_workspace_pool) = if vram_gb <= 6.5 {
-        ("1024M", "768M") // For GPUs with 6 GB or less (RTX 2060 6GB, laptop GPUs)
-    } else if vram_gb <= 8.5 {
-        ("2048M", "1024M") // For 8 GB GPUs (RTX 4060, 3070, 3060 Ti, 2070/2080)
-    } else if vram_gb <= 12.5 {
-        ("3072M", "1536M") // For 12 GB GPUs (RTX 4070, 3060 12GB)
-    } else {
-        ("4096M", "2048M") // For 16+ GB GPUs (RTX 4080, 4090)
-    };
+    let _ = std::fs::remove_file(&attempt1_log_path);
 
     let tcache = models_dir.join(format!("{}.timing.cache", model_stem));
     let tcache_lock = models_dir.join(format!("{}.timing.cache.lock", model_stem));
@@ -702,7 +954,7 @@ pub async fn precompile_model_engine_1080p_impl(
     }
     super::compatibility::archive_model_cache(&onnx_path)?;
 
-    // Attempt 1: Optimization level 5 with safe memory pool
+    // Attempt 1: Full optimization (Level 5) or Lean profile (Level 3) when memory is tight
     let is_running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
     let monitor_guard = MonitorGuard {
         is_running: is_running.clone(),
@@ -714,7 +966,7 @@ pub async fn precompile_model_engine_1080p_impl(
         build_log_path.clone(),
         is_running.clone(),
         8.0,
-        None,
+        initial_stage_prefix,
     );
 
     let trtexec_path_task = trtexec_path.clone();
@@ -723,6 +975,7 @@ pub async fn precompile_model_engine_1080p_impl(
     let save_engine_path_task = save_engine_path.clone();
     let tcache_task = tcache.clone();
     let build_log_task = build_log_path.clone();
+    let primary_ws_owned = initial_workspace_pool.clone();
 
     let mut status = spawn_build_task(&operation, &vram_guard, move || {
         let opts = TrtBuildOptions {
@@ -732,8 +985,8 @@ pub async fn precompile_model_engine_1080p_impl(
             save_engine_path: &save_engine_path_task,
             tcache_path: &tcache_task,
             build_log_path: &build_log_task,
-            opt_level: 5,
-            workspace_mem: primary_workspace_pool,
+            opt_level: initial_opt_level,
+            workspace_mem: &primary_ws_owned,
         };
         run_trtexec_build(&opts)
     })
@@ -743,34 +996,37 @@ pub async fn precompile_model_engine_1080p_impl(
     drop(monitor_guard);
     let _ = monitor_handle.await;
 
-    // Check whether failure was due to Out of Memory
-    let mut fallback_applied = false;
-    if !status.success() {
+    // Check whether failure was due to Out of Memory / commit exhaustion
+    let mut fallback_applied = initial_opt_level == 3;
+    if !status.success() && initial_opt_level > 3 {
         let log_content = std::fs::read_to_string(&build_log_path).unwrap_or_default();
         if is_oom_error(&log_content) {
             println!(
-                "[L-MPV][Upscale] Зафиксирована нехватка VRAM при уровне 5. Запуск безопасного режима (Level 3, workspace 1024M)..."
+                "[L-MPV][Upscale] Зафиксирована нехватка VRAM/RAM при уровне 5. Запуск безопасного режима (Level 3, workspace {fallback_workspace_pool})..."
             );
 
-            // Clean up corrupted cache, partial engine, and log before retrying
+            // Preserve Attempt 1's log so the real reason Level 5 failed is never lost.
+            let _ = std::fs::remove_file(&attempt1_log_path);
+            let _ = std::fs::rename(&build_log_path, &attempt1_log_path);
+
+            // Clean up corrupted cache and partial engine before retrying
             let _ = std::fs::remove_file(&save_engine_path);
             let _ = std::fs::remove_file(&tcache);
             let _ = std::fs::remove_file(&tcache_lock);
-            let _ = std::fs::remove_file(&build_log_path);
 
             let _ = app.emit(
                 "upscale-compile-progress",
                 UpscaleCompileProgress {
                     slot,
                     filename: filename.clone(),
-                    stage: "Нехватка VRAM. Повторная сборка с оптимизированным профилем (Level 3)...".to_string(),
+                    stage: "Нехватка памяти. Повторная сборка с оптимизированным профилем (Level 3)...".to_string(),
                     percent: 12.0,
                     is_finished: false,
                     error: None,
                 },
             );
 
-            // Attempt 2: Safe profile (Level 3, workspace 1024M)
+            // Attempt 2: Safe profile (Level 3, bounded workspace pool)
             let is_running_fallback =
                 std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
             let monitor_fallback_guard = MonitorGuard {
@@ -792,6 +1048,7 @@ pub async fn precompile_model_engine_1080p_impl(
             let save_engine_path_retry = save_engine_path.clone();
             let tcache_retry = tcache.clone();
             let build_log_retry = build_log_path.clone();
+            let fallback_ws_owned = fallback_workspace_pool.clone();
 
             status = spawn_build_task(&operation, &vram_guard, move || {
                 let opts = TrtBuildOptions {
@@ -802,7 +1059,7 @@ pub async fn precompile_model_engine_1080p_impl(
                     tcache_path: &tcache_retry,
                     build_log_path: &build_log_retry,
                     opt_level: 3,
-                    workspace_mem: fallback_workspace_pool,
+                    workspace_mem: &fallback_ws_owned,
                 };
                 run_trtexec_build(&opts)
             })
@@ -918,6 +1175,7 @@ pub async fn precompile_model_engine_1080p_impl(
     let _ = std::fs::write(models_dir.join(info_filename), info_content);
 
     let _ = std::fs::remove_file(&build_log_path);
+    let _ = std::fs::remove_file(&attempt1_log_path);
     println!(
         "[L-MPV][Upscale] Модель {} успешно скомпилирована для 1080p.",
         filename
@@ -1025,9 +1283,75 @@ mod tests {
 [09/19/2026-16:06:49] [W] [TRT] Requested amount of GPU memory (2242164096 bytes) could not be allocated.\n";
         assert!(is_oom_error(sample_oom));
 
+        let sample_commit = "VirtualAlloc failed: Error 0x5AF (paging file too small)";
+        assert!(is_oom_error(sample_commit));
+        assert!(is_commit_limit_error(sample_commit));
+        assert!(extract_trtexec_errors(sample_commit, Some(1)).contains("0x5AF"));
+
         let sample_normal =
             "[09/19/2026-16:05:49] [I] Engine built successfully.";
         assert!(!is_oom_error(sample_normal));
+    }
+
+    #[test]
+    fn choose_compile_memory_plan_handles_insufficient_lean_and_full() {
+        assert_eq!(
+            choose_compile_memory_plan(
+                16.0,
+                Some(SystemMemorySnapshot {
+                    avail_phys_mb: 1500,
+                    total_phys_mb: 32768,
+                    avail_commit_mb: 1800,
+                    total_commit_mb: 36864,
+                }),
+            ),
+            CompileMemoryPlan::Insufficient {
+                avail_commit_mb: 1800,
+                avail_phys_mb: 1500,
+            }
+        );
+        assert_eq!(
+            choose_compile_memory_plan(
+                16.0,
+                Some(SystemMemorySnapshot {
+                    avail_phys_mb: 3000,
+                    total_phys_mb: 32768,
+                    avail_commit_mb: 8000,
+                    total_commit_mb: 40960,
+                }),
+            ),
+            CompileMemoryPlan::Lean { workspace_mb: 1024 }
+        );
+        assert_eq!(
+            choose_compile_memory_plan(
+                16.0,
+                Some(SystemMemorySnapshot {
+                    avail_phys_mb: 8000,
+                    total_phys_mb: 32768,
+                    avail_commit_mb: 8000,
+                    total_commit_mb: 40960,
+                }),
+            ),
+            CompileMemoryPlan::Full {
+                primary_workspace_mb: 2048,
+                fallback_workspace_mb: 1024,
+            }
+        );
+        assert_eq!(
+            choose_compile_memory_plan(
+                16.0,
+                Some(SystemMemorySnapshot {
+                    avail_phys_mb: 12000,
+                    total_phys_mb: 32768,
+                    avail_commit_mb: 16000,
+                    total_commit_mb: 49152,
+                }),
+            ),
+            CompileMemoryPlan::Full {
+                primary_workspace_mb: 4096,
+                fallback_workspace_mb: 2048,
+            }
+        );
     }
 
     #[test]

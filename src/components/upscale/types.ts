@@ -84,3 +84,50 @@ export interface UpscaleCompileProgress {
   error?: string | null;
 }
 
+export type UpscaleRuntimePhase =
+  | "off"
+  | "starting"
+  | "idle"
+  | "active"
+  | "passthrough"
+  | "building_engine"
+  | "failed";
+
+export type UpscaleFailureReason =
+  | "cuda_context_poisoned"
+  | "illegal_memory_access"
+  | "allocation_failed"
+  | "incompatible_hwdec"
+  | "shader_or_kernel_failed"
+  | "engine_load_failed"
+  | "runtime_missing"
+  | "runtime_update_required"
+  | "player_update_required"
+  | "model_missing"
+  | "model_rebuild_required"
+  | "filter_add_failed"
+  | "filter_disabled_by_mpv"
+  | "unknown";
+
+export type UpscaleStateOrigin = "controller" | "monitor";
+
+export interface UpscaleRuntimeState {
+  phase: UpscaleRuntimePhase;
+  origin: UpscaleStateOrigin;
+  backend?: string | null;
+  slot?: number | null;
+  model_name?: string | null;
+  input_resolution?: string | null;
+  output_resolution?: string | null;
+  hwdec_format?: string | null;
+  aji_backend_label?: string | null;
+  failure_reason?: UpscaleFailureReason | null;
+  last_error?: string | null;
+  recent_errors: string[];
+  restart_required: boolean;
+  notify_failure: boolean;
+  seq: number;
+  updated_at: string;
+  logs_dir: string;
+}
+

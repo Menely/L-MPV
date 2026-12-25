@@ -398,6 +398,15 @@ impl LiveVideoBitrateService {
         self.notify.notify_waiters();
     }
 
+    /// Aborts any running probe job during compilation while preserving cached bins.
+    pub fn abort_active_preserving_cache(&self) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        if let Ok(mut guard) = self.inner.lock() {
+            guard.active_job = None;
+        }
+        self.notify.notify_waiters();
+    }
+
     /// Instant read of cached bitrate for the current position and track without launching background tasks.
     pub fn peek_cached_bitrate(
         &self,
@@ -451,9 +460,15 @@ impl LiveVideoBitrateService {
             self.check_cache_and_plan_prefetch(&identity, dur, target_bin, count)
         {
             if let Some((pf_from_bin, pf_to_bin)) = prefetch_range {
-                self.spawn_probe_job(identity, media_path, dur, pf_from_bin, pf_to_bin);
+                if !crate::commands::background_io::background_work_suspended() {
+                    self.spawn_probe_job(identity, media_path, dur, pf_from_bin, pf_to_bin);
+                }
             }
             return Ok(response);
+        }
+
+        if crate::commands::background_io::background_work_suspended() {
+            return Err("LiveBitrateSuspended".to_string());
         }
 
         // 2. If target bin is not yet covered, start a window read task (if not already running)

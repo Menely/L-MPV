@@ -21,6 +21,7 @@ import {
   GpuHardwareInfo,
   UpscaleStatus,
   UpscaleSettings,
+  UpscaleRuntimeState,
   DownloadProgressPayload,
   UpscaleCompileProgress,
 } from "../../upscale/types";
@@ -41,6 +42,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { BackendSelector } from "../../upscale/BackendSelector";
+import { UpscaleRuntimeBanner } from "../../upscale/UpscaleRuntimeBanner";
 import { describeDownloadStage } from "../../upscale/downloadStage";
 import { ModelListItem } from "../../upscale/ModelListItem";
 import { EyeMorphIcon } from "../../common/EyeMorphIcon";
@@ -85,6 +87,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   const [compileProgress, setCompileProgress] = useState<Record<string, UpscaleCompileProgress>>({});
   const [engineSuccessMessage, setEngineSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [runtimeState, setRuntimeState] = useState<UpscaleRuntimeState | null>(null);
   const [downloadProgressText, setDownloadProgressText] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgressPayload | null>(null);
 
@@ -246,6 +249,18 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   useEffect(() => {
     isMountedRef.current = true;
     refreshStatus();
+    void invoke<UpscaleRuntimeState>("get_upscale_runtime_state")
+      .then((snapshot) => {
+        if (!isMountedRef.current) return;
+        setRuntimeState((prev) => (!prev || snapshot.seq >= prev.seq ? snapshot : prev));
+      })
+      .catch(() => {});
+
+    const runtimePromise = listen<UpscaleRuntimeState>("upscale-runtime-state", (event) => {
+      if (!isMountedRef.current) return;
+      const snapshot = event.payload;
+      setRuntimeState((prev) => (!prev || snapshot.seq >= prev.seq ? snapshot : prev));
+    });
 
     const progressPromise = listen<DownloadProgressPayload>("upscale-download-progress", (event) => {
       if (!isMountedRef.current) return;
@@ -345,6 +360,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
 
     return () => {
       isMountedRef.current = false;
+      runtimePromise.then((unlisten) => unlisten && unlisten()).catch(() => {});
       progressPromise.then((unlisten) => unlisten && unlisten()).catch(() => {});
       compilePromise.then((unlisten) => unlisten && unlisten()).catch(() => {});
       window.removeEventListener("l-mpv-settings-changed", handleSettingsChanged);
@@ -381,8 +397,12 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     try {
       await invoke("apply_upscale_settings", { settings: updated });
     } catch (err) {
+      const text = String(err);
       setErrorMessage(upscaleErrorMessage(err, dict));
-      if (String(err).includes("UPSCALE_")) {
+      if (text.includes("UPSCALE_FILTER_FAILED")) {
+        // Backend already disabled the failed filter and cleared applied state.
+        persistSettings({ ...updated, mode: "off" });
+      } else if (text.includes("UPSCALE_")) {
         persistSettings(previous);
       } else {
         // A native filter failure may have removed the old filter already.
@@ -405,6 +425,15 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
       await invoke("open_models_folder");
     } catch (err) {
       console.error(dict.settings.upscaling.errOpenModels, err);
+    }
+  };
+
+  // Open active logs directory in Explorer
+  const handleOpenLogsFolder = async () => {
+    try {
+      await invoke("open_logs_folder");
+    } catch (err) {
+      console.error("Failed to open logs folder:", err);
     }
   };
 
@@ -651,6 +680,12 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
             {isAiActive ? dict.settings.upscaling.statusOn : dict.settings.upscaling.statusOff}
           </button>
         </div>
+
+        <UpscaleRuntimeBanner
+          runtimeState={runtimeState}
+          fallbackError={errorMessage}
+          onOpenLogs={handleOpenLogsFolder}
+        />
       </div>
 
       {/* 2. Inference backend configuration (DirectML / TensorRT) and engine download with progress bar */}
@@ -662,7 +697,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
         downloadProgressText={downloadProgressText}
         downloadProgress={downloadProgress}
         engineSuccessMessage={engineSuccessMessage}
-        errorMessage={errorMessage}
+        errorMessage={runtimeState?.phase === "failed" ? null : errorMessage}
         onSelectBackend={handleSelectBackend}
         onOpenInferenceFolder={handleOpenInferenceFolder}
         onDownloadEngine={handleDownloadEngine}

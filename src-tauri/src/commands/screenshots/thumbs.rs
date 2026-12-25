@@ -27,6 +27,7 @@ pub(crate) const MAX_THUMB_WIDTH: u32 = 1440;
 const THUMB_JPEG_QUALITY: u8 = 84;
 const STAGE_JPEG_QUALITY: u8 = 90;
 const THUMB_CACHE_SUBDIR: &str = "data/cache/screenshot_thumbs";
+const INVALIDATE_THUMB_WIDTHS: [u32; 2] = [DEFAULT_THUMB_WIDTH, MAX_THUMB_WIDTH];
 const MAX_DECODE_PIXELS: u64 = 16_384 * 16_384;
 const MAX_THUMB_CACHE_FILES: usize = 2000;
 const MAX_THUMB_CACHE_BYTES: u64 = 96 * 1024 * 1024;
@@ -76,10 +77,10 @@ fn enqueue_cache_write(path: PathBuf, bytes: Vec<u8>) {
 
 fn encode_thumbnail_jpeg(source_path: &Path, max_width: u32) -> Result<Vec<u8>, String> {
     let file = fs::File::open(source_path)
-        .map_err(|e| format!("Не удалось открыть изображение: {e}"))?;
+        .map_err(|e| format!("Failed to open image: {e}"))?;
     let mut reader = image::ImageReader::new(BufReader::new(file))
         .with_guessed_format()
-        .map_err(|e| format!("Не удалось определить формат изображения: {e}"))?;
+        .map_err(|e| format!("Failed to detect image format: {e}"))?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(16_384);
     limits.max_image_height = Some(16_384);
@@ -87,12 +88,12 @@ fn encode_thumbnail_jpeg(source_path: &Path, max_width: u32) -> Result<Vec<u8>, 
     reader.limits(limits);
     let img = reader
         .decode()
-        .map_err(|e| format!("Не удалось декодировать изображение: {e}"))?;
+        .map_err(|e| format!("Failed to decode image: {e}"))?;
 
     let src_w = img.width();
     let src_h = img.height();
     if src_w == 0 || src_h == 0 || (src_w as u64) * (src_h as u64) > MAX_DECODE_PIXELS {
-        return Err("Недопустимые размеры изображения".into());
+        return Err("Invalid image dimensions".into());
     }
 
     let rgb = img.into_rgb8();
@@ -129,11 +130,11 @@ fn encode_thumbnail_jpeg(source_path: &Path, max_width: u32) -> Result<Vec<u8>, 
         drop(rgb);
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, quality)
             .encode(&dst_buf, dst_w, dst_h, image::ExtendedColorType::Rgb8)
-            .map_err(|e| format!("Ошибка кодирования миниатюры: {e}"))?;
+            .map_err(|e| format!("Failed to encode thumbnail: {e}"))?;
     } else {
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, quality)
             .encode(rgb.as_raw(), dst_w, dst_h, image::ExtendedColorType::Rgb8)
-            .map_err(|e| format!("Ошибка кодирования миниатюры: {e}"))?;
+            .map_err(|e| format!("Failed to encode thumbnail: {e}"))?;
     }
     Ok(jpeg)
 }
@@ -233,6 +234,44 @@ fn prune_thumb_cache(cache_dir: &Path) {
     }
 }
 
+fn thumbnail_cache_key(canonical: &Path, size_bytes: u64, modified: u64, max_width: u32) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(canonical.to_string_lossy().as_bytes());
+    hasher.update(&[0]);
+    hasher.update(&size_bytes.to_le_bytes());
+    hasher.update(&modified.to_le_bytes());
+    hasher.update(&max_width.to_le_bytes());
+    hasher.finalize().to_hex().to_string()
+}
+
+/// Collects cache file paths for screenshots about to be deleted so stale
+/// thumbnails and stage previews do not linger on disk after deletion.
+pub(crate) fn collect_thumbnail_cache_paths(canonical_paths: &[PathBuf]) -> Vec<PathBuf> {
+    let Ok(app_dir) = get_app_dir() else {
+        return Vec::new();
+    };
+    let cache_dir = app_dir.join(THUMB_CACHE_SUBDIR);
+    let mut cache_paths = Vec::with_capacity(canonical_paths.len() * INVALIDATE_THUMB_WIDTHS.len());
+    for canonical in canonical_paths {
+        let Ok(meta) = fs::metadata(canonical) else {
+            continue;
+        };
+        let size_bytes = meta.len();
+        let modified = modified_ms(&meta);
+        for width in INVALIDATE_THUMB_WIDTHS {
+            let key = thumbnail_cache_key(canonical, size_bytes, modified, width);
+            cache_paths.push(cache_dir.join(format!("{key}.jpg")));
+        }
+    }
+    cache_paths
+}
+
+pub(crate) fn remove_thumbnail_cache_files(cache_paths: &[PathBuf]) {
+    for path in cache_paths {
+        let _ = fs::remove_file(path);
+    }
+}
+
 pub(crate) fn load_or_encode_thumbnail(
     root: &Path,
     rel_path: &str,
@@ -241,21 +280,14 @@ pub(crate) fn load_or_encode_thumbnail(
     let (rel, canonical) = resolve_inside_root(root, rel_path)?;
     let rel_slash = to_slash_string(&rel);
     if !is_file_tracked_for_root(root, &rel_slash)? {
-        return Err("Файл не принадлежит галерее плеера".into());
+        return Err("File does not belong to the player gallery".into());
     }
-    let meta = fs::metadata(&canonical).map_err(|e| format!("Файл недоступен: {e}"))?;
+    let meta = fs::metadata(&canonical).map_err(|e| format!("File unavailable: {e}"))?;
     if !meta.is_file() || !is_supported_image(&canonical) {
-        return Err("Неподдерживаемый файл изображения".into());
+        return Err("Unsupported image file".into());
     }
 
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(canonical.to_string_lossy().as_bytes());
-    hasher.update(&[0]);
-    hasher.update(&meta.len().to_le_bytes());
-    hasher.update(&modified_ms(&meta).to_le_bytes());
-    hasher.update(&max_width.to_le_bytes());
-    let key = hasher.finalize().to_hex();
-
+    let key = thumbnail_cache_key(&canonical, meta.len(), modified_ms(&meta), max_width);
     let cache_path = get_app_dir()?
         .join(THUMB_CACHE_SUBDIR)
         .join(format!("{key}.jpg"));

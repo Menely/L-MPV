@@ -114,12 +114,12 @@ pub(crate) fn resolve_screenshots_root_from_mpv(mpv: &MpvManager) -> Result<Path
 
     if !raw_path.exists() {
         fs::create_dir_all(&raw_path)
-            .map_err(|e| format!("Не удалось создать папку скриншотов: {e}"))?;
+            .map_err(|e| format!("Failed to create screenshots directory: {e}"))?;
     }
 
     let canonical = raw_path
         .canonicalize()
-        .map_err(|e| format!("Не удалось разрешить путь папки скриншотов: {e}"))?;
+        .map_err(|e| format!("Failed to resolve screenshots directory path: {e}"))?;
 
     if let Ok(mut guard) = cache.lock() {
         *guard = Some((cache_key.to_string(), canonical.clone()));
@@ -149,36 +149,36 @@ pub(crate) fn resolve_inside_root(root: &Path, rel_raw: &str) -> Result<(PathBuf
     for component in rel.components() {
         current.push(component);
         let meta = fs::symlink_metadata(&current)
-            .map_err(|e| format!("Путь недоступен: {e}"))?;
+            .map_err(|e| format!("Path unavailable: {e}"))?;
         if meta.file_type().is_symlink() {
-            return Err("Символические ссылки не поддерживаются".into());
+            return Err("Symbolic links are not supported".into());
         }
         #[cfg(windows)]
         {
             use std::os::windows::fs::MetadataExt;
             if meta.file_attributes() & 0x400 != 0 {
-                return Err("Точки повторной обработки не поддерживаются".into());
+                return Err("Reparse points are not supported".into());
             }
         }
     }
     let canonical = current
         .canonicalize()
-        .map_err(|e| format!("Не удалось разрешить путь: {e}"))?;
+        .map_err(|e| format!("Failed to resolve path: {e}"))?;
     if !canonical.starts_with(root) {
-        return Err("Путь выходит за пределы папки скриншотов".into());
+        return Err("Path escapes screenshots directory".into());
     }
     Ok((rel, canonical))
 }
 
 pub(crate) fn copy_image_file_to_clipboard(canonical: &Path) -> Result<(), String> {
     if !canonical.is_file() || !is_supported_image(canonical) {
-        return Err("Неподдерживаемый файл изображения".into());
+        return Err("Unsupported image file".into());
     }
     let file = fs::File::open(canonical)
-        .map_err(|e| format!("Не удалось открыть изображение: {e}"))?;
+        .map_err(|e| format!("Failed to open image: {e}"))?;
     let mut reader = image::ImageReader::new(BufReader::new(file))
         .with_guessed_format()
-        .map_err(|e| format!("Не удалось определить формат: {e}"))?;
+        .map_err(|e| format!("Failed to detect image format: {e}"))?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_IMAGE_DIM);
     limits.max_image_height = Some(MAX_IMAGE_DIM);
@@ -186,7 +186,7 @@ pub(crate) fn copy_image_file_to_clipboard(canonical: &Path) -> Result<(), Strin
     reader.limits(limits);
     let img = reader
         .decode()
-        .map_err(|e| format!("Не удалось декодировать изображение: {e}"))?;
+        .map_err(|e| format!("Failed to decode image: {e}"))?;
     let rgba = img.into_rgba8();
     let data = arboard::ImageData {
         width: rgba.width() as usize,
@@ -194,10 +194,10 @@ pub(crate) fn copy_image_file_to_clipboard(canonical: &Path) -> Result<(), Strin
         bytes: std::borrow::Cow::Owned(rgba.into_raw()),
     };
     let mut clipboard =
-        arboard::Clipboard::new().map_err(|e| format!("Ошибка буфера обмена: {e}"))?;
+        arboard::Clipboard::new().map_err(|e| format!("Clipboard error: {e}"))?;
     clipboard
         .set_image(data)
-        .map_err(|e| format!("Ошибка копирования изображения: {e}"))?;
+        .map_err(|e| format!("Failed to copy image to clipboard: {e}"))?;
     Ok(())
 }
 
@@ -238,10 +238,10 @@ pub(crate) fn delete_paths_to_recycle_bin(paths: &[PathBuf]) -> Result<(), Strin
     // and `op.pFrom` points into it while `pTo` and `lpszProgressTitle` are null.
     let status = unsafe { SHFileOperationW(&mut op) };
     if status != 0 {
-        return Err(format!("Ошибка перемещения в корзину (код {status})"));
+        return Err(format!("Failed to move files to Recycle Bin (code {status})"));
     }
     if op.fAnyOperationsAborted.as_bool() {
-        return Err("Операция удаления была отменена".into());
+        return Err("Delete operation was cancelled".into());
     }
     Ok(())
 }
@@ -269,7 +269,7 @@ pub(crate) fn open_file_in_viewer(canonical: &Path) -> Result<(), String> {
             )
         };
         if (result.0 as isize) <= 32 {
-            return Err("Не удалось открыть файл в просмотрщике Windows".into());
+            return Err("Failed to open file in Windows image viewer".into());
         }
         Ok(())
     }
@@ -277,8 +277,14 @@ pub(crate) fn open_file_in_viewer(canonical: &Path) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         let _ = canonical;
-        Err("Поддерживается только в Windows".into())
+        Err("Supported on Windows only".into())
     }
+}
+
+#[cfg(windows)]
+fn build_explorer_select_raw_arg(clean_path: &str) -> String {
+    let sanitized = clean_path.replace('"', "");
+    format!("/select,\"{sanitized}\"")
 }
 
 pub(crate) fn open_path_in_explorer(
@@ -288,12 +294,17 @@ pub(crate) fn open_path_in_explorer(
 ) -> Result<(), String> {
     #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
+
         let clean = strip_windows_verbatim(canonical);
         if select_file && canonical.is_file() {
+            // Quote only the path, not `/select,`, otherwise explorer.exe ignores
+            // the flag when the path contains spaces and opens the default view.
+            let raw = build_explorer_select_raw_arg(&clean);
             std::process::Command::new("explorer.exe")
-                .arg(format!("/select,{clean}"))
+                .raw_arg(raw)
                 .spawn()
-                .map_err(|e| format!("Не удалось открыть Проводник: {e}"))?;
+                .map_err(|e| format!("Failed to open Explorer: {e}"))?;
         } else {
             let folder = if canonical.is_dir() {
                 clean
@@ -306,7 +317,7 @@ pub(crate) fn open_path_in_explorer(
             std::process::Command::new("explorer.exe")
                 .arg(folder)
                 .spawn()
-                .map_err(|e| format!("Не удалось открыть Проводник: {e}"))?;
+                .map_err(|e| format!("Failed to open Explorer: {e}"))?;
         }
         Ok(())
     }
@@ -314,6 +325,17 @@ pub(crate) fn open_path_in_explorer(
     #[cfg(not(windows))]
     {
         let _ = (root, canonical, select_file);
-        Err("Поддерживается только в Windows".into())
+        Err("Supported on Windows only".into())
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::build_explorer_select_raw_arg;
+
+    #[test]
+    fn explorer_select_arg_quotes_only_path() {
+        let raw = build_explorer_select_raw_arg(r"D:\Media\Anime Title\shot 001.png");
+        assert_eq!(raw, r#"/select,"D:\Media\Anime Title\shot 001.png""#);
     }
 }

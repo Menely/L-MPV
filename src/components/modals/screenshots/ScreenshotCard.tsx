@@ -4,6 +4,7 @@ import type { ScreenshotFileItem } from "./types";
 import { formatShortDate } from "./types";
 
 let sharedCardObserver: IntersectionObserver | null = null;
+let observedCount = 0;
 const observedCallbacks = new WeakMap<Element, () => void>();
 
 function observeCardVisibility(el: Element, onVisible: () => void): () => void {
@@ -20,6 +21,7 @@ function observeCardVisibility(el: Element, onVisible: () => void): () => void {
           if (cb) {
             observedCallbacks.delete(entry.target);
             sharedCardObserver?.unobserve(entry.target);
+            observedCount = Math.max(0, observedCount - 1);
             cb();
           }
         }
@@ -28,10 +30,17 @@ function observeCardVisibility(el: Element, onVisible: () => void): () => void {
     );
   }
   observedCallbacks.set(el, onVisible);
+  observedCount += 1;
   sharedCardObserver.observe(el);
   return () => {
-    observedCallbacks.delete(el);
+    if (observedCallbacks.delete(el)) {
+      observedCount = Math.max(0, observedCount - 1);
+    }
     sharedCardObserver?.unobserve(el);
+    if (observedCount === 0 && sharedCardObserver) {
+      sharedCardObserver.disconnect();
+      sharedCardObserver = null;
+    }
   };
 }
 
@@ -56,7 +65,8 @@ interface ScreenshotCardProps {
 
 /**
  * Compact 16:9 screenshot card using a single shared IntersectionObserver,
- * atomic ref-counted ObjectURL lifecycle, and lightweight GPU opacity reveal.
+ * atomic ref-counted ObjectURL lifecycle, and separate interactive triggers
+ * so card click and action buttons never nest.
  */
 export const ScreenshotCard = memo(function ScreenshotCard({
   file,
@@ -77,17 +87,23 @@ export const ScreenshotCard = memo(function ScreenshotCard({
   onDelete,
 }: ScreenshotCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef(file);
+  fileRef.current = file;
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   const isLoaded = Boolean(thumbUrl && loadedUrl === thumbUrl && !failed);
+  const fileRelPath = file.rel_path;
+  const fileModifiedMs = file.modified_ms;
+  const fileSizeBytes = file.size_bytes;
 
   useLayoutEffect(() => {
     let active = true;
     let retained = false;
+    const targetFile = fileRef.current;
 
-    const cached = acquireThumbnail(file);
+    const cached = acquireThumbnail(targetFile);
     if (cached) {
       retained = true;
       setThumbUrl(cached);
@@ -95,7 +111,7 @@ export const ScreenshotCard = memo(function ScreenshotCard({
       setFailed(false);
       return () => {
         active = false;
-        if (retained) releaseThumbnail(file);
+        if (retained) releaseThumbnail(targetFile);
       };
     }
 
@@ -111,10 +127,10 @@ export const ScreenshotCard = memo(function ScreenshotCard({
     }
 
     const unobserve = observeCardVisibility(el, () => {
-      loadThumbnail(file, () => !active)
+      loadThumbnail(targetFile, () => !active)
         .then((url) => {
           if (!active) {
-            releaseThumbnail(file);
+            releaseThumbnail(targetFile);
             return;
           }
           retained = true;
@@ -128,9 +144,9 @@ export const ScreenshotCard = memo(function ScreenshotCard({
     return () => {
       active = false;
       unobserve();
-      if (retained) releaseThumbnail(file);
+      if (retained) releaseThumbnail(targetFile);
     };
-  }, [file, acquireThumbnail, releaseThumbnail, loadThumbnail]);
+  }, [fileRelPath, fileModifiedMs, fileSizeBytes, acquireThumbnail, releaseThumbnail, loadThumbnail]);
 
   const formattedDate = formatShortDate(file.modified_ms, locale);
   const staggerDelayMs = animateEnter ? Math.min(index, 9) * 16 : 0;
@@ -138,62 +154,65 @@ export const ScreenshotCard = memo(function ScreenshotCard({
   return (
     <div
       ref={cardRef}
-      role="button"
-      tabIndex={0}
       style={animateEnter ? { animationDelay: `${staggerDelayMs}ms` } : undefined}
       className={`screenshots-card${animateEnter ? "" : " screenshots-card--instant"}${
         selected ? " screenshots-card--selected" : ""
       }`}
-      onClick={() => onCardClick(file)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onCardClick(file);
-        }
-      }}
     >
       <div className="screenshots-card__media">
-        <div
-          className={`screenshots-card__placeholder${
-            isLoaded ? " screenshots-card__placeholder--hidden" : ""
-          }${failed ? " screenshots-card__placeholder--failed" : ""}`}
-          aria-hidden="true"
+        <button
+          type="button"
+          className="screenshots-card__trigger"
+          aria-label={file.name}
+          aria-pressed={multiSelect ? selected : undefined}
+          onClick={() => onCardClick(file)}
         >
-          <ImageIcon size={24} strokeWidth={1.8} />
-        </div>
-
-        {thumbUrl && !failed && (
-          <img
-            src={thumbUrl}
-            alt={file.name}
-            draggable={false}
-            decoding="async"
-            className={`screenshots-card__img${
-              isLoaded ? " screenshots-card__img--loaded" : ""
-            }`}
-            onLoad={() => setLoadedUrl(thumbUrl)}
-            onError={() => {
-              setLoadedUrl(null);
-              setFailed(true);
-            }}
-          />
-        )}
-
-        {multiSelect && (
-          <span
-            className={`screenshots-card__check${
-              selected ? " screenshots-card__check--active" : ""
-            }`}
+          <div
+            className={`screenshots-card__placeholder${
+              isLoaded ? " screenshots-card__placeholder--hidden" : ""
+            }${failed ? " screenshots-card__placeholder--failed" : ""}`}
             aria-hidden="true"
           >
-            {selected && <Check size={12} strokeWidth={3} />}
-          </span>
-        )}
+            <ImageIcon size={24} strokeWidth={1.8} />
+          </div>
 
-        <div
-          className="screenshots-card__actions"
-          onClick={(e) => e.stopPropagation()}
-        >
+          {thumbUrl && !failed && (
+            <img
+              src={thumbUrl}
+              alt=""
+              draggable={false}
+              decoding="async"
+              className={`screenshots-card__img${
+                isLoaded ? " screenshots-card__img--loaded" : ""
+              }`}
+              onLoad={() => setLoadedUrl(thumbUrl)}
+              onError={() => {
+                setLoadedUrl(null);
+                setFailed(true);
+              }}
+            />
+          )}
+
+          {multiSelect && (
+            <span
+              className={`screenshots-card__check${
+                selected ? " screenshots-card__check--active" : ""
+              }`}
+              aria-hidden="true"
+            >
+              {selected && <Check size={12} strokeWidth={3} />}
+            </span>
+          )}
+
+          <div className="screenshots-card__caption">
+            <span className="screenshots-card__name">{file.name}</span>
+            {formattedDate && (
+              <span className="screenshots-card__date">{formattedDate}</span>
+            )}
+          </div>
+        </button>
+
+        <div className="screenshots-card__actions">
           <button
             type="button"
             className="screenshots-card__action-btn"
@@ -221,13 +240,6 @@ export const ScreenshotCard = memo(function ScreenshotCard({
           >
             <Trash2 size={14} strokeWidth={2.2} />
           </button>
-        </div>
-
-        <div className="screenshots-card__caption">
-          <span className="screenshots-card__name">{file.name}</span>
-          {formattedDate && (
-            <span className="screenshots-card__date">{formattedDate}</span>
-          )}
         </div>
       </div>
     </div>

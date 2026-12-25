@@ -30,7 +30,15 @@ pub(super) fn remember_applied(backend: &str, slot: u32) {
     let models = super::config::scan_onnx_models_internal();
     let filename = models.iter().find(|model| model.slot == slot).map(|model| model.filename.clone());
     let model_order = models.into_iter().map(|model| model.filename).collect();
-    *LAST_APPLIED.lock().unwrap() = Some(AppliedState { backend: backend.to_owned(), slot, filename, model_order });
+    if let Ok(mut guard) = LAST_APPLIED.lock() {
+        *guard = Some(AppliedState { backend: backend.to_owned(), slot, filename, model_order });
+    }
+}
+
+pub(super) fn clear_applied_state() {
+    if let Ok(mut guard) = LAST_APPLIED.lock() {
+        *guard = None;
+    }
 }
 
 fn resolve_requested_slot(
@@ -76,6 +84,140 @@ pub fn force_frame_refresh(mpv: &MpvManager) {
     }
 }
 
+/// Checks whether mpv auto-disabled `@aji` right after creation/slot activation.
+pub(super) fn verify_aji_filter_alive(
+    mpv: &MpvManager,
+    freshly_created: bool,
+    backend: &str,
+    slot: u32,
+    model_name: Option<&str>,
+) -> Result<(), String> {
+    let media_active = !mpv.get_property_bool("idle-active").unwrap_or(true)
+        && !mpv.get_property_bool("eof-reached").unwrap_or(false);
+    // In real TensorRT logs, engine deserialization + first-frame failure took ~148 ms.
+    let attempts = if freshly_created && media_active { 12 } else { 1 };
+    for attempt in 0..attempts {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let filter_disabled = mpv.aji_filter_state() == crate::mpv_manager::AjiFilterState::Disabled;
+        let monitor_failed = super::runtime_state::is_failed();
+        if filter_disabled || monitor_failed {
+            let _ = mpv.disable_ai_upscale();
+            clear_applied_state();
+            let reason = super::runtime_state::current_failure_reason()
+                .unwrap_or(super::runtime_state::UpscaleFailureReason::FilterDisabledByMpv);
+            if !monitor_failed {
+                super::runtime_state::record_controller_failure(
+                    reason,
+                    "Filter @aji was disabled by mpv during startup",
+                    Some(backend),
+                    Some(slot),
+                    model_name.map(str::to_owned),
+                );
+            }
+            return Err(format!("UPSCALE_FILTER_FAILED:{}", reason.as_code()));
+        }
+    }
+    Ok(())
+}
+
+fn model_name_for_slot(slot: u32) -> Option<String> {
+    super::config::scan_onnx_models_internal()
+        .into_iter()
+        .find(|model| model.slot == slot)
+        .map(|model| model.filename)
+}
+
+fn log_and_record_preflight_error(
+    mpv: &MpvManager,
+    err: &str,
+    backend: &str,
+    slot: u32,
+    model_name: Option<&str>,
+) {
+    if err.contains("UPSCALE_BUSY") {
+        crate::logging::log_warn("upscale", &format!("Upscale request rejected while busy: {err}"));
+        return;
+    }
+    let reason = super::runtime_state::classify_controller_error(err);
+    // Keep the healthy active banner intact when a rejected preflight leaves the old filter running.
+    if mpv.aji_filter_state() == crate::mpv_manager::AjiFilterState::Enabled {
+        crate::logging::log_warn(
+            "upscale",
+            &format!("[{}] Preflight rejected ({backend}, slot={slot}): {err}", reason.as_code()),
+        );
+    } else {
+        super::runtime_state::record_controller_failure(
+            reason,
+            err,
+            Some(backend),
+            Some(slot),
+            model_name.map(str::to_owned),
+        );
+    }
+}
+
+/// Shared activation path used by settings apply, hotkeys, and post-compile restore.
+pub(super) fn activate_ai_upscale(
+    mpv: &MpvManager,
+    backend: &str,
+    slot: u32,
+    conf_path: &std::path::Path,
+    force_recreate: bool,
+    model_name: Option<String>,
+) -> Result<(), String> {
+    ensure_inference_environment();
+    let models_dir = get_models_dir();
+    let prev_filter_state = mpv.aji_filter_state();
+    let media_active = !mpv.get_property_bool("idle-active").unwrap_or(true)
+        && !mpv.get_property_bool("eof-reached").unwrap_or(false);
+    let model_name = model_name.or_else(|| model_name_for_slot(slot));
+    let freshly_created =
+        prev_filter_state != crate::mpv_manager::AjiFilterState::Enabled || force_recreate;
+    let same_active_filter = !force_recreate
+        && prev_filter_state == crate::mpv_manager::AjiFilterState::Enabled
+        && get_last_applied_state().is_some_and(|prev| prev.backend == backend && prev.slot == slot);
+
+    crate::logging::log_info(
+        "upscale",
+        &format!(
+            "Activating upscaling: backend={backend}, slot={slot}, model={}, recreate={force_recreate}, media_active={media_active}",
+            model_name.as_deref().unwrap_or("<builtin>"),
+        ),
+    );
+    if !same_active_filter {
+        super::runtime_state::begin_activation(backend, slot, model_name.clone(), media_active);
+    }
+
+    if let Err(e) = mpv.set_hwdec_for_backend(backend) {
+        crate::logging::log_warn(
+            "upscale",
+            &format!("Failed to set hwdec for {backend}: {e}"),
+        );
+    }
+    if let Err(e) = mpv.enable_ai_upscale(
+        &conf_path.to_string_lossy(),
+        &models_dir.to_string_lossy(),
+        slot,
+        force_recreate,
+    ) {
+        let msg = format!("Failed to enable upscaling: {e}");
+        super::runtime_state::record_controller_failure(
+            super::runtime_state::UpscaleFailureReason::FilterAddFailed,
+            &msg,
+            Some(backend),
+            Some(slot),
+            model_name,
+        );
+        return Err(msg);
+    }
+    force_frame_refresh(mpv);
+    verify_aji_filter_alive(mpv, freshly_created, backend, slot, model_name.as_deref())?;
+    remember_applied(backend, slot);
+    Ok(())
+}
+
 /// Applies upscaling settings to the active mpv instance
 pub fn apply_upscale_settings_impl(
     mpv: &MpvManager,
@@ -84,14 +226,28 @@ pub fn apply_upscale_settings_impl(
     let operation = super::operation::try_acquire(&super::config::get_app_root_dir())?;
     let models = super::config::scan_onnx_models_internal();
     let active_slot = if settings.mode == "ai" {
-        resolve_requested_slot(&models, settings.active_slot, &settings.selected_model)?
+        resolve_requested_slot(&models, settings.active_slot, &settings.selected_model)
+            .inspect_err(|err| {
+                log_and_record_preflight_error(
+                    mpv,
+                    err,
+                    &settings.backend,
+                    settings.active_slot,
+                    (!settings.selected_model.is_empty()).then_some(settings.selected_model.as_str()),
+                );
+            })?
     } else {
         settings.active_slot
     };
     let backend_changed = configuration_changed(get_last_applied_state().as_ref(), &settings.backend, &models);
+    let selected_name = (!settings.selected_model.is_empty())
+        .then_some(settings.selected_model.as_str());
 
     if settings.mode == "ai" {
-        prepare_activation(&settings.backend, active_slot)?;
+        if let Err(err) = prepare_activation(&settings.backend, active_slot) {
+            log_and_record_preflight_error(mpv, &err, &settings.backend, active_slot, selected_name);
+            return Err(err);
+        }
         // Check whether the required libraries for the selected engine are installed
         let status = super::config::check_upscale_status_internal();
         let is_installed = if settings.backend.eq_ignore_ascii_case("TensorRT") {
@@ -103,29 +259,46 @@ pub fn apply_upscale_settings_impl(
         if !is_installed {
             // If the engine is not installed — disable the AI filter without breaking the output chain
             let _ = mpv.disable_ai_upscale();
-            return Err(format!("UPSCALE_RUNTIME_UPDATE:{}", settings.backend));
+            clear_applied_state();
+            let err = format!("UPSCALE_RUNTIME_UPDATE:{}", settings.backend);
+            super::runtime_state::record_controller_failure(
+                super::runtime_state::UpscaleFailureReason::RuntimeMissing,
+                &format!("Inference engine {} is not installed", settings.backend),
+                Some(&settings.backend),
+                Some(active_slot),
+                selected_name.map(str::to_owned),
+            );
+            return Err(err);
         }
 
-        let conf_path = write_upscale_conf_locked(&operation, &settings.backend, active_slot)?;
-        let conf_str = conf_path.to_string_lossy();
-        ensure_inference_environment();
-        let models_dir = get_models_dir();
-        if let Err(e) = mpv.set_hwdec_for_backend(&settings.backend) {
-            eprintln!("[L-MPV][Upscale] Не удалось установить hwdec: {}", e);
-        }
-        mpv.enable_ai_upscale(
-            &conf_str,
-            &models_dir.to_string_lossy(),
+        let conf_path = write_upscale_conf_locked(&operation, &settings.backend, active_slot)
+            .inspect_err(|err| {
+                super::runtime_state::record_controller_failure(
+                    super::runtime_state::UpscaleFailureReason::Unknown,
+                    &format!("Failed to write upscale.conf: {err}"),
+                    Some(&settings.backend),
+                    Some(active_slot),
+                    selected_name.map(str::to_owned),
+                );
+            })?;
+        let active_model_name = models
+            .iter()
+            .find(|model| model.slot == active_slot)
+            .map(|model| model.filename.clone());
+        activate_ai_upscale(
+            mpv,
+            &settings.backend,
             active_slot,
+            &conf_path,
             backend_changed,
-        )
-        .map_err(|e| format!("Включение апскейлинга не удалось: {}", e))?;
-        force_frame_refresh(mpv);
+            active_model_name,
+        )?;
     } else {
         mpv.disable_ai_upscale()?;
+        super::runtime_state::mark_off(true);
+        remember_applied(&settings.backend, active_slot);
     }
 
-    remember_applied(&settings.backend, active_slot);
     Ok(())
 }
 
@@ -145,8 +318,18 @@ pub fn switch_upscale_network_hotkey_impl(
 
     if slot == 0 {
         mpv.disable_ai_upscale()?;
+        super::runtime_state::mark_off(false);
+        remember_applied(&chosen_backend, 0);
+        force_frame_refresh(mpv);
     } else {
-        prepare_activation(&chosen_backend, slot)?;
+        let model_name = models
+            .iter()
+            .find(|model| model.slot == slot)
+            .map(|model| model.filename.clone());
+        if let Err(err) = prepare_activation(&chosen_backend, slot) {
+            log_and_record_preflight_error(mpv, &err, &chosen_backend, slot, model_name.as_deref());
+            return Err(err);
+        }
         // Check whether the required libraries for the selected engine are installed
         let status = super::config::check_upscale_status_internal();
         let is_installed = if chosen_backend.eq_ignore_ascii_case("TensorRT") {
@@ -157,27 +340,37 @@ pub fn switch_upscale_network_hotkey_impl(
 
         if !is_installed {
             let _ = mpv.disable_ai_upscale();
-            return Err(format!("Движок {} еще не установлен.", chosen_backend));
+            clear_applied_state();
+            super::runtime_state::record_controller_failure(
+                super::runtime_state::UpscaleFailureReason::RuntimeMissing,
+                &format!("Engine {} is not installed yet", chosen_backend),
+                Some(&chosen_backend),
+                Some(slot),
+                model_name,
+            );
+            return Err(format!("Engine {} is not installed yet.", chosen_backend));
         }
 
-        ensure_inference_environment();
-        let models_dir = get_models_dir();
-        let conf_path = write_upscale_conf_locked(&operation, &chosen_backend, slot)?;
-        let conf_str = conf_path.to_string_lossy();
-        if let Err(e) = mpv.set_hwdec_for_backend(&chosen_backend) {
-            eprintln!("[L-MPV][Upscale] Не удалось установить hwdec: {}", e);
-        }
-        mpv.enable_ai_upscale(
-            &conf_str,
-            &models_dir.to_string_lossy(),
+        let conf_path = write_upscale_conf_locked(&operation, &chosen_backend, slot)
+            .inspect_err(|err| {
+                super::runtime_state::record_controller_failure(
+                    super::runtime_state::UpscaleFailureReason::Unknown,
+                    &format!("Failed to write upscale.conf: {err}"),
+                    Some(&chosen_backend),
+                    Some(slot),
+                    model_name.clone(),
+                );
+            })?;
+        activate_ai_upscale(
+            mpv,
+            &chosen_backend,
             slot,
+            &conf_path,
             backend_changed,
-        )
-        .map_err(|e| format!("Включение апскейлинга не удалось: {}", e))?;
+            model_name,
+        )?;
     }
 
-    remember_applied(&chosen_backend, slot);
-    force_frame_refresh(mpv);
     Ok(())
 }
 

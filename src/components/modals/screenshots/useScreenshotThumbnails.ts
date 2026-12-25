@@ -87,6 +87,15 @@ export function useScreenshotThumbnails() {
             return;
           }
 
+          if (prev && prev.refs > 0) {
+            prev.refs += liveWaiters.length;
+            cache.delete(task.key);
+            cache.set(task.key, prev);
+            evictUnused();
+            for (const w of liveWaiters) w.resolve(prev.url);
+            return;
+          }
+
           const blob = new Blob([bytes], { type: "image/jpeg" });
           const url = URL.createObjectURL(blob);
 
@@ -97,7 +106,7 @@ export function useScreenshotThumbnails() {
 
           const entry: CacheEntry = {
             url,
-            refs: (prev ? prev.refs : 0) + liveWaiters.length,
+            refs: liveWaiters.length,
           };
           cache.set(task.key, entry);
           evictUnused();

@@ -428,8 +428,8 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
   );
 
   const handleDeletePaths = useCallback(
-    async (paths: string[]) => {
-      if (paths.length === 0 || busy) return;
+    async (paths: string[]): Promise<string[]> => {
+      if (paths.length === 0 || busy) return [];
       setBusy(true);
       try {
         const res = await invoke<DeleteScreenshotsResult>("delete_screenshots", {
@@ -441,14 +441,16 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
         if (res.failed.length > 0) {
           showOsd(text.deletePartialError(res.failed.length), { isError: true });
         }
-        if (!mountedRef.current) return;
+        if (!mountedRef.current) return res.deleted;
         setSelectedPaths(new Set());
         const activeShowAll = showAllRef.current;
         await loadSnapshot(activeShowAll ? "" : currentRelPathRef.current, {
           recursive: activeShowAll,
         });
+        return res.deleted;
       } catch (err) {
         showOsd(text.deleteError(String(err)), { isError: true });
+        return [];
       } finally {
         if (mountedRef.current) setBusy(false);
       }
@@ -538,8 +540,8 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
         idx >= 0
           ? visibleFiles[idx + 1]?.rel_path ?? visibleFiles[idx - 1]?.rel_path ?? null
           : null;
-      await handleDeletePaths([file.rel_path]);
-      if (mountedRef.current) {
+      const deleted = await handleDeletePaths([file.rel_path]);
+      if (mountedRef.current && deleted.includes(file.rel_path)) {
         setActiveFilePath(fallback);
       }
     },
@@ -750,7 +752,6 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                 <button
                   type="button"
                   className="screenshots-filter__btn"
-                  title={text.fileFilterPlaceholder}
                   aria-label={text.fileFilterPlaceholder}
                   aria-expanded={fileFilterOpen}
                   onClick={handleToggleFileFilter}
@@ -815,7 +816,6 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
               <button
                 type="button"
                 className="screenshots-icon-btn"
-                title={text.refresh}
                 aria-label={text.refresh}
                 onClick={handleRefresh}
               >
@@ -846,7 +846,6 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
               <button
                 type="button"
                 className="screenshots-icon-btn screenshots-icon-btn--close"
-                title={text.close}
                 aria-label={text.close}
                 onClick={handleClose}
               >
@@ -861,6 +860,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                 files={visibleFiles}
                 activeFile={activeFile}
                 activeIndex={activeIndex}
+                locale={locale}
                 busy={busy}
                 copyLabel={text.copyAction}
                 openExternalLabel={text.openExternalAction}

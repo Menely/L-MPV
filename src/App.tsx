@@ -1,7 +1,7 @@
 import { useVideoZoom } from "./hooks/useVideoZoom";
 import { AnimatePresence } from "motion/react";
 import { toggleAmbientMode } from "./utils/ambientPreviewQueue";
-import { upscaleErrorMessage } from "./utils/upscaleCompatibility";
+import { upscaleErrorMessage, upscaleFailureReasonMessage } from "./utils/upscaleCompatibility";
 import {
   useState,
   useCallback,
@@ -15,6 +15,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { usePlayerState } from "./contexts/PlayerStateContext";
 import { useOsd } from "./hooks/useOsd";
 import { useAutoUpscale } from "./hooks/useAutoUpscale";
+import { useUpscaleRuntimeMonitor } from "./hooks/useUpscaleRuntimeMonitor";
+import type { UpscaleRuntimeState } from "./components/upscale/types";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { EmptyScreen } from "./components/player/EmptyScreen";
@@ -351,6 +353,7 @@ function App() {
   }, [hasMedia, mediaInfo?.path, subtitlesAvoidUi, isControlsVisible, isFullscreen]);
 
   useAutoUpscale(mediaInfo?.path);
+  useUpscaleRuntimeMonitor();
 
   // ─── Top-left frame OSD display ────
   const triggerFrameOsd = useCallback(async () => {
@@ -760,17 +763,33 @@ function App() {
 
           // If stats OSD is already open, pressing the hotkey again hides it (toggle)
           const currentOsd = getOsdText();
-          if (currentOsd && currentOsd.startsWith("✨ 4K AI Upscaling")) {
+          if (currentOsd && currentOsd.startsWith("4K AI Upscaling:")) {
             clearOsd();
             break;
           }
 
-          const status = await invoke<{
-            models: Array<{ slot: number; display_name: string; filename: string; has_engine_1080p: boolean }>;
-            gpu_info?: { name: string; recommended_backend: string; supports_tensorrt: boolean };
-          }>("get_upscale_status").catch(() => null);
+          const [status, runtime] = await Promise.all([
+            invoke<{
+              models: Array<{ slot: number; display_name: string; filename: string; has_engine_1080p: boolean }>;
+              gpu_info?: { name: string; recommended_backend: string; supports_tensorrt: boolean };
+            }>("get_upscale_status").catch(() => null),
+            invoke<UpscaleRuntimeState>("get_upscale_runtime_state").catch(() => null),
+          ]);
 
           const isHideModelNames = localStorage.getItem("l-mpv-hide-model-names") === "true";
+          const rt = dict.settings.upscaling.runtime;
+
+          if (runtime?.phase === "failed") {
+            const reasonText = upscaleFailureReasonMessage(runtime.failure_reason, dict);
+            const detailLine = runtime.last_error ? `\n${runtime.last_error}` : "";
+            triggerOsd(
+              `${dict.osd.upscaleError(rt.failedPrefix(reasonText))}${detailLine}\n${rt.logsSavedHint}`,
+              5500,
+              true,
+              "sparkles",
+            );
+            break;
+          }
 
           if (mode === "ai") {
             const modelIndex = status?.models?.findIndex((m) => m.slot === slot || m.filename === selectedModel);
@@ -789,15 +808,26 @@ function App() {
             }
 
             let videoStats = "";
-            if (mediaInfo?.width && mediaInfo?.height) {
+            if (runtime?.phase === "active" && runtime.input_resolution && runtime.output_resolution) {
+              const fmt = runtime.hwdec_format ? ` (${runtime.hwdec_format})` : "";
+              videoStats = `\n${rt.activeWithRes(runtime.input_resolution, runtime.output_resolution)}${fmt}`;
+            } else if (runtime?.phase === "building_engine") {
+              videoStats = `\n${rt.buildingEngine}`;
+            } else if (runtime?.phase === "passthrough") {
+              videoStats = `\n${rt.passthrough}`;
+            } else if (runtime?.phase === "starting") {
+              videoStats = `\n${rt.starting}`;
+            } else if (runtime?.phase === "idle") {
+              videoStats = `\n${rt.idle}`;
+            } else if (mediaInfo?.width && mediaInfo?.height) {
               const fpsText = mediaInfo.fps ? ` @ ${mediaInfo.fps.toFixed(2)} fps` : "";
               videoStats = curLocale === "en"
-                ? `\nVideo: ${mediaInfo.width}×${mediaInfo.height}${fpsText} ➔ 4K UHD`
-                : `\nВидео: ${mediaInfo.width}×${mediaInfo.height}${fpsText} ➔ 4K UHD`;
+                ? `\nVideo: ${mediaInfo.width}×${mediaInfo.height}${fpsText}`
+                : `\nВидео: ${mediaInfo.width}×${mediaInfo.height}${fpsText}`;
             }
 
             const message = dict.osd.upscaleStatsAi(slot, modelName, backendDesc, videoStats);
-            triggerOsd(message, 3500, false, "sparkles");
+            triggerOsd(message, 4000, false, "sparkles");
           } else {
             let gpuHint = "";
             if (status?.gpu_info?.name) {
@@ -861,6 +891,10 @@ function App() {
           window.dispatchEvent(new Event("l-mpv-settings-changed"));
         } catch (e) {
           console.error("Ошибка переключения избранной модели по хоткею:", e);
+          if (String(e).includes("UPSCALE_FILTER_FAILED")) {
+            localStorage.setItem("l-mpv-upscale-mode", "off");
+            window.dispatchEvent(new Event("l-mpv-settings-changed"));
+          }
           triggerOsd(dict.osd.upscaleError(upscaleErrorMessage(e, dict)), 3000, true);
         }
         break;
@@ -900,6 +934,10 @@ function App() {
           }
         } catch (e) {
           console.error("Ошибка переключения нейросети по хоткею:", e);
+          if (String(e).includes("UPSCALE_FILTER_FAILED")) {
+            localStorage.setItem("l-mpv-upscale-mode", "off");
+            window.dispatchEvent(new Event("l-mpv-settings-changed"));
+          }
           triggerOsd(dict.osd.upscaleError(upscaleErrorMessage(e, dict)), 3000, true);
         }
         break;

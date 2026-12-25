@@ -237,6 +237,35 @@ impl ThumbnailService {
         boards.clear();
         Ok(())
     }
+    /// Cancels in-flight thumbnail/storyboard work and releases the private decoder
+    /// during TensorRT compilation while keeping already generated storyboard tiles.
+    pub fn suspend_for_compile(&self) {
+        self.0.tile_cancel.store(true, Ordering::SeqCst);
+        if let Ok(active) = self.0.active.lock() {
+            if let Some((_, token)) = active.current.as_ref() {
+                token.store(true, Ordering::Release);
+            }
+        }
+        self.cancel_chapter(None);
+        self.0.storyboard_wake.notify_all();
+        if let Ok(mut running) = self.0.running.lock() {
+            if let Some(mut child) = running.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+        if let Ok(_worker) = self.0.worker.lock() {
+            if let Ok(mut native) = self.0.native.lock() {
+                *native = native::NativeDecoder::default();
+            }
+        }
+    }
+
+    /// Wakes the storyboard worker after compilation releases `BackgroundSuspendGuard`.
+    pub fn resume_after_compile(&self) {
+        self.0.storyboard_wake.notify_all();
+    }
+
     pub fn shutdown(&self) {
         self.0.stopped.store(true, Ordering::Release);
         self.0.tile_cancel.store(true, Ordering::Release);
@@ -700,6 +729,9 @@ pub async fn get_timeline_thumbnail(
     width: Option<u32>,
 ) -> Result<tauri::ipc::Response, String> {
     let vid = current_vid(&state.mpv, &path, video_track)?;
+    if super::background_io::background_work_suspended() {
+        return Err("THUMBNAIL_SUSPENDED".into());
+    }
     let token = service.begin(request_id)?;
     let service = service.inner().clone();
     let mpv = state.mpv.clone();
@@ -739,6 +771,9 @@ pub async fn get_chapter_thumbnail(
     width: Option<u32>,
 ) -> Result<tauri::ipc::Response, String> {
     let vid = current_vid(&state.mpv, &path, video_track)?;
+    if super::background_io::background_work_suspended() {
+        return Err("THUMBNAIL_SUSPENDED".into());
+    }
     let token = service.begin_chapter(&session_id)?;
     let service = service.inner().clone();
     let mpv = state.mpv.clone();
@@ -770,6 +805,9 @@ pub async fn prewarm_timeline_thumbnail(
     width: Option<u32>,
 ) -> Result<(), String> {
     let vid = current_vid(&state.mpv, &path, video_track)?;
+    if super::background_io::background_work_suspended() {
+        return Ok(());
+    }
     let service = service.inner().clone();
     let mpv = state.mpv.clone();
     tauri::async_runtime::spawn_blocking(move || {

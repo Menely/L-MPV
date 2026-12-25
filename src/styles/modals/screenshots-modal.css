@@ -3,7 +3,6 @@
    PlayerControls so it never collides with player chrome in any style. */
 .modal-overlay.screenshots-modal-overlay {
   --screenshots-safe-gap: 10px;
-  --screenshots-sidebar-w: 218px;
   padding:
     calc(var(--titlebar-height, 40px) + var(--screenshots-safe-gap))
     14px
@@ -42,8 +41,8 @@
   flex-shrink: 0;
 }
 
-/* Override the global `!important` focus-visible outline inside this window
-   so inputs never render triple/nested concentric rings. */
+/* Override the global `!important` focus-visible outline on inputs inside this window
+   so inputs never render double/nested concentric rings. */
 .screenshots-modal-card input:focus,
 .screenshots-modal-card input:focus-visible {
   outline: none !important;
@@ -56,15 +55,14 @@
   outline-offset: -2px !important;
 }
 
-.screenshots-modal-card .screenshots-card--selected:focus-visible {
-  outline: none !important;
+.screenshots-viewer:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* ── Left sidebar (real folder tree of screenshots/) ── */
 .screenshots-sidebar {
   display: flex;
   flex-direction: column;
-  width: var(--screenshots-sidebar-w);
   flex-shrink: 0;
   min-height: 0;
   overflow: hidden;
@@ -75,7 +73,6 @@
 .screenshots-sidebar__inner {
   display: flex;
   flex-direction: column;
-  width: var(--screenshots-sidebar-w);
   height: 100%;
   min-height: 0;
   flex-shrink: 0;
@@ -163,7 +160,7 @@
   border-radius: var(--radius-list-row, 6px);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--fs-2xs, 11px);
   font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
@@ -221,7 +218,7 @@
   border-radius: var(--radius-list-row, 7px);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
   line-height: 1.2;
   text-align: left;
   cursor: pointer;
@@ -302,7 +299,7 @@
 }
 
 .screenshots-tree__count {
-  font-size: 11px;
+  font-size: var(--fs-2xs, 11px);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
@@ -311,7 +308,7 @@
 .screenshots-sidebar__empty,
 .screenshots-sidebar__hint {
   padding: 12px 8px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs, 12px);
   color: var(--text-muted);
   text-align: center;
 }
@@ -344,10 +341,8 @@
   border-radius: var(--radius-control, 8px);
   background: var(--surface-level-2);
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
   line-height: 1;
-  outline: none !important;
-  box-shadow: none !important;
   transition: border-color var(--t-fast) var(--ease-smooth),
               background var(--t-fast) var(--ease-smooth),
               width var(--t-base) var(--ease-smooth);
@@ -440,11 +435,9 @@
   border: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
   line-height: 1;
   box-sizing: border-box;
-  outline: none !important;
-  box-shadow: none !important;
 }
 
 .screenshots-filter__input::placeholder {
@@ -540,8 +533,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 40px;
-  padding: 0 8px;
+  height: 42px;
+  padding: 0 7px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   min-width: 0;
@@ -600,7 +593,7 @@
 
 .screenshots-crumb-sep {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs, 11px);
   opacity: 0.6;
 }
 
@@ -610,7 +603,7 @@
   border-radius: var(--radius-xs, 5px);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
   cursor: pointer;
   max-width: 170px;
   overflow: hidden;
@@ -646,6 +639,12 @@
   transition: background var(--t-fast) var(--ease-smooth),
               color var(--t-fast) var(--ease-smooth),
               transform var(--t-instant) var(--ease-smooth);
+}
+
+/* Concentric corner radius for outer toolbar edge buttons matching capsule islands */
+.screenshots-modal-card--capsule .screenshots-toolbar__nav > .screenshots-icon-btn:first-child,
+.screenshots-icon-btn--close {
+  border-radius: max(var(--radius-control, 8px), calc(var(--radius-surface, 16px) - 7px));
 }
 
 .screenshots-icon-btn__spin {
@@ -695,7 +694,7 @@
   border-radius: var(--radius-list-row, 7px);
   background: var(--surface-level-2);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
   font-weight: 500;
   text-align: left;
   white-space: nowrap;
@@ -763,7 +762,7 @@
   border-radius: max(var(--radius-xs, 4px), calc(var(--radius-control, 8px) - 2px));
   background: transparent;
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs, 11px);
   font-weight: 550;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -846,7 +845,7 @@
   border-radius: var(--radius-list-row, 7px);
   background: var(--surface-level-2);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
@@ -878,7 +877,7 @@
 }
 
 .screenshots-subfolder-chip__count {
-  font-size: 11px;
+  font-size: var(--fs-2xs, 11px);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -918,12 +917,10 @@
   border-radius: var(--radius-list-row, 8px);
   overflow: hidden;
   border: 1px solid var(--border);
-  background: rgba(0, 0, 0, 0.24);
-  cursor: pointer;
-  outline: none;
+  background: var(--surface-level-2);
   animation: screenshotsCardEnter 0.22s var(--ease-decelerate) backwards;
-  transition: transform var(--t-fast) var(--ease-spring-smooth),
-              border-color var(--t-fast) var(--ease-smooth);
+  transition: border-color var(--t-fast) var(--ease-smooth),
+              transform var(--t-instant) var(--ease-smooth);
 }
 
 .screenshots-card--instant {
@@ -945,18 +942,16 @@ html.no-animations .screenshots-card__placeholder,
 }
 
 .screenshots-card:hover {
-  transform: translateY(-2px);
   border-color: var(--border-pill-hover);
 }
 
-.screenshots-card:active {
+.screenshots-card:has(> .screenshots-card__media > .screenshots-card__trigger:active) {
   transform: scale(0.985);
 }
 
 .screenshots-card--selected {
   border-color: var(--accent-text);
   box-shadow: inset 0 0 0 1px var(--accent-text);
-  outline: none !important;
 }
 
 .screenshots-card__media {
@@ -965,6 +960,20 @@ html.no-animations .screenshots-card__placeholder,
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.35);
+}
+
+.screenshots-card__trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 /* Lightweight GPU opacity reveal (zero per-card Gaussian blur passes) */
@@ -983,7 +992,7 @@ html.no-animations .screenshots-card__placeholder,
 }
 
 .screenshots-card:hover .screenshots-card__img--loaded {
-  transform: scale(1.03);
+  transform: scale(1.02);
 }
 
 .screenshots-card__placeholder {
@@ -1057,6 +1066,7 @@ html.no-animations .screenshots-card__placeholder,
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(10, 12, 18, 0.86);
   opacity: 0;
+  pointer-events: none;
   transform: translateY(-3px);
   transition: opacity var(--t-fast) var(--ease-smooth),
               transform var(--t-fast) var(--ease-decelerate);
@@ -1066,6 +1076,7 @@ html.no-animations .screenshots-card__placeholder,
 .screenshots-card:focus-within .screenshots-card__actions,
 .screenshots-card--selected .screenshots-card__actions {
   opacity: 1;
+  pointer-events: auto;
   transform: translateY(0);
 }
 
@@ -1119,14 +1130,14 @@ html.no-animations .screenshots-card__placeholder,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: var(--fs-xs, 12px);
   font-weight: 500;
   color: rgba(255, 255, 255, 0.94);
 }
 
 .screenshots-card__date {
   flex-shrink: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-3xs, 10px);
   color: rgba(255, 255, 255, 0.72);
   font-variant-numeric: tabular-nums;
 }
@@ -1261,7 +1272,7 @@ html.no-animations .screenshots-card__placeholder,
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(10, 12, 18, 0.84);
   color: rgba(255, 255, 255, 0.92);
-  font-size: 11.5px;
+  font-size: var(--fs-xs, 12px);
   line-height: 1.2;
   pointer-events: none;
 }
@@ -1289,7 +1300,7 @@ html.no-animations .screenshots-card__placeholder,
 .screenshots-filmstrip {
   display: flex;
   align-items: center;
-  height: 76px;
+  height: 80px;
   padding: 8px 10px;
   box-sizing: border-box;
   border-top: 1px solid var(--border);
@@ -1356,7 +1367,7 @@ html.no-animations .screenshots-card__placeholder,
   min-height: 120px;
   padding: 16px;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: var(--fs-xs, 12px);
   text-align: center;
 }
 
@@ -1377,7 +1388,8 @@ html.no-animations .screenshots-card__placeholder,
   background: var(--bg-glass);
   backdrop-filter: blur(20px);
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
+  box-shadow: var(--shadow-elevated);
   z-index: 4;
 }
 
@@ -1396,7 +1408,7 @@ html.no-animations .screenshots-card__placeholder,
   border-radius: 999px;
   background: transparent;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: var(--fs-xs, 12px);
   cursor: pointer;
   transition: background var(--t-fast) var(--ease-smooth),
               color var(--t-fast) var(--ease-smooth),
@@ -1422,16 +1434,7 @@ html.no-animations .screenshots-card__placeholder,
   padding: 4px 6px;
 }
 
-@media (max-width: 780px) {
-  .modal-overlay.screenshots-modal-overlay {
-    --screenshots-sidebar-w: 176px;
-  }
-}
-
 @media (max-width: 620px) {
-  .modal-overlay.screenshots-modal-overlay {
-    --screenshots-sidebar-w: 152px;
-  }
   .screenshots-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

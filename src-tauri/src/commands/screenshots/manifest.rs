@@ -711,6 +711,39 @@ fn collect_verify_batch(
     }
 }
 
+fn select_snapshot_files(
+    mut verified_files: Vec<ScreenshotFileItem>,
+    active_rel: &str,
+    is_recursive: bool,
+    recursive_limit: usize,
+) -> Vec<ScreenshotFileItem> {
+    if is_recursive {
+        verified_files.sort_by(|a, b| {
+            b.modified_ms
+                .cmp(&a.modified_ms)
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        verified_files.truncate(recursive_limit);
+        return verified_files;
+    }
+
+    let active_key = rel_lookup_key(active_rel);
+    let mut files: Vec<ScreenshotFileItem> = verified_files
+        .into_iter()
+        .filter(|f| {
+            let parent = f.rel_path.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
+            rel_lookup_key(parent) == active_key
+        })
+        .collect();
+
+    files.sort_by(|a, b| {
+        b.modified_ms
+            .cmp(&a.modified_ms)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    files
+}
+
 fn build_snapshot_view(
     entry: &mut RootIndex,
     root_key: &str,
@@ -883,24 +916,7 @@ fn build_snapshot_view(
         }
     };
 
-    let mut files: Vec<ScreenshotFileItem> = if is_recursive {
-        verified_files.into_iter().take(MAX_RECURSIVE_FILES).collect()
-    } else {
-        let active_key = rel_lookup_key(&active_rel);
-        verified_files
-            .into_iter()
-            .filter(|f| {
-                let parent = f.rel_path.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
-                rel_lookup_key(parent) == active_key
-            })
-            .collect()
-    };
-
-    files.sort_by(|a, b| {
-        b.modified_ms
-            .cmp(&a.modified_ms)
-            .then_with(|| a.name.cmp(&b.name))
-    });
+    let files = select_snapshot_files(verified_files, &active_rel, is_recursive, MAX_RECURSIVE_FILES);
 
     (active_rel, folders, files, truncated, dirty)
 }
@@ -1129,5 +1145,36 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn recursive_snapshot_keeps_newest_files_when_truncated() {
+        let items = vec![
+            ScreenshotFileItem {
+                rel_path: "a/old.png".into(),
+                name: "old.png".into(),
+                size_bytes: 10,
+                modified_ms: 100,
+                ext: "png".into(),
+            },
+            ScreenshotFileItem {
+                rel_path: "a/newest.png".into(),
+                name: "newest.png".into(),
+                size_bytes: 10,
+                modified_ms: 300,
+                ext: "png".into(),
+            },
+            ScreenshotFileItem {
+                rel_path: "a/middle.png".into(),
+                name: "middle.png".into(),
+                size_bytes: 10,
+                modified_ms: 200,
+                ext: "png".into(),
+            },
+        ];
+
+        let selected = select_snapshot_files(items, "", true, 2);
+        let names: Vec<&str> = selected.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, vec!["newest.png", "middle.png"]);
     }
 }

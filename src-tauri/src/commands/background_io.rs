@@ -1,12 +1,39 @@
 //! Cooperative priority for playback over automatic directory scans and heatmap reads.
 use crate::mpv_manager::MpvManager;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 pub const CHECK_INTERVAL: Duration = Duration::from_millis(100);
 const STABLE_FOR: Duration = Duration::from_millis(500);
 static OPEN_WORK: AtomicU64 = AtomicU64::new(0);
 static SELECTING_AUDIO: AtomicU64 = AtomicU64::new(0);
+static COMPILE_SUSPENDED: AtomicUsize = AtomicUsize::new(0);
+
+/// RAII guard suspending heavy background media workers during TensorRT compilation.
+pub struct BackgroundSuspendGuard;
+
+impl BackgroundSuspendGuard {
+    pub fn acquire() -> Self {
+        COMPILE_SUSPENDED.fetch_add(1, Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for BackgroundSuspendGuard {
+    fn drop(&mut self) {
+        COMPILE_SUSPENDED.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Returns true while TensorRT compilation has temporarily suspended background workers.
+pub fn background_work_suspended() -> bool {
+    COMPILE_SUSPENDED.load(Ordering::SeqCst) > 0
+}
+
+/// Returns true when background media reads must yield to file opening or compilation.
+pub fn background_reads_blocked() -> bool {
+    open_work_pending() || background_work_suspended()
+}
 
 pub struct OpenWork(u64);
 impl OpenWork {
@@ -185,5 +212,17 @@ mod tests {
         assert!(!window.update(false, now + STABLE_FOR));
         assert!(!window.update(true, now + STABLE_FOR));
         assert!(window.update(true, now + STABLE_FOR * 2));
+    }
+    #[test]
+    fn background_suspend_guard_is_refcounted() {
+        assert!(!background_work_suspended());
+        let first = BackgroundSuspendGuard::acquire();
+        assert!(background_work_suspended());
+        assert!(background_reads_blocked());
+        let second = BackgroundSuspendGuard::acquire();
+        drop(first);
+        assert!(background_work_suspended());
+        drop(second);
+        assert!(!background_work_suspended());
     }
 }

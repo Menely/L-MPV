@@ -3,6 +3,100 @@
 
 use super::*;
 
+/// State of the `@aji` AnimeJaNai video filter inside mpv's `vf` property.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AjiFilterState {
+    Missing,
+    Enabled,
+    Disabled,
+}
+
+/// Strips Windows verbatim prefixes (`\\?\`, `//?/`, `\\?\UNC\`, `//?/UNC/`)
+/// and converts path separators to forward slashes for mpv filter options.
+fn normalize_mpv_filter_path(raw: &str) -> String {
+    let slash = raw.replace('\\', "/");
+    if let Some(rest) = slash
+        .strip_prefix("//?/UNC/")
+        .or_else(|| slash.strip_prefix("//?/unc/"))
+    {
+        format!("//{rest}")
+    } else if let Some(rest) = slash.strip_prefix("//?/") {
+        rest.to_string()
+    } else {
+        slash
+    }
+}
+
+/// Parses a single non-JSON mpv filter entry (e.g. `@aji:animejanai=slot=1` or `!@aji:animejanai=...`).
+fn match_legacy_aji_entry(entry: &str) -> Option<AjiFilterState> {
+    let trimmed = entry.trim();
+    let (disabled, body) = match trimmed.strip_prefix('!') {
+        Some(rest) => (true, rest.trim_start()),
+        None => (false, trimmed),
+    };
+    let is_aji = body.starts_with("@aji:")
+        || body == "@aji"
+        || body.starts_with("animejanai=")
+        || body.starts_with("animejanai:")
+        || body == "animejanai";
+    if is_aji {
+        Some(if disabled {
+            AjiFilterState::Disabled
+        } else {
+            AjiFilterState::Enabled
+        })
+    } else {
+        None
+    }
+}
+
+/// Parses mpv's `vf` property value (JSON array or legacy string) to detect
+/// whether `@aji` is missing, active, or auto-disabled after a runtime failure.
+pub(super) fn parse_aji_filter_state(vf_raw: &str) -> AjiFilterState {
+    let trimmed = vf_raw.trim();
+    if trimmed.is_empty() || trimmed == "[]" {
+        return AjiFilterState::Missing;
+    }
+
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {
+        if let Some(items) = value.as_array() {
+            for item in items {
+                let label = item.get("label").and_then(|v| v.as_str()).unwrap_or("");
+                let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                if label == "aji" || name == "animejanai" {
+                    let enabled = item.get("enabled").and_then(|v| v.as_bool()).unwrap_or(true);
+                    return if enabled {
+                        AjiFilterState::Enabled
+                    } else {
+                        AjiFilterState::Disabled
+                    };
+                }
+            }
+            return AjiFilterState::Missing;
+        }
+    }
+
+    // Split legacy comma-separated filters while ignoring commas inside quotes.
+    let mut in_quotes = false;
+    let mut start = 0;
+    for (idx, ch) in trimmed.char_indices() {
+        match ch {
+            '"' => in_quotes = !in_quotes,
+            ',' if !in_quotes => {
+                if let Some(state) = match_legacy_aji_entry(&trimmed[start..idx]) {
+                    return state;
+                }
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    if let Some(state) = match_legacy_aji_entry(&trimmed[start..]) {
+        return state;
+    }
+    AjiFilterState::Missing
+}
+
 impl MpvManager {
     pub(super) unsafe fn set_option(api: &MpvApi, handle: *mut MpvHandle, name: &str, value: &str) {
         if let (Ok(c_name), Ok(c_value)) = (CString::new(name), CString::new(value)) {
@@ -168,6 +262,12 @@ impl MpvManager {
         self.set_property_string("demuxer-max-bytes", &format!("{mb}MiB"))
     }
 
+    /// Returns whether the `@aji` filter is currently missing, enabled, or disabled in mpv.
+    pub fn aji_filter_state(&self) -> AjiFilterState {
+        let vf_list = self.get_property_string("vf").unwrap_or_default();
+        parse_aji_filter_state(&vf_list)
+    }
+
     /// Activates the AnimeJaNai AI upscaling filter in mpv or switches the inference slot
     pub fn enable_ai_upscale(
         &self,
@@ -179,27 +279,24 @@ impl MpvManager {
         crate::upscale::compatibility::mark_runtime_used();
         use crate::upscale::config::get_inference_dir;
 
-        let norm_conf = conf_path.replace('\\', "/");
-        let norm_models_dir = models_dir.replace('\\', "/");
+        let norm_conf = normalize_mpv_filter_path(conf_path);
+        let norm_models_dir = normalize_mpv_filter_path(models_dir);
 
         // Paths to aji.dll, trtexec.exe, and the stats file (required filter parameters).
         // Without trtexec=, the aji_trt filter cannot automatically build .engine on first
         // playback, leading to a silent failure on RTX 20xx/30xx/40xx.
         let inf_dir = get_inference_dir();
-        let norm_inf = inf_dir.to_string_lossy().replace('\\', "/");
+        let norm_inf = normalize_mpv_filter_path(&inf_dir.to_string_lossy());
         let aji_lib = format!("{}/aji.dll", norm_inf);
         let trtexec = format!("{}/trtexec.exe", norm_inf);
         // RIFE models directory next to the ONNX models directory (../rife/ relative to onnx/)
-        let rife_dir = std::path::Path::new(models_dir)
+        let rife_dir = std::path::Path::new(&norm_models_dir)
             .parent()
-            .map(|p| p.join("rife").to_string_lossy().replace('\\', "/"))
+            .map(|p| normalize_mpv_filter_path(&p.join("rife").to_string_lossy()))
             .unwrap_or_else(|| format!("{}/rife", norm_models_dir));
         // Inference current-state stats file in the logs/ directory
         let logs_dir = crate::upscale::config::get_logs_dir();
-        let stats_path = logs_dir
-            .join("current_vf_ai.log")
-            .to_string_lossy()
-            .replace('\\', "/");
+        let stats_path = normalize_mpv_filter_path(&logs_dir.join("current_vf_ai.log").to_string_lossy());
 
         // Remove legacy currentanimejanai.log if left over in root/parent
         if let Some(parent) = inf_dir.parent() {
@@ -209,12 +306,13 @@ impl MpvManager {
             }
         }
 
-        let vf_list = self.get_property_string("vf").unwrap_or_default();
-        let aji_present = vf_list.contains("aji");
+        let aji_state = self.aji_filter_state();
+        let needs_create = aji_state != AjiFilterState::Enabled || backend_changed;
 
-        // Recreate the filter only if it is not yet added or if the compute backend changed
-        if !aji_present || backend_changed {
-            if aji_present {
+        // Recreate the filter if missing, auto-disabled by mpv after a failure,
+        // or if the compute backend / model order changed.
+        if needs_create {
+            if aji_state != AjiFilterState::Missing {
                 let _ = self.command("vf remove @aji");
             }
             // Full set of animejanai filter parameters.
@@ -227,29 +325,75 @@ impl MpvManager {
             // Do NOT swallow the error: otherwise OSD shows "Enabled", the filter is not inserted in mpv,
             // and diagnostics become impossible (symptom: empty logs, no picture).
             if let Err(e) = self.command(&cmd_add) {
-                eprintln!("[L-MPV][Upscale] Ошибка добавления фильтра animejanai: {}", e);
-                return Err(format!("Не удалось добавить фильтр апскейлинга в mpv: {}", e));
+                crate::logging::log_error(
+                    "upscale",
+                    &format!("Failed to add animejanai filter: {e}"),
+                );
+                return Err(format!("Failed to add upscaling filter to mpv: {e}"));
             }
-        }
-
-        // Instant switch of the active slot in AnimeJaNai
-        let cmd_slot = format!("vf-command aji slot {}", slot);
-        if let Err(e) = self.command(&cmd_slot) {
-            eprintln!("[L-MPV][Upscale] Ошибка переключения слота {}: {}", slot, e);
-            return Err(format!("Не удалось переключить слот апскейлинга на {}: {}", slot, e));
+        } else {
+            // Instant switch of the active slot in the already-active AnimeJaNai filter.
+            let cmd_slot = format!("vf-command aji slot {}", slot);
+            if let Err(e) = self.command(&cmd_slot) {
+                crate::logging::log_error(
+                    "upscale",
+                    &format!("Failed to switch upscaling slot to {slot}: {e}"),
+                );
+                return Err(format!("Failed to switch upscaling slot to {slot}: {e}"));
+            }
         }
         self.ai_upscale_active.store(slot > 0, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     }
 
-    /// Sets hwdec depending on the selected backend
+    /// Sets hwdec depending on the selected backend and, when switching to TensorRT
+    /// while a file is loaded with an incompatible hardware format (e.g. `d3d11va`),
+    /// triggers a decoder reload before `@aji` is inserted.
     pub fn set_hwdec_for_backend(&self, backend: &str) -> Result<(), String> {
-        let hwdec = match backend {
-            "TensorRT" => "nvdec",
-            "DirectML" => "d3d11va",
-            _ => "auto-safe",
+        let is_tensorrt = backend.eq_ignore_ascii_case("TensorRT");
+        let target_hwdec = if is_tensorrt {
+            "nvdec"
+        } else if backend.eq_ignore_ascii_case("DirectML") {
+            "d3d11va"
+        } else {
+            "auto-safe"
         };
-        self.set_property_string("hwdec", hwdec)
+        let prev_current = self.get_property_string("hwdec-current").unwrap_or_default();
+        self.set_property_string("hwdec", target_hwdec)?;
+
+        if is_tensorrt
+            && prev_current != "nvdec"
+            && prev_current != "cuda"
+            && !prev_current.is_empty()
+            && prev_current != "no"
+            && !self.get_property_bool("idle-active").unwrap_or(true)
+        {
+            let paused = self.get_property_bool("pause").unwrap_or(false);
+            let eof = self.get_property_bool("eof-reached").unwrap_or(false);
+            let duration = self.get_property_double("duration").unwrap_or(0.0);
+            if paused && !eof && duration > 0.0 {
+                let _ = self.command("seek 0 relative exact");
+            }
+            let mut settled = false;
+            for _ in 0..6 {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                let now = self.get_property_string("hwdec-current").unwrap_or_default();
+                if now == "nvdec" || now == "cuda" || now == "no" {
+                    settled = true;
+                    break;
+                }
+            }
+            if !settled {
+                let current = self.get_property_string("hwdec-current").unwrap_or_default();
+                crate::logging::log_warn(
+                    "upscale/hwdec",
+                    &format!(
+                        "hwdec switch to 'nvdec' did not settle within 180ms (prev='{prev_current}', current='{current}')"
+                    ),
+                );
+            }
+        }
+        Ok(())
     }
 
     /// Completely disables the AI upscaling filter in mpv, clearing the video chain
@@ -271,5 +415,62 @@ impl MpvManager {
     pub fn set_ai_upscale_slot(&self, slot: u32) -> Result<(), String> {
         let cmd = format!("vf-command aji slot {}", slot);
         self.command(&cmd)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{normalize_mpv_filter_path, parse_aji_filter_state, AjiFilterState};
+
+    #[test]
+    fn normalize_mpv_filter_path_strips_verbatim_prefixes() {
+        assert_eq!(
+            normalize_mpv_filter_path(r"\\?\C:\Users\demo\AppData\Local\L-MPV\config\upscale.conf"),
+            "C:/Users/demo/AppData/Local/L-MPV/config/upscale.conf"
+        );
+        assert_eq!(
+            normalize_mpv_filter_path("//?/C:/Users/demo/config/upscale.conf"),
+            "C:/Users/demo/config/upscale.conf"
+        );
+        assert_eq!(
+            normalize_mpv_filter_path(r"\\?\UNC\server\share\L-MPV\config\upscale.conf"),
+            "//server/share/L-MPV/config/upscale.conf"
+        );
+        assert_eq!(
+            normalize_mpv_filter_path(r"D:\Apps\L-MPV\models\onnx"),
+            "D:/Apps/L-MPV/models/onnx"
+        );
+    }
+
+    #[test]
+    fn parse_aji_filter_state_detects_missing_enabled_and_disabled() {
+        assert_eq!(parse_aji_filter_state(""), AjiFilterState::Missing);
+        assert_eq!(parse_aji_filter_state("[]"), AjiFilterState::Missing);
+        assert_eq!(
+            parse_aji_filter_state(r#"[{"name":"animejanai","label":"aji","enabled":true}]"#),
+            AjiFilterState::Enabled
+        );
+        assert_eq!(
+            parse_aji_filter_state(r#"[{"name":"animejanai","label":"aji","enabled":false}]"#),
+            AjiFilterState::Disabled
+        );
+        assert_eq!(
+            parse_aji_filter_state(r#"[{"name":"lavfi","label":"deint","enabled":true}]"#),
+            AjiFilterState::Missing
+        );
+        assert_eq!(parse_aji_filter_state("!@aji:animejanai=slot=1"), AjiFilterState::Disabled);
+        assert_eq!(parse_aji_filter_state("@aji:animejanai=slot=1"), AjiFilterState::Enabled);
+        assert_eq!(
+            parse_aji_filter_state(r#"@deint:lavfi=[yadif=mode=send_frame],@aji:animejanai=lib="C:/aji_dir/aji.dll""#),
+            AjiFilterState::Enabled
+        );
+        assert_eq!(
+            parse_aji_filter_state(r#"@other:lavfi=[movie="C:/test,aji_backup/foo.mkv"]"#),
+            AjiFilterState::Missing
+        );
+        assert_eq!(
+            parse_aji_filter_state(r#"@other:lavfi=[movie="C:/a,@aji:fake.mkv"]"#),
+            AjiFilterState::Missing
+        );
     }
 }

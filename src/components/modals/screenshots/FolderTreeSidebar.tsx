@@ -5,6 +5,7 @@ import { ChevronRight, Folder, FolderOpen, LayoutGrid, Search, X } from "lucide-
 import { hoverRailHostClass, useHoverRail } from "../../motion/useHoverRail";
 import { HoverRailTrack } from "../../motion/HoverRailTrack";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { notifyLiquidGlassSync } from "../../../theme/liquidGlass/LiquidGlassSync";
 import {
   buildFolderChildrenMap,
   sortFolders,
@@ -124,8 +125,9 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
             className={`screenshots-tree__row${
               isActive ? " screenshots-tree__row--active" : ""
             }`}
+            data-hover-rail-target="true"
+            data-hover-rail-preserve-bg={isActive ? "true" : undefined}
             style={{ paddingLeft: `${(hasExpandableSibling ? 5 : 8) + depth * 12}px` }}
-            title={folder.rel_path}
             onClick={() => onSelectFolder(folder.rel_path)}
             role="button"
             tabIndex={0}
@@ -214,6 +216,7 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
           : { opacity: 0 }
       }
       transition={motionAllowed ? { duration: 0.22, ease: TREE_EASE } : { duration: 0 }}
+      onUpdate={() => notifyLiquidGlassSync()}
     >
       <div className="screenshots-sidebar__inner" style={{ width: innerWidth }}>
         <div className="screenshots-sidebar__head">
@@ -223,7 +226,6 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
               className={`screenshots-sidebar__root-btn${
                 currentRelPath === "" ? " screenshots-sidebar__root-btn--active" : ""
               }`}
-              title={rootName}
               onClick={() => onSelectFolder("")}
             >
               <FolderOpen size={16} strokeWidth={2.1} />
@@ -232,7 +234,7 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
             <button
               type="button"
               className="screenshots-sidebar__sort-btn"
-              title={sortTitle}
+              aria-label={sortTitle}
               onClick={onToggleFolderSort}
             >
               {folderSort === "recent" ? sortRecentLabel : sortAlphaLabel}
@@ -266,7 +268,6 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
             className={`screenshots-sidebar__all-btn${
               showAll ? " screenshots-sidebar__all-btn--active" : ""
             }`}
-            title={allTitle}
             aria-label={allTitle}
             aria-pressed={showAll}
             onClick={onToggleShowAll}
@@ -295,8 +296,9 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
                     className={`screenshots-tree__row${
                       isActive ? " screenshots-tree__row--active" : ""
                     }`}
+                    data-hover-rail-target="true"
+                    data-hover-rail-preserve-bg={isActive ? "true" : undefined}
                     style={{ paddingLeft: "8px" }}
-                    title={folder.rel_path}
                     onClick={() => onSelectFolder(folder.rel_path)}
                   >
                     {isActive ? (

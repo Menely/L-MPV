@@ -7,6 +7,7 @@ pub mod controller;
 pub mod downloader;
 pub mod engine_builder;
 pub mod hardware;
+pub mod runtime_state;
 pub mod types;
 mod verification_cache;
 mod archive_integrity;
@@ -41,6 +42,12 @@ pub async fn get_system_gpu_info() -> Result<GpuHardwareInfo, String> {
     tauri::async_runtime::spawn_blocking(hardware::detect_system_gpu)
         .await
         .map_err(|e| format!("GPU detection failed: {e}"))
+}
+
+/// Returns the live runtime state and latest diagnostic errors of the AI upscaling filter.
+#[tauri::command]
+pub fn get_upscale_runtime_state() -> runtime_state::UpscaleRuntimeState {
+    runtime_state::snapshot()
 }
 
 /// Scans the universal `models/onnx/` folder

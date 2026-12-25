@@ -37,7 +37,7 @@ pub(crate) fn normalize_rel_path(raw: &str) -> Result<PathBuf, String> {
             Component::Normal(part) => out.push(part),
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err("Недопустимый относительный путь".into());
+                return Err("Invalid relative path".into());
             }
         }
     }
@@ -482,7 +482,7 @@ pub fn resolve_title_screenshot_target_for_mpv(
     let folder_name = derive_title_folder_name(&stem, &media_title);
     let target_dir = root.join(&folder_name);
     fs::create_dir_all(&target_dir)
-        .map_err(|e| format!("Не удалось создать подпапку для скриншотов: {e}"))?;
+        .map_err(|e| format!("Failed to create screenshots subfolder: {e}"))?;
 
     let file_stem = if stem.trim().is_empty() {
         media_title.as_str()
@@ -493,7 +493,7 @@ pub fn resolve_title_screenshot_target_for_mpv(
     let file_name = path
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
-        .ok_or_else(|| "Некорректное имя файла скриншота".to_string())?;
+        .ok_or_else(|| "Invalid screenshot filename".to_string())?;
     let file_rel_path = format!("{folder_name}/{file_name}");
     let abs_path = {
         #[cfg(windows)]
