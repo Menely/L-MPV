@@ -39,7 +39,10 @@ import { ScreenshotFlashOverlay } from "./components/player/ScreenshotFlashOverl
 import { triggerScreenshotEffect } from "./utils/screenshotFeedback";
 import { emitScreenshotSaved } from "./components/modals/screenshots/types";
 import { triggerVolumeFeedback } from "./utils/volumeFeedback";
-import { UpdateInfo } from "./components/modals/UpdateModal";
+import {
+  resolveActiveUpdateRelease,
+  type UpdateInfo,
+} from "./components/modals/update/updateTypes";
 import { useAppUpdater } from "./hooks/useAppUpdater";
 import { getVisualizerConfig, saveVisualizerConfig, VisualizerMode } from "./components/player/AudioVisualizer";
 import { applyAccentColor } from "./theme/colors";
@@ -1272,6 +1275,9 @@ function App() {
         onClose={closeSettings}
         onShowUpdate={(info) => {
           closeSettings();
+          if (appUpdater.phase === "error") {
+            appUpdater.clearError();
+          }
           setShowUpdateToast(false);
           setPendingUpdate(info);
           setShowUpdateModal(true);
@@ -1297,9 +1303,23 @@ function App() {
         {showUpdateToast && (pendingUpdate || appUpdater.targetRelease) && !showUpdateModal && (
           <Suspense key="update-toast" fallback={null}>
             <UpdateToast
-              updateInfo={(appUpdater.targetRelease || pendingUpdate)!}
+              updateInfo={
+                resolveActiveUpdateRelease(
+                  appUpdater.phase,
+                  appUpdater.targetRelease,
+                  pendingUpdate
+                )!
+              }
               updater={appUpdater}
               onOpenModal={() => {
+                const target = resolveActiveUpdateRelease(
+                  appUpdater.phase,
+                  appUpdater.targetRelease,
+                  pendingUpdate
+                );
+                if (target) {
+                  setPendingUpdate(target);
+                }
                 setShowUpdateToast(false);
                 setShowUpdateModal(true);
               }}

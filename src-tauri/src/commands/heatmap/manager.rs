@@ -69,6 +69,16 @@ impl HeatmapTaskManager {
         }
     }
 
+    /// Forcefully stops any active FFmpeg process synchronously on shutdown or exit.
+    pub fn shutdown(&self) {
+        self.generation_id.fetch_add(1, Ordering::SeqCst);
+        if let Ok(mut guard) = self.active_child.try_lock() {
+            if let Some((_, mut child)) = guard.take() {
+                let _ = child.start_kill();
+            }
+        }
+    }
+
     /// Registers a spawned FFmpeg child process under the given generation.
     /// If the generation is already stale at registration time, the process is killed immediately.
     pub async fn set_active_child(&self, mut child: Child, expected_gen: u64) -> bool {

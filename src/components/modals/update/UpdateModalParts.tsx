@@ -10,6 +10,7 @@ interface UpdateActionButtonsProps {
   isDowngrade: boolean;
   isDownloading: boolean;
   isReady: boolean;
+  isRestarting?: boolean;
   targetVersion: string;
   isCapsule: boolean;
   onPostpone: () => void;
@@ -28,6 +29,7 @@ export const UpdateActionButtons: React.FC<UpdateActionButtonsProps> = React.mem
   isDowngrade,
   isDownloading,
   isReady,
+  isRestarting = false,
   targetVersion,
   isCapsule,
   onPostpone,
@@ -51,6 +53,7 @@ export const UpdateActionButtons: React.FC<UpdateActionButtonsProps> = React.mem
           type="button"
           onClick={onMinimizeToWatch}
           className={secondaryClass}
+          disabled={isRestarting}
         >
           {dict.updateModal.toastLater}
         </button>
@@ -58,8 +61,9 @@ export const UpdateActionButtons: React.FC<UpdateActionButtonsProps> = React.mem
           type="button"
           onClick={onRestart}
           className={primaryClass}
+          disabled={isRestarting}
         >
-          <RefreshMorphIcon size={14} />
+          <RefreshMorphIcon size={14} spinning={isRestarting} />
           <span className="nowrap">{dict.updateModal.toastRestart}</span>
         </button>
       </>

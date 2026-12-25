@@ -1,15 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { UpdateInfo } from "../components/modals/UpdateModal";
+import type {
+  AppUpdatePhase,
+  UpdateInfo,
+} from "../components/modals/update/updateTypes";
 import { getDict, getEffectiveLocale } from "../i18n";
 
-export type AppUpdatePhase =
-  | "idle"
-  | "downloading"
-  | "ready"
-  | "restarting"
-  | "error";
+export type { AppUpdatePhase };
 
 export interface UpdateProgressPayload {
   downloaded: number;
@@ -43,6 +41,12 @@ export function useAppUpdater(): AppUpdaterController {
   const [targetRelease, setTargetRelease] = useState<UpdateInfo | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const inFlightRef = useRef(false);
+  const phaseRef = useRef<AppUpdatePhase>("idle");
+
+  const setPhaseSynced = useCallback((next: AppUpdatePhase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -52,7 +56,7 @@ export function useAppUpdater(): AppUpdaterController {
         if (!disposed && !inFlightRef.current && ver) {
           setStagedVersion(ver);
           setProgress(100);
-          setPhase("ready");
+          setPhaseSynced("ready");
         }
       })
       .catch(() => {});
@@ -68,10 +72,10 @@ export function useAppUpdater(): AppUpdaterController {
     );
 
     const unlistenReady = listen<string>("update-staged-ready", (event) => {
-      if (disposed) return;
+      if (disposed || inFlightRef.current) return;
       setStagedVersion(event.payload);
       setProgress(100);
-      setPhase("ready");
+      setPhaseSynced("ready");
     });
 
     return () => {
@@ -79,17 +83,18 @@ export function useAppUpdater(): AppUpdaterController {
       unlistenProgress.then((u) => u && u()).catch(() => {});
       unlistenReady.then((u) => u && u()).catch(() => {});
     };
-  }, []);
+  }, [setPhaseSynced]);
 
   const startBackgroundUpdate = useCallback(async (release: UpdateInfo) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     setTargetRelease(release);
+    setStagedVersion(null);
     setErrorMessage(null);
     setProgress(0);
     setDownloadedBytes(0);
     setTotalBytes(0);
-    setPhase("downloading");
+    setPhaseSynced("downloading");
 
     try {
       const ver = await invoke<string>("download_and_stage_update", {
@@ -97,7 +102,7 @@ export function useAppUpdater(): AppUpdaterController {
       });
       setStagedVersion(ver);
       setProgress(100);
-      setPhase("ready");
+      setPhaseSynced("ready");
     } catch (err: unknown) {
       const locale = getEffectiveLocale();
       const d = getDict(locale);
@@ -114,17 +119,21 @@ export function useAppUpdater(): AppUpdaterController {
           : d.updateModal.downloadErrorFallback;
       console.error("Ошибка фонового обновления L-MPV:", err);
       setErrorMessage(msg);
-      setPhase("error");
+      setPhaseSynced("error");
     } finally {
       inFlightRef.current = false;
     }
-  }, []);
+  }, [setPhaseSynced]);
 
   const restartToApply = useCallback(async () => {
-    setPhase("restarting");
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setErrorMessage(null);
+    setPhaseSynced("restarting");
     try {
       await invoke("restart_and_apply_update");
     } catch (err: unknown) {
+      inFlightRef.current = false;
       const locale = getEffectiveLocale();
       const d = getDict(locale);
       const rawMsg =
@@ -140,14 +149,17 @@ export function useAppUpdater(): AppUpdaterController {
           : d.updateModal.restartErrorFallback;
       console.error("Ошибка перезапуска для обновления L-MPV:", err);
       setErrorMessage(msg);
-      setPhase("error");
+      setPhaseSynced("error");
     }
-  }, []);
+  }, [setPhaseSynced]);
 
   const clearError = useCallback(() => {
     setErrorMessage(null);
-    setPhase((prev) => (prev === "error" ? "idle" : prev));
-  }, []);
+    if (phaseRef.current === "error") {
+      setTargetRelease(null);
+      setPhaseSynced("idle");
+    }
+  }, [setPhaseSynced]);
 
   return {
     phase,

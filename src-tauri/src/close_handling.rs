@@ -29,6 +29,18 @@ pub fn handle_mediainfo_close(window: &tauri::Window, api: &tauri::CloseRequestA
     }
 }
 
+fn shutdown_background_services(app_handle: &tauri::AppHandle) {
+    if let Some(thumbs) = app_handle.try_state::<commands::ThumbnailService>() {
+        thumbs.shutdown();
+    }
+    if let Some(bitrate) = app_handle.try_state::<commands::LiveVideoBitrateService>() {
+        bitrate.shutdown();
+    }
+    if let Some(heatmap) = app_handle.try_state::<commands::HeatmapTaskManager>() {
+        heatmap.shutdown();
+    }
+}
+
 /// Main window: stop services, persist position/history/analytics, apply a
 /// staged update or pending icon change, then terminate the process.
 pub fn handle_main_close(window: &tauri::Window) {
@@ -39,8 +51,7 @@ pub fn handle_main_close(window: &tauri::Window) {
             }
         }
     }
-    window.state::<commands::ThumbnailService>().shutdown();
-    window.state::<commands::LiveVideoBitrateService>().shutdown();
+    shutdown_background_services(window.app_handle());
     let state = window.state::<PlayerState>();
     commands::save_current_playback_position(&state);
     commands::save_history_to_disk();
@@ -65,14 +76,15 @@ pub fn handle_main_close(window: &tauri::Window) {
     window.app_handle().exit(0);
 }
 
-/// Process exit: shut down thumbnail decoding, persist position and history,
+/// Process exit: stop background workers, persist position and history,
 /// then apply a staged update or pending icon change.
 pub fn handle_exit_requested(app_handle: &tauri::AppHandle) {
-    app_handle.state::<commands::ThumbnailService>().shutdown();
+    shutdown_background_services(app_handle);
     let state = app_handle.state::<PlayerState>();
     commands::save_current_playback_position(&state);
     commands::save_history_to_disk();
     commands::flush_screenshots_manifest();
+    upscale::shutdown_active_processes();
     let staged_applied = updater::apply_staged_update_on_exit().unwrap_or(false);
     if !staged_applied {
         app_icon::apply_pending_exe_icon_on_exit();

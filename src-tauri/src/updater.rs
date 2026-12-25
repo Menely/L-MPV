@@ -37,10 +37,29 @@ fn save_update_resume_session(
 ) {
     let path = update_resume_file_path(exe_dir);
     if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+        if let Err(err) = std::fs::create_dir_all(parent) {
+            crate::logging::log_warn(
+                "updater",
+                &format!("Не удалось создать каталог для update_resume.json: {err}"),
+            );
+            return;
+        }
     }
-    if let Ok(json) = serde_json::to_string(session) {
-        let _ = std::fs::write(&path, json);
+    match serde_json::to_string(session) {
+        Ok(json) => {
+            if let Err(err) = std::fs::write(&path, json) {
+                crate::logging::log_warn(
+                    "updater",
+                    &format!("Не удалось сохранить update_resume.json: {err}"),
+                );
+            }
+        }
+        Err(err) => {
+            crate::logging::log_warn(
+                "updater",
+                &format!("Не удалось сериализовать update_resume.json: {err}"),
+            );
+        }
     }
 }
 
@@ -111,9 +130,61 @@ struct ChecksumManifest {
 /// Manifest filename in the GitHub release.
 const CHECKSUM_ASSET_NAME: &str = "checksums.json";
 
+fn compare_numeric_id(a: &str, b: &str) -> std::cmp::Ordering {
+    let trimmed_a = a.trim_start_matches('0');
+    let trimmed_b = b.trim_start_matches('0');
+    trimmed_a
+        .len()
+        .cmp(&trimmed_b.len())
+        .then_with(|| trimmed_a.cmp(trimmed_b))
+}
+
+fn compare_prerelease(curr: Option<&str>, latest: Option<&str>) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (curr, latest) {
+        (None, None) => Ordering::Equal,
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(c), Some(l)) => {
+            let mut c_iter = c.split('.');
+            let mut l_iter = l.split('.');
+            loop {
+                match (c_iter.next(), l_iter.next()) {
+                    (None, None) => return Ordering::Equal,
+                    (None, Some(_)) => return Ordering::Less,
+                    (Some(_), None) => return Ordering::Greater,
+                    (Some(ci), Some(li)) => {
+                        let c_num = !ci.is_empty() && ci.bytes().all(|b| b.is_ascii_digit());
+                        let l_num = !li.is_empty() && li.bytes().all(|b| b.is_ascii_digit());
+                        let ord = match (c_num, l_num) {
+                            (true, true) => compare_numeric_id(ci, li),
+                            (true, false) => Ordering::Less,
+                            (false, true) => Ordering::Greater,
+                            (false, false) => ci.cmp(li),
+                        };
+                        if ord != Ordering::Equal {
+                            return ord;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn split_semver(version: &str) -> (&str, Option<&str>) {
+    let trimmed = version.trim().trim_start_matches(['v', 'V']);
+    let without_build = trimmed.split('+').next().unwrap_or(trimmed);
+    match without_build.split_once('-') {
+        Some((core, pre)) if !pre.is_empty() => (core, Some(pre)),
+        Some((core, _)) => (core, None),
+        None => (without_build, None),
+    }
+}
+
 fn is_newer_semver(current: &str, latest: &str) -> bool {
-    let clean_curr = current.trim_start_matches(['v', 'V']);
-    let clean_late = latest.trim_start_matches(['v', 'V']);
+    let (curr_core, curr_pre) = split_semver(current);
+    let (late_core, late_pre) = split_semver(latest);
 
     let parse_parts = |s: &str| -> Vec<u64> {
         s.split('.')
@@ -124,8 +195,8 @@ fn is_newer_semver(current: &str, latest: &str) -> bool {
             .collect()
     };
 
-    let curr_parts = parse_parts(clean_curr);
-    let late_parts = parse_parts(clean_late);
+    let curr_parts = parse_parts(curr_core);
+    let late_parts = parse_parts(late_core);
 
     let max_len = curr_parts.len().max(late_parts.len());
     for i in 0..max_len {
@@ -137,7 +208,7 @@ fn is_newer_semver(current: &str, latest: &str) -> bool {
             return false;
         }
     }
-    false
+    compare_prerelease(curr_pre, late_pre) == std::cmp::Ordering::Less
 }
 
 /// Checks whether a release file is a valid portable update component.
@@ -608,6 +679,7 @@ async fn prepare_and_stage_update(
     let total_bytes: u64 = portable_assets.iter().map(|a| a.size.unwrap_or(0)).sum();
     let mut downloaded_bytes: u64 = 0;
     let mut last_percentage: f64 = 0.0;
+    let mut last_emitted_bytes: u64 = 0;
 
     let download_client = create_download_http_client()?;
 
@@ -650,15 +722,21 @@ async fn prepare_and_stage_update(
                 downloaded_bytes += chunk.len() as u64;
 
                 let percentage = if total_bytes > 0 {
-                    (downloaded_bytes as f64 / total_bytes as f64) * 100.0
+                    ((downloaded_bytes as f64 / total_bytes as f64) * 100.0).clamp(0.0, 100.0)
                 } else {
                     0.0
                 };
 
-                if (percentage - last_percentage).abs() >= 0.5
-                    || downloaded_bytes == total_bytes
-                {
+                let should_emit = if total_bytes > 0 {
+                    (percentage - last_percentage).abs() >= 0.5
+                        || downloaded_bytes >= total_bytes
+                } else {
+                    downloaded_bytes.saturating_sub(last_emitted_bytes) >= 256 * 1024
+                };
+
+                if should_emit {
                     last_percentage = percentage;
+                    last_emitted_bytes = downloaded_bytes;
                     let _ = app.emit(
                         "update-download-progress",
                         UpdateProgress {
@@ -702,6 +780,17 @@ async fn prepare_and_stage_update(
                 "updater",
                 &format!("{} проверен (blake3 {})", asset.name, actual_hash),
             );
+            if total_bytes == 0 && downloaded_bytes > last_emitted_bytes {
+                last_emitted_bytes = downloaded_bytes;
+                let _ = app.emit(
+                    "update-download-progress",
+                    UpdateProgress {
+                        downloaded: downloaded_bytes,
+                        total: 0,
+                        percentage: 0.0,
+                    },
+                );
+            }
             Ok(())
         }
         .await;
@@ -710,23 +799,6 @@ async fn prepare_and_stage_update(
             let _ = tokio::fs::remove_file(&file_path).await;
             return Err(error);
         }
-    }
-
-    // Reset launch and snooze counters after a successful update download
-    if let Err(error) = crate::commands::AppSettings::update_portable(
-        |settings| {
-            settings.launch_count = 0;
-            settings.postponed_until_launch = 0;
-        },
-    ) {
-        eprintln!(
-            "L-MPV: не удалось сбросить счётчики обновления: {}",
-            error
-        );
-        crate::logging::log_warn(
-            "updater",
-            &format!("Не удалось сбросить счётчики обновления: {error}"),
-        );
     }
 
     let current_exe_name = std::env::current_exe()
@@ -770,8 +842,11 @@ async fn prepare_and_stage_update(
 }
 
 /// Launches the transactional script that applies the staged update.
+///
+/// Borrows `state` mutably so a failed script write or spawn does not drop
+/// `UpdateStaging` and delete the downloaded update directory.
 fn apply_staged_state(
-    mut state: StagedUpdateState,
+    state: &mut StagedUpdateState,
     restart_after: bool,
 ) -> Result<(), String> {
     let updates_dir = state.staging.path().to_owned();
@@ -787,8 +862,6 @@ fn apply_staged_state(
     let apply_path = updates_dir.join("apply.ps1");
     std::fs::write(&apply_path, include_str!("updater/apply.ps1"))
         .map_err(|e| format!("Не удалось создать скрипт применения обновления: {e}"))?;
-
-    crate::upscale::shutdown_active_processes();
 
     let mut cmd = std::process::Command::new("powershell.exe");
     cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
@@ -810,29 +883,97 @@ fn apply_staged_state(
     Ok(())
 }
 
+fn matches_staged_tag(existing: &StagedUpdateState, requested_tag: Option<&str>) -> bool {
+    requested_tag
+        .map(|t| {
+            t.trim_start_matches(['v', 'V'])
+                .eq_ignore_ascii_case(existing.target_version.trim_start_matches(['v', 'V']))
+        })
+        .unwrap_or(true)
+}
+
+fn restore_staged_update(staged: StagedUpdateState) {
+    if let Ok(mut guard) = get_staged_update_lock().lock() {
+        if guard.is_none() {
+            *guard = Some(staged);
+        }
+    }
+}
+
+/// Spawns the updater script first, then persists resume state, shuts down all
+/// background workers synchronously, and exits. If spawning fails, restores the
+/// staged update without touching playback state or background services.
+async fn finalize_and_restart(
+    app: &tauri::AppHandle,
+    mut staged: StagedUpdateState,
+) -> Result<(), String> {
+    use tauri::Manager;
+    if let Err(err) = apply_staged_state(&mut staged, true) {
+        restore_staged_update(staged);
+        return Err(err);
+    }
+
+    if let Some(state) = app.try_state::<crate::commands::PlayerState>() {
+        let current_path = state.mpv.get_property_string("path").unwrap_or_default();
+        if !current_path.trim().is_empty() && std::path::Path::new(&current_path).exists() {
+            let position = state.mpv.get_property_double("time-pos").unwrap_or(0.0).max(0.0);
+            let paused = state.mpv.get_property_bool("pause").unwrap_or(false);
+            crate::commands::save_current_playback_position(&state);
+            if let Ok(exe_dir) = get_app_dir() {
+                save_update_resume_session(
+                    &exe_dir,
+                    &UpdateResumeSession {
+                        path: current_path,
+                        position,
+                        paused,
+                    },
+                );
+            }
+        }
+    }
+
+    crate::commands::save_history_to_disk();
+    crate::commands::flush_screenshots_manifest();
+    crate::analytics::flush_to_disk();
+
+    // Stop all background services so no child process holds locks on the binaries being replaced.
+    if let Some(thumbs) = app.try_state::<crate::commands::ThumbnailService>() {
+        thumbs.shutdown();
+    }
+    if let Some(bitrate) = app.try_state::<crate::commands::LiveVideoBitrateService>() {
+        bitrate.shutdown();
+    }
+    if let Some(heatmap) = app.try_state::<crate::commands::HeatmapTaskManager>() {
+        heatmap.abort_current().await;
+    }
+    crate::upscale::shutdown_active_processes();
+
+    std::process::exit(0);
+}
+
 /// Background download and preparation of an update without interrupting video playback.
 #[tauri::command]
 pub async fn download_and_stage_update(
     app: tauri::AppHandle,
     tag: Option<String>,
 ) -> Result<String, String> {
-    // If this version is already downloaded and ready on disk, return readiness immediately.
-    if let Ok(guard) = get_staged_update_lock().lock() {
+    let _session = UpdateSession::acquire()?;
+    let requested_tag = tag.as_deref().map(str::trim).filter(|t| !t.is_empty());
+
+    // Return immediately if the requested version is already staged; otherwise clear
+    // any previous staged version so a failed switch never silently installs it on exit.
+    if let Ok(mut guard) = get_staged_update_lock().lock() {
         if let Some(existing) = guard.as_ref() {
-            let same_tag = tag
-                .as_deref()
-                .map(|t| t.trim_start_matches(['v', 'V']).eq_ignore_ascii_case(existing.target_version.trim_start_matches(['v', 'V'])))
-                .unwrap_or(true);
-            if same_tag && existing.staging.path().is_dir() {
+            if matches_staged_tag(existing, requested_tag) && existing.staging.path().is_dir() {
                 let ver = existing.target_version.clone();
                 let _ = app.emit("update-staged-ready", &ver);
                 return Ok(ver);
             }
         }
+        *guard = None;
     }
 
-    let _session = UpdateSession::acquire()?;
-    let staged = prepare_and_stage_update(&app, tag).await?;
+    let staged = prepare_and_stage_update(&app, requested_tag.map(str::to_owned)).await?;
     let target_version = staged.target_version.clone();
 
     if let Ok(mut guard) = get_staged_update_lock().lock() {
@@ -859,49 +1000,13 @@ pub fn get_staged_update_version() -> Option<String> {
 
 /// Applies the staged update with an immediate restart and preserves the current video.
 #[tauri::command]
-pub async fn restart_and_apply_update(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, crate::commands::PlayerState>,
-) -> Result<(), String> {
-    use tauri::Manager;
+pub async fn restart_and_apply_update(app: tauri::AppHandle) -> Result<(), String> {
     let staged = get_staged_update_lock()
         .lock()
         .map_err(|e| e.to_string())?
         .take()
         .ok_or_else(|| "Подготовленное обновление не найдено".to_string())?;
-
-    // Save the path, current position, and pause state of the active video for restoration after restart.
-    let current_path = state.mpv.get_property_string("path").unwrap_or_default();
-    if !current_path.trim().is_empty() && std::path::Path::new(&current_path).exists() {
-        let position = state.mpv.get_property_double("time-pos").unwrap_or(0.0).max(0.0);
-        let paused = state.mpv.get_property_bool("pause").unwrap_or(false);
-        crate::commands::save_current_playback_position(&state);
-        crate::commands::save_history_to_disk();
-        if let Ok(exe_dir) = get_app_dir() {
-            save_update_resume_session(
-                &exe_dir,
-                &UpdateResumeSession {
-                    path: current_path,
-                    position,
-                    paused,
-                },
-            );
-        }
-    }
-
-    // Stop background services (ffmpeg, bitrate workers) so they do not hold locks on the binaries being updated.
-    if let Some(thumbs) = app.try_state::<crate::commands::ThumbnailService>() {
-        thumbs.shutdown();
-    }
-    if let Some(bitrate) = app.try_state::<crate::commands::LiveVideoBitrateService>() {
-        bitrate.shutdown();
-    }
-
-    crate::commands::save_history_to_disk();
-    crate::analytics::flush_to_disk();
-    apply_staged_state(staged, true)?;
-    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    std::process::exit(0);
+    finalize_and_restart(&app, staged).await
 }
 
 /// Removes stale temporary `.updates-*` folders left over from abnormally terminated sessions.
@@ -941,10 +1046,13 @@ pub fn apply_staged_update_on_exit() -> Result<bool, String> {
         Ok(mut guard) => guard.take(),
         Err(_) => None,
     };
-    let Some(staged) = staged else {
+    let Some(mut staged) = staged else {
         return Ok(false);
     };
-    apply_staged_state(staged, false)?;
+    if let Err(err) = apply_staged_state(&mut staged, false) {
+        restore_staged_update(staged);
+        return Err(err);
+    }
     Ok(true)
 }
 
@@ -957,11 +1065,7 @@ pub async fn download_and_install_update(
 ) -> Result<(), String> {
     let _session = UpdateSession::acquire()?;
     let staged = prepare_and_stage_update(&app, tag).await?;
-    crate::commands::save_history_to_disk();
-    crate::analytics::flush_to_disk();
-    apply_staged_state(staged, true)?;
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    std::process::exit(0);
+    finalize_and_restart(&app, staged).await
 }
 
 #[cfg(test)]
@@ -1046,6 +1150,16 @@ mod tests {
         assert!(!is_newer_semver("2.5.7", "2.5.7"));
         assert!(!is_newer_semver("2.6.0", "2.5.9"));
         assert!(!is_newer_semver("2.5.7", "v2.5.6"));
+        assert!(is_newer_semver("2.8.5-beta.1", "2.8.5"));
+        assert!(!is_newer_semver("2.8.5", "2.8.5-beta.1"));
+        assert!(is_newer_semver("2.8.5-alpha.2", "2.8.5-alpha.10"));
+        assert!(is_newer_semver("2.8.5-1", "2.8.5-alpha"));
+        assert!(is_newer_semver("2.8.5-alpha", "2.8.5-alpha.1"));
+        assert!(!is_newer_semver("2.8.5+build.1", "2.8.5+build.2"));
+        assert!(is_newer_semver(
+            "2.8.5-alpha.99999999999999999999999999",
+            "2.8.5-alpha.100000000000000000000000000"
+        ));
     }
 
     /// Control vector: if the blake3 dependency is ever tampered with,

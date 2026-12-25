@@ -25,6 +25,7 @@ import {
   DownloadProgressBar,
   UpdateToast,
   compareVersions,
+  isActiveUpdatePhase,
   normalizeVersion,
   type UpdateInfo,
   type UpdateProgress,
@@ -60,6 +61,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const [localTotalBytes, setLocalTotalBytes] = useState(0);
   const [localErrorMessage, setLocalErrorMessage] = useState<string | null>(null);
   const [localDone, setLocalDone] = useState(false);
+  const [localRestarting, setLocalRestarting] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() =>
     getSavedControlBarStyle()
@@ -91,6 +93,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     : targetVersion;
 
   const isDownloading = updater ? updater.phase === "downloading" : localDownloading;
+  const isRestarting = updater ? updater.phase === "restarting" : localRestarting;
   const isGlobalReady = updater
     ? updater.phase === "ready" || updater.phase === "restarting"
     : localDone;
@@ -100,11 +103,23 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const progress = updater ? updater.progress : localProgress;
   const downloadedBytes = updater ? updater.downloadedBytes : localDownloadedBytes;
   const totalBytes = updater ? updater.totalBytes : localTotalBytes;
-  const errorMessage = updater ? updater.errorMessage : localErrorMessage;
+  const errorMatchesSelected =
+    !updater?.targetRelease ||
+    normalizeVersion(updater.targetRelease.latest_version) === targetVersion;
+  const errorMessage = updater
+    ? errorMatchesSelected
+      ? updater.errorMessage
+      : null
+    : localErrorMessage;
+
+  const lockedRelease =
+    updater && isActiveUpdatePhase(updater.phase)
+      ? updater.targetRelease
+      : null;
 
   useEffect(() => {
-    setSelectedRelease(updater?.targetRelease || updateInfo);
-  }, [updateInfo, updater?.targetRelease]);
+    setSelectedRelease(lockedRelease || updateInfo);
+  }, [updateInfo, lockedRelease]);
 
   useEffect(() => {
     let isMounted = true;
@@ -199,9 +214,13 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       await updater.restartToApply();
       return;
     }
+    if (localRestarting) return;
+    setLocalRestarting(true);
+    setLocalErrorMessage(null);
     try {
       await invoke("restart_and_apply_update");
     } catch (err: unknown) {
+      setLocalRestarting(false);
       setLocalErrorMessage(
         typeof err === "string"
           ? err
@@ -223,6 +242,11 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   };
 
   const handleSelectRelease = (rel: UpdateInfo) => {
+    if (updater?.phase === "error") {
+      updater.clearError();
+    } else if (!updater) {
+      setLocalErrorMessage(null);
+    }
     setSelectedRelease(rel);
     setIsPickerOpen(false);
   };
@@ -256,7 +280,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       isDowngrade={isDowngrade}
       isLoadingReleases={isLoadingReleases}
       isPickerOpen={isPickerOpen}
-      disabled={isDownloading}
+      disabled={isDownloading || isRestarting}
       onTogglePicker={() => setIsPickerOpen((prev) => !prev)}
       releases={releases}
       locale={locale}
@@ -272,6 +296,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       isDowngrade={isDowngrade}
       isDownloading={isDownloading}
       isReady={isReadyForSelected}
+      isRestarting={isRestarting}
       targetVersion={targetVersion}
       isCapsule={isCapsule}
       onPostpone={handlePostpone}

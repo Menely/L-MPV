@@ -71,10 +71,10 @@ pub(super) fn build_transactional_update_bat(
         let file = batch_path(file);
         script.push_str(&format!("set \"LOCK_CHECK_{index}=..\\{file}\"\r\n"));
     }
-    // Probe exclusive access (ReadWrite / FileShare.None) without writing bytes to target binaries.
-    // Appending with `type NUL >>` modifies timestamps and can trigger immediate AV scans before copy.
+    // Probe exclusive access (ReadWrite / FileShare.None) in a single PowerShell loop with a
+    // real wall-clock deadline so cold-start overhead does not inflate the wait timeout.
     script.push_str(
-        "set \"WAIT_COUNT=0\"\r\n:wait_locks\r\nset /a WAIT_COUNT+=1\r\npowershell.exe -NoProfile -NonInteractive -Command \"Start-Sleep -Milliseconds 500; Get-ChildItem Env:LOCK_CHECK_* | ForEach-Object { $p = $_.Value; if (Test-Path -LiteralPath $p) { try { $f = [System.IO.File]::Open($p, 'Open', 'ReadWrite', 'None'); $f.Dispose() } catch { exit 1 } } }; exit 0\" > NUL 2>NUL || (\r\nif %WAIT_COUNT% LSS 60 goto :wait_locks\r\ngoto :lock_timeout\r\n)\r\n",
+        "powershell.exe -NoProfile -NonInteractive -Command \"Start-Sleep -Milliseconds 250; $deadline = [DateTime]::UtcNow.AddSeconds(30); while ($true) { $busy = $false; foreach ($item in Get-ChildItem Env:LOCK_CHECK_*) { $p = $item.Value; if (Test-Path -LiteralPath $p) { try { $f = [System.IO.File]::Open($p, 'Open', 'ReadWrite', 'None'); $f.Dispose() } catch { $busy = $true; break } } }; if (-not $busy) { exit 0 }; if ([DateTime]::UtcNow -ge $deadline) { exit 1 }; Start-Sleep -Milliseconds 250 }\" > NUL 2>NUL || goto :lock_timeout\r\n",
     );
     // Validate the whole source set before touching any installed component.
     for file in staged_files {

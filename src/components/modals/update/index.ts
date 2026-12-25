@@ -5,6 +5,8 @@ export { UpdateToast } from "./UpdateToast";
 export {
   compareVersions,
   formatBytes,
+  isActiveUpdatePhase,
   normalizeVersion,
+  resolveActiveUpdateRelease,
 } from "./updateTypes";
-export type { UpdateInfo, UpdateProgress } from "./updateTypes";
+export type { AppUpdatePhase, UpdateInfo, UpdateProgress } from "./updateTypes";
