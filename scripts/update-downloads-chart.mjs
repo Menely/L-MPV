@@ -13,6 +13,8 @@ import { pathToFileURL } from "node:url";
 
 const DEFAULT_REPO = "Menely/L-MPV";
 const RELEASE_TAG_RE = /^v\d+\.\d+\.\d+/i;
+const INFERENCE_TAG = "inference-v1";
+const DEPS_TAG = "deps-v1";
 const OUTPUT_DIR = path.join("assets", "stats");
 const HISTORY_FILE = "downloads-history.json";
 const DARK_SVG_FILE = "downloads-history-dark.svg";
@@ -100,26 +102,26 @@ function isPackageAsset(name) {
 }
 
 /**
- * Aggregates player release download counts (excluding non-version helper tags
- * such as `deps-v1` and `inference-v1`).
+ * Aggregates release download counts across player versions, AI engines
+ * (`inference-v1`), and core native dependencies (`deps-v1`).
  * @param {Array<Record<string, unknown>>} rawReleases
  */
 export function summarizeReleases(rawReleases) {
   const skippedTags = [];
   const releases = [];
+  let inferenceDownloads = 0;
+  let inferencePublishedAt = "";
+  let depsDownloads = 0;
+  let depsPublishedAt = "";
 
   for (const rel of rawReleases) {
     if (rel.draft) continue;
     const tag = typeof rel.tag_name === "string" ? rel.tag_name.trim() : "";
-    if (!RELEASE_TAG_RE.test(tag)) {
-      if (tag) skippedTags.push(tag);
-      continue;
-    }
-
+    const lowerTag = tag.toLowerCase();
     const assets = Array.isArray(rel.assets) ? rel.assets : [];
+
     let allAssetsDownloads = 0;
     let packageDownloads = 0;
-
     for (const asset of assets) {
       const count =
         typeof asset?.download_count === "number" && Number.isFinite(asset.download_count)
@@ -139,6 +141,21 @@ export function summarizeReleases(rawReleases) {
         ? rel.created_at
         : "";
 
+    if (lowerTag === INFERENCE_TAG) {
+      inferenceDownloads += allAssetsDownloads;
+      if (!inferencePublishedAt) inferencePublishedAt = publishedAt;
+      continue;
+    }
+    if (lowerTag === DEPS_TAG) {
+      depsDownloads += allAssetsDownloads;
+      if (!depsPublishedAt) depsPublishedAt = publishedAt;
+      continue;
+    }
+    if (!RELEASE_TAG_RE.test(tag)) {
+      if (tag) skippedTags.push(tag);
+      continue;
+    }
+
     releases.push({
       tag,
       published_at: publishedAt,
@@ -149,10 +166,21 @@ export function summarizeReleases(rawReleases) {
 
   releases.sort((a, b) => a.published_at.localeCompare(b.published_at));
 
-  const totalAllAssets = releases.reduce((sum, r) => sum + r.downloads_all_assets, 0);
+  const totalPlayer = releases.reduce((sum, r) => sum + r.downloads_all_assets, 0);
   const totalPackages = releases.reduce((sum, r) => sum + r.downloads_packages, 0);
+  const totalAllReleases = totalPlayer + inferenceDownloads + depsDownloads;
 
-  return { releases, skippedTags, totalAllAssets, totalPackages };
+  return {
+    releases,
+    skippedTags,
+    totalAllAssets: totalPlayer,
+    totalPackages,
+    totalInference: inferenceDownloads,
+    inferencePublishedAt,
+    totalDeps: depsDownloads,
+    depsPublishedAt,
+    totalAllReleases,
+  };
 }
 
 /**
@@ -173,8 +201,14 @@ function loadHistory(historyPath) {
 
 /**
  * Merges today's UTC snapshot into the sorted history array (idempotent per day).
- * @param {Array<{date: string, total_all_assets: number, total_packages: number}>} existing
- * @param {{date: string, total_all_assets: number, total_packages: number}} todayPoint
+ * @param {Array<Record<string, unknown>>} existing
+ * @param {{
+ *   date: string,
+ *   total_all_assets: number,
+ *   total_packages: number,
+ *   total_inference: number,
+ *   total_deps: number,
+ * }} todayPoint
  */
 export function mergeDailySnapshot(existing, todayPoint) {
   const byDate = new Map();
@@ -184,6 +218,8 @@ export function mergeDailySnapshot(existing, todayPoint) {
         date: item.date,
         total_all_assets: Number(item.total_all_assets) || 0,
         total_packages: Number(item.total_packages) || 0,
+        total_inference: Number(item.total_inference) || 0,
+        total_deps: Number(item.total_deps) || 0,
       });
     }
   }
@@ -192,43 +228,100 @@ export function mergeDailySnapshot(existing, todayPoint) {
 }
 
 /**
- * Builds the series to plot: exact daily snapshots once at least 2 daily points
- * exist, or cumulative downloads across historical releases from day 1.
- * @param {Array<{date: string, total_all_assets: number, total_packages: number}>} history
- * @param {Array<{tag: string, published_at: string, downloads_all_assets: number, downloads_packages: number}>} releases
+ * Builds the 3 plotted download series (Player, AI engines, Dependencies).
+ * Uses daily snapshots once at least 2 daily points exist; on day 1, Player
+ * uses real cumulative release dates while single-tag helper releases span
+ * from their publish date (0) to today's actual download count.
+ * @param {{
+ *   history: Array<{date: string, total_all_assets: number, total_inference: number, total_deps: number}>,
+ *   releases: Array<{tag: string, published_at: string, downloads_all_assets: number}>,
+ *   totalInference: number,
+ *   inferencePublishedAt: string,
+ *   totalDeps: number,
+ *   depsPublishedAt: string,
+ *   updatedDate: string,
+ * }} params
  */
-export function buildChartSeries(history, releases) {
-  const useDaily = history.length >= 2;
-  if (useDaily) {
-    const points = history.map((item) => ({
-      t: Date.parse(`${item.date}T00:00:00Z`),
-      value: item.total_all_assets,
-      label: item.date,
-    }));
+export function buildChartSeries({
+  history,
+  releases,
+  totalInference = 0,
+  inferencePublishedAt = "",
+  totalDeps = 0,
+  depsPublishedAt = "",
+  updatedDate = "",
+}) {
+  const hasDailySeries = history.length >= 2;
+  if (hasDailySeries) {
+    const dated = history
+      .map((item) => ({ ...item, t: Date.parse(`${item.date}T00:00:00Z`) }))
+      .filter((item) => Number.isFinite(item.t));
     return {
       mode: "daily",
-      subtitle: "Cumulative daily snapshots · all release assets",
-      points: points.filter((p) => Number.isFinite(p.t)),
+      seriesList: [
+        {
+          key: "player",
+          label: "Player",
+          points: dated.map((d) => ({ t: d.t, value: d.total_all_assets })),
+        },
+        {
+          key: "inference",
+          label: "AI engines",
+          points: dated.map((d) => ({ t: d.t, value: d.total_inference || 0 })),
+        },
+        {
+          key: "deps",
+          label: "Dependencies",
+          points: dated.map((d) => ({ t: d.t, value: d.total_deps || 0 })),
+        },
+      ],
     };
   }
 
   let running = 0;
-  const points = [];
+  const playerPoints = [];
   for (const rel of releases) {
     const t = Date.parse(rel.published_at);
     if (!Number.isFinite(t)) continue;
     running += rel.downloads_all_assets;
-    points.push({
-      t,
-      value: running,
-      label: rel.tag,
-    });
+    playerPoints.push({ t, value: running });
   }
+
+  const endT =
+    Date.parse(`${updatedDate}T00:00:00Z`) ||
+    (playerPoints.length > 0 ? playerPoints[playerPoints.length - 1].t : Date.now());
+  const minT = playerPoints.length > 0 ? playerPoints[0].t : endT - 86_400_000;
+
+  const spanSeries = (publishedAt, count) => {
+    const rawStart = Date.parse(publishedAt);
+    const startT = Number.isFinite(rawStart) ? Math.max(minT, Math.min(rawStart, endT)) : minT;
+    if (startT >= endT) {
+      return [
+        { t: minT, value: 0 },
+        { t: endT, value: count },
+      ];
+    }
+    return [
+      { t: startT, value: 0 },
+      { t: endT, value: count },
+    ];
+  };
 
   return {
     mode: "release",
-    subtitle: "Cumulative by release publish date · daily tracking active",
-    points,
+    seriesList: [
+      { key: "player", label: "Player", points: playerPoints },
+      {
+        key: "inference",
+        label: "AI engines",
+        points: spanSeries(inferencePublishedAt, totalInference),
+      },
+      {
+        key: "deps",
+        label: "Dependencies",
+        points: spanSeries(depsPublishedAt, totalDeps),
+      },
+    ],
   };
 }
 
@@ -328,7 +421,7 @@ function formatCount(n) {
 }
 
 /**
- * Formats a UTC timestamp as a concise month label (e.g., `Oct 2026`).
+ * Formats a UTC timestamp as a full month name matching Star History (e.g., `October`).
  * @param {number} ms
  * @param {boolean} showDay
  */
@@ -336,107 +429,90 @@ function formatDateLabel(ms, showDay) {
   const date = new Date(ms);
   const opts = showDay
     ? { month: "short", day: "numeric", timeZone: "UTC" }
-    : { month: "short", year: "numeric", timeZone: "UTC" };
+    : { month: "long", timeZone: "UTC" };
   return date.toLocaleDateString("en-US", opts);
 }
 
 /**
- * Renders the download history SVG chart for dark or light GitHub theme.
+ * Renders a minimal, transparent, hand-drawn-style multi-series Download History
+ * SVG chart designed to pair seamlessly with Star History on GitHub dark/light themes.
  * @param {{
  *   repo: string,
  *   series: ReturnType<typeof buildChartSeries>,
- *   totalAllAssets: number,
- *   totalPackages: number,
- *   updatedDate: string,
+ *   totals: { player: number, inference: number, deps: number },
  *   isDark: boolean,
  * }} params
  */
-export function renderDownloadsChartSvg({
-  repo,
-  series,
-  totalAllAssets,
-  totalPackages,
-  updatedDate,
-  isDark,
-}) {
+export function renderDownloadsChartSvg({ series, totals, isDark }) {
   const width = 800;
-  const height = 420;
-  const padLeft = 78;
-  const padRight = 36;
-  const padTop = 76;
+  const height = 460;
+  const padLeft = 104;
+  const padRight = 44;
+  const padTop = 74;
   const padBottom = 68;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
   const palette = isDark
     ? {
-        bg: "#0d1117",
-        border: "#30363d",
         fg: "#e6edf3",
         muted: "#8b949e",
-        grid: "#21262d",
-        axis: "#8b949e",
-        line: "#34d399",
-        areaColor: "#34d399",
-        areaTopOpacity: "0.24",
-        areaBottomOpacity: "0.01",
-        legendBg: "#161b22",
+        axis: "#e6edf3",
+        legendBg: "#0d1117",
+        lines: {
+          player: "#34d399",
+          inference: "#38bdf8",
+          deps: "#fbbf24",
+        },
       }
     : {
-        bg: "#ffffff",
-        border: "#d0d7de",
         fg: "#1f2328",
-        muted: "#57606a",
-        grid: "#eaeef2",
-        axis: "#57606a",
-        line: "#059669",
-        areaColor: "#059669",
-        areaTopOpacity: "0.18",
-        areaBottomOpacity: "0.01",
-        legendBg: "#f6f8fa",
+        muted: "#656d76",
+        axis: "#1f2328",
+        legendBg: "#ffffff",
+        lines: {
+          player: "#059669",
+          inference: "#0284c7",
+          deps: "#d97706",
+        },
       };
 
-  const points = series.points;
-  const rawMax = Math.max(totalAllAssets, ...points.map((p) => p.value), 0);
+  const allPoints = series.seriesList.flatMap((s) => s.points);
+  const totalAll = totals.player + totals.inference + totals.deps;
+  const rawMax = Math.max(totals.player, totals.inference, totals.deps, ...allPoints.map((p) => p.value), 0);
   const { max: yMax, ticks: yTicks } = computeNiceTicks(rawMax);
 
-  const minT = points.length > 0 ? points[0].t : Date.now() - 86_400_000;
-  const maxT =
-    points.length > 1 && points[points.length - 1].t > minT
-      ? points[points.length - 1].t
-      : minT + 86_400_000;
+  const minT = allPoints.length > 0 ? Math.min(...allPoints.map((p) => p.t)) : Date.now() - 86_400_000;
+  const maxRawT = allPoints.length > 0 ? Math.max(...allPoints.map((p) => p.t)) : minT + 86_400_000;
+  const maxT = maxRawT > minT ? maxRawT : minT + 86_400_000;
   const spanT = maxT - minT;
   const showDay = spanT < 45 * 86_400_000;
 
   const toX = (t) => padLeft + ((t - minT) / spanT) * plotW;
   const toY = (v) => padTop + plotH - (v / yMax) * plotH;
 
-  const xyPoints =
-    points.length > 0
-      ? points.map((p) => ({ x: toX(p.t), y: toY(p.value), label: p.label, value: p.value }))
-      : [{ x: padLeft, y: padTop + plotH, label: "", value: 0 }];
-
-  const linePath = buildSmoothPath(xyPoints);
-  const firstPt = xyPoints[0];
-  const lastPt = xyPoints[xyPoints.length - 1];
-  const areaPath = `${linePath} L ${lastPt.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${firstPt.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
+  const linePathsMarkup = series.seriesList
+    .filter((s) => s.points.length > 0)
+    .map((s) => {
+      const xy = s.points.map((p) => ({ x: toX(p.t), y: toY(p.value) }));
+      const color = palette.lines[s.key] || palette.fg;
+      const strokeWidth = s.key === "player" ? "3.2" : "2.6";
+      return `<path d="${buildSmoothPath(xy)}" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+    })
+    .join("\n    ");
 
   const yTickMarkup = yTicks
+    .filter((tick) => tick > 0)
     .map((tick) => {
       const y = toY(tick);
-      const gridLine =
-        tick === 0
-          ? ""
-          : `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${padLeft + plotW}" y2="${y.toFixed(1)}" stroke="${palette.grid}" stroke-width="1"/>`;
-      return `${gridLine}
-  <line x1="${padLeft - 5}" y1="${y.toFixed(1)}" x2="${padLeft}" y2="${y.toFixed(1)}" stroke="${palette.axis}" stroke-width="1.2"/>
-  <text x="${padLeft - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${palette.muted}" font-size="12">${formatCount(tick)}</text>`;
+      return `<line x1="${padLeft - 6}" y1="${y.toFixed(1)}" x2="${padLeft}" y2="${y.toFixed(1)}" stroke="${palette.axis}" stroke-width="2" stroke-linecap="round"/>
+  <text x="${padLeft - 14}" y="${(y + 5).toFixed(1)}" text-anchor="end" fill="${palette.fg}" font-size="14" font-weight="600">${formatCount(tick)}</text>`;
     })
     .join("\n  ");
 
   const xTickMarkup = [];
   if (showDay) {
-    const xTickCount = Math.min(5, Math.max(2, xyPoints.length));
+    const xTickCount = Math.min(5, Math.max(2, allPoints.length));
     const seenLabels = new Set();
     for (let i = 0; i < xTickCount; i++) {
       const t = minT + (spanT * i) / (xTickCount - 1);
@@ -445,12 +521,11 @@ export function renderDownloadsChartSvg({
       seenLabels.add(label);
       const x = toX(t);
       xTickMarkup.push(
-        `<line x1="${x.toFixed(1)}" y1="${padTop + plotH}" x2="${x.toFixed(1)}" y2="${padTop + plotH + 5}" stroke="${palette.axis}" stroke-width="1.2"/>
-  <text x="${x.toFixed(1)}" y="${padTop + plotH + 22}" text-anchor="middle" fill="${palette.muted}" font-size="12">${escapeXml(label)}</text>`
+        `<line x1="${x.toFixed(1)}" y1="${padTop + plotH}" x2="${x.toFixed(1)}" y2="${padTop + plotH + 6}" stroke="${palette.axis}" stroke-width="2" stroke-linecap="round"/>
+  <text x="${x.toFixed(1)}" y="${padTop + plotH + 26}" text-anchor="middle" fill="${palette.fg}" font-size="14" font-weight="600">${escapeXml(label)}</text>`
       );
     }
   } else {
-    // Place ticks cleanly at the start of each UTC month (no duplicate "Sep 2026" labels).
     const cursor = new Date(minT);
     cursor.setUTCDate(1);
     cursor.setUTCHours(0, 0, 0, 0);
@@ -467,56 +542,60 @@ export function renderDownloadsChartSvg({
       const t = monthTicks[i];
       const x = toX(t);
       xTickMarkup.push(
-        `<line x1="${x.toFixed(1)}" y1="${padTop + plotH}" x2="${x.toFixed(1)}" y2="${padTop + plotH + 5}" stroke="${palette.axis}" stroke-width="1.2"/>
-  <text x="${x.toFixed(1)}" y="${padTop + plotH + 22}" text-anchor="middle" fill="${palette.muted}" font-size="12">${escapeXml(formatDateLabel(t, false))}</text>`
+        `<line x1="${x.toFixed(1)}" y1="${padTop + plotH}" x2="${x.toFixed(1)}" y2="${padTop + plotH + 6}" stroke="${palette.axis}" stroke-width="2" stroke-linecap="round"/>
+  <text x="${x.toFixed(1)}" y="${padTop + plotH + 26}" text-anchor="middle" fill="${palette.fg}" font-size="14" font-weight="600">${escapeXml(formatDateLabel(t, false))}</text>`
       );
     }
   }
 
-  const dotsMarkup = xyPoints
-    .map((pt) => {
-      const tip = pt.label ? `${pt.label}: ${formatCount(pt.value)} downloads` : `${formatCount(pt.value)}`;
-      return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="2.6" fill="${palette.line}" stroke="${palette.bg}" stroke-width="1.2"><title>${escapeXml(tip)}</title></circle>`;
+  const legendItems = [
+    { key: "player", label: `Player · ${formatCount(totals.player)}` },
+    { key: "inference", label: `AI engines · ${formatCount(totals.inference)}` },
+    { key: "deps", label: `Dependencies · ${formatCount(totals.deps)}` },
+  ];
+  const maxLegendLen = Math.max(...legendItems.map((item) => item.label.length));
+  const legendWidth = Math.max(188, maxLegendLen * 8.6 + 44);
+  const legendHeight = 20 + legendItems.length * 24;
+  const legendRowsMarkup = legendItems
+    .map((item, idx) => {
+      const rowY = padTop + 22 + idx * 24;
+      const color = palette.lines[item.key];
+      return `<rect x="${padLeft + 26}" y="${rowY}" width="11" height="11" rx="2" fill="${color}"/>
+  <text x="${padLeft + 44}" y="${rowY + 10}" fill="${palette.fg}" font-size="13.5" font-weight="700">${escapeXml(item.label)}</text>`;
     })
     .join("\n  ");
 
-  const legendText = `${repo.toLowerCase()} · ${formatCount(totalAllAssets)}`;
-  const legendWidth = Math.max(190, legendText.length * 7.6 + 34);
-  const packagesNote =
-    totalPackages > 0 && totalPackages !== totalAllAssets
-      ? `Packages: ${formatCount(totalPackages)} · `
-      : "";
+  const totalBadge = `Total: ${formatCount(totalAll)}`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', 'Bradley Hand', cursive, sans-serif">
   <defs>
-    <linearGradient id="dl-area" x1="0" y1="${padTop}" x2="0" y2="${padTop + plotH}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="${palette.areaColor}" stop-opacity="${palette.areaTopOpacity}"/>
-      <stop offset="100%" stop-color="${palette.areaColor}" stop-opacity="${palette.areaBottomOpacity}"/>
-    </linearGradient>
+    <filter id="sketch" x="-2%" y="-4%" width="104%" height="108%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
   </defs>
 
-  <rect x="0.75" y="0.75" width="${width - 1.5}" height="${height - 1.5}" rx="10" fill="${palette.bg}" stroke="${palette.border}" stroke-width="1.2"/>
+  <g transform="translate(${width / 2 - 118}, 22)">
+    <circle cx="14" cy="14" r="11" stroke="${palette.fg}" stroke-width="2" fill="none" filter="url(#sketch)"/>
+    <path d="M 14 8 v 9 M 10 13 l 4 4 l 4 -4" stroke="${palette.fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="34" y="21" fill="${palette.fg}" font-size="22" font-weight="700">Download History</text>
+  </g>
 
-  <text x="${width / 2}" y="38" text-anchor="middle" fill="${palette.fg}" font-size="21" font-weight="700">Download History</text>
-  <text x="${width / 2}" y="58" text-anchor="middle" fill="${palette.muted}" font-size="12">${escapeXml(series.subtitle)}</text>
+  <g filter="url(#sketch)">
+    ${linePathsMarkup}
+    <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${padTop + plotH}" stroke="${palette.axis}" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="${padLeft}" y1="${padTop + plotH}" x2="${padLeft + plotW}" y2="${padTop + plotH}" stroke="${palette.axis}" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="${padLeft + 14}" y="${padTop + 10}" width="${legendWidth.toFixed(0)}" height="${legendHeight}" rx="5" fill="${palette.legendBg}" stroke="${palette.axis}" stroke-width="2"/>
+  </g>
 
   ${yTickMarkup}
   ${xTickMarkup.join("\n  ")}
 
-  <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${padTop + plotH}" stroke="${palette.axis}" stroke-width="1.5"/>
-  <line x1="${padLeft}" y1="${padTop + plotH}" x2="${padLeft + plotW}" y2="${padTop + plotH}" stroke="${palette.axis}" stroke-width="1.5"/>
+  ${legendRowsMarkup}
 
-  <path d="${areaPath}" fill="url(#dl-area)"/>
-  <path d="${linePath}" stroke="${palette.line}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  ${dotsMarkup}
-
-  <rect x="${padLeft + 14}" y="${padTop + 12}" width="${legendWidth.toFixed(0)}" height="30" rx="6" fill="${palette.legendBg}" stroke="${palette.border}" stroke-width="1"/>
-  <rect x="${padLeft + 26}" y="${padTop + 22}" width="10" height="10" rx="2" fill="${palette.line}"/>
-  <text x="${padLeft + 44}" y="${padTop + 31}" fill="${palette.fg}" font-size="12.5" font-weight="600">${escapeXml(legendText)}</text>
-
-  <text x="20" y="${padTop + plotH / 2}" text-anchor="middle" transform="rotate(-90 20 ${padTop + plotH / 2})" fill="${palette.fg}" font-size="12.5" font-weight="600">GitHub Downloads</text>
-  <text x="${padLeft + plotW / 2}" y="${height - 16}" text-anchor="middle" fill="${palette.muted}" font-size="12">${escapeXml(series.mode === "daily" ? "Date" : "Release Date")}</text>
-  <text x="${width - padRight}" y="${height - 16}" text-anchor="end" fill="${palette.muted}" font-size="11">${escapeXml(`${packagesNote}Updated ${updatedDate}`)}</text>
+  <text x="26" y="${padTop + plotH / 2}" text-anchor="middle" transform="rotate(-90 26 ${padTop + plotH / 2})" fill="${palette.fg}" font-size="15" font-weight="700">GitHub Downloads</text>
+  <text x="${padLeft + plotW / 2}" y="${height - 16}" text-anchor="middle" fill="${palette.fg}" font-size="15" font-weight="700">Date</text>
+  <text x="${width - padRight}" y="${height - 16}" text-anchor="end" fill="${palette.muted}" font-size="12.5" font-weight="600">${escapeXml(totalBadge)}</text>
 </svg>
 `;
 }
@@ -539,19 +618,36 @@ async function main() {
   let releases;
   let totalAllAssets;
   let totalPackages;
+  let totalInference;
+  let inferencePublishedAt;
+  let totalDeps;
+  let depsPublishedAt;
 
   if (fromCache) {
     releases = Array.isArray(prev.releases) ? prev.releases : [];
     history = prev.history;
     totalAllAssets = Number(prev.total_all_assets) || 0;
     totalPackages = Number(prev.total_packages) || 0;
-    today = typeof prev.updated_at === "string" && prev.updated_at ? prev.updated_at : new Date().toISOString().slice(0, 10);
+    totalInference = Number(prev.total_inference) || 0;
+    inferencePublishedAt =
+      typeof prev.inference_published_at === "string" ? prev.inference_published_at : "";
+    totalDeps = Number(prev.total_deps) || 0;
+    depsPublishedAt =
+      typeof prev.deps_published_at === "string" ? prev.deps_published_at : "";
+    today =
+      typeof prev.updated_at === "string" && prev.updated_at
+        ? prev.updated_at
+        : new Date().toISOString().slice(0, 10);
   } else {
     const rawReleases = await fetchAllReleases(repo, token);
     const summary = summarizeReleases(rawReleases);
     releases = summary.releases;
     totalAllAssets = summary.totalAllAssets;
     totalPackages = summary.totalPackages;
+    totalInference = summary.totalInference;
+    inferencePublishedAt = summary.inferencePublishedAt;
+    totalDeps = summary.totalDeps;
+    depsPublishedAt = summary.depsPublishedAt;
 
     if (summary.skippedTags.length > 0) {
       console.log(`Skipped non-version tags: ${summary.skippedTags.join(", ")}`);
@@ -562,48 +658,55 @@ async function main() {
       date: today,
       total_all_assets: totalAllAssets,
       total_packages: totalPackages,
+      total_inference: totalInference,
+      total_deps: totalDeps,
     });
   }
 
+  const totalAllReleases = totalAllAssets + totalInference + totalDeps;
   const payload = {
     repository: repo,
     updated_at: today,
+    total_all_releases: totalAllReleases,
     total_all_assets: totalAllAssets,
     total_packages: totalPackages,
+    total_inference: totalInference,
+    inference_published_at: inferencePublishedAt,
+    total_deps: totalDeps,
+    deps_published_at: depsPublishedAt,
     history,
     releases,
   };
 
-  const series = buildChartSeries(history, releases);
+  const series = buildChartSeries({
+    history,
+    releases,
+    totalInference,
+    inferencePublishedAt,
+    totalDeps,
+    depsPublishedAt,
+    updatedDate: today,
+  });
+  const totals = {
+    player: totalAllAssets,
+    inference: totalInference,
+    deps: totalDeps,
+  };
 
   fs.writeFileSync(historyPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
   fs.writeFileSync(
     path.join(outputDir, DARK_SVG_FILE),
-    renderDownloadsChartSvg({
-      repo,
-      series,
-      totalAllAssets,
-      totalPackages,
-      updatedDate: today,
-      isDark: true,
-    }),
+    renderDownloadsChartSvg({ repo, series, totals, isDark: true }),
     "utf8"
   );
   fs.writeFileSync(
     path.join(outputDir, LIGHT_SVG_FILE),
-    renderDownloadsChartSvg({
-      repo,
-      series,
-      totalAllAssets,
-      totalPackages,
-      updatedDate: today,
-      isDark: false,
-    }),
+    renderDownloadsChartSvg({ repo, series, totals, isDark: false }),
     "utf8"
   );
 
   console.log(
-    `Updated ${OUTPUT_DIR}: releases=${releases.length}, historyPoints=${history.length}, mode=${series.mode}, totalAllAssets=${totalAllAssets}, totalPackages=${totalPackages}`
+    `Updated ${OUTPUT_DIR}: releases=${releases.length}, historyPoints=${history.length}, mode=${series.mode}, player=${totalAllAssets}, inference=${totalInference}, deps=${totalDeps}, total=${totalAllReleases}`
   );
 }
 

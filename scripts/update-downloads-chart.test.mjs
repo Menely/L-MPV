@@ -8,13 +8,25 @@ import {
   summarizeReleases,
 } from "./update-downloads-chart.mjs";
 
-test("summarizeReleases excludes drafts and non-version helper tags", () => {
+test("summarizeReleases separates player, inference-v1, deps-v1, and skips drafts/other tags", () => {
   const result = summarizeReleases([
     {
       tag_name: "deps-v1",
       draft: false,
       published_at: "2026-09-01T00:00:00Z",
-      assets: [{ name: "mpv_libs.zip", download_count: 500 }],
+      assets: [{ name: "mpv_libs.zip", download_count: 120 }],
+    },
+    {
+      tag_name: "inference-v1",
+      draft: false,
+      published_at: "2026-10-01T00:00:00Z",
+      assets: [{ name: "aji-windows-x64.zip", download_count: 240 }],
+    },
+    {
+      tag_name: "misc-tag",
+      draft: false,
+      published_at: "2026-10-05T00:00:00Z",
+      assets: [{ name: "notes.txt", download_count: 10 }],
     },
     {
       tag_name: "v2.8.4",
@@ -41,57 +53,87 @@ test("summarizeReleases excludes drafts and non-version helper tags", () => {
     },
   ]);
 
-  assert.deepEqual(result.skippedTags, ["deps-v1"]);
+  assert.deepEqual(result.skippedTags, ["misc-tag"]);
   assert.deepEqual(
     result.releases.map((r) => r.tag),
     ["v2.8.0", "v2.8.5"]
   );
   assert.equal(result.totalAllAssets, 590);
   assert.equal(result.totalPackages, 500);
+  assert.equal(result.totalInference, 240);
+  assert.equal(result.totalDeps, 120);
+  assert.equal(result.totalAllReleases, 950);
 });
 
 test("mergeDailySnapshot is idempotent per date and sorted chronologically", () => {
   const merged = mergeDailySnapshot(
     [
-      { date: "2026-12-26", total_all_assets: 100, total_packages: 80 },
-      { date: "2026-12-24", total_all_assets: 50, total_packages: 40 },
+      { date: "2026-12-26", total_all_assets: 100, total_packages: 80, total_inference: 20, total_deps: 10 },
+      { date: "2026-12-24", total_all_assets: 50, total_packages: 40, total_inference: 10, total_deps: 5 },
     ],
-    { date: "2026-12-26", total_all_assets: 120, total_packages: 95 }
+    { date: "2026-12-26", total_all_assets: 120, total_packages: 95, total_inference: 25, total_deps: 12 }
   );
 
   assert.deepEqual(merged, [
-    { date: "2026-12-24", total_all_assets: 50, total_packages: 40 },
-    { date: "2026-12-26", total_all_assets: 120, total_packages: 95 },
+    { date: "2026-12-24", total_all_assets: 50, total_packages: 40, total_inference: 10, total_deps: 5 },
+    { date: "2026-12-26", total_all_assets: 120, total_packages: 95, total_inference: 25, total_deps: 12 },
   ]);
 });
 
-test("buildChartSeries falls back to cumulative releases until 2 daily snapshots exist", () => {
+test("buildChartSeries builds 3 series in release mode and daily mode", () => {
   const releases = [
     { tag: "v2.0.0", published_at: "2026-09-10T00:00:00Z", downloads_all_assets: 100, downloads_packages: 100 },
     { tag: "v2.5.0", published_at: "2026-10-10T00:00:00Z", downloads_all_assets: 250, downloads_packages: 200 },
   ];
 
-  const releaseMode = buildChartSeries(
-    [{ date: "2026-12-26", total_all_assets: 350, total_packages: 300 }],
-    releases
-  );
+  const releaseMode = buildChartSeries({
+    history: [{ date: "2026-12-26", total_all_assets: 350, total_inference: 200, total_deps: 100 }],
+    releases,
+    totalInference: 200,
+    inferencePublishedAt: "2026-10-01T00:00:00Z",
+    totalDeps: 100,
+    depsPublishedAt: "2026-09-15T00:00:00Z",
+    updatedDate: "2026-12-26",
+  });
   assert.equal(releaseMode.mode, "release");
+  assert.equal(releaseMode.seriesList.length, 3);
   assert.deepEqual(
-    releaseMode.points.map((p) => p.value),
+    releaseMode.seriesList[0].points.map((p) => p.value),
     [100, 350]
   );
-
-  const dailyMode = buildChartSeries(
-    [
-      { date: "2026-12-25", total_all_assets: 330, total_packages: 285 },
-      { date: "2026-12-26", total_all_assets: 350, total_packages: 300 },
-    ],
-    releases
+  assert.deepEqual(
+    releaseMode.seriesList[1].points.map((p) => p.value),
+    [0, 200]
   );
+  assert.deepEqual(
+    releaseMode.seriesList[2].points.map((p) => p.value),
+    [0, 100]
+  );
+
+  const dailyMode = buildChartSeries({
+    history: [
+      { date: "2026-12-25", total_all_assets: 330, total_inference: 190, total_deps: 95 },
+      { date: "2026-12-26", total_all_assets: 350, total_inference: 200, total_deps: 100 },
+    ],
+    releases,
+    totalInference: 200,
+    inferencePublishedAt: "2026-10-01T00:00:00Z",
+    totalDeps: 100,
+    depsPublishedAt: "2026-09-15T00:00:00Z",
+    updatedDate: "2026-12-26",
+  });
   assert.equal(dailyMode.mode, "daily");
   assert.deepEqual(
-    dailyMode.points.map((p) => p.value),
+    dailyMode.seriesList[0].points.map((p) => p.value),
     [330, 350]
+  );
+  assert.deepEqual(
+    dailyMode.seriesList[1].points.map((p) => p.value),
+    [190, 200]
+  );
+  assert.deepEqual(
+    dailyMode.seriesList[2].points.map((p) => p.value),
+    [95, 100]
   );
 });
 
@@ -99,25 +141,32 @@ test("escapeXml escapes all XML special characters", () => {
   assert.equal(escapeXml(`<a&b "c" 'd'>`), "&lt;a&amp;b &quot;c&quot; &apos;d&apos;&gt;");
 });
 
-test("renderDownloadsChartSvg uses SVG 1.1 stop-color/stop-opacity instead of rgba()", () => {
-  const series = buildChartSeries(
-    [
-      { date: "2026-10-01", total_all_assets: 100, total_packages: 80 },
-      { date: "2026-12-25", total_all_assets: 450, total_packages: 310 },
+test("renderDownloadsChartSvg renders all 3 labeled series in minimal Star History style", () => {
+  const series = buildChartSeries({
+    history: [
+      { date: "2026-10-01", total_all_assets: 100, total_inference: 40, total_deps: 20 },
+      { date: "2026-12-25", total_all_assets: 450, total_inference: 240, total_deps: 120 },
     ],
-    []
-  );
+    releases: [],
+    totalInference: 240,
+    inferencePublishedAt: "2026-10-01T00:00:00Z",
+    totalDeps: 120,
+    depsPublishedAt: "2026-10-01T00:00:00Z",
+    updatedDate: "2026-12-25",
+  });
   for (const isDark of [true, false]) {
     const svg = renderDownloadsChartSvg({
       repo: "Menely/L-MPV",
       series,
-      totalAllAssets: 450,
-      totalPackages: 310,
-      updatedDate: "2026-12-25",
+      totals: { player: 450, inference: 240, deps: 120 },
       isDark,
     });
-    assert.ok(!svg.includes("rgba("), "SVG must avoid rgba() for SVG 1.1 compatibility");
-    assert.ok(svg.includes("stop-opacity="), "SVG gradient should specify stop-opacity");
-    assert.ok(svg.includes("Oct 2026") || svg.includes("Nov 2026") || svg.includes("Dec 2026"));
+    assert.ok(!svg.includes("rgba("), "SVG must avoid rgba()");
+    assert.ok(!svg.includes("linearGradient"), "minimal Star History style omits area gradient");
+    assert.ok(svg.includes('filter="url(#sketch)"'), "should apply subtle hand-drawn filter");
+    assert.ok(svg.includes("Player · 450"));
+    assert.ok(svg.includes("AI engines · 240"));
+    assert.ok(svg.includes("Dependencies · 120"));
+    assert.ok(svg.includes("Total: 810"));
   }
 });
