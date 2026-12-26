@@ -80,37 +80,14 @@ test("mergeDailySnapshot is idempotent per date and sorted chronologically", () 
   ]);
 });
 
-test("buildChartSeries builds 3 series in release mode and daily mode", () => {
+test("buildChartSeries preserves release history in hybrid mode and handles daily-only fallback", () => {
   const releases = [
     { tag: "v2.0.0", published_at: "2026-09-10T00:00:00Z", downloads_all_assets: 100, downloads_packages: 100 },
     { tag: "v2.5.0", published_at: "2026-10-10T00:00:00Z", downloads_all_assets: 250, downloads_packages: 200 },
+    { tag: "v2.6.0", published_at: "2026-12-26T00:30:00Z", downloads_all_assets: 20, downloads_packages: 20 },
   ];
 
-  const releaseMode = buildChartSeries({
-    history: [{ date: "2026-12-26", total_all_assets: 350, total_inference: 200, total_deps: 100 }],
-    releases,
-    totalInference: 200,
-    inferencePublishedAt: "2026-10-01T00:00:00Z",
-    totalDeps: 100,
-    depsPublishedAt: "2026-09-15T00:00:00Z",
-    updatedDate: "2026-12-26",
-  });
-  assert.equal(releaseMode.mode, "release");
-  assert.equal(releaseMode.seriesList.length, 3);
-  assert.deepEqual(
-    releaseMode.seriesList[0].points.map((p) => p.value),
-    [100, 350]
-  );
-  assert.deepEqual(
-    releaseMode.seriesList[1].points.map((p) => p.value),
-    [0, 200]
-  );
-  assert.deepEqual(
-    releaseMode.seriesList[2].points.map((p) => p.value),
-    [0, 100]
-  );
-
-  const dailyMode = buildChartSeries({
+  const hybridMode = buildChartSeries({
     history: [
       { date: "2026-12-25", total_all_assets: 330, total_inference: 190, total_deps: 95 },
       { date: "2026-12-26", total_all_assets: 350, total_inference: 200, total_deps: 100 },
@@ -122,17 +99,58 @@ test("buildChartSeries builds 3 series in release mode and daily mode", () => {
     depsPublishedAt: "2026-09-15T00:00:00Z",
     updatedDate: "2026-12-26",
   });
-  assert.equal(dailyMode.mode, "daily");
+  assert.equal(hybridMode.mode, "hybrid");
+  assert.equal(hybridMode.seriesList.length, 3);
+  // Historical releases before 2026-12-25 are preserved and clamped to the first daily snapshot (330);
+  // releases on/after 2026-12-25 are captured via daily snapshots without double counting.
   assert.deepEqual(
-    dailyMode.seriesList[0].points.map((p) => p.value),
+    hybridMode.seriesList[0].points.map((p) => p.value),
+    [100, 330, 330, 350]
+  );
+  assert.deepEqual(
+    hybridMode.seriesList[1].points.map((p) => p.value),
+    [0, 190, 200]
+  );
+  assert.deepEqual(
+    hybridMode.seriesList[2].points.map((p) => p.value),
+    [0, 95, 100]
+  );
+
+  // Full axis span stays across months rather than collapsing to Dec 25 -> Dec 26.
+  const svg = renderDownloadsChartSvg({
+    repo: "Menely/L-MPV",
+    series: hybridMode,
+    totals: { player: 350, inference: 200, deps: 100 },
+    isDark: true,
+  });
+  assert.ok(svg.includes("October"));
+  assert.ok(svg.includes("November"));
+  assert.ok(svg.includes("December"));
+  assert.ok(!svg.includes("Dec 25"));
+
+  const dailyOnly = buildChartSeries({
+    history: [
+      { date: "2026-12-25", total_all_assets: 330, total_inference: 190, total_deps: 95 },
+      { date: "2026-12-26", total_all_assets: 350, total_inference: 200, total_deps: 100 },
+    ],
+    releases: [],
+    totalInference: 200,
+    inferencePublishedAt: "2026-10-01T00:00:00Z",
+    totalDeps: 100,
+    depsPublishedAt: "2026-09-15T00:00:00Z",
+    updatedDate: "2026-12-26",
+  });
+  assert.equal(dailyOnly.mode, "daily");
+  assert.deepEqual(
+    dailyOnly.seriesList[0].points.map((p) => p.value),
     [330, 350]
   );
   assert.deepEqual(
-    dailyMode.seriesList[1].points.map((p) => p.value),
+    dailyOnly.seriesList[1].points.map((p) => p.value),
     [190, 200]
   );
   assert.deepEqual(
-    dailyMode.seriesList[2].points.map((p) => p.value),
+    dailyOnly.seriesList[2].points.map((p) => p.value),
     [95, 100]
   );
 });

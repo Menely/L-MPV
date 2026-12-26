@@ -229,9 +229,9 @@ export function mergeDailySnapshot(existing, todayPoint) {
 
 /**
  * Builds the 3 plotted download series (Player, AI engines, Dependencies).
- * Uses daily snapshots once at least 2 daily points exist; on day 1, Player
- * uses real cumulative release dates while single-tag helper releases span
- * from their publish date (0) to today's actual download count.
+ * Preserves the historical release timeline before the first daily snapshot
+ * (so the chart never collapses to a narrow 2-day span once daily tracking
+ * accumulates snapshots) and appends every recorded daily snapshot afterward.
  * @param {{
  *   history: Array<{date: string, total_all_assets: number, total_inference: number, total_deps: number}>,
  *   releases: Array<{tag: string, published_at: string, downloads_all_assets: number}>,
@@ -251,75 +251,81 @@ export function buildChartSeries({
   depsPublishedAt = "",
   updatedDate = "",
 }) {
-  const hasDailySeries = history.length >= 2;
-  if (hasDailySeries) {
-    const dated = history
-      .map((item) => ({ ...item, t: Date.parse(`${item.date}T00:00:00Z`) }))
-      .filter((item) => Number.isFinite(item.t));
-    return {
-      mode: "daily",
-      seriesList: [
-        {
-          key: "player",
-          label: "Player",
-          points: dated.map((d) => ({ t: d.t, value: d.total_all_assets })),
-        },
-        {
-          key: "inference",
-          label: "AI engines",
-          points: dated.map((d) => ({ t: d.t, value: d.total_inference || 0 })),
-        },
-        {
-          key: "deps",
-          label: "Dependencies",
-          points: dated.map((d) => ({ t: d.t, value: d.total_deps || 0 })),
-        },
-      ],
-    };
-  }
+  const datedHistory = history
+    .map((item) => ({ ...item, t: Date.parse(`${item.date}T00:00:00Z`) }))
+    .filter((item) => Number.isFinite(item.t))
+    .sort((a, b) => a.t - b.t);
+
+  const firstDaily = datedHistory.length > 0 ? datedHistory[0] : null;
+  const endT =
+    datedHistory.length > 0
+      ? datedHistory[datedHistory.length - 1].t
+      : Date.parse(`${updatedDate}T00:00:00Z`) || Date.now();
 
   let running = 0;
-  const playerPoints = [];
+  const historicalPlayerPoints = [];
   for (const rel of releases) {
     const t = Date.parse(rel.published_at);
     if (!Number.isFinite(t)) continue;
+    if (firstDaily && t >= firstDaily.t) continue;
     running += rel.downloads_all_assets;
-    playerPoints.push({ t, value: running });
+    const clamped = firstDaily ? Math.min(running, firstDaily.total_all_assets) : running;
+    historicalPlayerPoints.push({ t, value: clamped });
   }
 
-  const endT =
-    Date.parse(`${updatedDate}T00:00:00Z`) ||
-    (playerPoints.length > 0 ? playerPoints[playerPoints.length - 1].t : Date.now());
-  const minT = playerPoints.length > 0 ? playerPoints[0].t : endT - 86_400_000;
+  const playerPoints = [
+    ...historicalPlayerPoints,
+    ...datedHistory.map((d) => ({ t: d.t, value: d.total_all_assets })),
+  ];
 
-  const spanSeries = (publishedAt, count) => {
+  const minT =
+    historicalPlayerPoints.length > 0
+      ? historicalPlayerPoints[0].t
+      : firstDaily
+      ? firstDaily.t
+      : endT - 86_400_000;
+
+  const buildTagSeries = (publishedAt, dailySelector, fallbackTotal) => {
+    const anchorT = firstDaily ? firstDaily.t : endT;
     const rawStart = Date.parse(publishedAt);
-    const startT = Number.isFinite(rawStart) ? Math.max(minT, Math.min(rawStart, endT)) : minT;
-    if (startT >= endT) {
-      return [
-        { t: minT, value: 0 },
-        { t: endT, value: count },
-      ];
+    const startT = Number.isFinite(rawStart) ? Math.max(minT, Math.min(rawStart, anchorT)) : minT;
+    const points = [];
+    if (startT < anchorT) {
+      points.push({ t: startT, value: 0 });
     }
-    return [
-      { t: startT, value: 0 },
-      { t: endT, value: count },
-    ];
+    if (datedHistory.length > 0) {
+      for (const d of datedHistory) {
+        points.push({ t: d.t, value: dailySelector(d) });
+      }
+    } else {
+      if (points.length === 0) {
+        points.push({ t: minT, value: 0 });
+      }
+      points.push({ t: endT, value: fallbackTotal });
+    }
+    return points;
   };
 
+  const mode =
+    datedHistory.length > 0 && historicalPlayerPoints.length > 0
+      ? "hybrid"
+      : datedHistory.length >= 2
+      ? "daily"
+      : "release";
+
   return {
-    mode: "release",
+    mode,
     seriesList: [
       { key: "player", label: "Player", points: playerPoints },
       {
         key: "inference",
         label: "AI engines",
-        points: spanSeries(inferencePublishedAt, totalInference),
+        points: buildTagSeries(inferencePublishedAt, (d) => d.total_inference || 0, totalInference),
       },
       {
         key: "deps",
         label: "Dependencies",
-        points: spanSeries(depsPublishedAt, totalDeps),
+        points: buildTagSeries(depsPublishedAt, (d) => d.total_deps || 0, totalDeps),
       },
     ],
   };
