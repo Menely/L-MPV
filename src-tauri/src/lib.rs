@@ -166,6 +166,7 @@ pub fn run() {
             commands::get_screenshots_folder_snapshot,
             commands::get_screenshot_thumbnail,
             commands::copy_screenshot_to_clipboard,
+            commands::start_screenshot_drag,
             commands::delete_screenshots,
             commands::open_screenshot_in_viewer,
             commands::open_screenshot_in_explorer,

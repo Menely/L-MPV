@@ -58,6 +58,7 @@ interface ScreenshotCardProps {
   releaseThumbnail: (file: ScreenshotFileItem) => void;
   loadThumbnail: (file: ScreenshotFileItem, isCancelled: () => boolean) => Promise<string>;
   onCardClick: (file: ScreenshotFileItem) => void;
+  onDragOut?: (file: ScreenshotFileItem) => void;
   onCopy: (file: ScreenshotFileItem) => void;
   onReveal: (file: ScreenshotFileItem) => void;
   onDelete: (file: ScreenshotFileItem) => void;
@@ -82,6 +83,7 @@ export const ScreenshotCard = memo(function ScreenshotCard({
   releaseThumbnail,
   loadThumbnail,
   onCardClick,
+  onDragOut,
   onCopy,
   onReveal,
   onDelete,
@@ -89,6 +91,8 @@ export const ScreenshotCard = memo(function ScreenshotCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef(file);
   fileRef.current = file;
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -165,7 +169,36 @@ export const ScreenshotCard = memo(function ScreenshotCard({
           className="screenshots-card__trigger"
           aria-label={file.name}
           aria-pressed={multiSelect ? selected : undefined}
-          onClick={() => onCardClick(file)}
+          onClick={() => {
+            if (suppressClickRef.current) {
+              suppressClickRef.current = false;
+              return;
+            }
+            onCardClick(file);
+          }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            dragStartRef.current = { x: e.clientX, y: e.clientY };
+            suppressClickRef.current = false;
+          }}
+          onPointerMove={(e) => {
+            const start = dragStartRef.current;
+            if (!start || !onDragOut) return;
+            if (e.buttons === 0) {
+              dragStartRef.current = null;
+              return;
+            }
+            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
+            dragStartRef.current = null;
+            suppressClickRef.current = true;
+            onDragOut(file);
+          }}
+          onPointerUp={() => {
+            dragStartRef.current = null;
+          }}
+          onPointerCancel={() => {
+            dragStartRef.current = null;
+          }}
         >
           <div
             className={`screenshots-card__placeholder${

@@ -29,6 +29,10 @@ import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
 import {
+  beginInternalFileDrop,
+  endInternalFileDrop,
+} from "../../utils/fileDropTargets";
+import {
   getSavedControlBarStyle,
   type ControlBarStyle,
 } from "../../theme/controlBarStyle";
@@ -479,6 +483,27 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
       setActiveFilePath(file.rel_path);
     },
     [multiSelect],
+  );
+
+  const handleDragOut = useCallback(
+    (file: ScreenshotFileItem) => {
+      const paths =
+        selectedPaths.size > 0 && selectedPaths.has(file.rel_path)
+          ? Array.from(selectedPaths)
+          : [file.rel_path];
+      const absolutePaths = snapshot
+        ? paths.map((rel) => `${snapshot.root_path}/${rel}`)
+        : [];
+      if (absolutePaths.length > 0) beginInternalFileDrop(absolutePaths);
+      void invoke("start_screenshot_drag", { relPaths: paths })
+        .catch((err) => {
+          showOsd(text.openError(String(err)), { isError: true });
+        })
+        .finally(() => {
+          if (absolutePaths.length > 0) endInternalFileDrop(absolutePaths);
+        });
+    },
+    [selectedPaths, snapshot, text],
   );
 
   const deferredFileSearch = useDeferredValue(fileSearch);
@@ -948,6 +973,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                   releaseThumbnail={releaseThumbnail}
                   loadThumbnail={loadThumbnail}
                   onCardClick={handleCardClick}
+                  onDragOut={handleDragOut}
                   onCopy={handleCopyFileAction}
                   onReveal={handleRevealFileAction}
                   onDelete={handleDeleteSingleFile}

@@ -121,6 +121,76 @@ pub async fn copy_screenshot_to_clipboard(
     .map_err(|e| format!("Failed to copy to clipboard: {e}"))?
 }
 
+/// Starts a native drag-and-drop of one or more L-MPV screenshots to Windows Explorer or other apps.
+#[tauri::command]
+pub async fn start_screenshot_drag(
+    state: State<'_, PlayerState>,
+    window: tauri::WebviewWindow,
+    rel_paths: Vec<String>,
+) -> Result<(), String> {
+    if rel_paths.is_empty() {
+        return Err("No screenshots to drag".into());
+    }
+    let mpv = Arc::clone(&state.mpv);
+
+    // Resolve + validate off the UI thread; the OLE drag itself must run on
+    // the window's main thread (it pumps its own modal loop; from a blocking
+    // pool thread DoDragDrop cancels instantly). Same pattern as
+    // tauri-plugin-drag: run_on_main_thread + sync channel back.
+    let (abs_paths, icon) = tauri::async_runtime::spawn_blocking(move || {
+        let root = resolve_screenshots_root_from_mpv(&mpv)?;
+        let mut abs_paths: Vec<PathBuf> = Vec::with_capacity(rel_paths.len());
+        let mut first_rel: Option<String> = None;
+
+        for rel in &rel_paths {
+            let (norm_rel, canonical) = resolve_inside_root(&root, rel)?;
+            let slash = to_slash_string(&norm_rel);
+            if !is_file_tracked_for_root(&root, &slash)? {
+                return Err("File does not belong to the player gallery".into());
+            }
+            if !canonical.is_file() || !is_supported_image(&canonical) {
+                return Err("Screenshot file not found".into());
+            }
+            if first_rel.is_none() {
+                first_rel = Some(slash);
+            }
+            abs_paths.push(canonical);
+        }
+
+        let icon = first_rel
+            .and_then(|rel| load_or_encode_thumbnail(&root, &rel, DEFAULT_THUMB_WIDTH).ok())
+            .map(drag::Image::Raw)
+            .unwrap_or_else(|| drag::Image::File(abs_paths[0].clone()));
+
+        Ok::<_, String>((abs_paths, icon))
+    })
+    .await
+    .map_err(|e| format!("Failed to start drag: {e}"))??;
+
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    let drag_window = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let result = drag::start_drag(
+                &drag_window,
+                drag::DragItem::Files(abs_paths),
+                icon,
+                |_result, _pos| {},
+                drag::Options::default(),
+            )
+            .map_err(|e| format!("Failed to start drag: {e}"));
+            if let Err(e) = &result {
+                crate::logging::log_warn("screenshots", &format!("start_screenshot_drag: {e}"));
+            }
+            let _ = tx.send(result);
+        })
+        .map_err(|e| format!("Failed to start drag: {e}"))?;
+
+    // The channel resolves when the drag ends (drop or cancel).
+    rx.recv()
+        .map_err(|e| format!("Failed to start drag: {e}"))?
+}
+
 /// Moves selected screenshots inside the screenshots directory to the Recycle Bin.
 #[tauri::command]
 pub async fn delete_screenshots(

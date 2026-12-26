@@ -36,6 +36,7 @@ lofty = { version = "0.25", default-features = false, features = ["id3v2_compres
 souvlaki = { version = "0.9", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
+drag = "=2.1.1"
 winreg = "0.56"
 windows = { version = "0.52", features = [
     "Win32_UI_Shell",

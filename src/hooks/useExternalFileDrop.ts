@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWebview, type DragDropEvent } from "@tauri-apps/api/webview";
 import { getActiveUiScale } from "../theme/tokens";
 import { fileDragPreviewPosition, splitDraggedFileName } from "../utils/fileDragPreview";
-import { dispatchFileDrop, updateFileDropTarget } from "../utils/fileDropTargets";
+import { dispatchFileDrop, isInternalFileDrop, updateFileDropTarget } from "../utils/fileDropTargets";
 
 export function useExternalFileDrop(onFileDrop: (path: string) => void | Promise<void>) {
   const [preview, setPreview] = useState<{
@@ -65,7 +65,7 @@ export function useExternalFileDrop(onFileDrop: (path: string) => void | Promise
         schedulePosition();
       } else {
         clear();
-        if (payload.type === "drop" && payload.paths.length) {
+        if (payload.type === "drop" && payload.paths.length && !isInternalFileDrop(payload.paths)) {
           if (dispatchFileDrop(payload.paths, payload.position)) return;
           void Promise.resolve().then(() => onDropRef.current(payload.paths[0]))
             .catch((error) => console.error("Ошибка обработки перетаскиваемого файла:", error));
