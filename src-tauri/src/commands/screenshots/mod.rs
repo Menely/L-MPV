@@ -157,23 +157,25 @@ pub async fn start_screenshot_drag(
             .map(drag::Image::Raw)
             .unwrap_or_else(|| drag::Image::File(abs_paths[0].clone()));
 
-        #[cfg(windows)]
-        unsafe {
-            // Blocking pool threads may be fresh; OLE drag-out needs COM on the calling thread.
-            let _ = windows::Win32::System::Com::CoInitializeEx(
-                None,
-                windows::Win32::System::Com::COINIT_APARTMENTTHREADED,
-            );
-        }
-
-        drag::start_drag(
+        // ponytail: no manual CoInitializeEx here. drag::start_drag calls
+        // OleInitialize itself (once, process-wide); pre-initializing the
+        // blocking-pool thread as STA makes OleInitialize fail with
+        // RPC_E_CHANGED_MODE on threads already initialized as MTA, and the
+        // crate's Once poisons every later drag. Let the crate own init.
+        let drag_result = drag::start_drag(
             &window,
             drag::DragItem::Files(abs_paths),
             icon,
             |_result, _pos| {},
             drag::Options::default(),
-        )
-        .map_err(|e| format!("Failed to start drag: {e}"))
+        );
+        if let Err(e) = &drag_result {
+            crate::logging::log_warn(
+                "screenshots",
+                &format!("start_screenshot_drag failed: {e}"),
+            );
+        }
+        drag_result.map_err(|e| format!("Failed to start drag: {e}"))
     })
     .await
     .map_err(|e| format!("Failed to start drag: {e}"))?
