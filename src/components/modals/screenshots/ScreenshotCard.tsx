@@ -169,15 +169,15 @@ export const ScreenshotCard = memo(function ScreenshotCard({
           className="screenshots-card__trigger"
           aria-label={file.name}
           aria-pressed={multiSelect ? selected : undefined}
-          onClick={() => {
+          onClick={(e) => {
             if (suppressClickRef.current) {
               suppressClickRef.current = false;
-              return;
+              if (e.detail !== 0) return;
             }
             onCardClick(file);
           }}
           onPointerDown={(e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || !e.isPrimary) return;
             dragStartRef.current = { x: e.clientX, y: e.clientY };
             suppressClickRef.current = false;
           }}

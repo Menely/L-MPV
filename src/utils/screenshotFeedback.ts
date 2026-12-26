@@ -15,9 +15,15 @@ export interface ScreenshotCaptureSource {
   height: number;
 }
 
+export interface ScreenshotEffectPreview {
+  relPath?: string;
+  dataUrl?: string;
+}
+
 export interface ScreenshotEffectDetail {
   kind: ScreenshotEffectKind;
   capture: ScreenshotCaptureSource | null;
+  preview: ScreenshotEffectPreview | null;
 }
 
 let activeCaptureSource: ScreenshotCaptureSource | null = null;
@@ -35,15 +41,20 @@ export function getScreenshotCaptureSource(): ScreenshotCaptureSource | null {
 }
 
 /**
- * Broadcasts a visual screenshot feedback event containing the active frame snapshot.
+ * Broadcasts a visual screenshot feedback event containing the active frame snapshot
+ * and, when available, the exact captured preview source (`relPath` or `dataUrl`).
  */
-export function triggerScreenshotEffect(kind: ScreenshotEffectKind = "save"): void {
+export function triggerScreenshotEffect(
+  kind: ScreenshotEffectKind = "save",
+  preview?: ScreenshotEffectPreview | null,
+): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent<ScreenshotEffectDetail>(SCREENSHOT_EFFECT_EVENT, {
       detail: {
         kind,
         capture: activeCaptureSource ? { ...activeCaptureSource } : null,
+        preview: preview ?? null,
       },
     }),
   );
@@ -61,6 +72,7 @@ export function subscribeScreenshotEffect(
     listener({
       kind: custom.detail?.kind ?? "save",
       capture: custom.detail?.capture ?? null,
+      preview: custom.detail?.preview ?? null,
     });
   };
   window.addEventListener(SCREENSHOT_EFFECT_EVENT, handler);

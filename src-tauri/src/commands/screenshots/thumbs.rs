@@ -75,28 +75,18 @@ fn enqueue_cache_write(path: PathBuf, bytes: Vec<u8>) {
     }
 }
 
-fn encode_thumbnail_jpeg(source_path: &Path, max_width: u32) -> Result<Vec<u8>, String> {
-    let file = fs::File::open(source_path)
-        .map_err(|e| format!("Failed to open image: {e}"))?;
-    let mut reader = image::ImageReader::new(BufReader::new(file))
-        .with_guessed_format()
-        .map_err(|e| format!("Failed to detect image format: {e}"))?;
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(16_384);
-    limits.max_image_height = Some(16_384);
-    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
-    reader.limits(limits);
-    let img = reader
-        .decode()
-        .map_err(|e| format!("Failed to decode image: {e}"))?;
-
+pub(crate) fn encode_image_jpeg(
+    img: &image::DynamicImage,
+    max_width: u32,
+    quality: u8,
+) -> Result<Vec<u8>, String> {
     let src_w = img.width();
     let src_h = img.height();
     if src_w == 0 || src_h == 0 || (src_w as u64) * (src_h as u64) > MAX_DECODE_PIXELS {
         return Err("Invalid image dimensions".into());
     }
 
-    let rgb = img.into_rgb8();
+    let rgb = img.to_rgb8();
     let (dst_w, dst_h) = if src_w > max_width {
         let ratio = max_width as f64 / src_w as f64;
         (max_width, (src_h as f64 * ratio).round().max(1.0) as u32)
@@ -104,11 +94,6 @@ fn encode_thumbnail_jpeg(source_path: &Path, max_width: u32) -> Result<Vec<u8>, 
         (src_w, src_h)
     };
 
-    let quality = if max_width > 640 {
-        STAGE_JPEG_QUALITY
-    } else {
-        THUMB_JPEG_QUALITY
-    };
     let mut jpeg = Vec::with_capacity(if max_width > 640 { 160 * 1024 } else { 32 * 1024 });
 
     if dst_w != src_w || dst_h != src_h {
@@ -137,6 +122,28 @@ fn encode_thumbnail_jpeg(source_path: &Path, max_width: u32) -> Result<Vec<u8>, 
             .map_err(|e| format!("Failed to encode thumbnail: {e}"))?;
     }
     Ok(jpeg)
+}
+
+fn encode_thumbnail_jpeg(source_path: &Path, max_width: u32) -> Result<Vec<u8>, String> {
+    let file = fs::File::open(source_path)
+        .map_err(|e| format!("Failed to open image: {e}"))?;
+    let mut reader = image::ImageReader::new(BufReader::new(file))
+        .with_guessed_format()
+        .map_err(|e| format!("Failed to detect image format: {e}"))?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(16_384);
+    limits.max_image_height = Some(16_384);
+    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+    reader.limits(limits);
+    let img = reader
+        .decode()
+        .map_err(|e| format!("Failed to decode image: {e}"))?;
+    let quality = if max_width > 640 {
+        STAGE_JPEG_QUALITY
+    } else {
+        THUMB_JPEG_QUALITY
+    };
+    encode_image_jpeg(&img, max_width, quality)
 }
 
 fn write_cache_atomic(path: &Path, bytes: &[u8]) {

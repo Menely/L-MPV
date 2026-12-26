@@ -21,7 +21,8 @@ function isRemotePath(path: string): boolean {
 
 /** Checks whether the path names a picture file regardless of probe state. */
 export function isImageFilePath(path: string): boolean {
-  const normalized = path.replace(/\\/g, "/");
+  const withoutQuery = isRemotePath(path) ? path.split(/[?#]/, 1)[0] : path;
+  const normalized = withoutQuery.replace(/\\/g, "/");
   const name = normalized.slice(normalized.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
   if (dot <= 0 || dot === name.length - 1) return false;

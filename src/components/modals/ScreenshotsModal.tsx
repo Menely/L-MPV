@@ -500,7 +500,8 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
           showOsd(text.openError(String(err)), { isError: true });
         })
         .finally(() => {
-          if (absolutePaths.length > 0) endInternalFileDrop(absolutePaths);
+          // Keep suppression briefly after DoDragDrop unwinds so late WebView drop events are ignored.
+          if (absolutePaths.length > 0) endInternalFileDrop(absolutePaths, 400);
         });
     },
     [selectedPaths, snapshot, text],

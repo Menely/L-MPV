@@ -123,3 +123,22 @@ test("audio files, remote streams and animated images keep their current behavio
   );
   assert.equal(isStaticImageMedia(null, 0), false);
 });
+
+test("remote image URLs strip query and fragment while local '#' filenames remain intact", () => {
+  assert.equal(
+    isStaticImageMedia(media({ path: "https://example.com/photo.png?size=large#view" }), 0),
+    true,
+  );
+  assert.equal(
+    isStaticImageMedia(media({ path: "https://example.com/stream.m3u8?token=abc" }), 0),
+    false,
+  );
+  assert.equal(
+    isStaticImageMedia(media({ path: "C:\\Pictures\\shot #1.webp" }), 0),
+    true,
+  );
+  assert.equal(
+    isStaticImageMedia(media({ path: "C:\\Pictures\\photo.png#1" }), 0),
+    false,
+  );
+});

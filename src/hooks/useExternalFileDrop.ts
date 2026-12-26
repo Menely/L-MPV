@@ -54,12 +54,13 @@ export function useExternalFileDrop(onFileDrop: (path: string) => void | Promise
       if (disposed) return;
       if (payload.type === "enter") {
         clear();
-        if (!payload.paths.length) return;
+        if (!payload.paths.length || isInternalFileDrop(payload.paths)) return;
         dragging = true;
         pointRef.current = payload.position;
         updateFileDropTarget(payload.position);
         setPreview({ ...splitDraggedFileName(payload.paths[0]), count: payload.paths.length });
       } else if (payload.type === "over") {
+        if (!dragging) return;
         pointRef.current = payload.position;
         updateFileDropTarget(payload.position);
         schedulePosition();
