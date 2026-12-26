@@ -114,16 +114,6 @@ export const AnalyticsFeatureBars = memo(function AnalyticsFeatureBars({
           </div>
         ))}
       </div>
-
-      {summary.upscale_backends.length > 0 && (
-        <div className="system-analytics-backends">
-          {summary.upscale_backends.map((b) => (
-            <span key={b.key} className="system-settings__badge system-settings__badge--accent">
-              {b.key}: {formatAnalyticsDuration(b.seconds, locale)} ({Math.round(b.share_pct)}%)
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 });

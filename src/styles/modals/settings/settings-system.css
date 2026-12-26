@@ -1412,14 +1412,6 @@
   animation: analyticsFillGrowX 420ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--row-idx, 0) * 32ms) both;
 }
 
-.system-analytics-backends {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 4px;
-}
-
 .system-analytics-table {
   width: 100%;
   table-layout: fixed;
