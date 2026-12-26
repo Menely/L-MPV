@@ -481,6 +481,19 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
     [multiSelect],
   );
 
+  const handleDragOut = useCallback(
+    (file: ScreenshotFileItem) => {
+      const paths =
+        selectedPaths.size > 0 && selectedPaths.has(file.rel_path)
+          ? Array.from(selectedPaths)
+          : [file.rel_path];
+      void invoke("start_screenshot_drag", { relPaths: paths }).catch((err) => {
+        showOsd(text.openError(String(err)), { isError: true });
+      });
+    },
+    [selectedPaths, text],
+  );
+
   const deferredFileSearch = useDeferredValue(fileSearch);
   const deferredFolderSearch = useDeferredValue(folderSearch);
 
@@ -948,6 +961,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                   releaseThumbnail={releaseThumbnail}
                   loadThumbnail={loadThumbnail}
                   onCardClick={handleCardClick}
+                  onDragOut={handleDragOut}
                   onCopy={handleCopyFileAction}
                   onReveal={handleRevealFileAction}
                   onDelete={handleDeleteSingleFile}

@@ -973,7 +973,7 @@ html.no-animations .screenshots-card__placeholder,
   background: transparent;
   color: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: grab;
 }
 
 /* Lightweight GPU opacity reveal (zero per-card Gaussian blur passes) */

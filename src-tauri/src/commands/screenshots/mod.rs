@@ -121,6 +121,64 @@ pub async fn copy_screenshot_to_clipboard(
     .map_err(|e| format!("Failed to copy to clipboard: {e}"))?
 }
 
+/// Starts a native drag-and-drop of one or more L-MPV screenshots to Windows Explorer or other apps.
+#[tauri::command]
+pub async fn start_screenshot_drag(
+    state: State<'_, PlayerState>,
+    window: tauri::WebviewWindow,
+    rel_paths: Vec<String>,
+) -> Result<(), String> {
+    if rel_paths.is_empty() {
+        return Err("No screenshots to drag".into());
+    }
+    let mpv = Arc::clone(&state.mpv);
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let root = resolve_screenshots_root_from_mpv(&mpv)?;
+        let mut abs_paths: Vec<PathBuf> = Vec::with_capacity(rel_paths.len());
+        let mut first_rel: Option<String> = None;
+
+        for rel in &rel_paths {
+            let (norm_rel, canonical) = resolve_inside_root(&root, rel)?;
+            let slash = to_slash_string(&norm_rel);
+            if !is_file_tracked_for_root(&root, &slash)? {
+                return Err("File does not belong to the player gallery".into());
+            }
+            if !canonical.is_file() || !is_supported_image(&canonical) {
+                return Err("Screenshot file not found".into());
+            }
+            if first_rel.is_none() {
+                first_rel = Some(slash);
+            }
+            abs_paths.push(canonical);
+        }
+
+        let icon = first_rel
+            .and_then(|rel| load_or_encode_thumbnail(&root, &rel, DEFAULT_THUMB_WIDTH).ok())
+            .map(drag::Image::Raw)
+            .unwrap_or_else(|| drag::Image::File(abs_paths[0].clone()));
+
+        #[cfg(windows)]
+        unsafe {
+            // Blocking pool threads may be fresh; OLE drag-out needs COM on the calling thread.
+            let _ = windows::Win32::System::Com::CoInitializeEx(
+                None,
+                windows::Win32::System::Com::COINIT_APARTMENTTHREADED,
+            );
+        }
+
+        drag::start_drag(
+            &window,
+            drag::DragItem::Files(abs_paths),
+            icon,
+            |_result, _pos| {},
+            drag::Options::default(),
+        )
+        .map_err(|e| format!("Failed to start drag: {e}"))
+    })
+    .await
+    .map_err(|e| format!("Failed to start drag: {e}"))?
+}
+
 /// Moves selected screenshots inside the screenshots directory to the Recycle Bin.
 #[tauri::command]
 pub async fn delete_screenshots(
