@@ -153,7 +153,7 @@ export const AnalyticsActivityChart = memo(function AnalyticsActivityChart({
                           style={{ height: `${(videoPct / totalPct) * 100}%` }}
                         />
                       )}
-                      {hasUpscale && <span className="system-analytics-bar-ai-dot" />}
+                      {hasUpscale && <span className="system-analytics-bar-ai-cap" />}
                     </div>
                   )}
                 </div>

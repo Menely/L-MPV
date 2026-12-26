@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/badge/Version-2.8.5-10b981?style=for-the-badge&labelColor=21262d" alt="Version 2.8.5"></a>
+  <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/badge/Version-2.8.6-10b981?style=for-the-badge&labelColor=21262d" alt="Version 2.8.6"></a>
   <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/github/downloads/Menely/L-MPV/total?style=for-the-badge&logo=github&logoColor=white&label=Downloads&color=0891b2&labelColor=21262d" alt="Downloads"></a>
   <a href="https://t.me/+_ngzHkrUNZs5YzQ6"><img src="https://img.shields.io/badge/Telegram-Channel-229ed9?style=for-the-badge&logo=telegram&logoColor=white&labelColor=21262d" alt="Telegram Channel"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-4f46e5?style=for-the-badge&labelColor=21262d" alt="GPLv3 License"></a>

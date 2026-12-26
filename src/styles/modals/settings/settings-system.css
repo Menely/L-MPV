@@ -1194,16 +1194,14 @@
   background: #10b981;
 }
 
-.system-analytics-bar-ai-dot {
+.system-analytics-bar-ai-cap {
   position: absolute;
-  top: 2px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #e9d5ff;
-  box-shadow: 0 0 5px #a855f7;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(to right, #c084fc, #a855f7);
+  pointer-events: none;
 }
 
 .system-analytics-bar-label {

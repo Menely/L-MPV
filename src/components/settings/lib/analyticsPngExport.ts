@@ -523,10 +523,13 @@ function drawDailyChartCard(
         ctx.fill();
       }
       if (d.upscale_sec > 0) {
-        ctx.beginPath();
-        ctx.arc(cx, by + 5, 3, 0, Math.PI * 2);
-        ctx.fillStyle = ANALYTICS_CHART_COLORS.upscaleDot;
-        ctx.fill();
+        const capH = Math.min(4, barH);
+        ctx.save();
+        roundRectPath(ctx, bx, by, barW, barH, 5);
+        ctx.clip();
+        ctx.fillStyle = ANALYTICS_CHART_COLORS.upscale;
+        ctx.fillRect(bx, by, barW, capH);
+        ctx.restore();
       }
       if (peakTotal > 0 && d.date === peakDay.date && total === peakTotal) {
         const peakTxt = formatAnalyticsDuration(total, locale);
