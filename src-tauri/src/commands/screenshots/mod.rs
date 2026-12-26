@@ -132,7 +132,12 @@ pub async fn start_screenshot_drag(
         return Err("No screenshots to drag".into());
     }
     let mpv = Arc::clone(&state.mpv);
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+
+    // Resolve + validate off the UI thread; the OLE drag itself must run on
+    // the window's main thread (it pumps its own modal loop; from a blocking
+    // pool thread DoDragDrop cancels instantly). Same pattern as
+    // tauri-plugin-drag: run_on_main_thread + sync channel back.
+    let (abs_paths, icon) = tauri::async_runtime::spawn_blocking(move || {
         let root = resolve_screenshots_root_from_mpv(&mpv)?;
         let mut abs_paths: Vec<PathBuf> = Vec::with_capacity(rel_paths.len());
         let mut first_rel: Option<String> = None;
@@ -157,28 +162,33 @@ pub async fn start_screenshot_drag(
             .map(drag::Image::Raw)
             .unwrap_or_else(|| drag::Image::File(abs_paths[0].clone()));
 
-        // ponytail: no manual CoInitializeEx here. drag::start_drag calls
-        // OleInitialize itself (once, process-wide); pre-initializing the
-        // blocking-pool thread as STA makes OleInitialize fail with
-        // RPC_E_CHANGED_MODE on threads already initialized as MTA, and the
-        // crate's Once poisons every later drag. Let the crate own init.
-        let drag_result = drag::start_drag(
-            &window,
-            drag::DragItem::Files(abs_paths),
-            icon,
-            |_result, _pos| {},
-            drag::Options::default(),
-        );
-        if let Err(e) = &drag_result {
-            crate::logging::log_warn(
-                "screenshots",
-                &format!("start_screenshot_drag failed: {e}"),
-            );
-        }
-        drag_result.map_err(|e| format!("Failed to start drag: {e}"))
+        Ok::<_, String>((abs_paths, icon))
     })
     .await
-    .map_err(|e| format!("Failed to start drag: {e}"))?
+    .map_err(|e| format!("Failed to start drag: {e}"))??;
+
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    let drag_window = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let result = drag::start_drag(
+                &drag_window,
+                drag::DragItem::Files(abs_paths),
+                icon,
+                |_result, _pos| {},
+                drag::Options::default(),
+            )
+            .map_err(|e| format!("Failed to start drag: {e}"));
+            if let Err(e) = &result {
+                crate::logging::log_warn("screenshots", &format!("start_screenshot_drag: {e}"));
+            }
+            let _ = tx.send(result);
+        })
+        .map_err(|e| format!("Failed to start drag: {e}"))?;
+
+    // The channel resolves when the drag ends (drop or cancel).
+    rx.recv()
+        .map_err(|e| format!("Failed to start drag: {e}"))?
 }
 
 /// Moves selected screenshots inside the screenshots directory to the Recycle Bin.
