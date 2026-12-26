@@ -16,6 +16,20 @@ export function updateFileDropTarget(point?: Point): void {
   const active = point ? targetAt(point) : undefined;
   for (const target of targets) target.hover(target === active);
 }
+const internalDrops = new Set<string>();
+function normalizeDropPath(path: string): string {
+  return path.replace(/\\/g, "/").toLowerCase();
+}
+/** Remember paths dragged out of the gallery so their drop back into our webview is ignored. */
+export function beginInternalFileDrop(paths: string[]): void {
+  for (const path of paths) internalDrops.add(normalizeDropPath(path));
+}
+export function endInternalFileDrop(paths: string[]): void {
+  for (const path of paths) internalDrops.delete(normalizeDropPath(path));
+}
+export function isInternalFileDrop(paths: string[]): boolean {
+  return paths.length > 0 && paths.every(path => internalDrops.has(normalizeDropPath(path)));
+}
 /** Claim before the global player's handler opens the first dropped file. */
 export function dispatchFileDrop(paths: string[], point: Point): boolean {
   const target = targetAt(point);

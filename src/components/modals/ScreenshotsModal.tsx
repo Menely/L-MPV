@@ -29,6 +29,10 @@ import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
 import {
+  beginInternalFileDrop,
+  endInternalFileDrop,
+} from "../../utils/fileDropTargets";
+import {
   getSavedControlBarStyle,
   type ControlBarStyle,
 } from "../../theme/controlBarStyle";
@@ -487,11 +491,19 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
         selectedPaths.size > 0 && selectedPaths.has(file.rel_path)
           ? Array.from(selectedPaths)
           : [file.rel_path];
-      void invoke("start_screenshot_drag", { relPaths: paths }).catch((err) => {
-        showOsd(text.openError(String(err)), { isError: true });
-      });
+      const absolutePaths = snapshot
+        ? paths.map((rel) => `${snapshot.root_path}/${rel}`)
+        : [];
+      if (absolutePaths.length > 0) beginInternalFileDrop(absolutePaths);
+      void invoke("start_screenshot_drag", { relPaths: paths })
+        .catch((err) => {
+          showOsd(text.openError(String(err)), { isError: true });
+        })
+        .finally(() => {
+          if (absolutePaths.length > 0) endInternalFileDrop(absolutePaths);
+        });
     },
-    [selectedPaths, text],
+    [selectedPaths, snapshot, text],
   );
 
   const deferredFileSearch = useDeferredValue(fileSearch);
