@@ -13,7 +13,7 @@
   </g>
 
   <g filter="url(#sketch)">
-    <path d="M 104.0 123.0 L 756.0 122.5" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M 104.0 123.0 L 756.0 121.9" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M 104.0 353.8 L 756.0 353.8" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M 104.0 372.8 L 756.0 372.4" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <line x1="104" y1="74" x2="104" y2="392" stroke="#e6edf3" stroke-width="2.6" stroke-linecap="round"/>
@@ -35,7 +35,7 @@
   <text x="756.0" y="418" text-anchor="middle" fill="#e6edf3" font-size="14" font-weight="600">Dec 26</text>
 
   <rect x="130" y="96" width="11" height="11" rx="2" fill="#34d399"/>
-  <text x="148" y="106" fill="#e6edf3" font-size="13.5" font-weight="700">Player · 1,695</text>
+  <text x="148" y="106" fill="#e6edf3" font-size="13.5" font-weight="700">Player · 1,699</text>
   <rect x="130" y="120" width="11" height="11" rx="2" fill="#38bdf8"/>
   <text x="148" y="130" fill="#e6edf3" font-size="13.5" font-weight="700">AI engines · 240</text>
   <rect x="130" y="144" width="11" height="11" rx="2" fill="#fbbf24"/>
@@ -43,5 +43,5 @@
 
   <text x="26" y="233" text-anchor="middle" transform="rotate(-90 26 233)" fill="#e6edf3" font-size="15" font-weight="700">GitHub Downloads</text>
   <text x="430" y="444" text-anchor="middle" fill="#e6edf3" font-size="15" font-weight="700">Date</text>
-  <text x="756" y="444" text-anchor="end" fill="#8b949e" font-size="12.5" font-weight="600">Total: 2,058</text>
+  <text x="756" y="444" text-anchor="end" fill="#8b949e" font-size="12.5" font-weight="600">Total: 2,062</text>
 </svg>
