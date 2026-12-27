@@ -17,6 +17,105 @@ const VIEWPORT_MARGIN_PX = 8;
 const OFFSET_PX = 8;
 const BOTTOM_ZONE_PX = 120;
 
+function normalizeTooltipText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+export interface RedundantTooltipCheck {
+  hasExplicitTooltip: boolean;
+  tooltipText: string;
+  visibleText: string;
+  isClipped: boolean;
+}
+
+/**
+ * Pure check for whether a native `title` tooltip only repeats text that is
+ * already fully visible on screen. Explicit `data-tooltip` overrides always show.
+ */
+export function shouldSuppressRedundantTooltip(
+  check: RedundantTooltipCheck,
+): boolean {
+  if (check.hasExplicitTooltip) return false;
+  const normalizedTooltip = normalizeTooltipText(check.tooltipText);
+  const normalizedVisible = normalizeTooltipText(check.visibleText);
+  if (!normalizedTooltip || !normalizedVisible) return false;
+  if (normalizedTooltip !== normalizedVisible) return false;
+  return !check.isClipped;
+}
+
+function readVisibleElementText(el: HTMLElement): string {
+  if (el instanceof HTMLInputElement) {
+    return el.type === "password" ? "" : el.value;
+  }
+  if (el instanceof HTMLTextAreaElement) {
+    return el.value;
+  }
+  return el.textContent ?? "";
+}
+
+function isElementOverflowing(node: Element): boolean {
+  const style = window.getComputedStyle(node);
+  const clipsX = style.overflowX !== "visible";
+  const clipsY = style.overflowY !== "visible";
+  if (clipsX && node.scrollWidth > node.clientWidth + 1) return true;
+  if (clipsY && node.scrollHeight > node.clientHeight + 1) return true;
+  return false;
+}
+
+function hasClippedText(el: HTMLElement): boolean {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    return (
+      el.scrollWidth > el.clientWidth + 1 ||
+      el.scrollHeight > el.clientHeight + 1
+    );
+  }
+  if (isElementOverflowing(el)) return true;
+
+  // Walk visible text-bearing descendants so CSS ellipsis on inner spans still
+  // triggers the tooltip while decorative icons/overlays are ignored.
+  const stack: Element[] = Array.from(el.children);
+  while (stack.length > 0) {
+    const child = stack.pop();
+    if (!child) continue;
+    if (
+      child instanceof SVGElement ||
+      child.getAttribute("aria-hidden") === "true"
+    ) {
+      continue;
+    }
+    if (!child.textContent || child.textContent.trim().length === 0) {
+      continue;
+    }
+    if (isElementOverflowing(child)) return true;
+    for (let i = 0; i < child.children.length; i += 1) {
+      stack.push(child.children[i]);
+    }
+  }
+  return false;
+}
+
+function isRedundantTextTooltip(el: HTMLElement, text: string): boolean {
+  const hasExplicitTooltip = el.hasAttribute("data-tooltip");
+  if (hasExplicitTooltip) return false;
+  const visibleText = readVisibleElementText(el);
+  if (
+    !shouldSuppressRedundantTooltip({
+      hasExplicitTooltip,
+      tooltipText: text,
+      visibleText,
+      isClipped: false,
+    })
+  ) {
+    return false;
+  }
+  return shouldSuppressRedundantTooltip({
+    hasExplicitTooltip,
+    tooltipText: text,
+    visibleText,
+    isClipped: hasClippedText(el),
+  });
+}
+
 function readTooltipText(el: HTMLElement): string {
   const explicit = el.getAttribute("data-tooltip");
   if (explicit !== null) return explicit.trim();
@@ -90,9 +189,6 @@ export function initTooltipLayer(): () => void {
       }
       el.removeAttribute(STASH_ATTR);
     }
-    if (el.getAttribute("aria-describedby") === TOOLTIP_ID) {
-      el.removeAttribute("aria-describedby");
-    }
   };
 
   const detachObserver = () => {
@@ -141,7 +237,7 @@ export function initTooltipLayer(): () => void {
   const showNow = (el: HTMLElement) => {
     if (!tooltipEl) return;
     const text = readTooltipText(el);
-    if (!text) return;
+    if (!text || isRedundantTextTooltip(el, text)) return;
     tooltipEl.textContent = text;
     positionTooltip(el);
     tooltipEl.setAttribute("data-visible", "true");
@@ -150,18 +246,25 @@ export function initTooltipLayer(): () => void {
     isVisible = true;
   };
 
-  const hideTooltip = () => {
-    clearShowTimer();
-    detachObserver();
-    if (activeEl) {
-      restoreTitle(activeEl);
-      activeEl = null;
+  const dismissTooltip = () => {
+    if (activeEl && activeEl.getAttribute("aria-describedby") === TOOLTIP_ID) {
+      activeEl.removeAttribute("aria-describedby");
     }
     if (isVisible && tooltipEl) {
       tooltipEl.setAttribute("data-visible", "false");
       tooltipEl.setAttribute("aria-hidden", "true");
       isVisible = false;
       lastHiddenAt = performance.now();
+    }
+  };
+
+  const hideTooltip = () => {
+    clearShowTimer();
+    detachObserver();
+    dismissTooltip();
+    if (activeEl) {
+      restoreTitle(activeEl);
+      activeEl = null;
     }
     pointerInside = false;
   };
@@ -170,7 +273,12 @@ export function initTooltipLayer(): () => void {
     if (activeEl === el) {
       if (isVisible) {
         const nextText = readTooltipText(el);
-        if (tooltipEl && nextText && tooltipEl.textContent !== nextText) {
+        if (!nextText) {
+          hideTooltip();
+        } else if (isRedundantTextTooltip(el, nextText)) {
+          // Keep `title` stashed while hovered so WebView2's native tooltip stays suppressed.
+          dismissTooltip();
+        } else if (tooltipEl && tooltipEl.textContent !== nextText) {
           tooltipEl.textContent = nextText;
           positionTooltip(el);
         }
@@ -195,6 +303,8 @@ export function initTooltipLayer(): () => void {
         const updated = readTooltipText(activeEl);
         if (!updated) {
           hideTooltip();
+        } else if (isRedundantTextTooltip(activeEl, updated)) {
+          dismissTooltip();
         } else if (tooltipEl.textContent !== updated) {
           tooltipEl.textContent = updated;
           positionTooltip(activeEl);

@@ -9,7 +9,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 18px 8px 12px;
+  padding: 9px 18px 9px 14px;
   background: var(--bg-pill);
   border: 1px solid var(--border-pill);
   border-radius: var(--radius-controls, 16px);
@@ -70,24 +70,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-control, 8px);
-  background: var(--surface-accent-subtle, var(--surface-level-3));
-  border: 1px solid var(--border-pill, rgba(255, 255, 255, 0.12));
   flex-shrink: 0;
-}
-
-.glass-hud-pill--docked .glass-hud-pill__icon-slot {
-  background: var(--surface-level-3);
-  border-color: var(--border);
-  border-radius: min(var(--radius-control, 8px), 8px);
 }
 
 .glass-hud-pill__icon-slot svg {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
   pointer-events: none;
 }
