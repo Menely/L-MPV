@@ -240,6 +240,8 @@ pub fn run() {
             commands::set_auto_select_external_audio,
             commands::get_play_next_on_end,
             commands::set_play_next_on_end,
+            commands::get_lock_window_aspect_ratio,
+            commands::set_lock_window_aspect_ratio,
             commands::get_subtitles_avoid_ui,
             commands::set_subtitles_avoid_ui_setting,
             commands::update_subtitles_avoid_ui,

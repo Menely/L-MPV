@@ -664,7 +664,6 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
             type="button"
             className={`btn ${isAiActive ? "btn--primary" : "btn--secondary"}`}
             onClick={() => updateSettings({ mode: isAiActive ? "off" : "ai" })}
-            title={isAiActive ? dict.settings.upscaling.toggleOff : dict.settings.upscaling.toggleOn}
             style={{ borderRadius: "var(--radius-control)", padding: "6px 14px", fontWeight: 600, fontSize: "var(--fs-sm)" }}
             >
             <span

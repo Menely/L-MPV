@@ -171,6 +171,26 @@ pub fn set_play_next_on_end(
     Ok(())
 }
 
+/// Returns whether interactive window resizing preserves the video aspect ratio.
+#[tauri::command]
+pub fn get_lock_window_aspect_ratio() -> Result<bool, String> {
+    Ok(AppSettings::load_portable_result()?.lock_window_aspect_ratio)
+}
+
+/// Sets whether interactive window resizing preserves the video aspect ratio.
+#[tauri::command]
+pub fn set_lock_window_aspect_ratio(enabled: bool) -> Result<(), String> {
+    let previous = crate::window_aspect_ratio::is_aspect_ratio_lock_enabled();
+    crate::window_aspect_ratio::set_aspect_ratio_lock_enabled(enabled);
+    if let Err(error) = AppSettings::update_portable(|settings| {
+        settings.lock_window_aspect_ratio = enabled;
+    }) {
+        crate::window_aspect_ratio::set_aspect_ratio_lock_enabled(previous);
+        return Err(error);
+    }
+    Ok(())
+}
+
 /// Returns the current status of dynamic subtitle offset above UI controls.
 #[tauri::command]
 pub fn get_subtitles_avoid_ui() -> Result<bool, String> {
@@ -303,6 +323,7 @@ pub struct SettingsModalSnapshot {
     pub auto_load_tracks: bool,
     pub auto_select_external_audio: bool,
     pub play_next_on_end: bool,
+    pub lock_window_aspect_ratio: bool,
     pub subtitles_avoid_ui: bool,
     pub screenshot_subtitles: bool,
     pub app_version: String,
@@ -332,6 +353,7 @@ pub async fn get_settings_modal_snapshot(
             auto_load_tracks: s.auto_load_tracks,
             auto_select_external_audio: s.auto_select_external_audio,
             play_next_on_end: s.play_next_on_end,
+            lock_window_aspect_ratio: s.lock_window_aspect_ratio,
             subtitles_avoid_ui: s.subtitles_avoid_ui,
             screenshot_subtitles: s.screenshot_subtitles,
             app_version: env!("CARGO_PKG_VERSION").to_string(),

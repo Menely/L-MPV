@@ -215,6 +215,8 @@ export interface TranslationDict {
       saveTracksToDirDesc: string;
       timelinePreviewTitle: string;
       timelinePreviewDesc: string;
+      lockWindowAspectTitle: string;
+      lockWindowAspectDesc: string;
 
       // Language
       languageSection: string;

@@ -116,9 +116,9 @@ export const ElasticVolumeBar = memo(function ElasticVolumeBar({
     const state = stateRef.current;
     const isAlreadySettled =
       Math.abs(volume - state.fillVol) < 0.06 &&
-      Math.abs(volume - state.bulgeVol) < 0.14 &&
       Math.abs(state.bulgeVel) < 0.8 &&
-      state.bulgeAmp < 0.012;
+      state.bulgeAmp < 0.012 &&
+      Math.abs(state.dirBias) < 0.02;
     if (isAlreadySettled) return;
 
     const tick = (now: number) => {

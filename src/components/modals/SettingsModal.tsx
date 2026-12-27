@@ -118,6 +118,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     autoLoadTracks, setAutoLoadTracks,
     autoSelectExternalAudio, setAutoSelectExternalAudio,
     playNextOnEnd, setPlayNextOnEnd,
+    lockWindowAspectRatio, setLockWindowAspectRatio,
     appVersion, setAppVersion,
     visibleButtons, setVisibleButtons,
     skipOpeningSeconds, setSkipOpeningSeconds,
@@ -580,6 +581,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           setAutoLoadTracks,
           setAutoSelectExternalAudio,
           setPlayNextOnEnd,
+          setLockWindowAspectRatio,
           setSubtitlesAvoidUi,
           setScreenshotSubtitles,
           setAppVersion,
@@ -775,6 +777,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           autoLoadTracks={autoLoadTracks} setAutoLoadTracks={setAutoLoadTracks}
           autoSelectExternalAudio={autoSelectExternalAudio} setAutoSelectExternalAudio={setAutoSelectExternalAudio}
           playNextOnEnd={playNextOnEnd} setPlayNextOnEnd={setPlayNextOnEnd}
+          lockWindowAspectRatio={lockWindowAspectRatio} setLockWindowAspectRatio={setLockWindowAspectRatio}
           hotloadEnabled={hotloadEnabled} setHotloadEnabled={setHotloadEnabled}
           hideControlsInUpperHalf={hideControlsInUpperHalf} setHideControlsInUpperHalf={setHideControlsInUpperHalf}
           openSections={openSections} onToggleSection={toggleSection}

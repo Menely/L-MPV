@@ -151,6 +151,9 @@ pub struct AppSettings {
     /// Action on video end: true — play next video, false — do nothing.
     #[serde(default = "default_true")]
     pub play_next_on_end: bool,
+    /// Lock interactive window resizing to the video aspect ratio (true by default).
+    #[serde(default = "default_true")]
+    pub lock_window_aspect_ratio: bool,
     /// Application launch counter for periodic background update checks.
     #[serde(default)]
     pub launch_count: u64,
@@ -249,6 +252,7 @@ impl Default for AppSettings {
             subtitles_avoid_ui: false,
             screenshot_subtitles: false,
             play_next_on_end: true,
+            lock_window_aspect_ratio: true,
             launch_count: 0,
             postponed_until_launch: 0,
             last_version: String::new(),
@@ -356,6 +360,9 @@ impl AppSettings {
                     }
                     if let Some(value) = value.get("play_next_on_end").and_then(|item| item.as_bool()) {
                         fallback.play_next_on_end = value;
+                    }
+                    if let Some(value) = value.get("lock_window_aspect_ratio").and_then(|item| item.as_bool()) {
+                        fallback.lock_window_aspect_ratio = value;
                     }
                     if let Some(value) = value.get("launch_count").and_then(|item| item.as_u64()) {
                         fallback.launch_count = value;

@@ -141,7 +141,6 @@ export const ModelListItem: React.FC<ModelListItemProps> = React.memo(({
               lineHeight: 1,
               fontVariantNumeric: "tabular-nums",
             }}
-            title={dict.settings.upscaling.modelNumberTip(idx + 1)}
             >
             {idx + 1}
           </div>

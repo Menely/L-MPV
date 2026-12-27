@@ -25,6 +25,7 @@ export interface SettingsModalSnapshot {
   auto_load_tracks: boolean;
   auto_select_external_audio: boolean;
   play_next_on_end: boolean;
+  lock_window_aspect_ratio: boolean;
   subtitles_avoid_ui: boolean;
   screenshot_subtitles: boolean;
   app_version: string;
@@ -38,6 +39,7 @@ export interface SettingsSnapshotApplyTargets {
   setAutoLoadTracks: (value: boolean) => void;
   setAutoSelectExternalAudio: (value: boolean) => void;
   setPlayNextOnEnd: (value: boolean) => void;
+  setLockWindowAspectRatio: (value: boolean) => void;
   setSubtitlesAvoidUi: (value: boolean) => void;
   setScreenshotSubtitles: (value: boolean) => void;
   setAppVersion: (value: string) => void;
@@ -75,6 +77,7 @@ export function applySettingsModalSnapshot(
   targets.setAutoLoadTracks(snap.auto_load_tracks);
   targets.setAutoSelectExternalAudio(snap.auto_select_external_audio);
   targets.setPlayNextOnEnd(snap.play_next_on_end);
+  targets.setLockWindowAspectRatio(snap.lock_window_aspect_ratio);
   targets.setSubtitlesAvoidUi(snap.subtitles_avoid_ui);
   try {
     localStorage.setItem("l-mpv-subtitles-avoid-ui", snap.subtitles_avoid_ui ? "true" : "false");

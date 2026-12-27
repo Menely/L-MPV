@@ -1,0 +1,64 @@
+/* ─── Global Styled Tooltip Layer ─────────────────────── */
+.lmpv-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 99999;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: calc(var(--radius-control, 8px) + 2px);
+  border: 1px solid color-mix(in srgb, var(--accent, #7fc7ff) 24%, var(--border, rgba(255, 255, 255, 0.14)));
+  background: color-mix(in srgb, var(--surface-tone-1, #1b1f28) 92%, transparent);
+  color: var(--text-primary, #f3f6fb);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 500;
+  line-height: 1.38;
+  letter-spacing: 0.005em;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.44),
+    0 2px 6px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transform-origin: center top;
+  transform: translate3d(0, -4px, 0) scale(0.97);
+  transition:
+    opacity 130ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 130ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    visibility 130ms step-end;
+  will-change: opacity, transform;
+}
+
+.lmpv-tooltip[data-side="top"] {
+  transform-origin: center bottom;
+  transform: translate3d(0, 4px, 0) scale(0.97);
+}
+
+.lmpv-tooltip[data-visible="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    visibility 0ms step-start;
+}
+
+html.no-animations .lmpv-tooltip,
+html.no-animations .lmpv-tooltip[data-visible="true"] {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lmpv-tooltip,
+  .lmpv-tooltip[data-visible="true"] {
+    transition: none !important;
+  }
+}

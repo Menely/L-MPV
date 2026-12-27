@@ -58,6 +58,7 @@ export function useSettingsState() {
   const [autoLoadTracks, setAutoLoadTracks] = useState<boolean>(false);
   const [autoSelectExternalAudio, setAutoSelectExternalAudio] = useState<boolean>(false);
   const [playNextOnEnd, setPlayNextOnEnd] = useState<boolean>(true);
+  const [lockWindowAspectRatio, setLockWindowAspectRatio] = useState<boolean>(true);
   const [appVersion, setAppVersion] = useState<string>("2.8.6");
   const [visibleButtons, setVisibleButtons] = useState<Record<string, boolean>>({});
   const [skipOpeningSeconds, setSkipOpeningSeconds] = useState<number>(() => getSavedSkipOpeningSeconds());
@@ -97,6 +98,7 @@ export function useSettingsState() {
     autoLoadTracks, setAutoLoadTracks,
     autoSelectExternalAudio, setAutoSelectExternalAudio,
     playNextOnEnd, setPlayNextOnEnd,
+    lockWindowAspectRatio, setLockWindowAspectRatio,
     appVersion, setAppVersion,
     visibleButtons, setVisibleButtons,
     skipOpeningSeconds, setSkipOpeningSeconds,

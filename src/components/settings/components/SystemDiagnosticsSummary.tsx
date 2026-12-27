@@ -158,7 +158,6 @@ export function SystemDiagnosticsSummary({
             className={`system-diagnostics__btn system-diagnostics__btn--primary${
               copied ? " system-diagnostics__btn--copied" : ""
             }`}
-            title={f.btnCopyReportTooltip}
           >
             <CopyCheckMorphIcon copied={copied} size={14} />
             <span>{copied ? f.reportCopied : f.btnCopyReport}</span>
@@ -171,7 +170,6 @@ export function SystemDiagnosticsSummary({
               onRefresh();
             }}
             className="system-diagnostics__btn"
-            title={f.btnRefreshTooltip}
           >
             <RefreshMorphIcon spinning={loading} triggerKey={refreshTrigger} size={14} />
             <span>{f.btnRefresh}</span>

@@ -31,6 +31,14 @@ pub fn apply_window_setup(app: &tauri::AppHandle, initial_icon_variant: &'static
         let hwnd = window.hwnd().unwrap();
         println!("[L-MPV] HWND получен: {:?}", hwnd);
 
+        // Apply initial DPI scale factor and saved aspect-ratio lock preference before subclassing.
+        if let Ok(scale) = window.scale_factor() {
+            window_aspect_ratio::set_window_scale_factor(scale);
+        }
+        window_aspect_ratio::set_aspect_ratio_lock_enabled(
+            crate::commands::AppSettings::load_portable().lock_window_aspect_ratio,
+        );
+
         // Obtain access to mpv from Tauri State
         let state = app.state::<PlayerState>();
 

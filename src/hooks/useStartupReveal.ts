@@ -178,9 +178,10 @@ export function useStartupReveal({
             targetHeight = targetHeight * ratio;
           }
 
-          // Clamp lower bound to keep UI readable and aspect ratio intact
-          const MIN_WIDTH = 560;
-          const MIN_HEIGHT = 180;
+          // Clamp lower bound to keep UI readable while never inflating a vertical
+          // or ultrawide video past the monitor's comfortable work area.
+          const MIN_WIDTH = 400;
+          const MIN_HEIGHT = 220;
 
           if (targetWidth < MIN_WIDTH || targetHeight < MIN_HEIGHT) {
             const ratio = Math.max(MIN_WIDTH / targetWidth, MIN_HEIGHT / targetHeight);
@@ -188,11 +189,35 @@ export function useStartupReveal({
             targetHeight = targetHeight * ratio;
           }
 
+          const workAreaMaxWidth = Math.max(MIN_WIDTH, window.screen.availWidth * 0.9);
+          const workAreaMaxHeight = Math.max(MIN_HEIGHT, window.screen.availHeight * 0.9);
+          const clampedHeight = targetHeight > workAreaMaxHeight;
+          const clampedWidth = targetWidth > workAreaMaxWidth;
+          targetWidth = Math.min(Math.max(targetWidth, MIN_WIDTH), workAreaMaxWidth);
+          targetHeight = Math.min(Math.max(targetHeight, MIN_HEIGHT), workAreaMaxHeight);
+
           // Even physical dimensions prevent 1px subpixel DirectX swapchain desync lines
+          const minPhysWidth = Math.round(MIN_WIDTH * scaleFactor);
+          const minPhysHeight = Math.round(MIN_HEIGHT * scaleFactor);
+          const maxPhysWidth = Math.max(minPhysWidth, Math.floor(workAreaMaxWidth * scaleFactor));
+          const maxPhysHeight = Math.max(minPhysHeight, Math.floor(workAreaMaxHeight * scaleFactor));
+
           let physWidth = Math.round(targetWidth * scaleFactor);
-          if (physWidth % 2 !== 0) physWidth += 1;
-          let physHeight = Math.round(physWidth / videoAspect);
-          if (physHeight % 2 !== 0) physHeight += 1;
+          if (physWidth > maxPhysWidth) physWidth = maxPhysWidth;
+          if (physWidth % 2 !== 0) physWidth = physWidth >= maxPhysWidth ? physWidth - 1 : physWidth + 1;
+          if (physWidth < minPhysWidth) {
+            physWidth = minPhysWidth % 2 === 0 ? minPhysWidth : minPhysWidth + 1;
+          }
+
+          let physHeight =
+            clampedHeight || clampedWidth
+              ? Math.round(targetHeight * scaleFactor)
+              : Math.round(physWidth / videoAspect);
+          if (physHeight > maxPhysHeight) physHeight = maxPhysHeight;
+          if (physHeight % 2 !== 0) physHeight = physHeight >= maxPhysHeight ? physHeight - 1 : physHeight + 1;
+          if (physHeight < minPhysHeight) {
+            physHeight = minPhysHeight % 2 === 0 ? minPhysHeight : minPhysHeight + 1;
+          }
 
           markStartupPhase("resize_start_ms");
           await appWindow.setSize(new PhysicalSize(physWidth, physHeight));

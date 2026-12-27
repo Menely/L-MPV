@@ -217,6 +217,9 @@ export const en: TranslationDict = {
         "When exporting a track via the download button, save the file directly in the video's directory. Disabled = pick a folder manually.",
       timelinePreviewTitle: "Timeline preview",
       timelinePreviewDesc: "Show a video frame when hovering over the timeline.",
+      lockWindowAspectTitle: "Lock window aspect ratio when resizing",
+      lockWindowAspectDesc:
+        "Keeps the window locked to the video proportions (capped to the monitor work area). Turn off to resize width and height freely with side/top borders or ambient blur.",
 
       // Language
       languageSection: "Interface Language",

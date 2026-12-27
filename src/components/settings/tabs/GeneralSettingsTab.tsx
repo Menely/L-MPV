@@ -67,6 +67,8 @@ interface GeneralSettingsTabProps {
   setAutoSelectExternalAudio: (v: boolean) => void;
   playNextOnEnd: boolean;
   setPlayNextOnEnd: (v: boolean) => void;
+  lockWindowAspectRatio: boolean;
+  setLockWindowAspectRatio: (v: boolean) => void;
   hotloadEnabled: boolean;
   setHotloadEnabled: (v: boolean) => void;
   hideControlsInUpperHalf: boolean;
@@ -92,6 +94,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     autoLoadTracks, setAutoLoadTracks,
     autoSelectExternalAudio, setAutoSelectExternalAudio,
     playNextOnEnd, setPlayNextOnEnd,
+    lockWindowAspectRatio, setLockWindowAspectRatio,
     hotloadEnabled, setHotloadEnabled,
     hideControlsInUpperHalf, setHideControlsInUpperHalf,
     openSections, onToggleSection: toggleSection,
@@ -642,6 +645,33 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
                   <span className="t-label">{dict.settings.general.timelinePreviewTitle}</span>
                 </div>
                 <span className="t-label-xs">{dict.settings.general.timelinePreviewDesc}</span>
+              </div>
+            </label>
+          </div>
+
+          <div style={cardStyle} className="theme-card">
+            <label className="option-row">
+              <input
+                type="checkbox"
+                className="ui-checkbox"
+                checked={lockWindowAspectRatio}
+                onChange={async (e) => {
+                  const val = e.target.checked;
+                  setLockWindowAspectRatio(val);
+                  try {
+                    await invoke("set_lock_window_aspect_ratio", { enabled: val });
+                  } catch (err) {
+                    setLockWindowAspectRatio(!val);
+                    console.error("Failed to save lock_window_aspect_ratio:", err);
+                  }
+                }}
+              />
+              <div className="option-body">
+                <div className="row-center row-gap-3">
+                  <Monitor size={14} className="t-accent" />
+                  <span className="t-label">{dict.settings.general.lockWindowAspectTitle}</span>
+                </div>
+                <span className="t-label-xs">{dict.settings.general.lockWindowAspectDesc}</span>
               </div>
             </label>
           </div>
