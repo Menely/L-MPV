@@ -7,7 +7,13 @@ import { saveAmbientSettings } from "./ambientPreviewQueue";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { saveTextWithDialog } from "./saveDialogExport";
-import { setAnimationsEnabled } from "./animationUtils";
+import {
+  getTabAnimationStyle,
+  isTabAnimationStyle,
+  setAnimationsEnabled,
+  setTabAnimationStyle,
+  type TabAnimationStyle,
+} from "./animationUtils";
 import {
   applyAccentColor,
   GlowIntensity,
@@ -149,6 +155,8 @@ export interface SettingsPresetData {
   };
   /** Enable smooth spring animations */
   animationsEnabled: boolean;
+  /** Tab switching animation style (slide rail or liquid gooey) */
+  tabAnimationStyle?: TabAnimationStyle;
   /** Show audio and subtitle track names in the control bar */
   showTrackNames: boolean;
   /** Visibility map for bottom control bar buttons */
@@ -1043,6 +1051,7 @@ export async function captureCurrentSettings(name: string): Promise<SettingsPres
       uiRadius,
       uiScale,
       animationsEnabled,
+      tabAnimationStyle: getTabAnimationStyle(),
       showTrackNames,
       visibleButtons,
       utilityButtonCards: getSavedUtilityCards(),
@@ -1194,6 +1203,9 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     // 4. Smooth animations — via unified setter (localStorage + class + data attribute)
     if (typeof data.animationsEnabled === "boolean") {
       setAnimationsEnabled(data.animationsEnabled);
+    }
+    if (isTabAnimationStyle(data.tabAnimationStyle)) {
+      setTabAnimationStyle(data.tabAnimationStyle);
     }
 
     // 5. Track titles
@@ -1458,6 +1470,9 @@ export function parseImportedPresets(jsonString: string): SettingsPreset[] {
           uiRadius: d.uiRadius,
           uiScale: d.uiScale,
           animationsEnabled: d.animationsEnabled !== false,
+          tabAnimationStyle: isTabAnimationStyle(d.tabAnimationStyle)
+            ? d.tabAnimationStyle
+            : undefined,
           showTrackNames: d.showTrackNames !== false,
           visibleButtons: d.visibleButtons || {},
           utilityButtonCards: Array.isArray(d.utilityButtonCards)
@@ -1646,6 +1661,12 @@ export function isSettingsMatchingPreset(
 
   // 8. Smooth animations
   if (Boolean(current.animationsEnabled) !== Boolean(preset.animationsEnabled)) return false;
+  if (
+    preset.tabAnimationStyle &&
+    (current.tabAnimationStyle || "slide") !== preset.tabAnimationStyle
+  ) {
+    return false;
+  }
 
   // 9. Track titles
   if (Boolean(current.showTrackNames) !== Boolean(preset.showTrackNames)) return false;

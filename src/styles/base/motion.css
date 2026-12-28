@@ -49,6 +49,48 @@
   background: var(--surface-accent-hover);
 }
 
+/* Transient WebGL2 SDF metaball canvas (React Bits GooeyNav port).
+   Only mounted during active transitions from a tiny pooled context set.
+   Resting tabs intentionally keep the exact native marker fill and caption colors. */
+.selection-rail__goo-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Isolated clip-path overlay for RubberSegment playback so the native marker never
+   resizes to full-rail dimensions or triggers unintended CSS width transitions. */
+.selection-rail__rubber-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-accent-subtle);
+  pointer-events: none;
+  z-index: -1;
+  transition: none !important;
+}
+
+.selection-rail:has(> :is([aria-current="true"], [aria-selected="true"], [aria-pressed="true"]):hover) > .selection-rail__rubber-overlay {
+  background: var(--surface-accent-hover);
+}
+
+html.no-animations .selection-rail__goo-canvas,
+html[data-tab-animation="slide"] .selection-rail__goo-canvas,
+html[data-tab-animation="rubber"] .selection-rail__goo-canvas,
+html.no-animations .selection-rail__rubber-overlay,
+html[data-tab-animation="slide"] .selection-rail__rubber-overlay,
+html[data-tab-animation="gooey"] .selection-rail__rubber-overlay {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-rail__goo-canvas,
+  .selection-rail__rubber-overlay {
+    display: none !important;
+  }
+}
+
 /* No animation needs a permanent compositing hint while motion is disabled. */
 html.no-animations :is(.control-btn, .control-btn--with-label svg, .titlebar__btn, .timeline__thumb, .color-circle--palette) {
   will-change: auto;

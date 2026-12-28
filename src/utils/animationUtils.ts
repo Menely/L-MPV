@@ -59,6 +59,63 @@ export function getCloseTimeoutMs(kind: CloseKind): number {
 }
 
 const ANIM_KEY = "l-mpv-animations-enabled";
+const TAB_ANIM_KEY = "l-mpv-tab-animation-style";
+
+export type TabAnimationStyle = "slide" | "gooey" | "rubber";
+export const DEFAULT_TAB_ANIMATION_STYLE: TabAnimationStyle = "slide";
+export const TAB_ANIMATION_STYLE_CHANGED_EVENT = "l-mpv-tab-animation-style-changed";
+
+/** Type guard matching only supported tab switching animation styles. */
+export function isTabAnimationStyle(value: unknown): value is TabAnimationStyle {
+  return value === "slide" || value === "gooey" || value === "rubber";
+}
+
+/** Validates an arbitrary input as a supported tab switching animation style. */
+export function normalizeTabAnimationStyle(value: unknown): TabAnimationStyle {
+  return isTabAnimationStyle(value) ? value : DEFAULT_TAB_ANIMATION_STYLE;
+}
+
+/** Reads the saved tab switching animation style from localStorage. */
+export function getTabAnimationStyle(): TabAnimationStyle {
+  try {
+    return normalizeTabAnimationStyle(localStorage.getItem(TAB_ANIM_KEY));
+  } catch {
+    return DEFAULT_TAB_ANIMATION_STYLE;
+  }
+}
+
+/** Mirrors the active tab switching animation style onto `document.documentElement`. */
+export function applyTabAnimationStyleToDom(style: TabAnimationStyle = getTabAnimationStyle()): void {
+  try {
+    document.documentElement.setAttribute("data-tab-animation", normalizeTabAnimationStyle(style));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Persists the selected tab switching animation style and notifies listeners. */
+export function setTabAnimationStyle(style: TabAnimationStyle): TabAnimationStyle {
+  const normalized = normalizeTabAnimationStyle(style);
+  try {
+    localStorage.setItem(TAB_ANIM_KEY, normalized);
+  } catch {
+    /* ignore */
+  }
+  applyTabAnimationStyleToDom(normalized);
+  try {
+    window.dispatchEvent(
+      new CustomEvent(TAB_ANIMATION_STYLE_CHANGED_EVENT, { detail: normalized }),
+    );
+  } catch {
+    /* ignore */
+  }
+  try {
+    dispatchSettingsChanged();
+  } catch {
+    /* ignore */
+  }
+  return normalized;
+}
 
 /** Are animations allowed? Respects manual toggle and system prefers-reduced-motion. */
 export function isMotionAllowed(): boolean {

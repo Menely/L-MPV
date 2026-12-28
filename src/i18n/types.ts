@@ -496,9 +496,16 @@ export interface TranslationDict {
       timeFormat: string;
       resetElapsedTotal: string;
       animationsSection: string;
+      animationsMasterTitle: string;
       animationsOn: string;
       animationsOff: string;
       resetAnimations: string;
+      tabAnimationTitle: string;
+      tabAnimationSlide: string;
+      tabAnimationGooey: string;
+      tabAnimationRubber: string;
+      resetTabAnimation: string;
+      tabAnimationDisabledHint: string;
       appIcon: {
         sectionTitle: string;
         paletteLabel: string;

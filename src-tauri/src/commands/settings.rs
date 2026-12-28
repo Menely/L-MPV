@@ -81,6 +81,8 @@ pub struct UiSettings {
     #[serde(default)]
     pub animations_enabled: Option<bool>,
     #[serde(default)]
+    pub tab_animation_style: Option<String>,
+    #[serde(default)]
     pub show_track_names: Option<bool>,
     #[serde(default)]
     pub volume_indicator_enabled: Option<bool>,

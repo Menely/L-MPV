@@ -11,7 +11,15 @@ import { parseNavigationPin, readNavigationPin, saveNavigationPin, NAVIGATION_PI
  */
 
 import { invoke } from "@tauri-apps/api/core";
-import { applyAnimationsFlagToDom } from "../utils/animationUtils";
+import {
+  applyAnimationsFlagToDom,
+  applyTabAnimationStyleToDom,
+  getTabAnimationStyle,
+  isTabAnimationStyle,
+  setTabAnimationStyle,
+  TAB_ANIMATION_STYLE_CHANGED_EVENT,
+  type TabAnimationStyle,
+} from "../utils/animationUtils";
 import { reportDiagnostic } from "../utils/appLogger";
 import { isVolumeIndicatorEnabled, setVolumeIndicatorEnabled, isVolumeOsdEnabled, setVolumeOsdEnabled } from "../utils/volumeFeedback";
 import {
@@ -144,6 +152,7 @@ export interface UiSettings {
   time_position?: string;
   time_format?: string;
   animations_enabled?: boolean;
+  tab_animation_style?: TabAnimationStyle;
   show_track_names?: boolean;
   volume_indicator_enabled?: boolean;
   timeline_preview_enabled?: boolean;
@@ -333,6 +342,7 @@ export function collectCurrentUiSettings(): UiSettings {
     time_position: getSavedTimePosition(),
     time_format: getSavedTimeFormat(),
     animations_enabled: localStorage.getItem("l-mpv-animations-enabled") !== "false",
+    tab_animation_style: getTabAnimationStyle(),
     show_track_names: localStorage.getItem("l-mpv-show-track-names") !== "false",
     volume_indicator_enabled: isVolumeIndicatorEnabled(),
     timeline_preview_enabled: isTimelinePreviewEnabled(),
@@ -383,6 +393,7 @@ export function syncUiSettingsToDisk(delayMs = 400): void {
 
 interface AppliedMiscVisualStamp {
   animationsRaw: string | null;
+  tabAnimationRaw: string | null;
   interfaceTheme: string;
   glassFallbackRgb: string;
   windowsAccentActive: boolean;
@@ -406,6 +417,10 @@ export function applyAllVisualSettings(): void {
     const animationsRaw = localStorage.getItem("l-mpv-animations-enabled");
     if (!prevMisc || prevMisc.animationsRaw !== animationsRaw) {
       applyAnimationsFlagToDom();
+    }
+    const tabAnimationRaw = localStorage.getItem("l-mpv-tab-animation-style");
+    if (!prevMisc || prevMisc.tabAnimationRaw !== tabAnimationRaw) {
+      applyTabAnimationStyleToDom();
     }
 
     // 2. Window palette and harmonized accent color
@@ -481,6 +496,7 @@ export function applyAllVisualSettings(): void {
 
     appliedMiscStamps.set(root, {
       animationsRaw,
+      tabAnimationRaw,
       interfaceTheme,
       glassFallbackRgb,
       windowsAccentActive,
@@ -562,6 +578,10 @@ function applyUiSettingsSnapshot(ui: UiSettings): boolean {
   }
   if (typeof ui.animations_enabled === "boolean") {
     localStorage.setItem("l-mpv-animations-enabled", ui.animations_enabled ? "true" : "false");
+    restored = true;
+  }
+  if (isTabAnimationStyle(ui.tab_animation_style)) {
+    setTabAnimationStyle(ui.tab_animation_style);
     restored = true;
   }
   if (typeof ui.show_track_names === "boolean") {
@@ -812,6 +832,7 @@ export function initUiSettingsAutoSync(): () => void {
     "l-mpv-control-bar-style-changed",
     "l-mpv-time-position-changed",
     "l-mpv-time-format-changed",
+    TAB_ANIMATION_STYLE_CHANGED_EVENT,
   ];
 
   events.forEach((evt) => window.addEventListener(evt, handleSettingsChanged));
