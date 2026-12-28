@@ -21,6 +21,11 @@ import {
   savePlayerTheme,
 } from "../theme/colors";
 import {
+  beginSettingsBatch,
+  dispatchSettingsChanged,
+  endSettingsBatch,
+} from "../theme/events";
+import {
   VisualizerConfig,
   getVisualizerConfig,
   saveVisualizerConfig,
@@ -105,6 +110,8 @@ export interface SettingsPresetData {
   playerInterfaceTheme?: PlayerTheme;
   /** Player color theme (background and surface colors) */
   playerTheme?: PlayerThemeId | string;
+  /** Control bar style in L-MPV palette mode (stored independently of Liquid Glass) */
+  lmpvControlBarStyle?: ControlBarStyle;
   /** Control bar style in Liquid Glass mode */
   liquidGlassStyle?: ControlBarStyle;
   /** Liquid Glass blur intensity (0 - 100) */
@@ -205,6 +212,42 @@ const BUILTIN_DEFAULT_CARDS: UtilityButtonId[][] = [
  * Built-in factory presets for quick visual style selection.
  */
 // Explicit geometry and full configuration make every built-in style self-contained and consistent.
+const FALLBACK_KNOWN_THEME_IDS: ReadonlySet<string> = new Set<PlayerThemeId>([
+  "graphite",
+  "oled",
+  "sapphire",
+  "emerald",
+  "amethyst",
+  "nord",
+  "discord",
+  "pine",
+  "mint",
+  "ruby",
+  "bordeaux",
+  "coffee",
+  "abyss",
+  "slate",
+  "indigo",
+]);
+
+function isKnownPlayerThemeId(value: unknown): value is PlayerThemeId {
+  if (typeof value !== "string") return false;
+  if (typeof PLAYER_THEMES === "object" && PLAYER_THEMES !== null) {
+    return Object.prototype.hasOwnProperty.call(PLAYER_THEMES, value);
+  }
+  return FALLBACK_KNOWN_THEME_IDS.has(value);
+}
+
+function isKnownGlassTintId(value: unknown): value is GlassTintId {
+  return value === "transparent" || isKnownPlayerThemeId(value);
+}
+
+function normalizePresetBarStyle(value: unknown): ControlBarStyle | undefined {
+  if (value === "floating" || value === "modern") return "modern";
+  if (value === "capsule" || value === "docked") return value;
+  return undefined;
+}
+
 export const BUILT_IN_PRESETS: SettingsPreset[] = [
   // ─── 10 balanced ready-made styles: from pure classic to custom art design ───
   {
@@ -282,7 +325,6 @@ export const BUILT_IN_PRESETS: SettingsPreset[] = [
     isBuiltIn: true,
     data: {
       playerInterfaceTheme: "glass",
-      playerTheme: "transparent",
       liquidGlassStyle: "capsule",
       liquidGlassBlur: 75,
       liquidGlassRefraction: 5,
@@ -983,6 +1025,7 @@ export async function captureCurrentSettings(name: string): Promise<SettingsPres
     data: {
        playerInterfaceTheme,
        playerTheme,
+       lmpvControlBarStyle,
        liquidGlassStyle,
        liquidGlassBlur,
        liquidGlassRefraction,
@@ -1028,182 +1071,185 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     window.dispatchEvent(new CustomEvent("l-mpv-ambient-changed", { detail: ambient }));
   }
 
-  // 0. Main interface mode (L-MPV or Liquid Glass) and glass parameters
-  const targetInterfaceTheme: PlayerTheme =
-    data.playerInterfaceTheme === "glass" || data.playerInterfaceTheme === "lmpv"
-      ? data.playerInterfaceTheme
-      : getPlayerTheme();
-  if (data.playerInterfaceTheme === "glass" || data.playerInterfaceTheme === "lmpv") {
-    setPlayerTheme(data.playerInterfaceTheme);
-    window.dispatchEvent(
-      new CustomEvent("l-mpv-player-theme-changed", {
-        detail: data.playerInterfaceTheme,
-      }),
-    );
-  }
-  if (typeof data.liquidGlassBlur === "number") {
-    saveGlassBlur(data.liquidGlassBlur);
-  }
-  if (typeof data.liquidGlassRefraction === "number") {
-    saveGlassRefraction(data.liquidGlassRefraction);
-  }
-  if (typeof data.liquidGlassDispersion === "number") {
-    saveGlassDispersion(data.liquidGlassDispersion);
-  }
-  if (data.liquidGlassTint) {
-    saveGlassTint(data.liquidGlassTint);
-  }
+  beginSettingsBatch();
+  try {
+    // 0. Main interface mode (L-MPV or Liquid Glass) and glass parameters
+    const targetInterfaceTheme: PlayerTheme =
+      data.playerInterfaceTheme === "glass" || data.playerInterfaceTheme === "lmpv"
+        ? data.playerInterfaceTheme
+        : getPlayerTheme();
+    if (data.playerInterfaceTheme === "glass" || data.playerInterfaceTheme === "lmpv") {
+      setPlayerTheme(data.playerInterfaceTheme);
+    }
+    if (typeof data.liquidGlassBlur === "number") {
+      saveGlassBlur(data.liquidGlassBlur);
+    }
+    if (typeof data.liquidGlassRefraction === "number") {
+      saveGlassRefraction(data.liquidGlassRefraction);
+    }
+    if (typeof data.liquidGlassDispersion === "number") {
+      saveGlassDispersion(data.liquidGlassDispersion);
+    }
+    if (isKnownGlassTintId(data.liquidGlassTint)) {
+      saveGlassTint(data.liquidGlassTint);
+    }
 
-  // 0.1. Player theme (L-MPV background and surface colors)
-  if (data.playerTheme) {
-    savePlayerTheme(data.playerTheme);
-  }
+    // 0.1. Player theme (L-MPV background and surface colors; ignored if absent or invalid so Glass presets keep user's palette)
+    if (isKnownPlayerThemeId(data.playerTheme)) {
+      savePlayerTheme(data.playerTheme);
+    }
 
-  // 1. Accent color
-  if (data.accentColor) {
-    if (data.accentColor === "windows") {
-      try {
-        const winHex = await invoke<string>("get_windows_accent_color");
-        localStorage.setItem("l-mpv-accent-color-windows", winHex);
-        applyAccentColor(winHex);
-      } catch {
-        applyAccentColor("#7fc7ff");
+    // 1. Accent color (persist storage key before applying so event listeners read consistent state)
+    if (data.accentColor) {
+      if (data.accentColor === "windows") {
+        localStorage.setItem("l-mpv-accent-color", "windows");
+        try {
+          const winHex = await invoke<string>("get_windows_accent_color");
+          localStorage.setItem("l-mpv-accent-color-windows", winHex);
+          applyAccentColor(winHex);
+        } catch {
+          applyAccentColor("#7fc7ff");
+        }
+      } else {
+        localStorage.setItem("l-mpv-accent-color", data.accentColor);
+        applyAccentColor(data.accentColor);
       }
-      localStorage.setItem("l-mpv-accent-color", "windows");
-    } else {
-      applyAccentColor(data.accentColor);
-      localStorage.setItem("l-mpv-accent-color", data.accentColor);
     }
-  }
 
-  // 2. Glow intensity
-  if (data.glowIntensity) {
-    saveGlowIntensity(data.glowIntensity);
-  }
-
-  // 3. UI opacity
-  if (typeof data.uiOpacity === "number") {
-    saveUiOpacity(data.uiOpacity);
-  }
-
-
-  // 3.1 UI border radius
-  if (data.uiRadius) {
-    if (typeof data.uiRadius === "string") {
-      saveUiRadius(data.uiRadius);
-    } else {
-      saveUiRadius(data.uiRadius.level, data.uiRadius.value);
+    // 2. Glow intensity
+    if (data.glowIntensity) {
+      saveGlowIntensity(data.glowIntensity);
     }
-  }
 
-  // 3.2 UI scale
-  if (data.uiScale) {
-    saveUiScale(data.uiScale.mode, data.uiScale.value);
-  }
+    // 3. UI opacity
+    if (typeof data.uiOpacity === "number") {
+      saveUiOpacity(data.uiOpacity);
+    }
 
-  // 3.3 UI font
-  if (data.uiFont) {
-    saveUiFont(data.uiFont as UiFontId);
-  }
+    // 3.1 UI border radius
+    if (data.uiRadius) {
+      if (typeof data.uiRadius === "string") {
+        saveUiRadius(data.uiRadius);
+      } else {
+        saveUiRadius(data.uiRadius.level, data.uiRadius.value);
+      }
+    }
 
-  // 3.4 Playback time display position
-  if (data.timePosition) {
-    saveTimePosition(data.timePosition);
-  }
+    // 3.2 UI scale
+    if (data.uiScale) {
+      saveUiScale(data.uiScale.mode, data.uiScale.value);
+    }
 
-  // 3.5 Playback time format
-  if (data.timeFormat) {
-    saveTimeFormat(data.timeFormat);
-  }
+    // 3.3 UI font
+    if (data.uiFont) {
+      saveUiFont(data.uiFont as UiFontId);
+    }
 
-  // 3.6 Control bar style (separate for L-MPV and Liquid Glass)
-  if (data.liquidGlassStyle) {
-    saveControlBarStyle(data.liquidGlassStyle, "glass");
-  }
-  if (targetInterfaceTheme === "glass") {
-    const activeGlassStyle = data.liquidGlassStyle || data.controlBarStyle;
-    if (activeGlassStyle) {
-      saveControlBarStyle(activeGlassStyle, "glass");
+    // 3.4 Playback time display position
+    if (data.timePosition) {
+      saveTimePosition(data.timePosition);
+    }
+
+    // 3.5 Playback time format
+    if (data.timeFormat) {
+      saveTimeFormat(data.timeFormat);
+    }
+
+    // 3.6 Control bar style (independent for L-MPV and Liquid Glass; legacy Glass presets never overwrite L-MPV layout)
+    const nextLmpvStyle =
+      normalizePresetBarStyle(data.lmpvControlBarStyle) ??
+      (targetInterfaceTheme !== "glass"
+        ? normalizePresetBarStyle(data.controlBarStyle)
+        : undefined);
+    const nextGlassStyle =
+      normalizePresetBarStyle(data.liquidGlassStyle) ??
+      (targetInterfaceTheme === "glass"
+        ? normalizePresetBarStyle(data.controlBarStyle)
+        : undefined);
+
+    if (nextLmpvStyle) {
+      saveControlBarStyle(nextLmpvStyle, "lmpv");
+    }
+    if (nextGlassStyle) {
+      saveControlBarStyle(nextGlassStyle, "glass");
+    }
+    const activeStyle = targetInterfaceTheme === "glass" ? nextGlassStyle : nextLmpvStyle;
+    if (activeStyle) {
       window.dispatchEvent(
         new CustomEvent("l-mpv-control-bar-style-changed", {
-          detail: activeGlassStyle,
+          detail: activeStyle,
         }),
       );
     }
-  } else if (data.controlBarStyle) {
-    saveControlBarStyle(data.controlBarStyle, "lmpv");
-    window.dispatchEvent(
-      new CustomEvent("l-mpv-control-bar-style-changed", {
-        detail: data.controlBarStyle,
-      }),
-    );
-  }
 
-  if (data.settingsStyle === "modal" || data.settingsStyle === "sidebar") {
-    saveUiSettingsStyle(data.settingsStyle);
-  }
+    if (data.settingsStyle === "modal" || data.settingsStyle === "sidebar") {
+      saveUiSettingsStyle(data.settingsStyle);
+    }
 
-  // 3.7 UI language
-  if (data.language === "ru" || data.language === "en") {
-    saveLocale(data.language);
-  }
+    // 3.7 UI language
+    if (data.language === "ru" || data.language === "en") {
+      saveLocale(data.language);
+    }
 
-  // 4. Smooth animations — via unified setter (localStorage + class + data attribute)
-  if (typeof data.animationsEnabled === "boolean") {
-    setAnimationsEnabled(data.animationsEnabled);
-  }
+    // 4. Smooth animations — via unified setter (localStorage + class + data attribute)
+    if (typeof data.animationsEnabled === "boolean") {
+      setAnimationsEnabled(data.animationsEnabled);
+    }
 
-  // 5. Track titles
-  if (typeof data.showTrackNames === "boolean") {
-    localStorage.setItem("l-mpv-show-track-names", data.showTrackNames ? "true" : "false");
-  }
+    // 5. Track titles
+    if (typeof data.showTrackNames === "boolean") {
+      localStorage.setItem("l-mpv-show-track-names", data.showTrackNames ? "true" : "false");
+    }
 
-  // 6. Visible buttons
-  if (data.visibleButtons) {
-    localStorage.setItem("l-mpv-visible-buttons", JSON.stringify(data.visibleButtons));
-  }
-  if (Array.isArray(data.utilityButtonCards)) {
-    saveUtilityCards(data.utilityButtonCards, { notify: false });
-    window.dispatchEvent(new Event(UTILITY_CARDS_CHANGED_EVENT));
-  }
+    // 6. Visible buttons
+    if (data.visibleButtons) {
+      localStorage.setItem("l-mpv-visible-buttons", JSON.stringify(data.visibleButtons));
+    }
+    if (Array.isArray(data.utilityButtonCards)) {
+      saveUtilityCards(data.utilityButtonCards, { notify: false });
+      window.dispatchEvent(new Event(UTILITY_CARDS_CHANGED_EVENT));
+    }
 
-  // 7. Custom colors
-  if (data.customColors && Array.isArray(data.customColors)) {
-    saveCustomColors(data.customColors);
-  }
+    // 7. Custom colors
+    if (data.customColors && Array.isArray(data.customColors)) {
+      saveCustomColors(data.customColors);
+    }
 
-  // 9. Audio visualizer
-  if (data.visualizer) {
-    saveVisualizerConfig(data.visualizer);
-  }
+    // 9. Audio visualizer
+    if (data.visualizer) {
+      saveVisualizerConfig(data.visualizer);
+    }
 
-  // 9.1. Timeline heatmap
-  if (data.heatmap) {
-    saveHeatmapConfig(data.heatmap);
-  }
+    // 9.1. Timeline heatmap
+    if (data.heatmap) {
+      saveHeatmapConfig(data.heatmap);
+    }
 
-  // 10. Track persistence and hotload behavior
-  if (typeof data.saveTracksToVideoDir === "boolean") {
-    localStorage.setItem("l-mpv-save-tracks-to-video-dir", data.saveTracksToVideoDir ? "true" : "false");
-  }
-  if (typeof data.hotloadEnabled === "boolean") {
-    localStorage.setItem("l-mpv-hotload-enabled", data.hotloadEnabled ? "true" : "false");
-  }
-  if (typeof data.skipOpeningSeconds === "number") {
-    saveSkipOpeningSeconds(data.skipOpeningSeconds, false);
-  }
-  if (typeof data.seekStepSeconds === "number") {
-    saveSeekStepSeconds(data.seekStepSeconds, false);
-  }
+    // 10. Track persistence and hotload behavior
+    if (typeof data.saveTracksToVideoDir === "boolean") {
+      localStorage.setItem("l-mpv-save-tracks-to-video-dir", data.saveTracksToVideoDir ? "true" : "false");
+    }
+    if (typeof data.hotloadEnabled === "boolean") {
+      localStorage.setItem("l-mpv-hotload-enabled", data.hotloadEnabled ? "true" : "false");
+    }
+    if (typeof data.skipOpeningSeconds === "number") {
+      saveSkipOpeningSeconds(data.skipOpeningSeconds, false);
+    }
+    if (typeof data.seekStepSeconds === "number") {
+      saveSeekStepSeconds(data.seekStepSeconds, false);
+    }
 
-  // 11. Hotkeys (if saved in the preset)
-  if (data.customHotkeys && Object.keys(data.customHotkeys).length > 0) {
-    saveCustomHotkeys(data.customHotkeys);
-  }
+    // 11. Hotkeys (if saved in the preset)
+    if (data.customHotkeys && Object.keys(data.customHotkeys).length > 0) {
+      saveCustomHotkeys(data.customHotkeys);
+    }
 
-  // 12. Global events to synchronize all open components
-  saveActivePresetId(preset.id);
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+    // 12. Mark active preset and mark batch dirty so closing the batch emits one consolidated event
+    saveActivePresetId(preset.id);
+    dispatchSettingsChanged();
+  } finally {
+    endSettingsBatch();
+  }
   window.dispatchEvent(new CustomEvent("l-mpv-preset-applied", { detail: preset }));
 }
 
@@ -1378,9 +1424,13 @@ export function parseImportedPresets(jsonString: string): SettingsPreset[] {
             d.playerInterfaceTheme === "lmpv" || d.playerInterfaceTheme === "glass"
               ? d.playerInterfaceTheme
               : undefined,
-          playerTheme: d.playerTheme || "graphite",
-          liquidGlassStyle: d.liquidGlassStyle === "floating" ? "modern"
-            : ["capsule", "modern", "docked"].includes(d.liquidGlassStyle) ? d.liquidGlassStyle : undefined,
+          playerTheme: isKnownPlayerThemeId(d.playerTheme)
+            ? d.playerTheme
+            : d.playerInterfaceTheme === "glass" && (!d.playerTheme || d.playerTheme === "transparent")
+            ? undefined
+            : "graphite",
+          lmpvControlBarStyle: normalizePresetBarStyle(d.lmpvControlBarStyle),
+          liquidGlassStyle: normalizePresetBarStyle(d.liquidGlassStyle),
           liquidGlassBlur:
             typeof d.liquidGlassBlur === "number" && Number.isFinite(d.liquidGlassBlur)
               ? Math.max(0, Math.min(100, Math.round(d.liquidGlassBlur)))
@@ -1393,14 +1443,11 @@ export function parseImportedPresets(jsonString: string): SettingsPreset[] {
             typeof d.liquidGlassDispersion === "number" && Number.isFinite(d.liquidGlassDispersion)
               ? Math.max(0, Math.min(MAX_GLASS_DISPERSION, Math.round(d.liquidGlassDispersion)))
               : undefined,
-          liquidGlassTint:
-            d.liquidGlassTint === "transparent" ||
-            (typeof d.liquidGlassTint === "string" && d.liquidGlassTint in PLAYER_THEMES)
-              ? (d.liquidGlassTint as GlassTintId)
-              : undefined,
+          liquidGlassTint: isKnownGlassTintId(d.liquidGlassTint)
+            ? d.liquidGlassTint
+            : undefined,
           uiFont: typeof d.uiFont === "string" && d.uiFont.trim() ? d.uiFont : undefined,
-          controlBarStyle: d.controlBarStyle === "floating" ? "modern"
-            : ["capsule", "modern", "docked"].includes(d.controlBarStyle) ? d.controlBarStyle : undefined,
+          controlBarStyle: normalizePresetBarStyle(d.controlBarStyle),
           timePosition: ["timeline_right", "timeline_left", "volume_right", "toolbar_right", "timeline_floating_center", "titlebar"].includes(d.timePosition) ? d.timePosition : undefined,
           timeFormat: ["elapsed_total", "elapsed_remaining", "remaining_only", "finish_time"].includes(d.timeFormat) ? d.timeFormat : undefined,
           settingsStyle: d.settingsStyle === "modal" || d.settingsStyle === "sidebar" ? d.settingsStyle : undefined,
@@ -1529,7 +1576,21 @@ export function isSettingsMatchingPreset(
 
   // Compare only explicit options: older presets do not constrain missing fields.
   const normalizeStyle = (value: string | undefined) => value === "floating" ? "modern" : value || "modern";
-  if (effectiveInterfaceTheme === "glass") {
+  if (preset.lmpvControlBarStyle) {
+    if (
+      normalizeStyle(current.lmpvControlBarStyle || current.controlBarStyle) !==
+      normalizeStyle(preset.lmpvControlBarStyle)
+    ) {
+      return false;
+    }
+    if (
+      preset.liquidGlassStyle &&
+      normalizeStyle(current.liquidGlassStyle || current.controlBarStyle) !==
+        normalizeStyle(preset.liquidGlassStyle)
+    ) {
+      return false;
+    }
+  } else if (effectiveInterfaceTheme === "glass") {
     const preGlassStyle = preset.liquidGlassStyle || preset.controlBarStyle;
     if (
       preGlassStyle &&
@@ -1539,7 +1600,7 @@ export function isSettingsMatchingPreset(
     }
   } else if (
     preset.controlBarStyle &&
-    normalizeStyle(current.controlBarStyle) !== normalizeStyle(preset.controlBarStyle)
+    normalizeStyle(current.lmpvControlBarStyle || current.controlBarStyle) !== normalizeStyle(preset.controlBarStyle)
   ) {
     return false;
   }

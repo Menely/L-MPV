@@ -14,6 +14,8 @@
  * Exit rule: exit ≈ 70% of entry (frees the screen faster).
  */
 
+import { dispatchSettingsChanged } from "../theme/events";
+
 /* ─── Entry durations (ms) — mirrors CSS --t-* ───────── */
 export const T_INSTANT_MS = 100;  // = --t-instant  (tactile feedback)
 export const T_FAST_MS    = 160;  // = --t-fast     (hovers, tooltips)
@@ -99,7 +101,7 @@ export function setAnimationsEnabled(enabled: boolean): void {
     /* ignore */
   }
   try {
-    window.dispatchEvent(new Event("l-mpv-settings-changed"));
+    dispatchSettingsChanged();
   } catch {
     /* ignore */
   }

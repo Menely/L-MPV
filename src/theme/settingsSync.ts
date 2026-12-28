@@ -23,8 +23,15 @@ import {
   saveCustomColors,
   applyAccentColor,
   applyPlayerTheme,
+  isCurrentColorStateApplied,
+  isPlayerThemeId,
   type GlowIntensity,
 } from "./colors";
+import {
+  GLASS_OPTICS_CHANGED_EVENT,
+  INTERFACE_THEME_CHANGED_EVENT,
+  isSettingsBatchActive,
+} from "./events";
 import {
   getExplicitSavedAppIcon,
   saveAppIcon,
@@ -44,6 +51,10 @@ import {
   applyUiOpacity,
   applyUiFont,
   initActiveCustomFont,
+  isUiFontApplied,
+  isUiOpacityApplied,
+  isUiRadiusApplied,
+  isUiScaleApplied,
   getSavedUiSettingsStyle,
   saveUiSettingsStyle,
   UiSettingsStyle,
@@ -68,7 +79,7 @@ import {
   saveGlassRefraction,
   saveGlassTint,
   setPlayerTheme,
-  type GlassTintId,
+  isGlassTintId,
 } from "./liquidGlass/preferences";
 import {
   getSavedUtilityCards,
@@ -370,50 +381,94 @@ export function syncUiSettingsToDisk(delayMs = 400): void {
   }, delayMs);
 }
 
+interface AppliedMiscVisualStamp {
+  animationsRaw: string | null;
+  interfaceTheme: string;
+  glassFallbackRgb: string;
+  windowsAccentActive: boolean;
+}
+
+const appliedMiscStamps = new WeakMap<object, AppliedMiscVisualStamp>();
+
 /**
  * Apply visual styling parameters across all DOM elements of the player.
+ * Diffs each setting group against the active DOM stamp so unrelated changes
+ * (such as dragging Liquid Glass optics sliders) do not recompute palette, scale, or fonts.
  */
 export function applyAllVisualSettings(): void {
-  if (isApplyingVisualSettings) return;
+  if (isApplyingVisualSettings || isSettingsBatchActive()) return;
   isApplyingVisualSettings = true;
   try {
-    // Animations — single source of truth (class + data attribute + localStorage)
-    applyAnimationsFlagToDom();
-
-    // Window theme and Liquid Glass tint (applied immediately before first React render).
-    // `applyPlayerTheme` already computes and applies the active accent color synchronously.
-    applyPlayerTheme(getSavedPlayerTheme());
     const root = document.documentElement;
-    if (getPlayerTheme() === "glass") {
-      root.setAttribute("data-interface-theme", "glass");
-      root.style.setProperty(
-        "--glass-tint-rgb",
-        getGlassTintShaderParams(getGlassTint()).fallbackRgb,
-      );
-    } else {
-      root.removeAttribute("data-interface-theme");
-      root.removeAttribute("data-liquid-glass-active");
-      root.style.removeProperty("--glass-tint-rgb");
+    const prevMisc = appliedMiscStamps.get(root);
+
+    // 1. Animations — single source of truth (class + data attribute + localStorage)
+    const animationsRaw = localStorage.getItem("l-mpv-animations-enabled");
+    if (!prevMisc || prevMisc.animationsRaw !== animationsRaw) {
+      applyAnimationsFlagToDom();
     }
 
-    // Border radii
+    // 2. Window palette and harmonized accent color
+    const colorNeedsApply = !isCurrentColorStateApplied();
+    if (colorNeedsApply) {
+      applyPlayerTheme(getSavedPlayerTheme());
+    }
+
+    // 3. Interface mode and Liquid Glass fallback tint
+    const interfaceTheme = getPlayerTheme();
+    const glassFallbackRgb =
+      interfaceTheme === "glass"
+        ? getGlassTintShaderParams(getGlassTint()).fallbackRgb
+        : "";
+    if (
+      !prevMisc ||
+      prevMisc.interfaceTheme !== interfaceTheme ||
+      prevMisc.glassFallbackRgb !== glassFallbackRgb ||
+      (interfaceTheme === "glass"
+        ? root.getAttribute("data-interface-theme") !== "glass"
+        : root.hasAttribute("data-interface-theme"))
+    ) {
+      if (interfaceTheme === "glass") {
+        root.setAttribute("data-interface-theme", "glass");
+        root.style.setProperty("--glass-tint-rgb", glassFallbackRgb);
+      } else {
+        root.removeAttribute("data-interface-theme");
+        root.removeAttribute("data-liquid-glass-active");
+        root.style.removeProperty("--glass-tint-rgb");
+      }
+    }
+
+    // 4. Border radii
     const curRadius = getSavedUiRadius();
-    applyUiRadius(curRadius.level, curRadius.value);
+    if (!isUiRadiusApplied(curRadius.level, curRadius.value)) {
+      applyUiRadius(curRadius.level, curRadius.value);
+    }
 
-    // Scaling
+    // 5. Scaling
     const curScale = getSavedUiScale();
-    applyUiScale(curScale.mode, curScale.value);
+    if (!isUiScaleApplied(curScale.mode, curScale.value)) {
+      applyUiScale(curScale.mode, curScale.value);
+    }
 
-    // Opacity (Glassmorphism)
-    applyUiOpacity(getSavedUiOpacity());
+    // 6. Opacity (re-apply whenever opacity changed or palette reset inline rgba variables)
+    const curOpacity = getSavedUiOpacity();
+    if (colorNeedsApply || !isUiOpacityApplied(curOpacity)) {
+      applyUiOpacity(curOpacity);
+    }
 
-    // Font
-    applyUiFont(getSavedUiFont());
-    initActiveCustomFont().catch(() => {});
+    // 7. Font
+    const curFont = getSavedUiFont();
+    if (!isUiFontApplied(curFont)) {
+      applyUiFont(curFont);
+    }
+    if (curFont.startsWith("custom:")) {
+      void initActiveCustomFont(curFont).catch(() => {});
+    }
 
-    // Refresh live Windows accent asynchronously when system accent mode is selected
+    // 8. Refresh live Windows accent asynchronously only on cold mount or entering "windows" mode
     const savedAccent = localStorage.getItem("l-mpv-accent-color") || "#7fc7ff";
-    if (savedAccent === "windows") {
+    const windowsAccentActive = savedAccent === "windows";
+    if (windowsAccentActive && (!prevMisc || !prevMisc.windowsAccentActive)) {
       invoke<string>("get_windows_accent_color")
         .then((winHex) => {
           localStorage.setItem("l-mpv-accent-color-windows", winHex);
@@ -423,6 +478,13 @@ export function applyAllVisualSettings(): void {
           applyAccentColor("#7fc7ff");
         });
     }
+
+    appliedMiscStamps.set(root, {
+      animationsRaw,
+      interfaceTheme,
+      glassFallbackRgb,
+      windowsAccentActive,
+    });
   } finally {
     isApplyingVisualSettings = false;
   }
@@ -430,7 +492,7 @@ export function applyAllVisualSettings(): void {
 
 function applyUiSettingsSnapshot(ui: UiSettings): boolean {
   let restored = false;
-  if (ui.player_theme) {
+  if (isPlayerThemeId(ui.player_theme)) {
     savePlayerTheme(ui.player_theme);
     restored = true;
   }
@@ -482,8 +544,8 @@ function applyUiSettingsSnapshot(ui: UiSettings): boolean {
     saveGlassDispersion(ui.liquid_glass_dispersion);
     restored = true;
   }
-  if (typeof ui.liquid_glass_tint === "string" && ui.liquid_glass_tint) {
-    saveGlassTint(ui.liquid_glass_tint as GlassTintId);
+  if (isGlassTintId(ui.liquid_glass_tint)) {
+    saveGlassTint(ui.liquid_glass_tint);
     restored = true;
   }
   if (ui.player_interface_theme === "lmpv" || ui.player_interface_theme === "glass") {
@@ -724,6 +786,7 @@ export function flushUiSettingsNow(): void {
 export function initUiSettingsAutoSync(): () => void {
   const handleSettingsChanged = () => {
     if (isApplyingHydration || isApplyingVisualSettings) return;
+    if (isSettingsBatchActive()) return;
     syncUiSettingsToDisk(400);
   };
 
@@ -735,11 +798,14 @@ export function initUiSettingsAutoSync(): () => void {
   // every user mutation emits `l-mpv-settings-changed`.
   const events = [
     "l-mpv-settings-changed",
+    GLASS_OPTICS_CHANGED_EVENT,
+    INTERFACE_THEME_CHANGED_EVENT,
+    "l-mpv-glass-tint-changed",
     UTILITY_CARDS_CHANGED_EVENT,
     HEATMAP_CONFIG_CHANGED_EVENT,
     "l-mpv-player-theme-changed",
     "l-mpv-ui-scale-changed",
-    "l-mpv-glow-intensity-changed",
+    "l-mpv-glow-changed",
     "l-mpv-ui-opacity-changed",
     "l-mpv-ui-radius-changed",
     "l-mpv-ui-font-changed",

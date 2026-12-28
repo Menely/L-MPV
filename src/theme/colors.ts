@@ -5,9 +5,20 @@
  */
 
 import { buildThemeRoles, colorRgb, mixColor, normalizeHex, onColor, readableColor, shiftLightness } from "./colorMath";
-
-import { PLAYER_THEMES, type PlayerThemeId } from "./palettes";
-export { PLAYER_THEMES, PASTEL_PRESETS, STANDARD_PRESETS } from "./palettes";
+import { dispatchSettingsChanged } from "./events";
+import {
+  PLAYER_THEMES,
+  isPlayerThemeId,
+  normalizePlayerThemeId,
+  type PlayerThemeId,
+} from "./palettes";
+export {
+  PLAYER_THEMES,
+  PASTEL_PRESETS,
+  STANDARD_PRESETS,
+  isPlayerThemeId,
+  normalizePlayerThemeId,
+} from "./palettes";
 export type { PlayerThemeId, PlayerThemeConfig, PlayerThemeTokens } from "./palettes";
 
 export const PLAYER_THEME_STORAGE_KEY = "l-mpv-player-theme";
@@ -18,8 +29,8 @@ export const DEFAULT_PLAYER_THEME: PlayerThemeId = "graphite";
  */
 export function getSavedPlayerTheme(): PlayerThemeId {
   try {
-    const saved = localStorage.getItem(PLAYER_THEME_STORAGE_KEY) as PlayerThemeId | null;
-    if (saved && saved in PLAYER_THEMES) {
+    const saved = localStorage.getItem(PLAYER_THEME_STORAGE_KEY);
+    if (isPlayerThemeId(saved)) {
       return saved;
     }
   } catch (e) {
@@ -64,6 +75,31 @@ function getCurrentUiOpacity(): number {
   return 0.88;
 }
 
+interface AppliedColorStamp {
+  themeId: PlayerThemeId;
+  accentHex: string;
+  glow: GlowIntensity;
+}
+
+const appliedColorStamps = new WeakMap<object, AppliedColorStamp>();
+
+/** Returns whether the active DOM root already has the current palette, accent, and glow applied. */
+export function isCurrentColorStateApplied(): boolean {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  const root = document.documentElement;
+  const stamp = appliedColorStamps.get(root);
+  if (!stamp) return false;
+  const expectedTheme = getSavedPlayerTheme();
+  const expectedAccent = normalizeHex(getEffectiveAccentColor()) || "#7fc7ff";
+  const expectedGlow = getGlowIntensity();
+  return (
+    stamp.themeId === expectedTheme &&
+    stamp.accentHex === expectedAccent &&
+    stamp.glow === expectedGlow &&
+    root.getAttribute("data-player-theme") === expectedTheme
+  );
+}
+
 let isApplyingPlayerTheme = false;
 
 /**
@@ -74,7 +110,8 @@ export function applyPlayerTheme(themeId: string): void {
   isApplyingPlayerTheme = true;
   try {
     const root = document.documentElement;
-    const config = (PLAYER_THEMES[themeId as PlayerThemeId] || PLAYER_THEMES.graphite);
+    const resolvedId = normalizePlayerThemeId(themeId, DEFAULT_PLAYER_THEME);
+    const config = PLAYER_THEMES[resolvedId];
     const { tokens } = config;
     const curOpacity = getCurrentUiOpacity();
 
@@ -99,7 +136,14 @@ export function applyPlayerTheme(themeId: string): void {
     root.style.setProperty("--border-default", tokens.border);
 
     // Recompute current accent color harmonized for the new theme
-    applyAccentColor(getEffectiveAccentColor());
+    const effectiveAccent = getEffectiveAccentColor();
+    applyAccentColor(effectiveAccent);
+
+    appliedColorStamps.set(root, {
+      themeId: config.id,
+      accentHex: normalizeHex(effectiveAccent) || "#7fc7ff",
+      glow: getGlowIntensity(),
+    });
 
     window.dispatchEvent(new CustomEvent("l-mpv-player-theme-changed", { detail: config.id }));
     window.dispatchEvent(new CustomEvent("l-mpv-theme-changed", { detail: config.id }));
@@ -112,16 +156,14 @@ export function applyPlayerTheme(themeId: string): void {
  * Save and immediately apply the player theme.
  */
 export function savePlayerTheme(themeId: string): void {
-  const validId = themeId in PLAYER_THEMES ? (themeId as PlayerThemeId) : DEFAULT_PLAYER_THEME;
+  const validId = normalizePlayerThemeId(themeId, DEFAULT_PLAYER_THEME);
   try {
     localStorage.setItem(PLAYER_THEME_STORAGE_KEY, validId);
   } catch (e) {
     console.error("Ошибка сохранения темы плеера в localStorage:", e);
   }
   applyPlayerTheme(validId);
-  window.dispatchEvent(new CustomEvent("l-mpv-player-theme-changed", { detail: validId }));
-  window.dispatchEvent(new CustomEvent("l-mpv-theme-changed", { detail: validId }));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 // ─── Accent color presets ───────────────────────────────────────────────────
@@ -283,7 +325,7 @@ export function saveGlowIntensity(intensity: GlowIntensity): void {
   }
   applyAccentColor(getEffectiveAccentColor());
   window.dispatchEvent(new CustomEvent("l-mpv-glow-changed", { detail: intensity }));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 // ─── Neon glow layer configuration ──────────────────────────────────────────
@@ -349,8 +391,9 @@ export function applyAccentColor(value: string): void {
     const dark = adjustBrightness(hex, -45);
 
     const intensity = getGlowIntensity();
-    const activeTheme = root.getAttribute("data-player-theme") as PlayerThemeId | null;
-    const theme = PLAYER_THEMES[activeTheme || getSavedPlayerTheme()] || PLAYER_THEMES.graphite;
+    const activeTheme = root.getAttribute("data-player-theme");
+    const resolvedThemeId = isPlayerThemeId(activeTheme) ? activeTheme : getSavedPlayerTheme();
+    const theme = PLAYER_THEMES[resolvedThemeId];
     const isOled = theme.id === "oled";
     const roles = buildThemeRoles(theme.tokens.bgSurface, theme.tokens.bgGlassRgb, hex);
     const borderRgb = colorRgb(mixColor("#c6d0dd", hex, 0.12)).join(", ");
@@ -456,6 +499,12 @@ export function applyAccentColor(value: string): void {
     root.style.setProperty("--glass-active-icon-glow", profile ? profile.activeIcon(glassAccentRgb) : "none");
     root.style.setProperty("--glass-play-icon-glow", profile ? profile.playIcon(glassAccentRgb) : "none");
     root.style.setProperty("--glass-hover-icon-glow", profile ? profile.hoverIcon(glassAccentRgb) : "none");
+
+    appliedColorStamps.set(root, {
+      themeId: theme.id,
+      accentHex: hex,
+      glow: intensity,
+    });
 
     window.dispatchEvent(new CustomEvent("l-mpv-accent-changed", { detail: hex }));
     window.dispatchEvent(new CustomEvent("l-mpv-accent-color-changed", { detail: hex }));
