@@ -102,7 +102,7 @@ jobs:
             (Get-Content src-tauri/Cargo.toml) -replace '^version = ".*?"', "version = `"$ver`"" | Set-Content src-tauri/Cargo.toml
           }
 
-      - name: Build and publish Tauri release
+      - name: Build Tauri installer and create draft release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -110,19 +110,25 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'L-MPV v__VERSION__'
           releaseBody: 'Automated release of the L-MPV media player with Real-Time 4K AI Upscaling support (DirectML / TensorRT).'
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
 
-      - name: Publish portable archive and selected components
+      - name: Upload portable archive and selected components to draft release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.version_tag }}
+          REF_NAME: ${{ github.ref_name }}
+          INCLUDE_FFMPEG: ${{ github.event.inputs.include_ffmpeg }}
+          INCLUDE_MEDIAINFO: ${{ github.event.inputs.include_mediainfo }}
+          INCLUDE_LIBMPV: ${{ github.event.inputs.include_libmpv }}
         run: |
-          $inputTag = "${{ github.event.inputs.version_tag }}"
-          $tag = if ($inputTag) { $inputTag } else { "${{ github.ref_name }}" }
+          $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:REF_NAME }
           if (-not $tag -or $tag -notmatch '^v\d+') {
             $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
             $tag = "v$ver"
           }
-          Write-Host "Preparing full portable distribution..."
+          Write-Host "Preparing full portable distribution for draft release $tag..."
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/models/onnx" | Out-Null
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/inference" | Out-Null
           New-Item -ItemType Directory -Force -Path "Portable-L-MPV/config/presets" | Out-Null
@@ -132,21 +138,29 @@ jobs:
           Copy-Item "src/assets/fonts/*" -Destination "Portable-L-MPV/fonts/" -Force
           Copy-Item "LICENSE" -Destination "Portable-L-MPV/LICENSE" -Force
           Copy-Item "licenses/*" -Destination "Portable-L-MPV/licenses/" -Force
-          
+
           Copy-Item "src-tauri/target/release/l-mpv.exe" -Destination "Portable-L-MPV/l-mpv.exe" -Force
           Copy-Item "src-tauri/binaries/libmpv-2.dll" -Destination "Portable-L-MPV/libmpv-2.dll" -Force
           Copy-Item "src-tauri/binaries/ffmpeg.exe" -Destination "Portable-L-MPV/ffmpeg.exe" -Force
           Copy-Item "src-tauri/binaries/mediainfo.dll" -Destination "Portable-L-MPV/mediainfo.dll" -Force
 
           # Determine checkbox-selected components for standalone updates
-          $includeFfmpeg = ("${{ github.event.inputs.include_ffmpeg }}" -eq "true")
-          $includeMediainfo = ("${{ github.event.inputs.include_mediainfo }}" -eq "true")
-          $includeLibmpv = ("${{ github.event.inputs.include_libmpv }}" -eq "true")
+          $includeFfmpeg = ($env:INCLUDE_FFMPEG -eq "true")
+          $includeMediainfo = ($env:INCLUDE_MEDIAINFO -eq "true")
+          $includeLibmpv = ($env:INCLUDE_LIBMPV -eq "true")
 
-          # Verify that compiled l-mpv.exe embeds the exact BLAKE3 hash of packaged libmpv-2.dll
+          # Build gen_checksums once and verify that compiled l-mpv.exe embeds the exact BLAKE3 hash of libmpv-2.dll
           Push-Location src-tauri
-          $libmpvJson = & cargo run --release -q --example gen_checksums -- "../Portable-L-MPV/libmpv-2.dll" | Out-String | ConvertFrom-Json
-          Pop-Location
+          try {
+            & cargo build --release -q --example gen_checksums
+            if ($LASTEXITCODE -ne 0) { throw "Failed to build gen_checksums example." }
+            $genChecksums = (Resolve-Path "target/release/examples/gen_checksums.exe").Path
+            $libmpvOut = & $genChecksums "../Portable-L-MPV/libmpv-2.dll"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to compute BLAKE3 hash for libmpv-2.dll." }
+            $libmpvJson = $libmpvOut | Out-String | ConvertFrom-Json
+          } finally {
+            Pop-Location
+          }
           $expectedMpvHash = $libmpvJson.files."libmpv-2.dll"
           $exeAscii = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("Portable-L-MPV/l-mpv.exe"))
           if (-not $exeAscii.Contains($expectedMpvHash)) {
@@ -163,26 +177,43 @@ jobs:
           Write-Host "Files selected for auto-update: $($publishAssets -join ', ')"
 
           Write-Host "Generating checksums.json integrity manifest..."
-          Push-Location src-tauri
-          $argsList = @("run", "--release", "-q", "--example", "gen_checksums", "--", "-o", "../checksums.json") + ($publishAssets | ForEach-Object { "../$_" })
-          & cargo $argsList
-          Pop-Location
+          & $genChecksums -o "checksums.json" @publishAssets
+          if ($LASTEXITCODE -ne 0) { throw "Failed to generate checksums.json manifest." }
 
           Copy-Item "checksums.json" -Destination "Portable-L-MPV/checksums.json" -Force
 
           $portableZip = "L-MPV-$tag-portable.zip"
           Write-Host "Creating archive $portableZip..."
           Compress-Archive -Path "Portable-L-MPV/*" -DestinationPath $portableZip -Force
-          
-          Write-Host "Uploading artifacts to release $tag..."
-          gh release upload $tag $portableZip --clobber
-          gh release upload $tag "checksums.json#checksums.json" --clobber
 
+          $uploadArgs = @(
+            "release", "upload", $tag,
+            $portableZip,
+            "checksums.json#checksums.json"
+          )
           foreach ($assetPath in $publishAssets) {
             $fileName = Split-Path -Leaf $assetPath
-            Write-Host "Uploading $fileName to release..."
-            gh release upload $tag "${assetPath}#${fileName}" --clobber
+            $uploadArgs += "${assetPath}#${fileName}"
           }
+          $uploadArgs += "--clobber"
+
+          Write-Host "Uploading portable archive and components to draft release $tag..."
+          & gh @uploadArgs
+          if ($LASTEXITCODE -ne 0) { throw "Failed to upload artifacts to draft release $tag." }
+
+      - name: Publish complete draft release
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.version_tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:REF_NAME }
+          if (-not $tag -or $tag -notmatch '^v\d+') {
+            $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            $tag = "v$ver"
+          }
+          Write-Host "Publishing complete release $tag..."
+          & gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "Failed to publish draft release $tag." }
 
