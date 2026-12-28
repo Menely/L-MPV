@@ -1,7 +1,6 @@
 import { memo } from "react";
 import {
   Layers,
-  MonitorPlay,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -12,7 +11,6 @@ import {
   ANIMATION_TOGGLE_KEYS,
   areAnimationPreferencesEqual,
   DEFAULT_ANIMATION_PREFERENCES,
-  DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE,
   DEFAULT_SURFACE_ANIMATION_STYLE,
   DEFAULT_TAB_ANIMATION_STYLE,
   resetAnimationPreferences,
@@ -20,7 +18,6 @@ import {
   setAnimationsEnabled as applyAnimationsEnabledToDom,
   updateAnimationPreferences,
   type AnimationToggleKey,
-  type EmptyScreenAnimationStyle,
   type SurfaceAnimationStyle,
   type TabAnimationStyle,
 } from "../../../utils/animationUtils";
@@ -92,11 +89,6 @@ export const AnimationsSettingsSection = memo(function AnimationsSettingsSection
     updateAnimationPreferences({ surfaceStyle });
   };
 
-  const handleSelectEmptyScreenStyle = (emptyScreenStyle: EmptyScreenAnimationStyle) => {
-    if (!animationsEnabled) return;
-    updateAnimationPreferences({ emptyScreenStyle });
-  };
-
   const handleToggleFeature = (key: AnimationToggleKey) => {
     if (!animationsEnabled) return;
     updateAnimationPreferences({ [key]: !prefs[key] });
@@ -113,13 +105,6 @@ export const AnimationsSettingsSection = memo(function AnimationsSettingsSection
     { id: "off", label: labels.surfaceAnimationOff },
     { id: "slide", label: labels.surfaceAnimationSlide },
     { id: "fade", label: labels.surfaceAnimationFade },
-  ];
-
-  const emptyScreenOptions: ReadonlyArray<{ id: EmptyScreenAnimationStyle; label: string }> = [
-    { id: "off", label: labels.emptyScreenAnimationOff },
-    { id: "full", label: labels.emptyScreenAnimationFull },
-    { id: "grid", label: labels.emptyScreenAnimationGrid },
-    { id: "logo", label: labels.emptyScreenAnimationLogo },
   ];
 
   const anyPrefsChanged = !areAnimationPreferencesEqual(prefs, DEFAULT_ANIMATION_PREFERENCES);
@@ -255,39 +240,6 @@ export const AnimationsSettingsSection = memo(function AnimationsSettingsSection
             </SelectionRail>
           </AppearanceSetting>
 
-          <div className="animations-card__divider" />
-
-          <AppearanceSetting
-            title={labels.emptyScreenAnimationTitle}
-            icon={<MonitorPlay size={16} />}
-            resetTitle={labels.resetEmptyScreenAnimation}
-            changed={
-              animationsEnabled && prefs.emptyScreenStyle !== DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE
-            }
-            onReset={() => handleSelectEmptyScreenStyle(DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE)}
-          >
-            <SelectionRail
-              activeKey={prefs.emptyScreenStyle}
-              className="animations-style-grid animations-style-grid--4"
-              role="group"
-              aria-label={labels.emptyScreenAnimationTitle}
-            >
-              {emptyScreenOptions.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  disabled={!animationsEnabled}
-                  aria-pressed={prefs.emptyScreenStyle === option.id}
-                  className={`compact-segment-btn animations-segment-btn${
-                    prefs.emptyScreenStyle === option.id ? " compact-segment-btn--active" : ""
-                  }`}
-                  onClick={() => handleSelectEmptyScreenStyle(option.id)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </SelectionRail>
-          </AppearanceSetting>
         </div>
 
         {/* Card 3: Individual single-variant effect switches */}

@@ -119,33 +119,31 @@ test("tab animation preference validates values, updates DOM attribute, and noti
   // Multi-variation styles + individual toggles + DTO roundtrip
   anim.updateAnimationPreferences({
     surfaceStyle: "fade",
-    emptyScreenStyle: "grid",
     hoverRail: false,
     seekRuler: false,
     dataCharts: false,
   });
   assert.equal(attrs.get("data-anim-surfaces"), "fade");
-  assert.equal(attrs.get("data-anim-empty-screen"), "grid");
   assert.equal(attrs.get("data-anim-hover-rail"), "off");
   assert.equal(attrs.get("data-anim-seek"), "off");
   assert.equal(attrs.get("data-anim-charts"), "off");
   assert.equal(attrs.has("data-anim-icons"), false);
   assert.equal(anim.isFeatureMotionAllowed("surfaces"), true);
-  assert.equal(anim.isFeatureMotionAllowed("emptyScreen"), true);
   assert.equal(anim.isFeatureMotionAllowed("hoverRail"), false);
   assert.equal(anim.isFeatureMotionAllowed("seekRuler"), false);
   assert.equal(anim.isFeatureMotionAllowed("iconMorph"), true);
 
-  anim.updateAnimationPreferences({ surfaceStyle: "off", emptyScreenStyle: "off" });
+  anim.updateAnimationPreferences({ surfaceStyle: "off" });
   assert.equal(anim.isFeatureMotionAllowed("surfaces"), false);
-  assert.equal(anim.isFeatureMotionAllowed("emptyScreen"), false);
 
   const dto = anim.toAnimationPreferencesDto(anim.getAnimationPreferences());
   assert.equal(dto.surface_style, "off");
-  assert.equal(dto.empty_screen_style, "off");
+  assert.equal(Object.hasOwn(dto, "empty_screen_style"), false);
   assert.equal(dto.hover_rail, false);
   assert.equal(dto.seek_ruler, false);
-  const hydrated = anim.fromAnimationPreferencesDto(dto, "rubber");
+  const hydrated = anim.fromAnimationPreferencesDto({ ...dto, empty_screen_style: "off" }, "rubber");
+  assert.equal(Object.hasOwn(hydrated, "emptyScreenStyle"), false);
+  assert.equal(Object.hasOwn(anim.normalizeAnimationPreferences({ emptyScreenStyle: "grid" }), "emptyScreenStyle"), false);
   assert.equal(hydrated.surfaceStyle, "off");
   assert.equal(hydrated.hoverRail, false);
 
@@ -380,15 +378,14 @@ test("SelectionRail, WebGL2 & Rubber engines, AnimationsSettingsSection, Rust Ui
     animationsSection,
     /changed=\{animationsEnabled && prefs\.surfaceStyle !== DEFAULT_SURFACE_ANIMATION_STYLE\}/,
   );
-  assert.match(
-    animationsSection,
-    /prefs\.emptyScreenStyle !== DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE/,
-  );
   assert.match(animationsSection, /id: "off"/);
   assert.match(animationsSection, /id: "rubber"/);
   assert.match(animationsSection, /id: "fade"/);
-  assert.match(animationsSection, /id: "grid"/);
-  assert.match(animationsSection, /id: "logo"/);
+  assert.doesNotMatch(animationsSection, /emptyScreenStyle|emptyScreenAnimationTitle/);
+  const startScreen = read("src/components/player/empty-screen/EmptyScreenInteractive.tsx");
+  assert.match(startScreen, /<DotGridField/);
+  assert.match(startScreen, /<EtherBrandMark/);
+  assert.doesNotMatch(startScreen, /useMotionAllowed|useAnimationPreferences/);
   assert.match(animationsSection, /role="switch"/);
   assert.doesNotMatch(
     animationsSection,

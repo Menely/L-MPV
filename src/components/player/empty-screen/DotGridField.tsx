@@ -235,7 +235,7 @@ export const DotGridField = memo(function DotGridField({
     drawCurrentState.current();
   }, [palette]);
 
-  // Honor reduced-motion / animations-off toggle immediately
+  // Honor reduced motion immediately.
   useEffect(() => {
     if (!motionAllowed && simRef.current) {
       stopLoop.current();

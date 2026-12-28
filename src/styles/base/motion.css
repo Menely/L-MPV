@@ -215,16 +215,6 @@ html[data-anim-surfaces="fade"] .mediainfo-floating-window--closing {
   animation-name: surfacePureFadeOut !important;
 }
 
-html[data-anim-empty-screen="off"] :is(.empty-screen__field, .empty-screen__brand--static) {
-  animation: none !important;
-  transition: none !important;
-}
-
-html[data-anim-empty-screen="off"] .empty-screen__field--ready {
-  opacity: 1;
-  transform: scale(1);
-}
-
 html[data-anim-icons="off"] :is(
   .modal__close,
   .titlebar__btn--close,

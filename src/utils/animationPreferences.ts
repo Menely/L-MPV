@@ -11,7 +11,6 @@ import { dispatchSettingsChanged } from "../theme/events";
 
 export type TabAnimationStyle = "off" | "slide" | "gooey" | "rubber";
 export type SurfaceAnimationStyle = "off" | "slide" | "fade";
-export type EmptyScreenAnimationStyle = "off" | "full" | "grid" | "logo";
 
 export type AnimationToggleKey =
   | "hoverRail"
@@ -28,13 +27,11 @@ export type AnimationToggleKey =
 export type AnimationFeatureKey =
   | AnimationToggleKey
   | "tabs"
-  | "surfaces"
-  | "emptyScreen";
+  | "surfaces";
 
 export interface AnimationPreferences {
   tabStyle: TabAnimationStyle;
   surfaceStyle: SurfaceAnimationStyle;
-  emptyScreenStyle: EmptyScreenAnimationStyle;
   hoverRail: boolean;
   iconMorph: boolean;
   rollingDigits: boolean;
@@ -51,7 +48,6 @@ export interface AnimationPreferences {
 export interface AnimationPreferencesDto {
   tab_style?: TabAnimationStyle;
   surface_style?: SurfaceAnimationStyle;
-  empty_screen_style?: EmptyScreenAnimationStyle;
   hover_rail?: boolean;
   icon_morph?: boolean;
   rolling_digits?: boolean;
@@ -66,12 +62,10 @@ export interface AnimationPreferencesDto {
 
 export const DEFAULT_TAB_ANIMATION_STYLE: TabAnimationStyle = "slide";
 export const DEFAULT_SURFACE_ANIMATION_STYLE: SurfaceAnimationStyle = "slide";
-export const DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE: EmptyScreenAnimationStyle = "full";
 
 export const DEFAULT_ANIMATION_PREFERENCES: Readonly<AnimationPreferences> = Object.freeze({
   tabStyle: DEFAULT_TAB_ANIMATION_STYLE,
   surfaceStyle: DEFAULT_SURFACE_ANIMATION_STYLE,
-  emptyScreenStyle: DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE,
   hoverRail: true,
   iconMorph: true,
   rollingDigits: true,
@@ -136,16 +130,6 @@ export function normalizeSurfaceAnimationStyle(value: unknown): SurfaceAnimation
   return isSurfaceAnimationStyle(value) ? value : DEFAULT_SURFACE_ANIMATION_STYLE;
 }
 
-/** Type guard matching supported idle splash screen animation styles. */
-export function isEmptyScreenAnimationStyle(value: unknown): value is EmptyScreenAnimationStyle {
-  return value === "off" || value === "full" || value === "grid" || value === "logo";
-}
-
-/** Validates an arbitrary input as a supported idle splash screen animation style. */
-export function normalizeEmptyScreenAnimationStyle(value: unknown): EmptyScreenAnimationStyle {
-  return isEmptyScreenAnimationStyle(value) ? value : DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE;
-}
-
 /** Normalizes any untrusted partial object into a complete valid `AnimationPreferences` snapshot. */
 export function normalizeAnimationPreferences(
   raw: unknown,
@@ -162,7 +146,6 @@ export function normalizeAnimationPreferences(
   return {
     tabStyle: isTabAnimationStyle(src.tabStyle) ? src.tabStyle : fallbackTab,
     surfaceStyle: normalizeSurfaceAnimationStyle(src.surfaceStyle),
-    emptyScreenStyle: normalizeEmptyScreenAnimationStyle(src.emptyScreenStyle),
     hoverRail: boolOrTrue("hoverRail"),
     iconMorph: boolOrTrue("iconMorph"),
     rollingDigits: boolOrTrue("rollingDigits"),
@@ -184,7 +167,6 @@ export function areAnimationPreferencesEqual(
   return (
     a.tabStyle === b.tabStyle &&
     a.surfaceStyle === b.surfaceStyle &&
-    a.emptyScreenStyle === b.emptyScreenStyle &&
     ANIMATION_TOGGLE_KEYS.every((key) => a[key] === b[key])
   );
 }
@@ -194,7 +176,6 @@ export function toAnimationPreferencesDto(prefs: AnimationPreferences): Animatio
   return {
     tab_style: prefs.tabStyle,
     surface_style: prefs.surfaceStyle,
-    empty_screen_style: prefs.emptyScreenStyle,
     hover_rail: prefs.hoverRail,
     icon_morph: prefs.iconMorph,
     rolling_digits: prefs.rollingDigits,
@@ -222,9 +203,6 @@ export function fromAnimationPreferencesDto(
   }
   if (isTabAnimationStyle(dto.tab_style)) patch.tabStyle = dto.tab_style;
   if (isSurfaceAnimationStyle(dto.surface_style)) patch.surfaceStyle = dto.surface_style;
-  if (isEmptyScreenAnimationStyle(dto.empty_screen_style)) {
-    patch.emptyScreenStyle = dto.empty_screen_style;
-  }
   if (typeof dto.hover_rail === "boolean") patch.hoverRail = dto.hover_rail;
   if (typeof dto.icon_morph === "boolean") patch.iconMorph = dto.icon_morph;
   if (typeof dto.rolling_digits === "boolean") patch.rollingDigits = dto.rolling_digits;
@@ -281,10 +259,6 @@ export function applyAnimationPreferencesToDom(
     const root = document.documentElement;
     root.setAttribute("data-tab-animation", normalizeTabAnimationStyle(prefs.tabStyle));
     root.setAttribute("data-anim-surfaces", normalizeSurfaceAnimationStyle(prefs.surfaceStyle));
-    root.setAttribute(
-      "data-anim-empty-screen",
-      normalizeEmptyScreenAnimationStyle(prefs.emptyScreenStyle),
-    );
 
     for (let i = 0; i < ANIMATION_TOGGLE_KEYS.length; i += 1) {
       const key = ANIMATION_TOGGLE_KEYS[i];
@@ -395,8 +369,6 @@ export function isAnimationPreferenceEnabled(
       return prefs.tabStyle !== "off";
     case "surfaces":
       return prefs.surfaceStyle !== "off";
-    case "emptyScreen":
-      return prefs.emptyScreenStyle !== "off";
     default:
       return Boolean(prefs[feature]);
   }

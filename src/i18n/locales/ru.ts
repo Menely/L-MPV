@@ -619,12 +619,6 @@ export const ru: TranslationDict = {
       surfaceAnimationSlide: "Сдвиг",
       surfaceAnimationFade: "Затухание",
       resetSurfaceAnimation: "Сбросить анимацию окон (Сдвиг)",
-      emptyScreenAnimationTitle: "Стартовый экран",
-      emptyScreenAnimationOff: "Выкл",
-      emptyScreenAnimationFull: "Полный",
-      emptyScreenAnimationGrid: "Dot Grid",
-      emptyScreenAnimationLogo: "Liquid Ether",
-      resetEmptyScreenAnimation: "Сбросить стартовый экран (Полный)",
       individualAnimationsTitle: "Отдельные эффекты",
       resetIndividualAnimations: "Включить все отдельные эффекты",
       animationToggles: {

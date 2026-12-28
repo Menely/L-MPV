@@ -511,12 +511,6 @@ export interface TranslationDict {
       surfaceAnimationSlide: string;
       surfaceAnimationFade: string;
       resetSurfaceAnimation: string;
-      emptyScreenAnimationTitle: string;
-      emptyScreenAnimationOff: string;
-      emptyScreenAnimationFull: string;
-      emptyScreenAnimationGrid: string;
-      emptyScreenAnimationLogo: string;
-      resetEmptyScreenAnimation: string;
       individualAnimationsTitle: string;
       resetIndividualAnimations: string;
       animationToggles: {

@@ -45,8 +45,6 @@ pub struct AnimationPreferencesSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface_style: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub empty_screen_style: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hover_rail: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_morph: Option<bool>,

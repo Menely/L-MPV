@@ -1,6 +1,5 @@
+import { useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
-import { useAnimationPreferences } from "../../motion/useAnimationPreferences";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
 import { DotGridField } from "./DotGridField";
 import type { EmptyScreenPalette } from "./emptyScreenTypes";
 import { EtherBrandMark } from "./EtherBrandMark";
@@ -18,21 +17,13 @@ export interface EmptyScreenInteractiveProps {
 
 /**
  * Deferred interactive layer for EmptyScreen (Canvas 2D Dot Grid + WebGL Liquid Ether).
- * Honors granular `emptyScreenStyle` (`off`, `full`, `grid`, `logo`) so users can
- * run both layers, only the pointer-reactive Dot Grid, only the Liquid Ether logo,
- * or a zero-FPS static splash screen.
  */
 export default function EmptyScreenInteractive({
   containerRef,
   paused,
   onShaderReady,
 }: EmptyScreenInteractiveProps) {
-  const globalMotionAllowed = useMotionAllowed();
-  const { emptyScreenStyle } = useAnimationPreferences();
-  const gridMotionAllowed =
-    globalMotionAllowed && (emptyScreenStyle === "full" || emptyScreenStyle === "grid");
-  const logoMotionAllowed =
-    globalMotionAllowed && (emptyScreenStyle === "full" || emptyScreenStyle === "logo");
+  const motionAllowed = !useReducedMotion();
 
   const [palette, setPalette] = useState<EmptyScreenPalette>(() =>
     readEmptyScreenPalette(),
@@ -49,10 +40,10 @@ export default function EmptyScreenInteractive({
   }));
 
   useEffect(() => {
-    if (!logoMotionAllowed) {
+    if (!motionAllowed) {
       onShaderReady();
     }
-  }, [logoMotionAllowed, onShaderReady]);
+  }, [motionAllowed, onShaderReady]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -84,14 +75,14 @@ export default function EmptyScreenInteractive({
         width={size.w}
         height={size.h}
         palette={palette}
-        motionAllowed={gridMotionAllowed}
+        motionAllowed={motionAllowed}
         containerRef={containerRef}
       />
       <div className="empty-screen__brand empty-screen__brand--live">
-        {logoMotionAllowed ? (
+        {motionAllowed ? (
           <EtherBrandMark
             palette={palette}
-            motionAllowed={logoMotionAllowed}
+            motionAllowed={motionAllowed}
             paused={paused}
             onReady={onShaderReady}
           />

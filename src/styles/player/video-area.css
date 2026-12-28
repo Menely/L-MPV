@@ -93,15 +93,17 @@
   z-index: 2;
 }
 
-html.no-animations .empty-screen__field,
-html.no-animations .empty-screen__brand--static {
-  animation: none !important;
-  transition: none !important;
-}
+@media (prefers-reduced-motion: reduce) {
+  .empty-screen__field,
+  .empty-screen__brand--static {
+    animation: none;
+    transition: none;
+  }
 
-html.no-animations .empty-screen__field--ready {
-  opacity: 1;
-  transform: scale(1);
+  .empty-screen__field--ready {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .empty-screen__brand svg,

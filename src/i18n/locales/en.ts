@@ -616,12 +616,6 @@ export const en: TranslationDict = {
       surfaceAnimationSlide: "Slide",
       surfaceAnimationFade: "Fade",
       resetSurfaceAnimation: "Reset window animation (Slide)",
-      emptyScreenAnimationTitle: "Start Screen",
-      emptyScreenAnimationOff: "Off",
-      emptyScreenAnimationFull: "Full",
-      emptyScreenAnimationGrid: "Dot Grid",
-      emptyScreenAnimationLogo: "Liquid Ether",
-      resetEmptyScreenAnimation: "Reset start screen (Full)",
       individualAnimationsTitle: "Individual Effects",
       resetIndividualAnimations: "Enable all individual effects",
       animationToggles: {
