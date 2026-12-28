@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -92,7 +92,7 @@ export const VolumeMorphIcon: React.FC<VolumeMorphIconProps> = React.memo(({
   size = 19,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const isMuted = volume <= 0;
   const isBoosted = volume > 100;
 

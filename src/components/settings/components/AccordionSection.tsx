@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { isMotionAllowed } from "../../../utils/animationUtils";
+import { isFeatureMotionAllowed } from "../../../utils/animationUtils";
 import { SettingsIcon } from "./SettingsIcon";
 
 export interface AccordionSectionProps {
@@ -43,7 +43,7 @@ export const AccordionSection = memo(function AccordionSection({
       return;
     }
 
-    if (!isMotionAllowed()) {
+    if (!isFeatureMotionAllowed("surfaces")) {
       setIsRestingClosed(true);
       return;
     }

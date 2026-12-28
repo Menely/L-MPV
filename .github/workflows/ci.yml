@@ -1,0 +1,45 @@
+name: Tests and build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - name: Fetch native dependencies used by the portable player
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'mpv_libs.zip'
+          Invoke-WebRequest -Uri 'https://github.com/Menely/L-MPV/releases/download/deps-v1/mpv_libs.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath 'src-tauri/binaries' -Force
+          foreach ($name in @('libmpv-2.dll', 'ffmpeg.exe', 'mediainfo.dll')) {
+            $binary = Get-Item -LiteralPath "src-tauri/binaries/$name"
+            if ($binary.Length -eq 0) { throw "Empty native dependency: $name" }
+          }
+          Copy-Item -LiteralPath 'src-tauri/binaries/libmpv-2.dll' -Destination 'src-tauri/libmpv-2.dll'
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked

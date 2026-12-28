@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   MorphStrokeSvg,
   resolveMorphTransition,
@@ -41,7 +41,7 @@ export const EyeMorphIcon: React.FC<EyeMorphIconProps> = React.memo(({
   className,
   strokeWidth = 2.15,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const slashTransition = resolveMorphTransition(motionAllowed, SLASH_TRANSITION);
   const fadeTransition = resolveMorphTransition(motionAllowed, FADE_TRANSITION);
 

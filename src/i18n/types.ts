@@ -501,11 +501,36 @@ export interface TranslationDict {
       animationsOff: string;
       resetAnimations: string;
       tabAnimationTitle: string;
+      tabAnimationOff: string;
       tabAnimationSlide: string;
       tabAnimationGooey: string;
       tabAnimationRubber: string;
       resetTabAnimation: string;
-      tabAnimationDisabledHint: string;
+      surfaceAnimationTitle: string;
+      surfaceAnimationOff: string;
+      surfaceAnimationSlide: string;
+      surfaceAnimationFade: string;
+      resetSurfaceAnimation: string;
+      emptyScreenAnimationTitle: string;
+      emptyScreenAnimationOff: string;
+      emptyScreenAnimationFull: string;
+      emptyScreenAnimationGrid: string;
+      emptyScreenAnimationLogo: string;
+      resetEmptyScreenAnimation: string;
+      individualAnimationsTitle: string;
+      resetIndividualAnimations: string;
+      animationToggles: {
+        hoverRail: string;
+        iconMorph: string;
+        rollingDigits: string;
+        liquidProgress: string;
+        dataCharts: string;
+        volumeRibbon: string;
+        seekRuler: string;
+        timelinePulse: string;
+        screenshotFlight: string;
+        hudToast: string;
+      };
       appIcon: {
         sectionTitle: string;
         paletteLabel: string;

@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -53,7 +53,7 @@ export const RefreshMorphIcon: React.FC<RefreshMorphIconProps> = React.memo(({
   style,
   strokeWidth = 2.15,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const clickTurns = useStepCounter(triggerKey, shouldCountTrigger);
   const isSpinning = spinning && motionAllowed;
 

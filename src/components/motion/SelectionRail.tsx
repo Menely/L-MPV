@@ -47,8 +47,9 @@ export const SelectionRail = forwardRef<HTMLDivElement, SelectionRailProps>(func
   const lastIndexRef = useRef<number>(-1);
   const allowed = useMotionAllowed();
   const tabAnimationStyle = useTabAnimationStyle();
-  const useGooey = gooey && allowed && tabAnimationStyle === "gooey";
-  const useRubber = allowed && tabAnimationStyle === "rubber";
+  const tabMotionAllowed = allowed && tabAnimationStyle !== "off";
+  const useGooey = gooey && tabMotionAllowed && tabAnimationStyle === "gooey";
+  const useRubber = tabMotionAllowed && tabAnimationStyle === "rubber";
 
   const setRootRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -112,15 +113,21 @@ export const SelectionRail = forwardRef<HTMLDivElement, SelectionRailProps>(func
     } else {
       gooHandleRef.current?.cancel(true);
       rubberHandleRef.current?.cancel(true);
-      // Initial placement and responsive reflow snap; subsequent selections tween.
-      applyMarkerRect(marker, nextGeo.rect, nextGeo.radiusRaw, allowed && alreadyPlaced, !allowed);
+      // Initial placement and responsive reflow snap; subsequent selections tween unless tab animation is off.
+      applyMarkerRect(
+        marker,
+        nextGeo.rect,
+        nextGeo.radiusRaw,
+        tabMotionAllowed && alreadyPlaced,
+        !tabMotionAllowed,
+      );
     }
 
     lastRectRef.current = nextGeo.rect;
     lastKeyRef.current = activeKey;
     lastIndexRef.current = nextGeo.index;
     marker.dataset.placed = "true";
-  }, [activeKey, allowed, useGooey, useRubber]);
+  }, [activeKey, tabMotionAllowed, useGooey, useRubber]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;

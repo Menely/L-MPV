@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition, Variants } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -54,7 +54,7 @@ export const VisualizerMorphIcon: React.FC<VisualizerMorphIconProps> = React.mem
   size = 18,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const controls = useImpulseVariantControls(triggerKey, motionAllowed);
   const morphTransition = resolveMorphTransition(motionAllowed, WAVE_MORPH);
 

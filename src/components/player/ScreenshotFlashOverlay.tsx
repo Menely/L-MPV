@@ -4,7 +4,7 @@ import { Camera } from "lucide-react";
 import * as m from "motion/react-m";
 import { getActiveUiScale } from "../../theme/tokens";
 import { supportsTimelineThumbnail } from "../../utils/timelineThumbnail";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   SCREENSHOT_ARRIVE_MS,
   SCREENSHOT_FLIGHT_DURATION_SEC,
@@ -127,7 +127,7 @@ function resolveFlightGeometry(
  * pauses briefly so the user can see it, then glides smoothly into the camera icon while shrinking.
  */
 export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("screenshotFlight");
   const [flight, setFlight] = useState<ActiveFlight | null>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const nextIdRef = useRef(0);

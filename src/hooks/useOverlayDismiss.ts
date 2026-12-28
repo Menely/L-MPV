@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import {
-  isMotionAllowed,
+  isFeatureMotionAllowed,
   getCloseTimeoutMs,
+  type AnimationFeatureKey,
   type CloseKind,
 } from "../utils/animationUtils";
 
@@ -18,6 +19,8 @@ export interface UseOverlayDismissOptions {
   disabled?: boolean;
   /** Optional callback invoked when closing is initiated. */
   onBeforeClose?: () => void;
+  /** Optional granular animation feature gate (defaults to `"surfaces"`). */
+  feature?: AnimationFeatureKey;
 }
 
 export interface UseOverlayDismissReturn {
@@ -46,6 +49,7 @@ export function useOverlayDismiss({
   closeOnEscape = true,
   disabled = false,
   onBeforeClose,
+  feature = "surfaces",
 }: UseOverlayDismissOptions): UseOverlayDismissReturn {
   const [isClosing, setIsClosing] = useState(false);
   const isClosingRef = useRef(false);
@@ -68,7 +72,7 @@ export function useOverlayDismiss({
     setIsClosing(true);
     onBeforeClose?.();
 
-    if (!isMotionAllowed()) {
+    if (!isFeatureMotionAllowed(feature)) {
       setIsClosing(false);
       isClosingRef.current = false;
       onClose();
@@ -81,7 +85,7 @@ export function useOverlayDismiss({
       closeTimerRef.current = null;
       onClose();
     }, getCloseTimeoutMs(kind));
-  }, [disabled, kind, onClose, onBeforeClose]);
+  }, [disabled, feature, kind, onClose, onBeforeClose]);
 
   useEffect(() => {
     return () => {

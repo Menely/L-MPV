@@ -8,6 +8,7 @@ import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { PlayingEqualizerBars } from "../common/PlayingEqualizerBars";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { useSavedPlaylists } from "../../hooks/useSavedPlaylists";
+import { useSavedPlaylistEscape } from "../../hooks/useSavedPlaylistEscape";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { movePlaylistEntry, playlistFileName, samePlaylistFile, savedPlaylistWindow } from "../../utils/savedPlaylists";
 import "../../styles/player/saved-playlists.css";
@@ -48,20 +49,10 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { onSourceChange?.(Boolean(library.source)); }, [library.source, onSourceChange]);
   useEffect(() => { clearPending(true); setEditor(null); setConfirmDelete(false); setMenu(false); setQuery(""); drag.current = null; movedFocus.current = null; }, [library.source, clearPending]);
-  useEffect(() => {
-    if (!isPresent || (!editor && !confirmDelete && !menu && !query)) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (document.querySelector("[data-navigation-popover]")) return;
-      event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
-      if (editor) setEditor(null);
-      else if (confirmDelete) setConfirmDelete(false);
-      else if (menu) setMenu(false);
-      else setQuery("");
-    };
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
-  }, [editor, confirmDelete, isPresent, menu, query]);
+  useSavedPlaylistEscape({
+    isPresent, hasEditor: Boolean(editor), confirmDelete, menu, hasQuery: Boolean(query),
+    setEditor, setConfirmDelete, setMenu, setQuery,
+  });
   useLayoutEffect(() => {
     const element = entriesRef.current;
     if (!active || !element) return;

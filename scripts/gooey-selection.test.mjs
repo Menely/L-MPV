@@ -49,6 +49,7 @@ test("tab animation preference validates values, updates DOM attribute, and noti
       classList: { toggle() {}, contains: () => false },
       setAttribute: (k, v) => attrs.set(k, String(v)),
       getAttribute: (k) => attrs.get(k) ?? null,
+      removeAttribute: (k) => attrs.delete(k),
     },
   };
   globalThis.CustomEvent = class {
@@ -66,17 +67,24 @@ test("tab animation preference validates values, updates DOM attribute, and noti
   };
 
   let batchNotifications = 0;
-  const anim = loadTs("src/utils/animationUtils.ts", {
-    "../theme/events": {
-      dispatchSettingsChanged: () => {
-        batchNotifications += 1;
-      },
+  const eventsMock = {
+    dispatchSettingsChanged: () => {
+      batchNotifications += 1;
     },
+  };
+  const prefsMod = loadTs("src/utils/animationPreferences.ts", {
+    "../theme/events": eventsMock,
+  });
+  const anim = loadTs("src/utils/animationUtils.ts", {
+    "../theme/events": eventsMock,
+    "./animationPreferences": prefsMod,
   });
 
   assert.equal(anim.getTabAnimationStyle(), "slide");
+  assert.equal(anim.normalizeTabAnimationStyle("off"), "off");
   assert.equal(anim.normalizeTabAnimationStyle("gooey"), "gooey");
   assert.equal(anim.normalizeTabAnimationStyle("rubber"), "rubber");
+  assert.equal(anim.isTabAnimationStyle("off"), true);
   assert.equal(anim.isTabAnimationStyle("rubber"), true);
   assert.equal(anim.isTabAnimationStyle("constructor"), false);
   assert.equal(anim.normalizeTabAnimationStyle("constructor"), "slide");
@@ -85,22 +93,79 @@ test("tab animation preference validates values, updates DOM attribute, and noti
   anim.setTabAnimationStyle("gooey");
   assert.equal(anim.getTabAnimationStyle(), "gooey");
   assert.equal(attrs.get("data-tab-animation"), "gooey");
-  assert.equal(events.length, 1);
-  assert.equal(events[0].type, anim.TAB_ANIMATION_STYLE_CHANGED_EVENT);
-  assert.equal(events[0].detail, "gooey");
+  assert.equal(
+    events.some((e) => e.type === anim.TAB_ANIMATION_STYLE_CHANGED_EVENT && e.detail === "gooey"),
+    true,
+  );
   assert.equal(batchNotifications, 1);
 
   anim.setTabAnimationStyle("rubber");
   assert.equal(anim.getTabAnimationStyle(), "rubber");
   assert.equal(attrs.get("data-tab-animation"), "rubber");
-  assert.equal(events.length, 2);
-  assert.equal(events[1].detail, "rubber");
   assert.equal(batchNotifications, 2);
+
+  anim.setTabAnimationStyle("off");
+  assert.equal(anim.getTabAnimationStyle(), "off");
+  assert.equal(attrs.get("data-tab-animation"), "off");
+  assert.equal(anim.isFeatureMotionAllowed("tabs"), false);
+  assert.equal(batchNotifications, 3);
 
   anim.setTabAnimationStyle("invalid");
   assert.equal(anim.getTabAnimationStyle(), "slide");
   assert.equal(attrs.get("data-tab-animation"), "slide");
-  assert.equal(batchNotifications, 3);
+  assert.equal(anim.isFeatureMotionAllowed("tabs"), true);
+  assert.equal(batchNotifications, 4);
+
+  // Multi-variation styles + individual toggles + DTO roundtrip
+  anim.updateAnimationPreferences({
+    surfaceStyle: "fade",
+    emptyScreenStyle: "grid",
+    hoverRail: false,
+    seekRuler: false,
+    dataCharts: false,
+  });
+  assert.equal(attrs.get("data-anim-surfaces"), "fade");
+  assert.equal(attrs.get("data-anim-empty-screen"), "grid");
+  assert.equal(attrs.get("data-anim-hover-rail"), "off");
+  assert.equal(attrs.get("data-anim-seek"), "off");
+  assert.equal(attrs.get("data-anim-charts"), "off");
+  assert.equal(attrs.has("data-anim-icons"), false);
+  assert.equal(anim.isFeatureMotionAllowed("surfaces"), true);
+  assert.equal(anim.isFeatureMotionAllowed("emptyScreen"), true);
+  assert.equal(anim.isFeatureMotionAllowed("hoverRail"), false);
+  assert.equal(anim.isFeatureMotionAllowed("seekRuler"), false);
+  assert.equal(anim.isFeatureMotionAllowed("iconMorph"), true);
+
+  anim.updateAnimationPreferences({ surfaceStyle: "off", emptyScreenStyle: "off" });
+  assert.equal(anim.isFeatureMotionAllowed("surfaces"), false);
+  assert.equal(anim.isFeatureMotionAllowed("emptyScreen"), false);
+
+  const dto = anim.toAnimationPreferencesDto(anim.getAnimationPreferences());
+  assert.equal(dto.surface_style, "off");
+  assert.equal(dto.empty_screen_style, "off");
+  assert.equal(dto.hover_rail, false);
+  assert.equal(dto.seek_ruler, false);
+  const hydrated = anim.fromAnimationPreferencesDto(dto, "rubber");
+  assert.equal(hydrated.surfaceStyle, "off");
+  assert.equal(hydrated.hoverRail, false);
+
+  // Resetting toggles keeps style choices intact
+  anim.resetAnimationToggles();
+  assert.equal(anim.getAnimationPreferences().surfaceStyle, "off");
+  assert.equal(anim.getAnimationPreferences().hoverRail, true);
+  assert.equal(anim.getAnimationPreferences().seekRuler, true);
+  assert.equal(attrs.has("data-anim-hover-rail"), false);
+  assert.equal(attrs.has("data-anim-seek"), false);
+
+  // Full reset restores defaults
+  anim.resetAnimationPreferences();
+  assert.equal(
+    anim.areAnimationPreferencesEqual(
+      anim.getAnimationPreferences(),
+      anim.DEFAULT_ANIMATION_PREFERENCES,
+    ),
+    true,
+  );
 });
 
 test("GooeySimulation transfers mass via flying stretched drops, wobbles destination, and settles cleanly", () => {
@@ -291,6 +356,9 @@ test("SelectionRail, WebGL2 & Rubber engines, AnimationsSettingsSection, Rust Ui
   assert.match(webgl, /MAX_GL_POOL = 2/);
   assert.match(webgl, /uniform vec4 uPill;/);
   assert.match(webgl, /readRailPaddingSize\(root\)/);
+  assert.match(webgl, /--surface-accent-subtle/);
+  assert.match(webgl, /--surface-accent-hover/);
+  assert.doesNotMatch(webgl, /edgeSheen/);
   assert.doesNotMatch(webgl, /root\.offsetWidth/);
   assert.doesNotMatch(webgl, /uShadow/);
   assert.match(webgl, /webglcontextlost/);
@@ -306,10 +374,26 @@ test("SelectionRail, WebGL2 & Rubber engines, AnimationsSettingsSection, Rust Ui
   const animationsSection = read("src/components/settings/sections/AnimationsSettingsSection.tsx");
   assert.match(
     animationsSection,
-    /changed=\{animationsEnabled && tabStyle !== DEFAULT_TAB_ANIMATION_STYLE\}/,
+    /changed=\{animationsEnabled && prefs\.tabStyle !== DEFAULT_TAB_ANIMATION_STYLE\}/,
   );
+  assert.match(
+    animationsSection,
+    /changed=\{animationsEnabled && prefs\.surfaceStyle !== DEFAULT_SURFACE_ANIMATION_STYLE\}/,
+  );
+  assert.match(
+    animationsSection,
+    /prefs\.emptyScreenStyle !== DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE/,
+  );
+  assert.match(animationsSection, /id: "off"/);
   assert.match(animationsSection, /id: "rubber"/);
-  assert.doesNotMatch(animationsSection, /previewTab|animations-tab-preview|animations-style-option__desc/);
+  assert.match(animationsSection, /id: "fade"/);
+  assert.match(animationsSection, /id: "grid"/);
+  assert.match(animationsSection, /id: "logo"/);
+  assert.match(animationsSection, /role="switch"/);
+  assert.doesNotMatch(
+    animationsSection,
+    /previewTab|animations-tab-preview|animations-style-option__desc|animations-disabled-hint/,
+  );
 
   const chapters = read("src/components/modals/ChaptersModal.tsx");
   assert.match(chapters, /gooey=\{false\}/);
@@ -317,16 +401,23 @@ test("SelectionRail, WebGL2 & Rubber engines, AnimationsSettingsSection, Rust Ui
   const motionCss = read("src/styles/base/motion.css");
   assert.match(motionCss, /\.selection-rail__goo-canvas/);
   assert.match(motionCss, /\.selection-rail__rubber-overlay/);
+  assert.match(motionCss, /html\[data-tab-animation="off"\] \.selection-rail__marker/);
   assert.match(motionCss, /html\[data-tab-animation="slide"\] \.selection-rail__goo-canvas/);
   assert.match(motionCss, /html\[data-tab-animation="rubber"\] \.selection-rail__goo-canvas/);
   assert.match(motionCss, /html\[data-tab-animation="gooey"\] \.selection-rail__rubber-overlay/);
+  assert.match(motionCss, /html\[data-anim-surfaces="off"\]/);
+  assert.match(motionCss, /html\[data-anim-icons="off"\]/);
+  assert.match(motionCss, /html\[data-anim-charts="off"\]/);
+  assert.match(motionCss, /transition-property: color, border-color, box-shadow, filter, opacity !important;/);
   assert.doesNotMatch(motionCss, /\.selection-rail\[data-gooey-active="true"\]/);
   assert.doesNotMatch(motionCss, /color: var\(--text-primary\) !important;/);
   assert.doesNotMatch(motionCss, /color: var\(--on-accent\) !important;/);
 
   const appearanceCss = read("src/styles/modals/settings/player-appearance-settings.css");
-  assert.match(appearanceCss, /\.animations-tab-style-grid/);
-  assert.doesNotMatch(appearanceCss, /animations-tab-preview/);
+  assert.match(appearanceCss, /\.animations-style-grid--4/);
+  assert.match(appearanceCss, /\.animations-toggles-grid/);
+  assert.match(appearanceCss, /\.animations-switch__thumb/);
+  assert.doesNotMatch(appearanceCss, /animations-tab-preview|animations-disabled-hint/);
 
   const appTab = read("src/components/settings/tabs/AppearanceSettingsTab.tsx");
   assert.match(appTab, /AnimationsSettingsSection/);
@@ -335,16 +426,17 @@ test("SelectionRail, WebGL2 & Rubber engines, AnimationsSettingsSection, Rust Ui
 
   const rustSettings = read("src-tauri/src/commands/settings.rs");
   assert.match(rustSettings, /pub tab_animation_style: Option<String>/);
+  assert.match(rustSettings, /pub animation_preferences: Option<AnimationPreferencesSettings>/);
 
   const settingsSync = read("src/theme/settingsSync.ts");
   assert.match(settingsSync, /tab_animation_style\?: TabAnimationStyle/);
-  assert.match(settingsSync, /isTabAnimationStyle/);
+  assert.match(settingsSync, /animation_preferences\?: AnimationPreferencesDto/);
+  assert.match(settingsSync, /ANIMATION_PREFERENCES_CHANGED_EVENT/);
   assert.match(settingsSync, /TAB_ANIMATION_STYLE_CHANGED_EVENT/);
 
   const presets = read("src/utils/presetsUtils.ts");
   assert.match(presets, /tabAnimationStyle\?: TabAnimationStyle/);
-  assert.match(presets, /isTabAnimationStyle/);
-  assert.match(presets, /setTabAnimationStyle/);
+  assert.match(presets, /animationPreferences\?: AnimationPreferences/);
 
   for (const removed of [
     "src/components/settings/appearance/InterfaceAnimationsCard.tsx",

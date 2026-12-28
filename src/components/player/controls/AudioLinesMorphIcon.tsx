@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as m from "motion/react-m";
 import type { Transition, Variants } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -52,7 +52,7 @@ export const AudioLinesMorphIcon: React.FC<AudioLinesMorphIconProps> = React.mem
   size = 18,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const [trackSteps, setTrackSteps] = useState(0);
   const prevTrackRef = useRef(trackKey);
 

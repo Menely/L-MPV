@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from "react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 
 /**
  * Props for the universal liquid progress fill backdrop bar.
@@ -112,7 +112,7 @@ export const LiquidProgressFill: React.FC<LiquidProgressFillProps> = React.memo(
   status,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("liquidProgress");
   const rawUid = useId().replace(/:/g, "");
   const shineGradId = `liquid-shine-${rawUid}`;
   const rimGradId = `liquid-rim-${rawUid}`;

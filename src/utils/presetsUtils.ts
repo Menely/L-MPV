@@ -8,10 +8,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { saveTextWithDialog } from "./saveDialogExport";
 import {
+  areAnimationPreferencesEqual,
+  getAnimationPreferences,
   getTabAnimationStyle,
   isTabAnimationStyle,
+  normalizeAnimationPreferences,
   setAnimationsEnabled,
   setTabAnimationStyle,
+  updateAnimationPreferences,
+  type AnimationPreferences,
   type TabAnimationStyle,
 } from "./animationUtils";
 import {
@@ -155,8 +160,10 @@ export interface SettingsPresetData {
   };
   /** Enable smooth spring animations */
   animationsEnabled: boolean;
-  /** Tab switching animation style (slide rail or liquid gooey) */
+  /** Tab switching animation style (off, slide, gooey, rubber) */
   tabAnimationStyle?: TabAnimationStyle;
+  /** Granular per-feature animation styles and toggles */
+  animationPreferences?: AnimationPreferences;
   /** Show audio and subtitle track names in the control bar */
   showTrackNames: boolean;
   /** Visibility map for bottom control bar buttons */
@@ -1052,6 +1059,7 @@ export async function captureCurrentSettings(name: string): Promise<SettingsPres
       uiScale,
       animationsEnabled,
       tabAnimationStyle: getTabAnimationStyle(),
+      animationPreferences: { ...getAnimationPreferences() },
       showTrackNames,
       visibleButtons,
       utilityButtonCards: getSavedUtilityCards(),
@@ -1204,7 +1212,11 @@ export async function applySettingsPreset(preset: SettingsPreset): Promise<void>
     if (typeof data.animationsEnabled === "boolean") {
       setAnimationsEnabled(data.animationsEnabled);
     }
-    if (isTabAnimationStyle(data.tabAnimationStyle)) {
+    if (data.animationPreferences && typeof data.animationPreferences === "object") {
+      updateAnimationPreferences(
+        normalizeAnimationPreferences(data.animationPreferences, data.tabAnimationStyle),
+      );
+    } else if (isTabAnimationStyle(data.tabAnimationStyle)) {
       setTabAnimationStyle(data.tabAnimationStyle);
     }
 
@@ -1473,6 +1485,10 @@ export function parseImportedPresets(jsonString: string): SettingsPreset[] {
           tabAnimationStyle: isTabAnimationStyle(d.tabAnimationStyle)
             ? d.tabAnimationStyle
             : undefined,
+          animationPreferences:
+            d.animationPreferences && typeof d.animationPreferences === "object"
+              ? normalizeAnimationPreferences(d.animationPreferences, d.tabAnimationStyle)
+              : undefined,
           showTrackNames: d.showTrackNames !== false,
           visibleButtons: d.visibleButtons || {},
           utilityButtonCards: Array.isArray(d.utilityButtonCards)
@@ -1661,7 +1677,17 @@ export function isSettingsMatchingPreset(
 
   // 8. Smooth animations
   if (Boolean(current.animationsEnabled) !== Boolean(preset.animationsEnabled)) return false;
-  if (
+  if (preset.animationPreferences) {
+    const curAnim = normalizeAnimationPreferences(
+      current.animationPreferences,
+      current.tabAnimationStyle,
+    );
+    const preAnim = normalizeAnimationPreferences(
+      preset.animationPreferences,
+      preset.tabAnimationStyle,
+    );
+    if (!areAnimationPreferencesEqual(curAnim, preAnim)) return false;
+  } else if (
     preset.tabAnimationStyle &&
     (current.tabAnimationStyle || "slide") !== preset.tabAnimationStyle
   ) {

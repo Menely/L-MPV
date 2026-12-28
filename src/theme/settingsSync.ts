@@ -12,12 +12,17 @@ import { parseNavigationPin, readNavigationPin, saveNavigationPin, NAVIGATION_PI
 
 import { invoke } from "@tauri-apps/api/core";
 import {
-  applyAnimationsFlagToDom,
-  applyTabAnimationStyleToDom,
-  getTabAnimationStyle,
-  isTabAnimationStyle,
-  setTabAnimationStyle,
+  ANIMATION_PREFERENCES_CHANGED_EVENT,
   TAB_ANIMATION_STYLE_CHANGED_EVENT,
+  applyAnimationPreferencesToDom,
+  applyAnimationsFlagToDom,
+  fromAnimationPreferencesDto,
+  getAnimationPreferences,
+  getAnimationPreferencesRawStamp,
+  getTabAnimationStyle,
+  toAnimationPreferencesDto,
+  updateAnimationPreferences,
+  type AnimationPreferencesDto,
   type TabAnimationStyle,
 } from "../utils/animationUtils";
 import { reportDiagnostic } from "../utils/appLogger";
@@ -153,6 +158,7 @@ export interface UiSettings {
   time_format?: string;
   animations_enabled?: boolean;
   tab_animation_style?: TabAnimationStyle;
+  animation_preferences?: AnimationPreferencesDto;
   show_track_names?: boolean;
   volume_indicator_enabled?: boolean;
   timeline_preview_enabled?: boolean;
@@ -343,6 +349,7 @@ export function collectCurrentUiSettings(): UiSettings {
     time_format: getSavedTimeFormat(),
     animations_enabled: localStorage.getItem("l-mpv-animations-enabled") !== "false",
     tab_animation_style: getTabAnimationStyle(),
+    animation_preferences: toAnimationPreferencesDto(getAnimationPreferences()),
     show_track_names: localStorage.getItem("l-mpv-show-track-names") !== "false",
     volume_indicator_enabled: isVolumeIndicatorEnabled(),
     timeline_preview_enabled: isTimelinePreviewEnabled(),
@@ -393,7 +400,7 @@ export function syncUiSettingsToDisk(delayMs = 400): void {
 
 interface AppliedMiscVisualStamp {
   animationsRaw: string | null;
-  tabAnimationRaw: string | null;
+  animationPrefsRaw: string;
   interfaceTheme: string;
   glassFallbackRgb: string;
   windowsAccentActive: boolean;
@@ -418,9 +425,9 @@ export function applyAllVisualSettings(): void {
     if (!prevMisc || prevMisc.animationsRaw !== animationsRaw) {
       applyAnimationsFlagToDom();
     }
-    const tabAnimationRaw = localStorage.getItem("l-mpv-tab-animation-style");
-    if (!prevMisc || prevMisc.tabAnimationRaw !== tabAnimationRaw) {
-      applyTabAnimationStyleToDom();
+    const animationPrefsRaw = getAnimationPreferencesRawStamp();
+    if (!prevMisc || prevMisc.animationPrefsRaw !== animationPrefsRaw) {
+      applyAnimationPreferencesToDom();
     }
 
     // 2. Window palette and harmonized accent color
@@ -496,7 +503,7 @@ export function applyAllVisualSettings(): void {
 
     appliedMiscStamps.set(root, {
       animationsRaw,
-      tabAnimationRaw,
+      animationPrefsRaw,
       interfaceTheme,
       glassFallbackRgb,
       windowsAccentActive,
@@ -580,8 +587,12 @@ function applyUiSettingsSnapshot(ui: UiSettings): boolean {
     localStorage.setItem("l-mpv-animations-enabled", ui.animations_enabled ? "true" : "false");
     restored = true;
   }
-  if (isTabAnimationStyle(ui.tab_animation_style)) {
-    setTabAnimationStyle(ui.tab_animation_style);
+  const animPatch = fromAnimationPreferencesDto(
+    ui.animation_preferences,
+    ui.tab_animation_style,
+  );
+  if (Object.keys(animPatch).length > 0) {
+    updateAnimationPreferences(animPatch);
     restored = true;
   }
   if (typeof ui.show_track_names === "boolean") {
@@ -833,6 +844,7 @@ export function initUiSettingsAutoSync(): () => void {
     "l-mpv-time-position-changed",
     "l-mpv-time-format-changed",
     TAB_ANIMATION_STYLE_CHANGED_EVENT,
+    ANIMATION_PREFERENCES_CHANGED_EVENT,
   ];
 
   events.forEach((evt) => window.addEventListener(evt, handleSettingsChanged));

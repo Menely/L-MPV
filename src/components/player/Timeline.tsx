@@ -10,7 +10,7 @@ import { AudioVisualizer } from "./AudioVisualizer";
 import { useLiveScrubbing } from "./useLiveScrubbing";
 import { TimelinePreview } from "./timeline/TimelinePreview";
 import { useNeonPulse } from "./useNeonPulse";
-import { isMotionAllowed } from "../../utils/animationUtils";
+import { isFeatureMotionAllowed } from "../../utils/animationUtils";
 import { getSavedSeekStepSeconds, triggerSeekIndicator } from "../../utils/seekUtils";
 import { timelineScrubSync } from "../../utils/timelineScrubSync";
 
@@ -340,7 +340,7 @@ export const Timeline = React.memo(() => {
 
     // Do not start pulse wave when animations are disabled: without animationEnd
     // the fallback would still remove it after 600ms, but better not create DOM.
-    if (isMotionAllowed()) {
+    if (isFeatureMotionAllowed("timelinePulse")) {
       firePulse(ratio * 100);
     }
     setMousePosition(time);

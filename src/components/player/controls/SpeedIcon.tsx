@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import { resolveMorphTransition } from "../../common/morphIconPrimitives";
 
 export interface SpeedIconProps extends React.SVGProps<SVGSVGElement> {
@@ -41,7 +41,7 @@ export const SpeedIcon: React.FC<SpeedIconProps> = ({
   style,
   ...props
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const needleTransition = resolveMorphTransition(motionAllowed, NEEDLE_SPRING);
   const needleAngle = computeNeedleAngle(speed);
 

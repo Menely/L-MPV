@@ -7,7 +7,7 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
-import { useMotionAllowed } from "./useMotionAllowed";
+import { useFeatureMotionAllowed } from "./useMotionAllowed";
 import {
   isDisabledTarget,
   measureTargetRect,
@@ -82,7 +82,7 @@ export function useHoverRail({
   gapHideDelayMs = DEFAULT_GAP_HIDE_DELAY_MS,
 }: UseHoverRailOptions): UseHoverRailResult {
   const railRef = useRef<HTMLSpanElement | null>(null);
-  const hoverEnabled = useMotionAllowed();
+  const hoverEnabled = useFeatureMotionAllowed("hoverRail");
   const hoverEnabledRef = useRef(hoverEnabled);
   hoverEnabledRef.current = hoverEnabled;
 

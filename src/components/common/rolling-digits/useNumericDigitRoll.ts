@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   collectChangedNumericDigits,
   tokenizeNumericText,
@@ -35,7 +35,7 @@ export function useNumericDigitRoll(
   text: string,
   numericValue: number,
 ): NumericDigitRollState {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("rollingDigits");
   const tokens = useMemo(() => tokenizeNumericText(text), [text]);
   const snapshotRef = useRef<NumericRollSnapshot | null>(null);
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { AnimatePresence, useAnimationControls, usePresence } from "motion/react";
 import * as m from "motion/react-m";
+import { useAnimationPreferences } from "../../motion/useAnimationPreferences";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
 import { notifyLiquidGlassSync } from "../../../theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "../../../theme/liquidGlass/preferences";
@@ -31,17 +32,21 @@ function keepGpuLayerTransform({ x }: { x?: string | number }) {
   return `translate3d(${xCss}, 0px, 0px)`;
 }
 
-function submenuPose(phase: "initial" | "visible" | "exit", isLeftPosition: boolean) {
+function submenuPose(
+  phase: "initial" | "visible" | "exit",
+  isLeftPosition: boolean,
+  fadeOnly: boolean,
+) {
   if (phase === "initial") {
     return {
       opacity: 0,
-      x: isLeftPosition ? 8 : -8,
+      x: fadeOnly ? 0 : isLeftPosition ? 8 : -8,
     };
   }
   if (phase === "exit") {
     return {
       opacity: 0,
-      x: isLeftPosition ? 5 : -5,
+      x: fadeOnly ? 0 : isLeftPosition ? 5 : -5,
     };
   }
   return { opacity: 1, x: 0 };
@@ -103,10 +108,12 @@ function StaticSubmenuSurface({
 
 interface AnimatedSubmenuSurfaceProps extends SubmenuSurfaceBaseProps {
   isLeftPosition: boolean;
+  fadeOnly: boolean;
 }
 
 function AnimatedSubmenuSurface({
   isLeftPosition,
+  fadeOnly,
   className,
   ariaLabel,
   useHoverRail,
@@ -137,7 +144,7 @@ function AnimatedSubmenuSurface({
     const duration = present ? ENTER_DURATION_SEC : EXIT_DURATION_SEC;
 
     const animation = controls.start({
-      ...submenuPose(present ? "visible" : "exit", isLeftPosition),
+      ...submenuPose(present ? "visible" : "exit", isLeftPosition, fadeOnly),
       transition: {
         type: "tween",
         duration,
@@ -155,7 +162,7 @@ function AnimatedSubmenuSurface({
       cancelled = true;
       controls.stop();
     };
-  }, [controls, isLeftPosition, present]);
+  }, [controls, fadeOnly, isLeftPosition, present]);
 
   return (
     <m.div
@@ -172,7 +179,7 @@ function AnimatedSubmenuSurface({
         pointerEvents: present ? undefined : "none",
         zIndex: present ? undefined : 1,
       }}
-      initial={submenuPose("initial", isLeftPosition)}
+      initial={submenuPose("initial", isLeftPosition, fadeOnly)}
       animate={controls}
       transformTemplate={keepGpuLayerTransform}
       onMouseEnter={present ? onMouseEnter : undefined}
@@ -203,7 +210,10 @@ export function ContextMenuSubmenu({
   onMouseEnter,
   children,
 }: ContextMenuSubmenuProps) {
-  const allowed = useMotionAllowed();
+  const globalAllowed = useMotionAllowed();
+  const { surfaceStyle } = useAnimationPreferences();
+  const allowed = globalAllowed && surfaceStyle !== "off";
+  const fadeOnly = surfaceStyle === "fade";
   const playerTheme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
 
   if (!allowed || playerTheme === "glass") {
@@ -228,6 +238,7 @@ export function ContextMenuSubmenu({
         <AnimatedSubmenuSurface
           key={submenuKey}
           isLeftPosition={isLeftPosition}
+          fadeOnly={fadeOnly}
           className={className}
           ariaLabel={ariaLabel}
           useHoverRail={useHoverRail}

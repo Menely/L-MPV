@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
 import { X } from "lucide-react";
-import { useMotionAllowed } from "../../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../../motion/useMotionAllowed";
 
 export {
   LiquidProgressFill as TrackLiquidProgressFill,
@@ -80,7 +80,7 @@ export const TrackDownloadActionButton: React.FC<
   onDownload,
   onCancel,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("liquidProgress");
 
   // Visual phase ensures that even for instant subtitle extraction (<50 ms)
   // the user sees a smooth transformation: Icon -> Percentage -> Checkmark -> Icon.

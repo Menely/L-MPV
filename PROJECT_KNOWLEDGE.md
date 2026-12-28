@@ -2980,13 +2980,8 @@ npm run build:bundle
 npx tsc --noEmit --pretty false
 npm run build
 
-# Модульные тесты анимаций, счётчиков, плейлиста, MediaInfo и стартового экрана
-npm run test:motion
-node --test scripts/numeric-digit-tokens.test.mjs scripts/empty-screen-simulation.test.mjs scripts/mediainfo-parser.test.mjs scripts/download-stage.test.mjs scripts/context-menu-motion.test.mjs
-
-# Проверки миграции горячих клавиш и интервалов опроса перед первым кадром
-node scripts/check-upscale-hotkeys.cjs
-node scripts/check-playback-polling.cjs
+# Все модульные тесты и проверки check-*.cjs (Node.js 24)
+npm test
 
 # Юнит-тесты бэкенда; состав и количество определяются текущими исходниками и выводом команды
 cargo test --manifest-path src-tauri/Cargo.toml --locked

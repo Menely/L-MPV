@@ -4,7 +4,7 @@ import * as m from "motion/react-m";
 import { ChevronRight, Folder, FolderOpen, LayoutGrid, Search, X } from "lucide-react";
 import { hoverRailHostClass, useHoverRail } from "../../motion/useHoverRail";
 import { HoverRailTrack } from "../../motion/HoverRailTrack";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import { notifyLiquidGlassSync } from "../../../theme/liquidGlass/LiquidGlassSync";
 import {
   buildFolderChildrenMap,
@@ -77,7 +77,7 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
   onFolderSearchChange,
   onToggleFolderSort,
 }: FolderTreeSidebarProps) {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("surfaces");
   const listRef = useRef<HTMLDivElement>(null);
 
   const childrenMap = useMemo(

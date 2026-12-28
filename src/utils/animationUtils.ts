@@ -1,13 +1,8 @@
 /**
  * Centralized animation timing controller for L-MPV.
  *
- * Problem solved by this module:
- * - previously, close durations (120/140/200ms) were hardcoded in each
- *   `setTimeout` separately from CSS variables `--t-close-*`,
- *   causing clipped or stuck animations on desync.
- *
- * Now: single source of truth. CSS variables in `variables.css` are the baseline,
- * and the constants below are their JS mirror. Keep in sync when updating timings.
+ * CSS variables in `variables.css` are the baseline, and the constants below
+ * are their JS mirror. Keep in sync when updating timings.
  *
  * Kinetic model (5 levels):
  *   instant -> fast -> pop -> panel -> modal
@@ -15,6 +10,79 @@
  */
 
 import { dispatchSettingsChanged } from "../theme/events";
+import {
+  ANIMATION_PREFERENCES_CHANGED_EVENT,
+  ANIMATION_TOGGLE_KEYS,
+  DEFAULT_ANIMATION_PREFERENCES,
+  DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE,
+  DEFAULT_SURFACE_ANIMATION_STYLE,
+  DEFAULT_TAB_ANIMATION_STYLE,
+  TAB_ANIMATION_STYLE_CHANGED_EVENT,
+  applyAnimationPreferencesToDom,
+  applyTabAnimationStyleToDom,
+  areAnimationPreferencesEqual,
+  fromAnimationPreferencesDto,
+  getAnimationPreferences,
+  getAnimationPreferencesRawStamp,
+  getTabAnimationStyle,
+  isAnimationPreferenceEnabled,
+  isEmptyScreenAnimationStyle,
+  isSurfaceAnimationStyle,
+  isTabAnimationStyle,
+  normalizeAnimationPreferences,
+  normalizeEmptyScreenAnimationStyle,
+  normalizeSurfaceAnimationStyle,
+  normalizeTabAnimationStyle,
+  resetAnimationPreferences,
+  resetAnimationToggles,
+  setTabAnimationStyle,
+  toAnimationPreferencesDto,
+  updateAnimationPreferences,
+  type AnimationFeatureKey,
+  type AnimationPreferences,
+  type AnimationPreferencesDto,
+  type AnimationToggleKey,
+  type EmptyScreenAnimationStyle,
+  type SurfaceAnimationStyle,
+  type TabAnimationStyle,
+} from "./animationPreferences";
+
+export {
+  ANIMATION_PREFERENCES_CHANGED_EVENT,
+  ANIMATION_TOGGLE_KEYS,
+  DEFAULT_ANIMATION_PREFERENCES,
+  DEFAULT_EMPTY_SCREEN_ANIMATION_STYLE,
+  DEFAULT_SURFACE_ANIMATION_STYLE,
+  DEFAULT_TAB_ANIMATION_STYLE,
+  TAB_ANIMATION_STYLE_CHANGED_EVENT,
+  applyAnimationPreferencesToDom,
+  applyTabAnimationStyleToDom,
+  areAnimationPreferencesEqual,
+  fromAnimationPreferencesDto,
+  getAnimationPreferences,
+  getAnimationPreferencesRawStamp,
+  getTabAnimationStyle,
+  isAnimationPreferenceEnabled,
+  isEmptyScreenAnimationStyle,
+  isSurfaceAnimationStyle,
+  isTabAnimationStyle,
+  normalizeAnimationPreferences,
+  normalizeEmptyScreenAnimationStyle,
+  normalizeSurfaceAnimationStyle,
+  normalizeTabAnimationStyle,
+  resetAnimationPreferences,
+  resetAnimationToggles,
+  setTabAnimationStyle,
+  toAnimationPreferencesDto,
+  updateAnimationPreferences,
+  type AnimationFeatureKey,
+  type AnimationPreferences,
+  type AnimationPreferencesDto,
+  type AnimationToggleKey,
+  type EmptyScreenAnimationStyle,
+  type SurfaceAnimationStyle,
+  type TabAnimationStyle,
+};
 
 /* ─── Entry durations (ms) — mirrors CSS --t-* ───────── */
 export const T_INSTANT_MS = 100;  // = --t-instant  (tactile feedback)
@@ -46,7 +114,6 @@ export function getCloseCssMs(kind: CloseKind): number {
     case "pop":   return CLOSE_POP_MS;
     case "panel": return CLOSE_PANEL_MS;
     case "modal": return CLOSE_MODAL_MS;
-    /* backward compatibility */
     case "base":  return CLOSE_POP_MS;
     case "osd":   return CLOSE_OSD_MS;
     default:      return CLOSE_POP_MS;
@@ -59,65 +126,8 @@ export function getCloseTimeoutMs(kind: CloseKind): number {
 }
 
 const ANIM_KEY = "l-mpv-animations-enabled";
-const TAB_ANIM_KEY = "l-mpv-tab-animation-style";
 
-export type TabAnimationStyle = "slide" | "gooey" | "rubber";
-export const DEFAULT_TAB_ANIMATION_STYLE: TabAnimationStyle = "slide";
-export const TAB_ANIMATION_STYLE_CHANGED_EVENT = "l-mpv-tab-animation-style-changed";
-
-/** Type guard matching only supported tab switching animation styles. */
-export function isTabAnimationStyle(value: unknown): value is TabAnimationStyle {
-  return value === "slide" || value === "gooey" || value === "rubber";
-}
-
-/** Validates an arbitrary input as a supported tab switching animation style. */
-export function normalizeTabAnimationStyle(value: unknown): TabAnimationStyle {
-  return isTabAnimationStyle(value) ? value : DEFAULT_TAB_ANIMATION_STYLE;
-}
-
-/** Reads the saved tab switching animation style from localStorage. */
-export function getTabAnimationStyle(): TabAnimationStyle {
-  try {
-    return normalizeTabAnimationStyle(localStorage.getItem(TAB_ANIM_KEY));
-  } catch {
-    return DEFAULT_TAB_ANIMATION_STYLE;
-  }
-}
-
-/** Mirrors the active tab switching animation style onto `document.documentElement`. */
-export function applyTabAnimationStyleToDom(style: TabAnimationStyle = getTabAnimationStyle()): void {
-  try {
-    document.documentElement.setAttribute("data-tab-animation", normalizeTabAnimationStyle(style));
-  } catch {
-    /* ignore */
-  }
-}
-
-/** Persists the selected tab switching animation style and notifies listeners. */
-export function setTabAnimationStyle(style: TabAnimationStyle): TabAnimationStyle {
-  const normalized = normalizeTabAnimationStyle(style);
-  try {
-    localStorage.setItem(TAB_ANIM_KEY, normalized);
-  } catch {
-    /* ignore */
-  }
-  applyTabAnimationStyleToDom(normalized);
-  try {
-    window.dispatchEvent(
-      new CustomEvent(TAB_ANIMATION_STYLE_CHANGED_EVENT, { detail: normalized }),
-    );
-  } catch {
-    /* ignore */
-  }
-  try {
-    dispatchSettingsChanged();
-  } catch {
-    /* ignore */
-  }
-  return normalized;
-}
-
-/** Are animations allowed? Respects manual toggle and system prefers-reduced-motion. */
+/** Are animations allowed globally? Respects manual toggle and system prefers-reduced-motion. */
 export function isMotionAllowed(): boolean {
   try {
     if (typeof document !== "undefined") {
@@ -132,6 +142,14 @@ export function isMotionAllowed(): boolean {
   return true;
 }
 
+/**
+ * Checks whether both global motion (`isMotionAllowed()`) AND the specified
+ * granular animation feature are enabled.
+ */
+export function isFeatureMotionAllowed(feature: AnimationFeatureKey): boolean {
+  return isMotionAllowed() && isAnimationPreferenceEnabled(feature);
+}
+
 export function isAnimationsEnabled(): boolean {
   try {
     return localStorage.getItem(ANIM_KEY) !== "false";
@@ -141,7 +159,7 @@ export function isAnimationsEnabled(): boolean {
 }
 
 /**
- * Single toggle point for animations.
+ * Single toggle point for global animations.
  * Syncs localStorage + class + data attribute + event.
  * Performs no IPC — persistence to settings.json happens via existing uiSettingsSync.
  */
@@ -164,7 +182,7 @@ export function setAnimationsEnabled(enabled: boolean): void {
   }
 }
 
-/** Apply the current flag value to the DOM (call on startup/hydration). */
+/** Apply the current global flag value to the DOM (call on startup/hydration). */
 export function applyAnimationsFlagToDom(): void {
   const enabled = isAnimationsEnabled();
   try {

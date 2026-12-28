@@ -83,15 +83,9 @@ void main() {
   float aa = max(fwidth(d), 0.35);
   float body = clamp(0.5 - d / aa, 0.0, 1.0);
 
-  vec2 grad = vec2(dFdx(d), -dFdy(d));
-  float gradLen = length(grad);
-  vec2 n = gradLen > 0.0001 ? grad / gradLen : vec2(0.0, 1.0);
-
-  // Match the native translucent selection pill cleanly (no bright outline ring or drop shadow).
+  // Match the native translucent selection pill cleanly (no white edge sheen, outline, or shadow).
   float bodyMask = body * uPill.a;
-  float edgeSheen = (1.0 - smoothstep(0.0, 1.5, -d)) * max(0.0, -n.y) * 0.08;
-  vec3 fill = mix(uPill.rgb, vec3(1.0), edgeSheen);
-  outColor = vec4(fill * bodyMask, bodyMask);
+  outColor = vec4(uPill.rgb * bodyMask, bodyMask);
 }
 `;
 
@@ -286,15 +280,58 @@ export function createGooeyAnimationHandle(
   let viewHeight = 0;
   let ratio = 1;
   let pillRgba: [number, number, number, number] = [0.77, 0.71, 0.99, 0.16];
-  const syncThemeUniforms = (): void => {
-    const markerBg = parseCssColorToRgba(getComputedStyle(marker).backgroundColor);
-    if (markerBg[3] > 0.02) {
-      pillRgba = markerBg;
-    } else {
-      const rootAccent = getComputedStyle(root).getPropertyValue("--accent");
-      const [r, g, b] = parseCssColorToRgba(rootAccent);
-      pillRgba = [r, g, b, 0.16];
+  let subtleRgba: [number, number, number, number] = [0.77, 0.71, 0.99, 0.16];
+  let hoverRgba: [number, number, number, number] = [0.77, 0.71, 0.99, 0.22];
+  let pointerWatching = false;
+
+  const isSelectedHovered = (): boolean => {
+    try {
+      return root.matches(
+        ':has(> :is([aria-current="true"], [aria-selected="true"], [aria-pressed="true"]):hover)',
+      );
+    } catch {
+      return false;
     }
+  };
+
+  const updateActivePillColor = (): void => {
+    pillRgba = isSelectedHovered() ? hoverRgba : subtleRgba;
+  };
+
+  const syncThemeUniforms = (): void => {
+    const prevBg = marker.style.backgroundColor;
+    try {
+      marker.style.backgroundColor = "var(--surface-accent-subtle)";
+      const subtle = parseCssColorToRgba(getComputedStyle(marker).backgroundColor);
+      marker.style.backgroundColor = "var(--surface-accent-hover)";
+      const hover = parseCssColorToRgba(getComputedStyle(marker).backgroundColor);
+      if (subtle[3] > 0.02) {
+        subtleRgba = subtle;
+      } else {
+        const [r, g, b] = parseCssColorToRgba(getComputedStyle(root).getPropertyValue("--accent"));
+        subtleRgba = [r, g, b, 0.16];
+      }
+      hoverRgba = hover[3] > 0.02 ? hover : [subtleRgba[0], subtleRgba[1], subtleRgba[2], Math.min(1, subtleRgba[3] + 0.06)];
+    } finally {
+      marker.style.backgroundColor = prevBg;
+    }
+    updateActivePillColor();
+  };
+
+  const detachPointerListeners = (): void => {
+    if (!pointerWatching) return;
+    pointerWatching = false;
+    root.removeEventListener("pointerover", updateActivePillColor);
+    root.removeEventListener("pointerout", updateActivePillColor);
+    root.removeEventListener("pointerleave", updateActivePillColor);
+  };
+
+  const attachPointerListeners = (): void => {
+    if (pointerWatching) return;
+    pointerWatching = true;
+    root.addEventListener("pointerover", updateActivePillColor);
+    root.addEventListener("pointerout", updateActivePillColor);
+    root.addEventListener("pointerleave", updateActivePillColor);
   };
 
   const syncCanvasBounds = (entry: PoolEntry): void => {
@@ -368,6 +405,7 @@ export function createGooeyAnimationHandle(
       window.cancelAnimationFrame(rafId);
       rafId = 0;
     }
+    detachPointerListeners();
     releasePoolEntry(activeEntry, owner);
     activeEntry = null;
     if (restoreMarker) {
@@ -414,6 +452,7 @@ export function createGooeyAnimationHandle(
 
       activeEntry = entry;
       syncThemeUniforms();
+      attachPointerListeners();
       syncCanvasBounds(entry);
       if (entry.canvas.parentNode !== root) {
         root.insertBefore(entry.canvas, marker);
