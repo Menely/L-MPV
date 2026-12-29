@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import { resolveMorphTransition } from "./morphIconPrimitives";
 
 export interface TrackRadioDotProps {
@@ -25,7 +25,7 @@ export const TrackRadioDot: React.FC<TrackRadioDotProps> = React.memo(({
   active,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
 
   return (
     <m.i

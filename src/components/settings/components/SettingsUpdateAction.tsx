@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
 import { useTranslation } from "../../../i18n/LanguageContext";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 
 interface SettingsUpdateActionProps {
   checking: boolean;
@@ -77,7 +77,7 @@ export const SettingsUpdateAction: React.FC<SettingsUpdateActionProps> = React.m
   isCapsule,
 }) => {
   const { dict } = useTranslation();
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const canShowUpdate = Boolean(onShowUpdate);
 
   const targetPhase: UpdateVisualPhase = checking

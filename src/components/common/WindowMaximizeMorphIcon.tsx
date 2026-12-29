@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -43,7 +43,7 @@ export const WindowMaximizeMorphIcon: React.FC<WindowMaximizeMorphIconProps> = R
   strokeWidth = 2.8,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const frontTransition = resolveMorphTransition(motionAllowed, WINDOW_FRONT_SPRING);
   const rearTransition = resolveMorphTransition(motionAllowed, WINDOW_REAR_TRANSITION);
 

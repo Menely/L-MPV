@@ -38,6 +38,9 @@
     background: transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;
+    /* Drop background-color transition on activation so fading --hover-veil never
+       double-stacks on top of the arriving selection marker or Gooey Nav canvas. */
+    transition-property: color, border-color, box-shadow, filter, opacity !important;
   }
   .selection-rail > :is([aria-current="true"], [aria-selected="true"], [aria-pressed="true"]):hover {
     background: transparent !important;
@@ -47,6 +50,55 @@
 }
 .selection-rail:has(> :is([aria-current="true"], [aria-selected="true"], [aria-pressed="true"]):hover) > .selection-rail__marker {
   background: var(--surface-accent-hover);
+}
+
+/* Transient WebGL2 SDF metaball canvas (React Bits GooeyNav port).
+   Only mounted during active transitions from a tiny pooled context set.
+   Resting tabs intentionally keep the exact native marker fill and caption colors. */
+.selection-rail__goo-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Isolated clip-path overlay for RubberSegment playback so the native marker never
+   resizes to full-rail dimensions or triggers unintended CSS width transitions. */
+.selection-rail__rubber-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-accent-subtle);
+  pointer-events: none;
+  z-index: -1;
+  transition: none !important;
+}
+
+.selection-rail:has(> :is([aria-current="true"], [aria-selected="true"], [aria-pressed="true"]):hover) > .selection-rail__rubber-overlay {
+  background: var(--surface-accent-hover);
+}
+
+html.no-animations .selection-rail__marker,
+html[data-tab-animation="off"] .selection-rail__marker {
+  transition: none !important;
+}
+
+html.no-animations .selection-rail__goo-canvas,
+html[data-tab-animation="off"] .selection-rail__goo-canvas,
+html[data-tab-animation="slide"] .selection-rail__goo-canvas,
+html[data-tab-animation="rubber"] .selection-rail__goo-canvas,
+html.no-animations .selection-rail__rubber-overlay,
+html[data-tab-animation="off"] .selection-rail__rubber-overlay,
+html[data-tab-animation="slide"] .selection-rail__rubber-overlay,
+html[data-tab-animation="gooey"] .selection-rail__rubber-overlay {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-rail__goo-canvas,
+  .selection-rail__rubber-overlay {
+    display: none !important;
+  }
 }
 
 /* No animation needs a permanent compositing hint while motion is disabled. */
@@ -99,7 +151,8 @@ html.no-animations :is(.control-btn, .control-btn--with-label svg, .titlebar__bt
 }
 
 html.no-animations .hover-rail,
-html.no-animations [data-motion="off"] .hover-rail {
+html.no-animations [data-motion="off"] .hover-rail,
+html[data-anim-hover-rail="off"] :is(.hover-rail, .context-menu__hover-rail) {
   display: none !important;
   transition: none !important;
 }
@@ -109,4 +162,173 @@ html.no-animations [data-motion="off"] .hover-rail {
     display: none !important;
     transition: none !important;
   }
+}
+
+/* ─── Granular Per-Feature Animation Overrides ─────────────────────────── */
+@keyframes surfacePureFadeIn {
+  from {
+    opacity: 0;
+    transform: none;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes surfacePureFadeOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+html[data-anim-surfaces="off"] :is(
+  .settings-accordion__collapse,
+  .collapse-fold,
+  .settings-tab-panel,
+  .lmpv-tooltip,
+  .lmpv-tooltip[data-visible="true"],
+  .screenshots-card,
+  .screenshots-card__placeholder,
+  .chapter-item__thumb-img,
+  .chapter-item__thumb-placeholder,
+  .mediainfo-floating-window,
+  .mediainfo-floating-window--closing,
+  .version-picker-popover,
+  .preset-toast,
+  .confirm-dialog
+) {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-anim-surfaces="fade"] .mediainfo-floating-window {
+  animation-name: surfacePureFadeIn !important;
+}
+
+html[data-anim-surfaces="fade"] .mediainfo-floating-window--closing {
+  animation-name: surfacePureFadeOut !important;
+}
+
+html[data-anim-icons="off"] :is(
+  .modal__close,
+  .titlebar__btn--close,
+  .playlist-drawer__close,
+  .side-panel__close,
+  .mediainfo-floating-window__btn--close,
+  .mediainfo-standalone__control-btn--close,
+  .update-toast__close,
+  .mediainfo-standalone__btn-icon,
+  .mediainfo-floating-window__search-clear,
+  .color-circle__remove-btn,
+  .ui-reset-btn,
+  .control-btn,
+  .control-btn--play
+):hover svg,
+html[data-anim-icons="off"] .control-btn:active svg,
+html[data-anim-icons="off"] .context-menu__item:hover .context-menu__item-arrow,
+html[data-anim-icons="off"] .context-menu__item--submenu-open .context-menu__item-arrow {
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+html[data-anim-icons="off"] :is(
+  .playing-equalizer-bars__bar,
+  .refresh-morph-icon--spinning,
+  .context-menu__item-icon svg,
+  .cmenu-icon__path,
+  .cmenu-icon__part,
+  .cmenu-icon__audio-bar,
+  .cmenu-icon__sub,
+  .cmenu-icon__doc-line,
+  .cmenu-icon__slider
+) {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-anim-icons="off"] :is(.watched-check-icon--draw, .watched-check-icon__stroke--draw) {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+  transform: none !important;
+}
+
+html[data-anim-digits="off"] .rolling-digit-slot__glyph {
+  animation: none !important;
+}
+
+html[data-anim-digits="off"] .rolling-digit-slot__glyph--prev {
+  display: none !important;
+}
+
+html[data-anim-volume="off"] :is(
+  .volume-feedback,
+  .volume-feedback__icon,
+  .volume-feedback__value,
+  .volume-feedback-osd
+) {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-anim-seek="off"] :is(
+  .seek-indicator,
+  .seek-indicator.seek-indicator--ruler,
+  .seek-ruler__tick,
+  .seek-ruler__wake
+) {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-anim-seek="off"] .seek-ruler__wake {
+  display: none !important;
+}
+
+html[data-anim-timeline-pulse="off"] .timeline__pulse {
+  display: none !important;
+  animation: none !important;
+}
+
+html[data-anim-screenshot="off"] .screenshot-fx-layer {
+  display: none !important;
+  animation: none !important;
+}
+
+html[data-anim-hud="off"] .glass-hud-pill {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-anim-liquid-progress="off"] :is(
+  .track-liquid-fill,
+  .track-liquid-fill--completed,
+  .track-download-btn__done
+) {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-anim-charts="off"] :is(
+  .system-cache-ring__reveal,
+  .system-analytics-bar-stack,
+  .system-analytics-hourly__area,
+  .system-analytics-hourly__line,
+  .system-analytics-hourly__dot,
+  .system-analytics-feature-fill--animate,
+  .system-analytics-mini-share__fill--animate,
+  .media-info__sparkline-area,
+  .media-info__sparkline-line,
+  .media-info__sparkline-dot
+) {
+  animation: none !important;
+  transition: none !important;
+  stroke-dashoffset: 0 !important;
+  transform: none !important;
 }

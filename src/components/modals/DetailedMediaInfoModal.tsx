@@ -16,7 +16,7 @@ import { MediaInfoSkeleton } from "../common/ShimmerSkeleton";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { parseMediaInfoLines } from "../../utils/mediaInfoParser";
 import { useTranslation } from "../../i18n/LanguageContext";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   CategoryKey,
   buildCategoryTabs,
@@ -48,7 +48,7 @@ export function DetailedMediaInfoModal({
   filePath,
 }: DetailedMediaInfoModalProps) {
   const { dict } = useTranslation();
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("surfaces");
   const { mediaInfo } = usePlayerState();
   const currentPath = filePath || mediaInfo?.path;
   const fileName = useMemo(() => {

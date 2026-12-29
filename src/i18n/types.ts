@@ -496,9 +496,35 @@ export interface TranslationDict {
       timeFormat: string;
       resetElapsedTotal: string;
       animationsSection: string;
+      animationsMasterTitle: string;
       animationsOn: string;
       animationsOff: string;
       resetAnimations: string;
+      tabAnimationTitle: string;
+      tabAnimationOff: string;
+      tabAnimationSlide: string;
+      tabAnimationGooey: string;
+      tabAnimationRubber: string;
+      resetTabAnimation: string;
+      surfaceAnimationTitle: string;
+      surfaceAnimationOff: string;
+      surfaceAnimationSlide: string;
+      surfaceAnimationFade: string;
+      resetSurfaceAnimation: string;
+      individualAnimationsTitle: string;
+      resetIndividualAnimations: string;
+      animationToggles: {
+        hoverRail: string;
+        iconMorph: string;
+        rollingDigits: string;
+        liquidProgress: string;
+        dataCharts: string;
+        volumeRibbon: string;
+        seekRuler: string;
+        timelinePulse: string;
+        screenshotFlight: string;
+        hudToast: string;
+      };
       appIcon: {
         sectionTitle: string;
         paletteLabel: string;

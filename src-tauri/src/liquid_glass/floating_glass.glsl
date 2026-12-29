@@ -702,16 +702,16 @@ float mzg_box_n(vec2 p, float x, float y, float w, float h, float r, out float m
     if (mzg_##idx##w > 0.0) { \
         k = mzg_box_n(p, mzg_##idx##x, mzg_##idx##y, mzg_##idx##w, mzg_##idx##h, mzg_##idx##r, kmh, kd_bev, kn); \
         if (mzg_##idx##f < 1.5) { \
-            if (k < d) { d = k; d_bevel = kd_bev; a = mzg_##idx##a; f = mzg_##idx##f; mh = kmh; n = kn; } \
+            if (k < d) { d = k; d_bevel = kd_bev; a = mzg_##idx##a; f = mzg_##idx##f; shape = vec2(kmh, mzg_##idx##r); n = kn; } \
         } else { \
-            if (k < d_sub) { d_sub = k; d_bev_sub = kd_bev; a_sub = mzg_##idx##a; mh_sub = kmh; n_sub = kn; } \
+            if (k < d_sub) { d_sub = k; d_bev_sub = kd_bev; a_sub = mzg_##idx##a; shape_sub = vec2(kmh, mzg_##idx##r); n_sub = kn; } \
         } \
     }
 
 void mzg_sdf_full(
     vec2 p,
-    out float d, out float d_bevel, out float a, out float f, out float mh, out vec2 n,
-    out float d_sub, out float d_bev_sub, out float a_sub, out float mh_sub, out vec2 n_sub
+    out float d, out float d_bevel, out float a, out float f, out vec2 shape, out vec2 n,
+    out float d_sub, out float d_bev_sub, out float a_sub, out vec2 shape_sub, out vec2 n_sub
 ) {
     float k, kmh, kd_bev;
     vec2 kn;
@@ -719,12 +719,12 @@ void mzg_sdf_full(
     d_bevel = 1e6;
     a = 1.0;
     f = 0.0;
-    mh = 32.0;
+    shape = vec2(0.0);
     n = vec2(0.0, -1.0);
     d_sub = 1e6;
     d_bev_sub = 1e6;
     a_sub = 1.0;
-    mh_sub = 32.0;
+    shape_sub = vec2(0.0);
     n_sub = vec2(0.0, -1.0);
     MZG_SLOT_N(0)  MZG_SLOT_N(1)  MZG_SLOT_N(2)  MZG_SLOT_N(3)
     MZG_SLOT_N(4)  MZG_SLOT_N(5)  MZG_SLOT_N(6)  MZG_SLOT_N(7)
@@ -732,6 +732,21 @@ void mzg_sdf_full(
     MZG_SLOT_N(12) MZG_SLOT_N(13) MZG_SLOT_N(14) MZG_SLOT_N(15)
     MZG_SLOT_N(16) MZG_SLOT_N(17) MZG_SLOT_N(18) MZG_SLOT_N(19)
     MZG_SLOT_N(20) MZG_SLOT_N(21) MZG_SLOT_N(22) MZG_SLOT_N(23)
+}
+
+vec3 mzg_sample_c_rgb(vec2 uv_r, vec2 uv_g, vec2 uv_b, bool has_disp) {
+    if (!has_disp) return MZG_C_tex(uv_g).rgb;
+    return vec3(MZG_C_tex(uv_r).r, MZG_C_tex(uv_g).g, MZG_C_tex(uv_b).b);
+}
+
+vec3 mzg_sample_a_rgb(vec2 uv_r, vec2 uv_g, vec2 uv_b, bool has_disp) {
+    if (!has_disp) return MZG_A_tex(uv_g).rgb;
+    return vec3(MZG_A_tex(uv_r).r, MZG_A_tex(uv_g).g, MZG_A_tex(uv_b).b);
+}
+
+vec3 mzg_sample_hooked_rgb(vec2 uv_r, vec2 uv_g, vec2 uv_b, bool has_disp) {
+    if (!has_disp) return HOOKED_tex(uv_g).rgb;
+    return vec3(HOOKED_tex(uv_r).r, HOOKED_tex(uv_g).g, HOOKED_tex(uv_b).b);
 }
 
 // Unified optical glass surface calculation (for base layer and nested Capsule cards):
@@ -743,7 +758,7 @@ vec3 mzg_sample_glass(
     float d_val,
     float d_bev,
     float frost_val,
-    float mh,
+    vec2 shape,
     vec2 n,
     float u,
     float user_blur,
@@ -752,26 +767,44 @@ vec3 mzg_sample_glass(
     float is_nested
 ) {
     const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    float mh = shape.x;
     float max_thick = mix(28.0, 16.0, is_nested);
     float half_ratio = mix(0.72, 0.58, is_nested);
     float thickness = min(mh * half_ratio, max_thick * u);
     float rim_t = clamp(1.0 + d_bev / max(thickness, 1.0), 0.0, 1.0);
     float bevel_smooth = rim_t * rim_t * (3.0 - 2.0 * rim_t);
-    float n_cos = bevel_smooth * (0.88 + 0.12 * rim_t);
-    float n_cos2 = n_cos * n_cos;
-    float n_sin = sqrt(max(1.0 - n_cos2 * 0.82, 0.06));
-    vec3 normal = normalize(vec3(n * n_cos, n_sin));
 
-    // Full 3D Snell refraction (IOR = 1.52) preserving crispness along the bevel
-    vec3 refract_vec = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.52);
-    float dome_h = thickness * sqrt(max(1.0 - bevel_smooth * bevel_smooth, 0.0));
-    float length_mul = mix(7.5, 6.0, is_nested);
-    float refract_length = (dome_h + length_mul * thickness) / max(-refract_vec.z, 0.20);
-    float blur_lens_boost = 1.0 + 0.35 * user_blur * bevel_smooth;
-    float disp_gain = mix(0.55, 0.52, is_nested);
     float refract_scale = clamp(lg_refraction, 0.0, 2.5);
     float refract_factor = clamp(refract_scale, 0.0, 1.0);
-    vec2 disp_vec = refract_vec.xy * refract_length * (disp_gain * mzg_lens * refract_scale * blur_lens_boost);
+    vec2 disp_vec = vec2(0.0);
+    float lens_bevel = 0.0;
+    float lens_cos2 = 0.0;
+    if (refract_scale > 0.0) {
+        // Use the short side so a long but thin toolbar still has a narrow lens.
+        // The radius is normalized by frame height, just as in the outer contour.
+        float short_side = 2.0 * mh / u;
+        float radius = clamp(shape.y * HOOKED_size.y, 0.0, mh);
+        float panel_weight = smoothstep(32.0, 112.0, short_side);
+        float roundness = smoothstep(0.0, 24.0 * u, radius);
+        float max_width = mix(5.0, max_thick, panel_weight) * u;
+        float width = min(max_width, mh * mix(0.36, half_ratio, panel_weight));
+        width *= mix(0.72, 1.0, roundness);
+
+        float lens_rim = clamp(1.0 + d_bev / max(width, 0.5), 0.0, 1.0);
+        lens_bevel = lens_rim * lens_rim * (3.0 - 2.0 * lens_rim);
+        float lens_cos = lens_bevel * (0.88 + 0.12 * lens_rim);
+        lens_cos2 = lens_cos * lens_cos;
+        // Full 3D Snell refraction (IOR = 1.52) preserves crispness along the bevel.
+        float n_sin = sqrt(max(1.0 - lens_cos2 * 0.82, 0.06));
+        vec3 normal = normalize(vec3(n * lens_cos, n_sin));
+        vec3 refract_vec = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.52);
+        float dome_h = width * sqrt(max(1.0 - lens_bevel * lens_bevel, 0.0));
+        float length_mul = mix(7.5, 6.0, is_nested);
+        float refract_length = (dome_h + length_mul * width) / max(-refract_vec.z, 0.20);
+        float blur_lens_boost = 1.0 + 0.35 * user_blur * lens_bevel;
+        float disp_gain = mix(0.55, 0.52, is_nested);
+        disp_vec = refract_vec.xy * refract_length * (disp_gain * mzg_lens * refract_scale * blur_lens_boost);
+    }
 
     vec2 q = clamp((p + disp_vec) / HOOKED_size, vec2(0.0), vec2(1.0));
 
@@ -779,16 +812,19 @@ vec3 mzg_sample_glass(
     // short-wavelength blue spectrum (higher IOR) bends more (+chroma_vec),
     // long-wavelength red spectrum (lower IOR) bends less (-chroma_vec).
     float disp_scale = clamp(lg_disp, 0.0, 2.5);
+    bool has_disp = (disp_scale > 0.0005 && refract_scale > 0.0005);
     float chroma_damp = 1.0 / max(1.0, sqrt(refract_scale));
-    vec2 chroma_vec = disp_vec * (mix(0.095, 0.082, is_nested) * bevel_smooth * chroma_damp * disp_scale);
-    vec2 qR = clamp((p + disp_vec - chroma_vec) / HOOKED_size, vec2(0.0), vec2(1.0));
-    vec2 qB = clamp((p + disp_vec + chroma_vec) / HOOKED_size, vec2(0.0), vec2(1.0));
+    vec2 chroma_vec = has_disp
+        ? disp_vec * (mix(0.095, 0.082, is_nested) * lens_bevel * chroma_damp * disp_scale)
+        : vec2(0.0);
+    vec2 qR = has_disp ? clamp((p + disp_vec - chroma_vec) / HOOKED_size, vec2(0.0), vec2(1.0)) : q;
+    vec2 qB = has_disp ? clamp((p + disp_vec + chroma_vec) / HOOKED_size, vec2(0.0), vec2(1.0)) : q;
 
     // Dual-ring smoothed kernel: ring step compresses on the refracting bevel (bevel_atten)
     // so live refraction stays clean and ripple-free while preserving dense frosting inside.
     // At zero refraction, blur fills the entire card uniformly up to the edge.
     float frost_blend = clamp(frost_val, 0.0, 1.0);
-    float raw_bevel_atten = mix(1.0 - 0.88 * bevel_smooth, 1.0 - 0.72 * bevel_smooth, frost_blend);
+    float raw_bevel_atten = mix(1.0 - 0.88 * lens_bevel, 1.0 - 0.72 * lens_bevel, frost_blend);
     float bevel_atten = mix(1.0, raw_bevel_atten, refract_factor);
     float spread = user_blur * (1.28 + 0.95 * frost_blend) * bevel_atten;
     vec2 s1 = vec2(1.0, 0.0) * spread * MZG_C_pt;
@@ -796,19 +832,19 @@ vec3 mzg_sample_glass(
     vec2 s3 = vec2(0.7071, 0.7071) * spread * MZG_C_pt;
     vec2 s4 = vec2(-0.7071, 0.7071) * spread * MZG_C_pt;
 
-    vec2 rim_streak = n * (bevel_smooth * 0.90 * user_blur * refract_factor) * MZG_C_pt;
-    vec3 blur_center = vec3(MZG_C_tex(qR).r, MZG_C_tex(q).g, MZG_C_tex(qB).b);
+    vec2 rim_streak = n * (lens_bevel * 0.90 * user_blur * refract_factor) * MZG_C_pt;
+    vec3 blur_center = mzg_sample_c_rgb(qR, q, qB, has_disp);
     vec3 blur_edge = 0.5 * (
-        vec3(MZG_C_tex(qR + rim_streak).r, MZG_C_tex(q + rim_streak).g, MZG_C_tex(qB + rim_streak).b) +
-        vec3(MZG_C_tex(qR - rim_streak).r, MZG_C_tex(q - rim_streak).g, MZG_C_tex(qB - rim_streak).b)
+        mzg_sample_c_rgb(qR + rim_streak, q + rim_streak, qB + rim_streak, has_disp) +
+        mzg_sample_c_rgb(qR - rim_streak, q - rim_streak, qB - rim_streak, has_disp)
     );
     // Inner blur ring preserves chromatic channel separation (qR, q, qB)
     // so frosted diffusion doesn't eat away or desaturate prismatic dispersion on the bevel.
     vec3 inner_ring = (
-        vec3(MZG_C_tex(qR + s1 * 0.5).r, MZG_C_tex(q + s1 * 0.5).g, MZG_C_tex(qB + s1 * 0.5).b) +
-        vec3(MZG_C_tex(qR - s1 * 0.5).r, MZG_C_tex(q - s1 * 0.5).g, MZG_C_tex(qB - s1 * 0.5).b) +
-        vec3(MZG_C_tex(qR + s2 * 0.5).r, MZG_C_tex(q + s2 * 0.5).g, MZG_C_tex(qB + s2 * 0.5).b) +
-        vec3(MZG_C_tex(qR - s2 * 0.5).r, MZG_C_tex(q - s2 * 0.5).g, MZG_C_tex(qB - s2 * 0.5).b)
+        mzg_sample_c_rgb(qR + s1 * 0.5, q + s1 * 0.5, qB + s1 * 0.5, has_disp) +
+        mzg_sample_c_rgb(qR - s1 * 0.5, q - s1 * 0.5, qB - s1 * 0.5, has_disp) +
+        mzg_sample_c_rgb(qR + s2 * 0.5, q + s2 * 0.5, qB + s2 * 0.5, has_disp) +
+        mzg_sample_c_rgb(qR - s2 * 0.5, q - s2 * 0.5, qB - s2 * 0.5, has_disp)
     ) * 0.25;
     vec3 outer_ring = (
         MZG_C_tex(q + s1).rgb + MZG_C_tex(q - s1).rgb +
@@ -824,11 +860,14 @@ vec3 mzg_sample_glass(
 
     // Crystal edge (edgeClarity): smoothly reveal the refracted optical buffer MZG_A along the polished facet
     // to accentuate lens and prism without jagged 1px contours of the raw unblurred frame.
-    vec3 lens_col = vec3(MZG_A_tex(qR).r, MZG_A_tex(q).g, MZG_A_tex(qB).b);
-    float edge_clarity = (bevel_smooth * bevel_smooth) * 0.22 * refract_factor * mix(1.0, 0.65, is_nested);
-    vec3 g = mix(blur_g, lens_col, edge_clarity);
+    float edge_clarity = (lens_bevel * lens_bevel) * 0.22 * refract_factor * mix(1.0, 0.65, is_nested);
+    vec3 g = blur_g;
+    if (edge_clarity > 0.0005) {
+        vec3 lens_col = mzg_sample_a_rgb(qR, q, qB, has_disp);
+        g = mix(blur_g, lens_col, edge_clarity);
+    }
     if (user_blur < 0.15) {
-        vec3 sharp_col = vec3(HOOKED_tex(qR).r, HOOKED_tex(q).g, HOOKED_tex(qB).b);
+        vec3 sharp_col = mzg_sample_hooked_rgb(qR, q, qB, has_disp);
         g = mix(sharp_col, g, smoothstep(0.0, 0.15, user_blur));
     }
 
@@ -879,7 +918,7 @@ vec3 mzg_sample_glass(
     float spec_bot = pow(fn, 2.2) * 0.22;
     float rim_highlight = rim_line * (0.08 + spec_top + spec_bot);
     float inner_glow = pow(rim_t, 2.4) * 0.032 * (0.45 + 0.55 * abs(light_dir));
-    float sheen = 0.032 * clamp(refract_scale, 0.0, 1.4) * (n_cos2 * bevel_smooth);
+    float sheen = 0.032 * clamp(refract_scale, 0.0, 1.4) * (lens_cos2 * lens_bevel);
     float scene_light_gain = mix(0.26, 1.0, smoothstep(0.03, 0.44, under));
     float bright_guard = mix(1.0, 0.62, smoothstep(0.45, 0.95, under));
     vec3 scene_edge_tint = mix(clamp(g * 1.45 + vec3(0.16), 0.0, 1.0), vec3(1.0), 0.28);
@@ -898,11 +937,11 @@ vec4 hook() {
     vec2 p = HOOKED_pos * HOOKED_size;
     float u = max(mzg_unit * HOOKED_size.y, 0.25); // pixels per layout unit
 
-    float d, d_bevel, alpha, frost, min_half;
-    vec2 n;
-    float d_sub, d_bev_sub, a_sub, mh_sub;
-    vec2 n_sub;
-    mzg_sdf_full(p, d, d_bevel, alpha, frost, min_half, n, d_sub, d_bev_sub, a_sub, mh_sub, n_sub);
+    float d, d_bevel, alpha, frost;
+    vec2 shape, n;
+    float d_sub, d_bev_sub, a_sub;
+    vec2 shape_sub, n_sub;
+    mzg_sdf_full(p, d, d_bevel, alpha, frost, shape, n, d_sub, d_bev_sub, a_sub, shape_sub, n_sub);
 
     // True Euclidean norm of screen-space derivatives (strictly before conditional returns, for all GPU 2x2 quads)
     float aa_base = max(length(vec2(dFdx(d), dFdy(d))), 0.75);
@@ -964,7 +1003,7 @@ vec4 hook() {
 
     if (d < 0.5) {
         vec3 g_base = mzg_sample_glass(
-            p, d, d_bevel, frost, min_half, n, u, user_blur, tint_rgb, tint_a, 0.0
+            p, d, d_bevel, frost, shape, n, u, user_blur, tint_rgb, tint_a, 0.0
         );
         float m = clamp(0.5 - d / aa_base, 0.0, 1.0) * mzg_strength * alpha;
         out_rgb = mix(out_rgb, g_base, m);
@@ -972,7 +1011,7 @@ vec4 hook() {
 
     if (d_sub < 0.5) {
         vec3 g_sub = mzg_sample_glass(
-            p, d_sub, d_bev_sub, 1.0, mh_sub, n_sub, u, user_blur, tint_rgb, tint_a, 1.0
+            p, d_sub, d_bev_sub, 1.0, shape_sub, n_sub, u, user_blur, tint_rgb, tint_a, 1.0
         );
         float m_sub = clamp(0.5 - d_sub / aa_sub, 0.0, 1.0) * mzg_strength * a_sub;
         out_rgb = mix(out_rgb, g_sub, m_sub);

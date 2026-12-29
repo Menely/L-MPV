@@ -1,3 +1,5 @@
+import { dispatchSettingsChanged } from "../theme/events";
+
 export interface HotkeyAction {
   id: string;
   label: string;
@@ -428,7 +430,7 @@ export function saveCustomHotkeys(
     localStorage.setItem("l-mpv-custom-hotkeys", JSON.stringify(normalized));
     localStorage.setItem(HOTKEYS_MIGRATION_V2_KEY, "true");
     localStorage.setItem("l-mpv-hotkeys-schema", String(HOTKEYS_SCHEMA_VERSION));
-    window.dispatchEvent(new Event("l-mpv-settings-changed"));
+    dispatchSettingsChanged();
   } catch (e) {
     console.error("Ошибка сохранения горячих клавиш:", e);
   }
@@ -439,7 +441,7 @@ export function resetCustomHotkeys() {
     localStorage.removeItem("l-mpv-custom-hotkeys");
     localStorage.setItem(HOTKEYS_MIGRATION_V2_KEY, "true");
     localStorage.setItem("l-mpv-hotkeys-schema", String(HOTKEYS_SCHEMA_VERSION));
-    window.dispatchEvent(new Event("l-mpv-settings-changed"));
+    dispatchSettingsChanged();
   } catch (e) {
     console.error("Ошибка сброса горячих клавиш:", e);
   }

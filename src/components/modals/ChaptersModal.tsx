@@ -187,6 +187,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
         <SelectionRail
           ref={listRef}
           activeKey={String(activeIndex)}
+          gooey={false}
           className={hoverRailHostClass("chapters-list", hoverRail.hoverEnabled)}
           onPointerMove={hoverRail.handlePointerMove}
           onPointerLeave={hoverRail.handlePointerLeave}

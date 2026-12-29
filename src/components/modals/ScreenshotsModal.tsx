@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { MotionSurface } from "../motion/MotionSurface";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
 import {
@@ -119,7 +119,8 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
     onClose,
     closeOnEscape: !fileFilterOpen && activeFilePath === null,
   });
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("surfaces");
+  const iconMotionAllowed = useFeatureMotionAllowed("iconMorph");
   const {
     acquireThumbnail,
     releaseThumbnail,
@@ -848,9 +849,9 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                 <m.span
                   className="screenshots-icon-btn__spin"
                   initial={false}
-                  animate={{ rotate: motionAllowed ? refreshSpin * 360 : 0 }}
+                  animate={{ rotate: iconMotionAllowed ? refreshSpin * 360 : 0 }}
                   transition={
-                    motionAllowed
+                    iconMotionAllowed
                       ? { duration: 0.42, ease: UI_EASE }
                       : { duration: 0 }
                   }

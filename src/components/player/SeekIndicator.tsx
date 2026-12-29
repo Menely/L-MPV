@@ -2,7 +2,8 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "reac
 import { SEEK_INDICATOR_EVENT, type SeekActionDetail } from "../../utils/seekUtils";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { useFeedbackLifetime } from "../../hooks/useFeedbackLifetime";
-import { isMotionAllowed } from "../../utils/animationUtils";
+import { isFeatureMotionAllowed } from "../../utils/animationUtils";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import { RollingDigits } from "../common/RollingDigits";
 import {
   SEEK_RULER_GEOMETRY,
@@ -34,6 +35,7 @@ const TICK_INDICES = Array.from({ length: tickCount }, (_, index) => index);
  */
 export const SeekIndicator: React.FC = () => {
   const { dict } = useTranslation();
+  const rulerMotionAllowed = useFeatureMotionAllowed("seekRuler");
   const clipId = useId().replace(/:/g, "");
   const [feedback, setFeedback] = useState<SeekFeedback | null>(null);
 
@@ -107,7 +109,11 @@ export const SeekIndicator: React.FC = () => {
       const prev = lastFrameTimeRef.current;
       lastFrameTimeRef.current = now;
       const dtMs = prev === null ? 16.67 : Math.max(0.5, now - prev);
-      const settled = stepSeekRuler(rulerStateRef.current, dtMs, isMotionAllowed());
+      const settled = stepSeekRuler(
+        rulerStateRef.current,
+        dtMs,
+        isFeatureMotionAllowed("seekRuler"),
+      );
       paintRuler();
       if (settled) {
         stopLoop();
@@ -120,6 +126,7 @@ export const SeekIndicator: React.FC = () => {
 
   const { restart, cancel } = useFeedbackLifetime({
     holdMs: 700,
+    feature: "seekRuler",
     onFade: () => {
       activeClosingRef.current = true;
       setFeedback((previous) => (previous ? { ...previous, closing: true } : null));
@@ -149,7 +156,11 @@ export const SeekIndicator: React.FC = () => {
       activeDirectionRef.current = detail.direction;
       activeClosingRef.current = false;
 
-      triggerSeekRulerImpulse(rulerStateRef.current, isRepeated, isMotionAllowed());
+      triggerSeekRulerImpulse(
+        rulerStateRef.current,
+        isRepeated,
+        isFeatureMotionAllowed("seekRuler"),
+      );
       restart();
 
       setFeedback((previous) => ({
@@ -172,13 +183,16 @@ export const SeekIndicator: React.FC = () => {
 
   useLayoutEffect(() => {
     if (!feedback) return;
+    if (!rulerMotionAllowed) {
+      stepSeekRuler(rulerStateRef.current, 0, false);
+    }
     paintRuler();
-    if (isMotionAllowed()) {
+    if (rulerMotionAllowed && isFeatureMotionAllowed("seekRuler")) {
       ensureLoop();
     } else {
       stopLoop();
     }
-  }, [feedback]);
+  }, [feedback, rulerMotionAllowed]);
 
   if (!feedback) return null;
 

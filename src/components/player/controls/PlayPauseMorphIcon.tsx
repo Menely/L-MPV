@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { PlayerTheme } from "../../../theme/liquidGlass/preferences";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import { resolveMorphTransition } from "../../common/morphIconPrimitives";
 import { PLAY_PAUSE_MORPH_PATHS } from "./playPauseMorphPaths";
 
@@ -33,7 +33,7 @@ export const PlayPauseMorphIcon: React.FC<PlayPauseMorphIconProps> = React.memo(
   size = 32,
   className = "control-btn__app-play-icon",
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
 
   // Toward Pause, outer arc and top lobe retract slightly faster (0.24s)
   // to avoid edge jaggies; toward Play, slightly later (0.03s delay).

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import * as m from "motion/react-m";
 import { useAnimationControls, type Variants } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -84,7 +84,7 @@ export const CameraShutterMorphIcon: React.FC<CameraShutterMorphIconProps> = Rea
   size = 18,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const controls = useAnimationControls();
   const prevTriggerRef = useRef(triggerKey);
   const prevReceiveRef = useRef(receiveKey);

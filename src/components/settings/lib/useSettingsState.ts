@@ -21,18 +21,13 @@ import {
   getSavedControlBarStyle,
 } from "../../../theme/controlBarStyle";
 import {
-  createDefaultAmbientSettings,
-  type AmbientSettings,
-} from "../../../utils/ambientSettingsUtils";
-import {
   getSavedSeekStepSeconds,
   getSavedSkipOpeningSeconds,
 } from "../../../utils/seekUtils";
-import type { UpdateInfo } from "../../modals/UpdateModal";
 import { getSettingsViewSession } from "./settingsViewSession";
 
 /**
- * The 29 settings states shared verbatim by the Modal and Sidebar settings
+ * Shared form state for the Modal and Sidebar settings
  * shells. Navigation state (activeTab / activeSection+mountedSections) stays
  * in each shell. Pure relocation — initializers are byte-identical.
  */
@@ -73,18 +68,9 @@ export function useSettingsState() {
   const [timeFormat, setTimeFormat] = useState<TimeFormatMode>(() => getSavedTimeFormat());
   const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
 
-  const [ambientSettings, setAmbientSettings] = useState<AmbientSettings>(() =>
-    createDefaultAmbientSettings()
-  );
-
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(
     () => getSettingsViewSession().openSections,
   );
-
-  const [isCheckingUpdate, setIsCheckingUpdate] = useState<boolean>(false);
-  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
-  const [foundUpdate, setFoundUpdate] = useState<UpdateInfo | null>(null);
-  const [isLoadingVersionInfo, setIsLoadingVersionInfo] = useState<boolean>(false);
 
   return {
     screenshotDir, setScreenshotDir,
@@ -112,11 +98,6 @@ export function useSettingsState() {
     timePosition, setTimePosition,
     timeFormat, setTimeFormat,
     controlBarStyle, setControlBarStyle,
-    ambientSettings, setAmbientSettings,
     openSections, setOpenSections,
-    isCheckingUpdate, setIsCheckingUpdate,
-    updateStatus, setUpdateStatus,
-    foundUpdate, setFoundUpdate,
-    isLoadingVersionInfo, setIsLoadingVersionInfo,
   };
 }

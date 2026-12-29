@@ -1,3 +1,4 @@
+import { dispatchSettingsChanged } from "../theme/events";
 import { reportDiagnostic } from "./appLogger";
 
 export type VisualizerMode =
@@ -72,7 +73,7 @@ export function getVisualizerConfig(): VisualizerConfig {
 export function saveVisualizerConfig(config: VisualizerConfig): void {
   try {
     localStorage.setItem(VISUALIZER_STORAGE_KEY, JSON.stringify(config));
-    window.dispatchEvent(new Event("l-mpv-settings-changed"));
+    dispatchSettingsChanged();
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     reportDiagnostic(

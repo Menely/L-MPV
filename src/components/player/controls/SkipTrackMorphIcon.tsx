@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Variants } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -42,7 +42,7 @@ export const SkipTrackMorphIcon: React.FC<SkipTrackMorphIconProps> = React.memo(
   size = 18,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const controls = useImpulseVariantControls(triggerKey, motionAllowed);
   const shiftX = direction === "prev" ? -2.2 : 2.2;
   const barX = direction === "prev" ? 4.8 : 19.2;

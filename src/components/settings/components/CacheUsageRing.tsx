@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties } from "react";
 import { cacheRingSegments, roundedCacheArc } from "../lib/cacheRingGeometry";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 
 export interface CacheSlice {
   id: string;
@@ -31,7 +31,7 @@ export function CacheUsageRing({
   animateKey?: unknown;
 }) {
   const maskId = useId().replace(/:/g, "");
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("dataCharts");
   const positive = slices.filter((slice) => slice.bytes > 0);
   const capsule = cacheRingSegments(positive.map((slice) => slice.bytes));
 

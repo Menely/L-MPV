@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -43,7 +43,7 @@ export const ExpandCornersMorphIcon: React.FC<ExpandCornersMorphIconProps> = Rea
   strokeWidth = 2.15,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const morphTransition = resolveMorphTransition(motionAllowed, BRACKET_MORPH_TRANSITION);
   const springTransition = resolveMorphTransition(motionAllowed, STEM_SPRING_TRANSITION);
 

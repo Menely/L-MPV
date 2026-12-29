@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -47,7 +47,7 @@ export const SubtitlesMorphIcon: React.FC<SubtitlesMorphIconProps> = React.memo(
   size = 18,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const springTransition = resolveMorphTransition(motionAllowed, FRAME_SPRING_TRANSITION);
   const lineTransition = resolveMorphTransition(motionAllowed, LINE_MORPH_TRANSITION);
 

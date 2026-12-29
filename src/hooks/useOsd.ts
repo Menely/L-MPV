@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 
-import { isMotionAllowed, CLOSE_OSD_MS } from "../utils/animationUtils";
+import { isFeatureMotionAllowed, CLOSE_OSD_MS } from "../utils/animationUtils";
 
 /**
  * Explicit icon type for Glass HUD, independent of notification text language.
@@ -146,7 +146,7 @@ export function useOsd(): UseOsdReturn {
       setOsdText(text);
 
       osdTimerRef.current = window.setTimeout(() => {
-        const fadeDuration = isMotionAllowed() ? CLOSE_OSD_MS : 0;
+        const fadeDuration = isFeatureMotionAllowed("hudToast") ? CLOSE_OSD_MS : 0;
         if (fadeDuration > 0) {
           setIsOsdClosing(true);
           osdFadeTimerRef.current = window.setTimeout(() => {

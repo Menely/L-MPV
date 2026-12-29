@@ -23,12 +23,13 @@ const previewSettings = load('src/utils/timelinePreviewPreference.ts', {}, {
   localStorage: { getItem: () => previewPreference, setItem: (_, value) => { previewPreference = value; } },
   window: { dispatchEvent: () => { preferenceEvents++; } },
 });
-assert.equal(previewSettings.isTimelinePreviewEnabled(), true);
+assert.equal(previewSettings.isTimelinePreviewEnabled(), false, 'New profiles opt in to frame previews');
 previewSettings.setTimelinePreviewEnabled(false);
 assert.equal(previewSettings.isTimelinePreviewEnabled(), false);
 assert.equal(preferenceEvents, 1);
 previewSettings.setTimelinePreviewEnabled(true);
 assert.equal(previewSettings.isTimelinePreviewEnabled(), true);
+assert.equal(preferenceEvents, 2, 'Both changes notify settings sync');
 
 const geometry = load('src/utils/timelineThumbnail.ts', {});
 assert.equal(geometry.thumbnailTime(12.3456, false), 12);

@@ -1,4 +1,5 @@
-const assert = require('node:assert/strict'), fs = require('node:fs'), esbuild = require('esbuild'), ts = require('typescript');
+const assert = require('node:assert/strict'), esbuild = require('esbuild'), ts = require('typescript');
+const { findHookOptions, findNode, readTsx } = require('./test-support/source-ast.cjs');
 function load(file, imports = {}, globals = {}) {
   const code = esbuild.buildSync({entryPoints: [file], bundle: true, write: false, platform: 'node', format: 'cjs', external: ['react', '@tauri-apps/api/core', '../utils/savedPlaylists']}).outputFiles[0].text;
   const mod = {exports: {}};
@@ -75,29 +76,61 @@ function hookFixture() {
   assert.equal(f.postUnmount(), 0, 'Unmounted async completion cannot set React state');
 
   // Real saved-list Escape effect clears its search; the parent's guard leaves it open.
-  const panelSource = fs.readFileSync('src/components/player/SavedPlaylistPanel.tsx', 'utf8');
-  const escapeMarker = panelSource.indexOf('if (!editor && !confirmDelete && !menu && !query)');
-  const escapeStart = panelSource.lastIndexOf('useEffect(() => {', escapeMarker);
-  const escapeEnd = panelSource.indexOf('}, [editor, confirmDelete, menu, query]);', escapeStart) + '}, [editor, confirmDelete, menu, query]);'.length;
-  const escapeCode = ts.transpileModule(panelSource.slice(escapeStart, escapeEnd), {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
-  let listener, clearQuery = false, cancelledEditor = false;
-  const runEscape = editor => new Function('useEffect', 'window', 'editor', 'confirmDelete', 'menu', 'query', 'setEditor', 'setConfirmDelete', 'setMenu', 'setQuery', 'document', escapeCode)(
-    callback => callback(), {addEventListener: (_name, callback) => {listener = callback;}, removeEventListener() {}}, editor, false, false, 'query',
-    () => {cancelledEditor = true;}, () => {}, () => {}, value => {clearQuery = value === '';}, {querySelector: () => null},
-  );
-  const event = {key: 'Escape', preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}};
-  runEscape(null); listener(event); assert(clearQuery, 'First Escape clears saved-list search');
-  runEscape({kind: 'create'}); listener(event); assert(cancelledEditor, 'Editor receives Escape before panel closes');
+  const panel = readTsx('src/components/player/SavedPlaylistPanel.tsx');
+  assert.ok(findHookOptions(panel, 'useSavedPlaylistEscape', [
+    'isPresent', 'hasEditor', 'confirmDelete', 'menu', 'hasQuery', 'setEditor', 'setConfirmDelete', 'setMenu', 'setQuery',
+  ]), 'Saved playlists wire overlay state into the tested hook');
+  assert.ok(findNode(panel, node => ts.isJsxAttribute(node) && node.name.getText(panel) === 'data-saved-playlist-editor'),
+    'Saved playlist panel exposes the parent Escape guard');
+  let listener, cleanup, popoverOpen = false;
+  const dismissed = [];
+  const {useSavedPlaylistEscape} = load('src/hooks/useSavedPlaylistEscape.ts', {
+    react: {useEffect: effect => { cleanup = effect(); }},
+  }, {
+    window: {
+      addEventListener(type, handler, capture) { assert.equal(type, 'keydown'); assert.equal(capture, true); listener = handler; },
+      removeEventListener(type, handler, capture) { assert.equal(type, 'keydown'); assert.equal(capture, true); assert.equal(handler, listener); listener = undefined; },
+    },
+    document: {querySelector: () => popoverOpen ? {} : null},
+  });
+  const mountEscape = overrides => {
+    cleanup?.();
+    useSavedPlaylistEscape({
+      isPresent: true, hasEditor: false, confirmDelete: false, menu: false, hasQuery: true,
+      setEditor: value => { assert.equal(value, null); dismissed.push('editor'); },
+      setConfirmDelete: value => { assert.equal(value, false); dismissed.push('confirmation'); },
+      setMenu: value => { assert.equal(value, false); dismissed.push('menu'); },
+      setQuery: value => { assert.equal(value, ''); dismissed.push('search'); },
+      ...overrides,
+    });
+  };
+  let stopped = 0;
+  const event = {key: 'Escape', preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() { stopped++; }};
+  for (const options of [{hasEditor: true, confirmDelete: true, menu: true}, {confirmDelete: true, menu: true}, {menu: true}, {}]) {
+    mountEscape(options);
+    listener(event);
+  }
+  assert.deepEqual(dismissed, ['editor', 'confirmation', 'menu', 'search']);
+  assert.equal(stopped, 4, 'Consumed Escape must not close the parent panel');
+  popoverOpen = true;
+  listener(event);
+  assert.equal(stopped, 4, 'An open navigation popover handles Escape itself');
+  mountEscape({isPresent: false});
+  assert.equal(listener, undefined, 'Exiting panel removes the Escape listener');
 
   // Execute the actual source-choice handler and actual parent folder callback.
-  const drawer = fs.readFileSync('src/components/player/PlaylistDrawer.tsx', 'utf8');
-  const ast = ts.createSourceFile('drawer.tsx', drawer, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  let expression;
-  function visit(node) {if (ts.isJsxAttribute(node) && node.name.getText(ast) === 'onFolderRequested') expression = node.initializer.expression.getText(ast); ts.forEachChild(node, visit);}
-  visit(ast); assert(expression);
+  const drawer = readTsx('src/components/player/PlaylistDrawer.tsx');
+  assert.ok(findNode(drawer, node => ts.isCallExpression(node)
+    && node.expression.getText(drawer).endsWith('.querySelector')
+    && node.arguments.some(arg => ts.isStringLiteral(arg) && arg.text === '[data-saved-playlist-editor]')),
+  'Playlist drawer checks the child marker before closing on Escape');
+  const folderRequested = findNode(drawer,
+    node => ts.isJsxAttribute(node) && node.name.getText(drawer) === 'onFolderRequested');
+  assert.ok(folderRequested?.initializer && ts.isJsxExpression(folderRequested.initializer));
+  const expression = folderRequested.initializer.expression.getText(drawer);
   const order = [];
   const reload = new Function('invoke', 'refreshPlaylist', 'return ' + expression)(async command => {order.push(command);}, async () => {order.push('refresh');});
-  const source = panelSource;
+  const source = panel.text;
   const choose = source.slice(source.indexOf('const chooseSource ='), source.indexOf('const importFile ='));
   const code = ts.transpileModule(choose, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
   const chooseSource = new Function('library', 'withDialog', 'onFolderRequested', 'mounted', code + '; return chooseSource;')(

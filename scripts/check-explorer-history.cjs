@@ -1,10 +1,12 @@
 const assert = require('node:assert/strict');
 const esbuild = require('esbuild');
-const fs = require('node:fs');
-function moduleFrom(file, imports = {}) {
+const { findHookOptions, readTsx } = require('./test-support/source-ast.cjs');
+function moduleFrom(file, imports = {}, globals = {}) {
   const code = esbuild.buildSync({entryPoints:[file],bundle:true,write:false,platform:'node',format:'cjs',external:['react','@tauri-apps/api/core','@tauri-apps/plugin-dialog']}).outputFiles[0].text;
   const mod = {exports:{}};
-  new Function('module','exports','require',code)(mod,mod.exports,name => imports[name]);
+  new Function('module','exports','require',...Object.keys(globals),code)(
+    mod,mod.exports,name => imports[name],...Object.values(globals),
+  );
   return mod.exports;
 }
 const {commitExplorerHistory,bindExplorerHistoryMouse} = moduleFrom('src/utils/explorerHistory.ts');
@@ -33,19 +35,27 @@ dispose(); assert.equal(listeners.size,0,'Closed/unmounted panel removes every c
 
 // Execute the real panel effects: auxiliary buttons activate a hidden Explorer
 // before traversing, and closing the shared panel discards queued navigation.
-const panel = fs.readFileSync('src/components/player/ExplorerPanel.tsx','utf8').replace(/\r\n/g, '\n');
-const effectsCode = esbuild.transformSync(panel.slice(panel.indexOf('  const pendingDirection ='),panel.indexOf('  useEffect(() => {\n    openingRef.current')), {loader:'ts'}).code;
+assert.ok(findHookOptions(readTsx('src/components/player/ExplorerPanel.tsx'), 'useExplorerHistoryMouse', [
+  'active', 'panelActive', 'isPresent', 'back', 'forward', 'canGoBack', 'canGoForward', 'onNavigate', 'onRequestActivate',
+]), 'Explorer wires navigation and panel lifecycle into the tested hook');
 const panelHooks=[], panelCalls=[]; let panelCursor=0,panelEffects=[];
 const panelRef=initial=>panelHooks[panelCursor++]??={current:initial};
 const panelEffect=(callback,deps)=>{
   const i=panelCursor++,old=panelHooks[i];
   if(!old||deps.some((value,j)=>!Object.is(value,old.deps[j]))){panelHooks[i]={deps,cleanup:old?.cleanup};panelEffects.push(()=>{panelHooks[i].cleanup?.();panelHooks[i].cleanup=callback();});}
 };
-const runPanelEffects = new Function('useRef','useEffect','active','panelActive','back','forward','canGoBack','canGoForward','onSearch','onRequestActivate','setOpenError','bindExplorerHistoryMouse','window',effectsCode);
-function renderPanel(active,panelActive){
+const {useExplorerHistoryMouse} = moduleFrom('src/hooks/useExplorerHistoryMouse.ts', {
+  react: {useRef: panelRef, useEffect: panelEffect},
+}, {window: target});
+function renderPanel(active,panelActive,isPresent=true){
   panelCursor=0;
-  runPanelEffects(panelRef,panelEffect,active,panelActive,()=>panelCalls.push('back'),()=>panelCalls.push('forward'),true,true,
-    value=>panelCalls.push(`search:${value}`),()=>panelCalls.push('activate'),()=>{},bindExplorerHistoryMouse,target);
+  useExplorerHistoryMouse({
+    active, panelActive, isPresent, canGoBack: true, canGoForward: true,
+    back: () => { panelCalls.push('back'); },
+    forward: () => { panelCalls.push('forward'); },
+    onNavigate: () => panelCalls.push('search:'),
+    onRequestActivate: () => panelCalls.push('activate'),
+  });
   const pending=panelEffects;panelEffects=[];pending.forEach(effect=>effect());
 }
 function mouse(type,button){listeners.get(type)?.({type,button,preventDefault(){},stopPropagation(){}});}
@@ -56,6 +66,10 @@ mouse('mousedown',4);assert.deepEqual(panelCalls.slice(-2),['search:','forward']
 renderPanel(false,true);mouse('mousedown',3);const callsBeforeClose=panelCalls.length;
 renderPanel(false,false);assert.equal(listeners.size,0,'Closing common panel unbinds auxiliary capture');
 renderPanel(true,true);assert.equal(panelCalls.length,callsBeforeClose,'Reopening must not replay the closed panel pending direction');
+renderPanel(false,true);mouse('mousedown',3);
+const callsBeforeExit=panelCalls.length;
+renderPanel(false,true,false);assert.equal(listeners.size,0,'Exiting panel unbinds auxiliary capture');
+renderPanel(true,true);assert.equal(panelCalls.length,callsBeforeExit,'Reopening during exit must not replay pending navigation');
 panelHooks.forEach(hook=>hook?.cleanup?.());assert.equal(listeners.size,0);
 
 function fixture() {

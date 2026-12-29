@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { WindowMaximizeMorphIcon } from "../common/WindowMaximizeMorphIcon";
+import { useAnimationPreferences } from "../motion/useAnimationPreferences";
 import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
 import { useTranslation } from "../../i18n/LanguageContext";
@@ -41,7 +42,10 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
   const appWindow = useMemo(() => getCurrentWindow(), []);
   const { isFullscreen, toggleFullscreen, hasMedia, mediaInfo } = usePlayerState();
   const { dict } = useTranslation();
-  const motionAllowed = useMotionAllowed();
+  const globalMotionAllowed = useMotionAllowed();
+  const { surfaceStyle } = useAnimationPreferences();
+  const motionAllowed = globalMotionAllowed && surfaceStyle !== "off";
+  const slideOffset = motionAllowed && surfaceStyle !== "fade" ? 7 : 0;
   const [timePosition, setTimePosition] = useState<TimeDisplayPosition>(() => getSavedTimePosition());
   const [timeFormat, setTimeFormat] = useState<TimeFormatMode>(() => getSavedTimeFormat());
   const [isMaximized, setIsMaximized] = useState(false);
@@ -149,9 +153,9 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
               key={mediaTitle}
               className="titlebar__filename"
               data-tauri-drag-region={dragAttr}
-              initial={{ opacity: 0, y: motionAllowed ? 7 : 0 }}
+              initial={{ opacity: 0, y: slideOffset }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: motionAllowed ? -7 : 0 }}
+              exit={{ opacity: 0, y: -slideOffset }}
               transition={{
                 duration: motionAllowed ? 0.22 : 0,
                 ease: [0.22, 1, 0.36, 1],

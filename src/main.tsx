@@ -6,7 +6,7 @@ import "./styles/modals/settings/settings-panel.css";
 import "./styles/base/scroll-edge-fade.css";
 import { initScrollEdgeFade } from "./utils/scrollEdgeFade";
 import { initTooltipLayer } from "./utils/tooltipLayer";
-import { applyPlayerTheme } from "./theme/colors";
+import { applyPlayerTheme, isPlayerThemeId } from "./theme/colors";
 import { initSurfaceHierarchy } from "./theme/surfaceHierarchy";
 import {
   hydrateUiSettingsFromDisk,
@@ -89,7 +89,7 @@ if (typeof document !== "undefined") {
   const handleStorage = () => applyAllVisualSettings();
   const handlePlayerThemeChanged = (event: Event) => {
     const detail = (event as CustomEvent<string>).detail;
-    if (detail && document.documentElement.getAttribute("data-player-theme") !== detail) {
+    if (isPlayerThemeId(detail) && document.documentElement.getAttribute("data-player-theme") !== detail) {
       applyPlayerTheme(detail);
     }
   };

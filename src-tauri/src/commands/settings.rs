@@ -37,6 +37,35 @@ pub fn default_true() -> bool {
 
 // ─── Configuration & Persistence ──────────────────────────
 
+/// Granular animation preferences persisted inside `UiSettings`.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+pub struct AnimationPreferencesSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hover_rail: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_morph: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rolling_digits: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_ribbon: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seek_ruler: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline_pulse: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screenshot_flight: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_toast: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub liquid_progress: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_charts: Option<bool>,
+}
+
 /// User interface settings persisted in config/settings.json.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct UiSettings {
@@ -80,6 +109,10 @@ pub struct UiSettings {
     pub time_format: Option<String>,
     #[serde(default)]
     pub animations_enabled: Option<bool>,
+    #[serde(default)]
+    pub tab_animation_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animation_preferences: Option<AnimationPreferencesSettings>,
     #[serde(default)]
     pub show_track_names: Option<bool>,
     #[serde(default)]

@@ -2,7 +2,6 @@ import { SettingsFooter } from "./components/SettingsFooter";
 import { MotionSurface } from "../motion/MotionSurface";
 import { SelectionRail } from "../motion/SelectionRail";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
-import { applyAmbientPreview, saveAmbientSettings } from "../../utils/ambientPreviewQueue";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -29,10 +28,6 @@ import {
   getSavedControlBarStyle,
   saveControlBarStyle,
 } from "../../theme/controlBarStyle";
-import {
-  normalizeAmbientSettings,
-} from "../../utils/ambientSettingsUtils";
-import type { AmbientSettings } from "../../utils/ambientSettingsUtils";
 import { UpdateInfo } from "../modals/UpdateModal";
 import { GeneralSettingsTab } from "./tabs/GeneralSettingsTab";
 import { AppearanceSettingsTab } from "./tabs/AppearanceSettingsTab";
@@ -50,13 +45,15 @@ import {
   preloadUpscaleSettings,
 } from "./lib/settingsTabPreload";
 import { preloadSystemDiagnostics } from "./lib/systemDiagnostics";
-import { isMotionAllowed } from "../../utils/animationUtils";
+import { isFeatureMotionAllowed } from "../../utils/animationUtils";
 import {
   getSettingsViewSession,
   modalTabForSection,
   updateSettingsViewSession,
 } from "./lib/settingsViewSession";
 import { useSettingsState } from "./lib/useSettingsState";
+import { useSettingsAmbient } from "./lib/useSettingsAmbient";
+import { useSettingsUpdates } from "./lib/useSettingsUpdates";
 import { SettingsPreset } from "../../utils/presetsUtils";
 import {
   getSavedSeekStepSeconds,
@@ -130,7 +127,6 @@ function SectionBlock({ id, Icon, label, isMounted, children }: SectionBlockProp
 export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const mountedRef = useRef(true);
   const initialViewSession = getSettingsViewSession();
   const savedPanelSection = initialViewSession.panelSection as SectionId;
   const initialPanelSection = SECTION_DEFS.some(({ id }) => id === savedPanelSection)
@@ -167,27 +163,18 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     timePosition, setTimePosition,
     timeFormat, setTimeFormat,
     controlBarStyle, setControlBarStyle,
-    ambientSettings, setAmbientSettings,
     openSections, setOpenSections,
-    isCheckingUpdate, setIsCheckingUpdate,
-    updateStatus, setUpdateStatus,
-    foundUpdate, setFoundUpdate,
-    isLoadingVersionInfo, setIsLoadingVersionInfo,
   } = useSettingsState();
   const isCapsule = controlBarStyle === "capsule";
   
   const { dict } = useTranslation();
 
   const { isPresent, handleClose } = useSurfaceDismiss({ onClose, closeOnEscape: false });
-  const updatePresentRef = useRef(isPresent);
-  updatePresentRef.current = isPresent;
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const { ambientSettings, applyAmbientSnapshot, updateAmbient } = useSettingsAmbient();
+  const {
+    isCheckingUpdate, isLoadingVersionInfo, updateStatus, foundUpdate,
+    handleCheckForUpdates, handleShowVersionInfo,
+  } = useSettingsUpdates({ isPresent, appVersion, messages: dict.settings.integration, onShowUpdate });
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -345,7 +332,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     setActiveSection(id);
     markSectionMounted(id);
     document.getElementById(id)?.scrollIntoView({
-      behavior: isMotionAllowed() ? "smooth" : "auto",
+      behavior: isFeatureMotionAllowed("surfaces") ? "smooth" : "auto",
       block: "start",
     });
   }, [markSectionMounted]);
@@ -371,7 +358,6 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     if (typeof data.animationsEnabled === "boolean") setAnimationsEnabled(data.animationsEnabled);
     if (typeof data.showTrackNames === "boolean") setShowTrackNames(data.showTrackNames);
     if (data.visibleButtons) setVisibleButtons(data.visibleButtons);
-    if (data.ambient) setAmbientSettings(normalizeAmbientSettings(data.ambient));
     if (typeof data.saveTracksToVideoDir === "boolean") setSaveTracksToVideoDir(data.saveTracksToVideoDir);
     if (typeof data.hotloadEnabled === "boolean") setHotloadEnabled(data.hotloadEnabled);
     if (typeof data.skipOpeningSeconds === "number") setSkipOpeningSeconds(data.skipOpeningSeconds);
@@ -489,147 +475,11 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
   const [videoAudioSnapshotState, setVideoAudioSnapshotState] =
     useState<VideoAudioSnapshotState>({ status: "loading" });
 
-  const updateStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const updateRequestRef = useRef(0);
-
-  const ambientSettingsRef = useRef<AmbientSettings>(ambientSettings);
-  ambientSettingsRef.current = ambientSettings;
-  const isAmbientDirtyRef = useRef<boolean>(false);
-  const ambientSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const ambientLocalEventRef = useRef(false);
-  const ambientPreviewRafRef = useRef<number | null>(null);
-  const ambientPreviewInFlightRef = useRef(false);
-  const pendingPreviewRef = useRef<AmbientSettings | null>(null);
-  const ambientSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const ambientSaveRevisionRef = useRef(0);
-
-  const flushAmbientPreview = useCallback(function flushAmbientPreview() {
-    ambientPreviewRafRef.current = null;
-    if (ambientPreviewInFlightRef.current) return;
-    const settings = pendingPreviewRef.current;
-    pendingPreviewRef.current = null;
-    if (!settings) return;
-
-    ambientPreviewInFlightRef.current = true;
-    applyAmbientPreview(settings)
-      .catch((err) => {
-        console.error("Ошибка предпросмотра Blur:", err);
-      })
-      .finally(() => {
-        ambientPreviewInFlightRef.current = false;
-        if (mountedRef.current && pendingPreviewRef.current && ambientPreviewRafRef.current === null) {
-          ambientPreviewRafRef.current = requestAnimationFrame(flushAmbientPreview);
-        }
-      });
-  }, []);
-
-  const scheduleAmbientPreview = useCallback((settings: AmbientSettings) => {
-    pendingPreviewRef.current = settings;
-    if (ambientPreviewRafRef.current === null && !ambientPreviewInFlightRef.current) {
-      ambientPreviewRafRef.current = requestAnimationFrame(flushAmbientPreview);
-    }
-  }, [flushAmbientPreview]);
-
-  const queueAmbientSave = useCallback(function queueAmbientSave(
-    settings: AmbientSettings,
-    revision = ++ambientSaveRevisionRef.current,
-  ) {
-    // Submit now: the shared queue owns ordering across both views and presets.
-    const request = saveAmbientSettings(settings)
-      .then(() => {
-        if (revision === ambientSaveRevisionRef.current) {
-          isAmbientDirtyRef.current = false;
-        }
-      });
-    ambientSaveQueueRef.current = request.catch((error) => {
-      console.error("Ошибка сохранения настроек Blur:", error);
-      if (revision === ambientSaveRevisionRef.current && mountedRef.current) {
-        isAmbientDirtyRef.current = true;
-        if (ambientSaveTimeoutRef.current !== null) {
-          clearTimeout(ambientSaveTimeoutRef.current);
-        }
-        ambientSaveTimeoutRef.current = setTimeout(() => {
-          ambientSaveTimeoutRef.current = null;
-          if (revision === ambientSaveRevisionRef.current && mountedRef.current) {
-            void queueAmbientSave(settings);
-          }
-        }, 1000);
-      }
-    });
-    return ambientSaveQueueRef.current;
-  }, []);
-
-  // Unified cleanup: update check timers + ambient RAF/timeout
   useEffect(() => {
-    return () => {
-      updateRequestRef.current += 1;
-      if (updateStatusTimerRef.current) {
-        clearTimeout(updateStatusTimerRef.current);
-      }
-      if (ambientPreviewRafRef.current !== null) {
-        cancelAnimationFrame(ambientPreviewRafRef.current);
-        ambientPreviewRafRef.current = null;
-      }
-      if (pendingPreviewRef.current) {
-        const settings = pendingPreviewRef.current;
-        pendingPreviewRef.current = null;
-        applyAmbientPreview(settings).catch(console.error);
-      }
-      if (ambientSaveTimeoutRef.current) {
-        clearTimeout(ambientSaveTimeoutRef.current);
-        ambientSaveTimeoutRef.current = null;
-      }
-      if (isAmbientDirtyRef.current) {
-        isAmbientDirtyRef.current = false;
-        void queueAmbientSave(
-          ambientSettingsRef.current,
-          ambientSaveRevisionRef.current,
-        );
-      }
-    };
-  }, [queueAmbientSave]);
-
-  useEffect(() => {
-    let effectRevision = 0;
-    let ambientRevision = 0;
-    const requestEffectRevision = effectRevision;
-    const loadAmbient = (event?: Event) => {
-      const detail = (event as CustomEvent<unknown> | undefined)?.detail;
-      if (detail) {
-        ambientRevision += 1;
-        const normalized = normalizeAmbientSettings(detail);
-        ambientSettingsRef.current = normalized;
-        if (!ambientLocalEventRef.current) {
-          ambientSaveRevisionRef.current += 1;
-          if (ambientPreviewRafRef.current !== null) {
-            cancelAnimationFrame(ambientPreviewRafRef.current);
-            ambientPreviewRafRef.current = null;
-          }
-          pendingPreviewRef.current = null;
-          if (ambientSaveTimeoutRef.current) {
-            clearTimeout(ambientSaveTimeoutRef.current);
-            ambientSaveTimeoutRef.current = null;
-          }
-          isAmbientDirtyRef.current = false;
-        }
-        if (mountedRef.current && requestEffectRevision === effectRevision) setAmbientSettings(normalized);
-        return;
-      }
-      const requestRevision = ambientRevision;
-      invoke<unknown>("get_ambient_settings")
-        .then((settings) => {
-          if (mountedRef.current && requestEffectRevision === effectRevision && requestRevision === ambientRevision) {
-            const normalized = normalizeAmbientSettings(settings);
-            ambientSettingsRef.current = normalized;
-            setAmbientSettings(normalized);
-          }
-        })
-        .catch((e) => console.error("Ошибка загрузки настроек Blur:", e));
-    };
-
+    let cancelled = false;
     fetchSettingsModalSnapshot()
       .then((snap) => {
-        if (!mountedRef.current || requestEffectRevision !== effectRevision) return;
+        if (cancelled) return;
         applySettingsModalSnapshot(snap, {
           setScreenshotDir,
           setMultiInstance,
@@ -640,19 +490,13 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
           setSubtitlesAvoidUi,
           setScreenshotSubtitles,
           setAppVersion,
-          applyAmbient: (ambient) => {
-            if (!isAmbientDirtyRef.current) {
-              const normalized = normalizeAmbientSettings(ambient);
-              ambientSettingsRef.current = normalized;
-              setAmbientSettings(normalized);
-            }
-          },
+          applyAmbient: applyAmbientSnapshot,
           setVideoAudioSnapshotState,
         });
       })
       .catch((err) => {
         console.error(err);
-        if (mountedRef.current && requestEffectRevision === effectRevision) {
+        if (!cancelled) {
           setVideoAudioSnapshotState({ status: "error" });
         }
       });
@@ -668,45 +512,8 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     const savedTrackDirSetting = localStorage.getItem("l-mpv-save-tracks-to-video-dir");
     if (savedTrackDirSetting !== null) setSaveTracksToVideoDir(savedTrackDirSetting === "true");
 
-    window.addEventListener("l-mpv-ambient-changed", loadAmbient);
-    return () => {
-      effectRevision += 1;
-      ambientRevision += 1;
-      window.removeEventListener("l-mpv-ambient-changed", loadAmbient);
-    };
-  }, []);
-
-  const updateAmbient = useCallback(async (newSettings: Partial<AmbientSettings>, immediateSave: boolean = false) => {
-    const updated = normalizeAmbientSettings({
-      ...ambientSettingsRef.current,
-      ...newSettings,
-    });
-    const revision = ++ambientSaveRevisionRef.current;
-    ambientSettingsRef.current = updated;
-    setAmbientSettings(updated);
-
-    scheduleAmbientPreview(updated);
-    ambientLocalEventRef.current = true;
-    window.dispatchEvent(new CustomEvent("l-mpv-ambient-changed", { detail: updated }));
-    ambientLocalEventRef.current = false;
-
-    if (ambientSaveTimeoutRef.current) {
-      clearTimeout(ambientSaveTimeoutRef.current);
-      ambientSaveTimeoutRef.current = null;
-    }
-
-    if (immediateSave) {
-      isAmbientDirtyRef.current = false;
-      await queueAmbientSave(updated, revision);
-    } else {
-      isAmbientDirtyRef.current = true;
-      ambientSaveTimeoutRef.current = setTimeout(() => {
-        ambientSaveTimeoutRef.current = null;
-        isAmbientDirtyRef.current = false;
-        void queueAmbientSave(updated, revision);
-      }, 400);
-    }
-  }, [queueAmbientSave, scheduleAmbientPreview]);
+    return () => { cancelled = true; };
+  }, [applyAmbientSnapshot]);
 
   const handlePickFolder = async () => {
     try {
@@ -731,77 +538,6 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
       setScreenshotDir(defaultPath);
     } catch (e) {
       console.error("Ошибка сброса пути:", e);
-    }
-  };
-
-  const handleCheckForUpdates = async () => {
-    if (isCheckingUpdate || isLoadingVersionInfo || !updatePresentRef.current) return;
-    const request = ++updateRequestRef.current;
-    setIsCheckingUpdate(true);
-    setUpdateStatus(null);
-    setFoundUpdate(null);
-    if (updateStatusTimerRef.current) {
-      clearTimeout(updateStatusTimerRef.current);
-      updateStatusTimerRef.current = null;
-    }
-
-    try {
-      const info = await invoke<UpdateInfo>("check_for_updates");
-      if (!mountedRef.current || !updatePresentRef.current || request !== updateRequestRef.current) return;
-      setFoundUpdate(info);
-      if (info.has_update) {
-        setUpdateStatus(dict.settings.integration.updateFound(info.latest_version.replace(/^[vV]/, "")));
-        onShowUpdate?.(info);
-      } else {
-        setUpdateStatus(dict.settings.integration.upToDate);
-        updateStatusTimerRef.current = setTimeout(() => setUpdateStatus(null), 4000);
-      }
-    } catch (err) {
-      if (!mountedRef.current || !updatePresentRef.current || request !== updateRequestRef.current) return;
-      console.error("Ошибка проверки обновлений:", err);
-      setUpdateStatus(dict.settings.integration.checkFailed);
-      updateStatusTimerRef.current = setTimeout(() => setUpdateStatus(null), 4000);
-    } finally {
-      if (mountedRef.current && request === updateRequestRef.current) {
-        setIsCheckingUpdate(false);
-      }
-    }
-  };
-
-  const handleShowVersionInfo = async () => {
-    if (!onShowUpdate || isLoadingVersionInfo || isCheckingUpdate || !updatePresentRef.current) return;
-
-    if (foundUpdate) {
-      onShowUpdate(foundUpdate);
-      return;
-    }
-
-    const request = ++updateRequestRef.current;
-    setIsLoadingVersionInfo(true);
-    try {
-      const info = await invoke<UpdateInfo>("check_for_updates");
-      if (!mountedRef.current || !updatePresentRef.current || request !== updateRequestRef.current) return;
-      setFoundUpdate(info);
-      onShowUpdate(info);
-    } catch (err) {
-      if (!mountedRef.current || !updatePresentRef.current || request !== updateRequestRef.current) return;
-      console.warn("Не удалось получить описание версии из сети, открытие резервного окна:", err);
-      const fallbackInfo: UpdateInfo = {
-        current_version: appVersion,
-        latest_version: `v${appVersion}`,
-        has_update: false,
-        release_notes: dict.settings.integration.fallbackReleaseNotes(appVersion),
-        download_url: "",
-        asset_name: "",
-        published_at: "",
-        release_url: `https://github.com/Menely/L-MPV/releases/tag/v${appVersion}`,
-      };
-      setFoundUpdate(fallbackInfo);
-      onShowUpdate(fallbackInfo);
-    } finally {
-      if (mountedRef.current && request === updateRequestRef.current) {
-        setIsLoadingVersionInfo(false);
-      }
     }
   };
 
