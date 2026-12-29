@@ -87,10 +87,10 @@ export function useSettingsUpdates({ isPresent, appVersion, messages, onShowUpda
     } catch (error) {
       if (!canPublish()) return;
       if (action === "check") {
-        console.error("Ошибка проверки обновлений:", error);
+        console.error("Failed to check for updates:", error);
         showTemporaryStatus(messages.checkFailed);
       } else {
-        console.warn("Не удалось получить описание версии из сети:", error);
+        console.warn("Failed to fetch release notes from network; using offline fallback:", error);
         const info: UpdateInfo = {
           current_version: appVersion,
           latest_version: `v${appVersion}`,

@@ -54,7 +54,7 @@ const ORDERED_TOGGLE_KEYS: ReadonlyArray<AnimationToggleKey> = [
 /**
  * Ergonomic, zero-layout-shift "Animations" settings section:
  * 1. Master switch card (`On` / `Off`) + full reset slot.
- * 2. Multi-variation animation styles (`Off` + presets for Tabs, Surfaces, Start Screen).
+ * 2. Multi-variation animation styles (`Off` + presets for Tabs and Surfaces).
  * 3. Balanced 2-column grid of single-variant effect switches (`On` / `Off`).
  */
 export const AnimationsSettingsSection = memo(function AnimationsSettingsSection({

@@ -9,7 +9,6 @@ html[data-interface-theme="glass"] {
   --shadow-card-hover: none;
   --shadow-card-active: none;
   --shadow-pill: none;
-  --shadow-pill-hover: none;
   --shadow-elevated: none;
   --shadow-modal: none;
   --shadow-glow: none;
@@ -60,7 +59,6 @@ html[data-interface-theme="glass"] .preset-toast {
   --shadow-card-hover: none;
   --shadow-card-active: none;
   --shadow-pill: none;
-  --shadow-pill-hover: none;
   --shadow-elevated: none;
   --shadow-modal: none;
   --shadow-glow: none;

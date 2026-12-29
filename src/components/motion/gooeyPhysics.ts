@@ -146,8 +146,8 @@ export function parseCssColorToRgba(value: string): [number, number, number, num
   return [0.77, 0.71, 0.99, 1];
 }
 
-function shapePill(rect: RailRect, amount: number): GooeyBlobBox | null {
-  if (amount <= 0.002) return null;
+function writeShapedPill(rect: RailRect, amount: number, out: GooeyBlobBox): boolean {
+  if (amount <= 0.002) return false;
   const safeAmount = Math.max(0, amount);
   const h = rect.h * Math.min(1.08, 0.42 + 0.58 * Math.sqrt(safeAmount));
   const w = Math.max(h, rect.w * Math.pow(safeAmount, 0.75));
@@ -156,20 +156,23 @@ function shapePill(rect: RailRect, amount: number): GooeyBlobBox | null {
   const fullPillR = Math.min(hw, hh);
   // Match button border-radius at rest and round smoothly into liquid beads while shrinking.
   const roundnessMix = clamp01(1 - safeAmount);
-  const r = Math.min(fullPillR, rect.r + (fullPillR - rect.r) * roundnessMix);
-  return {
-    cx: rect.x + rect.w * 0.5,
-    cy: rect.y + rect.h * 0.5,
-    hw,
-    hh,
-    r,
-  };
+  out.cx = rect.x + rect.w * 0.5;
+  out.cy = rect.y + rect.h * 0.5;
+  out.hw = hw;
+  out.hh = hh;
+  out.r = Math.min(fullPillR, rect.r + (fullPillR - rect.r) * roundnessMix);
+  return true;
 }
 
 /** Stateful simulation backing one active GooeyNav transition. */
 export class GooeySimulation {
   private readonly pills = new Map<string, PillState>();
   private readonly drops: DropState[] = [];
+  private readonly boxBuffer: GooeyBlobBox[] = [];
+  private readonly boxPool: GooeyBlobBox[] = [];
+  private readonly dropBuffer: GooeyDropRender[] = [];
+  private readonly dropPool: GooeyDropRender[] = [];
+  private readonly snapshotOut: GooeyRenderSnapshot;
   private readonly config: GooeyPhysicsConfig;
   private readonly random: () => number;
   private targetId = "";
@@ -181,6 +184,12 @@ export class GooeySimulation {
   ) {
     this.config = { ...DEFAULT_GOOEY_CONFIG, ...config };
     this.random = random;
+    this.snapshotOut = {
+      boxes: this.boxBuffer,
+      drops: this.dropBuffer,
+      smooth: 0,
+      settled: true,
+    };
   }
 
   private getOrCreatePill(id: string, rect: RailRect): PillState {
@@ -323,9 +332,7 @@ export class GooeySimulation {
       }
     }
 
-    const activeIds = Array.from(this.pills.keys());
-    for (let i = 0; i < activeIds.length; i += 1) {
-      const id = activeIds[i];
+    for (const id of this.pills.keys()) {
       if (id !== toId) {
         this.emitDrops(id, toId, nowMs);
       }
@@ -428,19 +435,27 @@ export class GooeySimulation {
     return snap;
   }
 
-  /** Produces render-ready pill boxes and velocity-stretched capsule drops. */
+  /** Produces render-ready pill boxes and velocity-stretched capsule drops using reusable buffers. */
   snapshot(): GooeyRenderSnapshot {
     const targetPill = this.pills.get(this.targetId);
     const refHeight = targetPill?.rect.h ?? 36;
     const smooth = refHeight * (0.18 + 0.5 * clamp01(this.config.gooeyness));
 
-    const boxes: GooeyBlobBox[] = [];
+    let boxCount = 0;
     for (const state of this.pills.values()) {
-      const box = shapePill(state.rect, state.scale);
-      if (box) boxes.push(box);
+      let slot = this.boxPool[boxCount];
+      if (!slot) {
+        slot = { cx: 0, cy: 0, hw: 0, hh: 0, r: 0 };
+        this.boxPool[boxCount] = slot;
+      }
+      if (writeShapedPill(state.rect, state.scale, slot)) {
+        this.boxBuffer[boxCount] = slot;
+        boxCount += 1;
+      }
     }
+    this.boxBuffer.length = boxCount;
 
-    const drops: GooeyDropRender[] = [];
+    let dropCount = 0;
     for (let i = 0; i < this.drops.length; i += 1) {
       const drop = this.drops[i];
       if (drop.state === "waiting") continue;
@@ -448,14 +463,20 @@ export class GooeySimulation {
       if (radius <= 0.05) continue;
       const speed = Math.hypot(drop.vx, drop.vy);
       const length = Math.min(radius * 1.1, speed * 0.018);
-      drops.push({
-        x: drop.x,
-        y: drop.y,
-        r: radius,
-        tx: speed > 0.01 ? (drop.vx / speed) * length : 0,
-        ty: speed > 0.01 ? (drop.vy / speed) * length : 0,
-      });
+      let slot = this.dropPool[dropCount];
+      if (!slot) {
+        slot = { x: 0, y: 0, r: 0, tx: 0, ty: 0 };
+        this.dropPool[dropCount] = slot;
+      }
+      slot.x = drop.x;
+      slot.y = drop.y;
+      slot.r = radius;
+      slot.tx = speed > 0.01 ? (drop.vx / speed) * length : 0;
+      slot.ty = speed > 0.01 ? (drop.vy / speed) * length : 0;
+      this.dropBuffer[dropCount] = slot;
+      dropCount += 1;
     }
+    this.dropBuffer.length = dropCount;
 
     const settled =
       this.drops.length === 0 &&
@@ -464,6 +485,8 @@ export class GooeySimulation {
       Math.abs(targetPill.mass - targetPill.scale) < 0.0008 &&
       Math.abs(targetPill.velocity) < 0.004;
 
-    return { boxes, drops, smooth, settled };
+    this.snapshotOut.smooth = smooth;
+    this.snapshotOut.settled = settled;
+    return this.snapshotOut;
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { AnimatePresence, useAnimationControls, usePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { useAnimationPreferences } from "../../motion/useAnimationPreferences";
+import { useSurfaceAnimationStyle } from "../../motion/useAnimationPreferences";
 import { useMotionAllowed } from "../../motion/useMotionAllowed";
 import { notifyLiquidGlassSync } from "../../../theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "../../../theme/liquidGlass/preferences";
@@ -211,7 +211,7 @@ export function ContextMenuSubmenu({
   children,
 }: ContextMenuSubmenuProps) {
   const globalAllowed = useMotionAllowed();
-  const { surfaceStyle } = useAnimationPreferences();
+  const surfaceStyle = useSurfaceAnimationStyle();
   const allowed = globalAllowed && surfaceStyle !== "off";
   const fadeOnly = surfaceStyle === "fade";
   const playerTheme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);

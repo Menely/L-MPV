@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import {
-  useFeatureMotionAllowed,
-  useMotionAllowed,
-} from "../components/motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../components/motion/useMotionAllowed";
 import {
   isFeatureMotionAllowed,
   isMotionAllowed,
@@ -23,9 +20,7 @@ export function useFeedbackLifetime({
   onRemove,
   feature,
 }: FeedbackLifetimeOptions) {
-  const globalAllowed = useMotionAllowed();
-  const featureAllowed = useFeatureMotionAllowed(feature ?? "surfaces");
-  const allowed = feature ? featureAllowed : globalAllowed;
+  const allowed = useFeatureMotionAllowed(feature);
   const featureRef = useRef(feature);
   featureRef.current = feature;
 

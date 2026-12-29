@@ -28,10 +28,6 @@
               border-radius var(--t-spring) var(--ease-spring-smooth);
 }
 
-.player-controls:hover {
-  box-shadow: var(--shadow-pill-hover);
-}
-
 /* ─── Timeline Row with Time (right, left, or full width) ── */
 .timeline-row {
   display: flex;

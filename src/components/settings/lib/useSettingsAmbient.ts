@@ -41,7 +41,7 @@ export function useSettingsAmbient() {
     try {
       await saveAmbientSettings(settings);
     } catch (error) {
-      console.error("Ошибка сохранения настроек Blur:", error);
+      console.error("Failed to save Ambient settings:", error);
       if (!mounted.current || version !== revision.current) return;
       dirty.current = true;
       cancelSave();
@@ -75,7 +75,7 @@ export function useSettingsAmbient() {
       const request = ++refreshRequest;
       void invoke<unknown>("get_ambient_settings").then(settings => {
         if (active && request === refreshRequest && version === revision.current) accept(settings);
-      }).catch(error => console.error("Ошибка загрузки настроек Blur:", error));
+      }).catch(error => console.error("Failed to load Ambient settings:", error));
     };
     window.addEventListener(AMBIENT_CHANGED, onChanged);
     return () => {
@@ -114,7 +114,7 @@ export function useSettingsAmbient() {
       previewFrame.current = requestAnimationFrame(() => {
         previewFrame.current = null;
         void applyAmbientPreview(latest.current)
-          .catch(error => console.error("Ошибка предпросмотра Blur:", error));
+          .catch(error => console.error("Failed to apply Ambient preview:", error));
       });
     }
     dirty.current = true;

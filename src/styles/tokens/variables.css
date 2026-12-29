@@ -139,7 +139,6 @@
 
   /* Shadows for floating panels, overlays, and modals */
   --shadow-pill:       0 6px 20px rgba(0, 0, 0, var(--shadow-alpha, 0.38)), 0 2px 6px rgba(0, 0, 0, var(--shadow-ambient-alpha, 0.18));
-  --shadow-pill-hover: 0 8px 28px rgba(0, 0, 0, var(--shadow-alpha, 0.44)), 0 2px 8px rgba(0, 0, 0, var(--shadow-ambient-alpha, 0.20));
   --shadow-elevated:   0 8px 24px rgba(0, 0, 0, var(--shadow-alpha, 0.35)), 0 2px 8px rgba(0, 0, 0, var(--shadow-ambient-alpha, 0.18));
   --shadow-modal:      0 16px 40px rgba(0, 0, 0, var(--shadow-alpha, 0.42)), 0 4px 14px rgba(0, 0, 0, var(--shadow-ambient-alpha, 0.20));
 
@@ -350,5 +349,4 @@ html.no-animations :root {
 [data-glow="off"],
 html[data-glow="off"] {
   --shadow-card-hover: 0 8px 24px -4px rgba(0, 0, 0, 0.60), 0 2px 6px rgba(0, 0, 0, 0.40);
-  --shadow-pill-hover: 0 16px 44px -4px rgba(0, 0, 0, 0.80), 0 4px 14px rgba(0, 0, 0, 0.55);
 }

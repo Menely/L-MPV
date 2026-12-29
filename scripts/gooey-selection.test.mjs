@@ -164,6 +164,18 @@ test("tab animation preference validates values, updates DOM attribute, and noti
     ),
     true,
   );
+
+  // Storage write failure preserves consistent in-memory preferences
+  let failWrites = true;
+  globalThis.localStorage.setItem = (k, v) => {
+    if (failWrites) throw new Error("QuotaExceededError");
+    store.set(k, String(v));
+  };
+  anim.updateAnimationPreferences({ tabStyle: "rubber", hudToast: false });
+  assert.equal(anim.getAnimationPreferences().tabStyle, "rubber");
+  assert.equal(anim.getAnimationPreferences().hudToast, false);
+  failWrites = false;
+  anim.resetAnimationPreferences();
 });
 
 test("GooeySimulation transfers mass via flying stretched drops, wobbles destination, and settles cleanly", () => {
@@ -188,9 +200,13 @@ test("GooeySimulation transfers mass via flying stretched drops, wobbles destina
   let sawMidFlightEmpty = false;
   let maxTargetWidth = 0;
   let lastSnap = sim.step(0);
+  const firstBoxesRef = lastSnap.boxes;
+  const firstDropsRef = lastSnap.drops;
 
   for (let now = 16; now <= 2200; now += 16) {
     lastSnap = sim.step(now);
+    assert.equal(lastSnap.boxes, firstBoxesRef, "Snapshot boxes buffer should be reused across frames");
+    assert.equal(lastSnap.drops, firstDropsRef, "Snapshot drops buffer should be reused across frames");
     maxDrops = Math.max(maxDrops, lastSnap.drops.length);
     if (lastSnap.boxes.some((box) => box.cx < 100)) {
       sawSourcePill = true;

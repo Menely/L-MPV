@@ -163,16 +163,16 @@ export const SelectionRail = forwardRef<HTMLDivElement, SelectionRailProps>(func
 
     observeChildren();
     const mutation = new MutationObserver((records) => {
-      const hasExternalMutation = records.some((record) => {
-        if (record.type !== "childList") return true;
-        const nodes = [...record.addedNodes, ...record.removedNodes];
-        return nodes.length === 0 || nodes.some((node) => !isInternalOverlayNode(node));
-      });
-      if (hasExternalMutation) {
+      const hasExternalChildChange = records.some((record) =>
+        [...record.addedNodes, ...record.removedNodes].some(
+          (node) => !isInternalOverlayNode(node),
+        ),
+      );
+      if (hasExternalChildChange) {
         observeChildren();
       }
     });
-    mutation.observe(root, { childList: true, subtree: true, characterData: true });
+    mutation.observe(root, { childList: true });
     window.addEventListener("l-mpv-settings-changed", snapSelection);
     window.addEventListener("ui-settings-changed", snapSelection);
 

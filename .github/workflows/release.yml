@@ -89,9 +89,11 @@ jobs:
 
       - name: Sync version from Git tag to package.json and Cargo.toml
         shell: pwsh
+        env:
+          INPUT_TAG: ${{ github.event.inputs.version_tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $inputTag = "${{ github.event.inputs.version_tag }}"
-          $tag = if ($inputTag) { $inputTag } else { "${{ github.ref_name }}" }
+          $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:REF_NAME }
           $ver = $tag -replace '^v', ''
           if ($ver -match '^\d+\.\d+\.\d+') {
             Write-Host "Setting version $ver from tag $tag..."

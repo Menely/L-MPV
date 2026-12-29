@@ -2,9 +2,12 @@ import { useSyncExternalStore } from "react";
 import {
   ANIMATION_PREFERENCES_CHANGED_EVENT,
   DEFAULT_ANIMATION_PREFERENCES,
+  DEFAULT_SURFACE_ANIMATION_STYLE,
   TAB_ANIMATION_STYLE_CHANGED_EVENT,
   getAnimationPreferences,
+  getSurfaceAnimationStyle,
   type AnimationPreferences,
+  type SurfaceAnimationStyle,
 } from "../../utils/animationPreferences";
 
 const listeners = new Set<() => void>();
@@ -13,7 +16,13 @@ let stopWatching: (() => void) | undefined;
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (!stopWatching && typeof window !== "undefined") {
-    const notify = () => listeners.forEach((update) => update());
+    let lastPrefs = getAnimationPreferences();
+    const notify = () => {
+      const nextPrefs = getAnimationPreferences();
+      if (nextPrefs === lastPrefs) return;
+      lastPrefs = nextPrefs;
+      listeners.forEach((update) => update());
+    };
     window.addEventListener(ANIMATION_PREFERENCES_CHANGED_EVENT, notify);
     window.addEventListener(TAB_ANIMATION_STYLE_CHANGED_EVENT, notify);
     window.addEventListener("storage", notify);
@@ -38,5 +47,14 @@ export function useAnimationPreferences(): Readonly<AnimationPreferences> {
     subscribe,
     getAnimationPreferences,
     () => DEFAULT_ANIMATION_PREFERENCES,
+  );
+}
+
+/** Subscribes specifically to the selected surface animation style (`off`, `slide`, `fade`). */
+export function useSurfaceAnimationStyle(): SurfaceAnimationStyle {
+  return useSyncExternalStore(
+    subscribe,
+    getSurfaceAnimationStyle,
+    () => DEFAULT_SURFACE_ANIMATION_STYLE,
   );
 }

@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import {
   ANIMATION_PREFERENCES_CHANGED_EVENT,
   TAB_ANIMATION_STYLE_CHANGED_EVENT,
+  getAnimationPreferences,
   isFeatureMotionAllowed,
   isMotionAllowed,
   type AnimationFeatureKey,
@@ -13,7 +14,16 @@ let stopWatching: (() => void) | undefined;
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (!stopWatching && typeof window !== "undefined") {
-    const notify = () => listeners.forEach((update) => update());
+    let lastMotion = isMotionAllowed();
+    let lastPrefs = getAnimationPreferences();
+    const notify = () => {
+      const nextMotion = isMotionAllowed();
+      const nextPrefs = getAnimationPreferences();
+      if (nextMotion === lastMotion && nextPrefs === lastPrefs) return;
+      lastMotion = nextMotion;
+      lastPrefs = nextPrefs;
+      listeners.forEach((update) => update());
+    };
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const observer = new MutationObserver(notify);
     observer.observe(document.documentElement, {
@@ -43,16 +53,21 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+const getServerSnapshot = (): boolean => false;
+
 /** Reacts to OS `prefers-reduced-motion` and the global application animation switch. */
 export function useMotionAllowed(): boolean {
-  return useSyncExternalStore(subscribe, isMotionAllowed, () => false);
+  return useSyncExternalStore(subscribe, isMotionAllowed, getServerSnapshot);
 }
 
-/** Reacts to OS reduced-motion, global switch, AND a specific granular animation toggle. */
-export function useFeatureMotionAllowed(feature: AnimationFeatureKey): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => isFeatureMotionAllowed(feature),
-    () => false,
+/**
+ * Reacts to OS reduced-motion, global switch, AND an optional granular animation toggle.
+ * When `feature` is omitted, behaves identically to `useMotionAllowed()`.
+ */
+export function useFeatureMotionAllowed(feature?: AnimationFeatureKey): boolean {
+  const getSnapshot = useCallback(
+    () => (feature ? isFeatureMotionAllowed(feature) : isMotionAllowed()),
+    [feature],
   );
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

@@ -220,6 +220,14 @@ let cachedRawJson: string | null = null;
 let cachedLegacyTab: string | null = null;
 let cachedPreferences: Readonly<AnimationPreferences> = DEFAULT_ANIMATION_PREFERENCES;
 
+function readStorageItemSafe(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /** Reads and memoizes the active `AnimationPreferences` snapshot from `localStorage`. */
 export function getAnimationPreferences(): Readonly<AnimationPreferences> {
   try {
@@ -235,7 +243,7 @@ export function getAnimationPreferences(): Readonly<AnimationPreferences> {
     cachedPreferences = normalized;
     return normalized;
   } catch {
-    return DEFAULT_ANIMATION_PREFERENCES;
+    return cachedPreferences;
   }
 }
 
@@ -282,14 +290,18 @@ export function updateAnimationPreferences(
   const next = Object.freeze(normalizeAnimationPreferences({ ...prev, ...patch }, patch.tabStyle ?? prev.tabStyle));
   const serialized = JSON.stringify(next);
 
+  cachedPreferences = next;
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, serialized);
-    localStorage.setItem(LEGACY_TAB_ANIM_KEY, next.tabStyle);
     cachedRawJson = serialized;
-    cachedLegacyTab = next.tabStyle;
-    cachedPreferences = next;
   } catch {
-    cachedPreferences = next;
+    cachedRawJson = readStorageItemSafe(PREFS_STORAGE_KEY);
+  }
+  try {
+    localStorage.setItem(LEGACY_TAB_ANIM_KEY, next.tabStyle);
+    cachedLegacyTab = next.tabStyle;
+  } catch {
+    cachedLegacyTab = readStorageItemSafe(LEGACY_TAB_ANIM_KEY);
   }
 
   applyAnimationPreferencesToDom(next);
@@ -357,6 +369,11 @@ export function setTabAnimationStyle(style: TabAnimationStyle): TabAnimationStyl
   const normalized = normalizeTabAnimationStyle(style);
   updateAnimationPreferences({ tabStyle: normalized });
   return normalized;
+}
+
+/** Reads the saved window/menu/panel surface animation style. */
+export function getSurfaceAnimationStyle(): SurfaceAnimationStyle {
+  return getAnimationPreferences().surfaceStyle;
 }
 
 /** Evaluates whether a specific animation subsystem is enabled inside `prefs`. */

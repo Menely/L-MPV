@@ -3,7 +3,7 @@ import { useAnimationControls, usePresence, usePresenceData, type HTMLMotionProp
 import * as m from "motion/react-m";
 import { motionPresets, shouldUseGlassFadeOnly, surfacePose, surfaceTransition, type MotionSurfaceKind } from "./motionPresets";
 import { useLiquidGlassShaderActive } from "./useLiquidGlassShaderActive";
-import { useAnimationPreferences } from "./useAnimationPreferences";
+import { useSurfaceAnimationStyle } from "./useAnimationPreferences";
 import { useMotionAllowed } from "./useMotionAllowed";
 import { notifyLiquidGlassAnimation, notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "../../theme/liquidGlass/preferences";
@@ -25,7 +25,7 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
   ref,
 ) {
   const globalAllowed = useMotionAllowed();
-  const { surfaceStyle } = useAnimationPreferences();
+  const surfaceStyle = useSurfaceAnimationStyle();
   const allowed = globalAllowed && surfaceStyle !== "off";
   const playerTheme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
   const glslShaderActive = useLiquidGlassShaderActive();

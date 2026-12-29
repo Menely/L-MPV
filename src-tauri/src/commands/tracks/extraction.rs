@@ -74,14 +74,37 @@ fn emit_extract_progress(
 ) {
     if let Some(key) = track_key {
         use tauri::Emitter;
-        let _ = app.emit(
+        if let Err(err) = app.emit(
             "track-extract-progress",
             TrackExtractProgress {
                 track_key: key.clone(),
                 progress: progress.clamp(0.0, 100.0),
                 status: status.to_string(),
             },
-        );
+        ) {
+            crate::logging::log_warn(
+                "tracks::extraction",
+                &format!(
+                    "Failed to emit track-extract-progress for '{}' ({}): {}",
+                    key, status, err
+                ),
+            );
+        }
+    }
+}
+
+/// Removes an incomplete output file on timeout or cancellation, ignoring missing files.
+fn cleanup_partial_target(target_path: &str) {
+    if let Err(err) = std::fs::remove_file(target_path) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            crate::logging::log_warn(
+                "tracks::extraction",
+                &format!(
+                    "Failed to remove partial extracted track '{}': {}",
+                    target_path, err
+                ),
+            );
+        }
     }
 }
 
@@ -167,13 +190,19 @@ async fn run_ffmpeg_with_progress(
     let key_clone = track_key.cloned();
 
     let task = tokio::spawn(async move {
-        // Drain stderr in a separate task to prevent pipe buffer deadlock.
+        // Drain stderr as raw bytes in a separate task so non-UTF-8 FFmpeg diagnostics
+        // never abort pipe draining or risk a buffer deadlock.
         let stderr_handle = tokio::spawn(async move {
-            let mut buf = String::new();
+            let mut raw = Vec::new();
             if let Some(mut err_pipe) = stderr {
-                let _ = err_pipe.read_to_string(&mut buf).await;
+                if let Err(err) = err_pipe.read_to_end(&mut raw).await {
+                    crate::logging::log_warn(
+                        "tracks::extraction",
+                        &format!("Failed to read FFmpeg stderr stream: {}", err),
+                    );
+                }
             }
-            buf
+            String::from_utf8_lossy(&raw).into_owned()
         });
 
         let mut last_emitted_pct = 0.0_f64;
@@ -218,7 +247,7 @@ async fn run_ffmpeg_with_progress(
     match outcome {
         Err(_) => {
             abort_handle.abort();
-            let _ = std::fs::remove_file(target_path);
+            cleanup_partial_target(target_path);
             emit_extract_progress(app, track_key, 0.0, "error");
             Err(format!(
                 "Время извлечения дорожки через FFmpeg истекло (таймаут {} сек). Процесс остановлен.",
@@ -226,13 +255,13 @@ async fn run_ffmpeg_with_progress(
             ))
         }
         Ok(Err(_join_err)) => {
-            let _ = std::fs::remove_file(target_path);
+            cleanup_partial_target(target_path);
             emit_extract_progress(app, track_key, 0.0, "cancelled");
             Err("Извлечение дорожки отменено пользователем.".to_string())
         }
         Ok(Ok(res)) => {
             if cancel_flag.load(Ordering::SeqCst) {
-                let _ = std::fs::remove_file(target_path);
+                cleanup_partial_target(target_path);
                 emit_extract_progress(app, track_key, 0.0, "cancelled");
                 return Err("Извлечение дорожки отменено пользователем.".to_string());
             }
@@ -335,7 +364,24 @@ pub(super) async fn extract(
 
     // Create parent directory if missing
     if let Some(parent) = std::path::Path::new(&effective_target_path).parent() {
-        let _ = std::fs::create_dir_all(parent);
+        if !parent.as_os_str().is_empty() {
+            if let Err(err) = std::fs::create_dir_all(parent) {
+                crate::logging::log_warn(
+                    "tracks::extraction",
+                    &format!(
+                        "Failed to create target directory '{}': {}",
+                        parent.display(),
+                        err
+                    ),
+                );
+                emit_extract_progress(&app, track_key.as_ref(), 0.0, "error");
+                return Err(format!(
+                    "Не удалось создать целевой каталог '{}': {}",
+                    parent.display(),
+                    err
+                ));
+            }
+        }
     }
 
     // 1. Check external file: if track already comes from an external file

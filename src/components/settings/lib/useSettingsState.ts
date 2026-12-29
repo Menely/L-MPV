@@ -1,4 +1,5 @@
 import { useState } from "react";
+import packageJson from "../../../../package.json";
 import {
   UiRadiusLevel,
   getSavedUiRadius,
@@ -54,7 +55,7 @@ export function useSettingsState() {
   const [autoSelectExternalAudio, setAutoSelectExternalAudio] = useState<boolean>(false);
   const [playNextOnEnd, setPlayNextOnEnd] = useState<boolean>(true);
   const [lockWindowAspectRatio, setLockWindowAspectRatio] = useState<boolean>(true);
-  const [appVersion, setAppVersion] = useState<string>("2.8.6");
+  const [appVersion, setAppVersion] = useState<string>(packageJson.version);
   const [visibleButtons, setVisibleButtons] = useState<Record<string, boolean>>({});
   const [skipOpeningSeconds, setSkipOpeningSeconds] = useState<number>(() => getSavedSkipOpeningSeconds());
   const [seekStepSeconds, setSeekStepSeconds] = useState<number>(() => getSavedSeekStepSeconds());
