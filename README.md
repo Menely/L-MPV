@@ -395,7 +395,7 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
   - Micro-optical compensation for circular Play/Pause button (`transform: translateX(1px)`) aligning the triangle centroid;
   - Custom vector **Play** button (`AppPlayIcon`) and empty-state emblem shaped after the L-MPV app icon, automatically tinted to the active theme accent;
   - **App Icon Color Schemes (10 Gradient & 10 Solid Presets):** Choose a gradient or solid logo color in the Appearance tab, updating the emblem across the UI, Windows taskbar icon, registered video/audio file icons, and `l-mpv.exe` (when the directory is writable);
-  - Compact interface animations toggle (`On / Off`) integrated directly into the Interface Settings card;
+  - Dedicated **Animations** section with a global `On / Off` switch, tab transition styles (`Off`, `Slide`, `Gooey Nav`, `Rubber`), window/menu/panel styles (`Off`, `Slide`, `Fade`), and 10 individual effect switches synced with portable settings and presets;
   - Standardized transport button scale (`size=18` for Repeat and Shuffle) and relaxed token spacing (`gap: var(--space-2)`) for Skip Opening;
   - Enhanced nested card opacity differentiation for Capsule mode (`--capsule-island-fill`);
   - First-line alignment for settings checkboxes and options with unified `SettingsIcon` slots.
@@ -840,7 +840,7 @@ The installer is written to `src-tauri/target/release/bundle/nsis/`. Tauri may d
 
 ```powershell
 npm run build
-npm run test:motion
+npm test
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 

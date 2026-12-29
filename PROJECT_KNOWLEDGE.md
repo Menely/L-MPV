@@ -284,10 +284,20 @@ L-MPV/
 │   │   │   └── morphIconPrimitives.tsx   # Общие SVG-примитивы и центр трансформации для морфинг-иконок
 │   │   ├── motion/                       # Подсистема декларативных анимаций и Motion-хуков:
 │   │   │   ├── PlayerMotionProvider.tsx  # LazyMotion (domAnimation) провайдер оболочки плеера
-│   │   │   ├── MotionSurface.tsx         # Единый присутствующий контейнер окон, поповеров и панелей (L-MPV / Liquid Glass fadeOnly)
-│   │   │   ├── SelectionRail.tsx         # Аппаратный скользящий рельс активных вкладок и списков
+│   │   │   ├── MotionSurface.tsx         # Единый присутствующий контейнер окон, поповеров и панелей (L-MPV / Liquid Glass fadeOnly, surfaceStyle)
+│   │   │   ├── SelectionRail.tsx         # Рельс активных вкладок и списков (off / slide / gooey / rubber, childList-наблюдатель)
+│   │   │   ├── railGeometry.ts           # Общая дробная padding-box геометрия с учётом UI zoom и рамок
+│   │   │   ├── gooeyPhysics.ts           # Физика метаболов GooeyNav с переиспользуемыми буферами snapshot/drops
+│   │   │   ├── gooeyWebglEngine.ts       # Временный WebGL2 SDF-оверлей с пулом MAX_GL_POOL = 2 и поддержкой hover-оттенков
+│   │   │   ├── rubberSegmentPhysics.ts   # Двухфазная физика растяжения/пружины RubberSegment
+│   │   │   ├── rubberSegmentDom.ts       # Изолированный clip-path оверлей для анимации RubberSegment
+│   │   │   ├── hoverRailGeometry.ts      # Измерение геометрии строк для скользящей подсветки
+│   │   │   ├── HoverRailTrack.tsx        # Единый GPU-композитный трек подсветки строк
+│   │   │   ├── useHoverRail.ts           # Хук скользящей подсветки строк в списках и меню
 │   │   │   ├── motionPresets.ts          # Кривые, длительности и helper shouldUseGlassFadeOnly
-│   │   │   ├── useMotionAllowed.ts       # Реактивная проверка флага анимаций и prefers-reduced-motion
+│   │   │   ├── useAnimationPreferences.ts # Подписка на гранулярные настройки анимаций и useSurfaceAnimationStyle
+│   │   │   ├── useTabAnimationStyle.ts   # Подписка на выбранный стиль переключения вкладок
+│   │   │   ├── useMotionAllowed.ts       # Общая дедуплицированная подписка (useMotionAllowed, useFeatureMotionAllowed)
 │   │   │   ├── useLiquidGlassShaderActive.ts # Подписка на активность GLSL-шейдера Liquid Glass
 │   │   │   ├── useSurfaceDismiss.ts      # Безопасное закрытие анимированной поверхности по Escape/backdrop
 │   │   │   └── useCountUpValue.ts        # Одиночный и пакетный (single-rAF) CountUp-хуки (useCountUpValue, useCountUpProgress)
@@ -300,6 +310,7 @@ L-MPV/
 │   │   │   │   ├── SystemSettingsTab.tsx     # Вкладка «Система»: по умолчанию свёрнутые характеристики, кеш, интеграции Windows и журнал операций; модульный дашборд SystemDiagnosticsSummary + diagnostics/ (DiagnosticGroupCard, DiagnosticRow, DiagnosticsCards, formatDiagnostics)
 │   │   │   │   └── ContextMenuSettingsTab.tsx # Интерактивный Drag-and-Drop редактор контекстного меню ПКМ (@dnd-kit)
 │   │   │   ├── sections/                  # Секции настроек:
+│   │   │   │   ├── AnimationsSettingsSection.tsx # Секция «Анимации»: общий Вкл/Выкл, стили вкладок и окон, 10 тумблеров эффектов без сдвигов макета
 │   │   │   │   ├── PresetsSection.tsx        # Секция управления пресетами («Мои пресеты» и «Готовые стили») с унифицированными кнопками
 │   │   │   │   ├── UpscalingSettingsSection.tsx # Управление 4K AI апскейлингом (DirectML / TensorRT, библиотека ONNX моделей, порядок моделей мышкой, хоткеи)
 │   │   │   │   ├── VisualizerSettingsSection.tsx # Секция настроек аудио-визуалайзера (размещение, режимы, палитры, locked-состояния)
@@ -337,10 +348,11 @@ L-MPV/
 │   │   │   │   ├── OptionTile.tsx           # Переиспользуемые тайлы настроек: OptionCard (контейнер), OptionBlock (сетка сегментов + кнопка сброса), OptionToggleRow (тумблер + пояснение)
 │   │   │   │   └── optionCardStyles.ts       # Общие стили карточек опций
 │   │   │   ├── appearance/                # Примитивы вкладки «Кастом»:
-│   │   │   │   ├── InterfaceAnimationsCard.tsx # Компактный переключатель анимаций интерфейса (Вкл / Выкл) без подсказки
 │   │   │   │   ├── SettingsWindowCard.tsx     # Карточка выбора формы окна настроек (Сбоку / Модальное)
 │   │   │   │   └── ambientPrimitives.tsx     # VerticalSlider, AmbientTuneRow, getAmbientPreviewColor (вынесены из AppearanceSettingsTab)
 │   │   │   └── lib/                       # Инфраструктура настроек:
+│   │   │       ├── useSettingsAmbient.ts      # Общий хук предпросмотра, очереди сохранения и отмены Ambient для модалки и сайдбара
+│   │   │       ├── useSettingsUpdates.ts      # Общий хук проверки обновлений и offline fallback для модалки и сайдбара
 │   │   │       ├── cacheRingGeometry.ts       # Пропорциональные дуги с равными зазорами и округлёнными концами
 │   │   │       ├── cacheUsage.ts              # Снимок размеров кеша, объединение запросов и форматирование путей
 │   │   │       ├── loggingSettings.ts         # IPC-обёртка для чтения/сохранения режима логирования и открытия папки логов
@@ -499,8 +511,10 @@ L-MPV/
 │   │   ├── useTimelineStoryboard.ts      # Хук фоновой раскадровки таймлайна с управлением сессиями и отменой
 │   │   ├── useChapterThumbnails.ts       # Поочерёдная ленивая загрузка минипревью первого кадра глав с приоритетом видимых через IntersectionObserver и отменой сессии
 │   │   ├── useExplorerDirectory.ts       # Асинхронная загрузка каталогов, отмена устаревших запросов и фильтрация файлов
+│   │   ├── useExplorerHistoryMouse.ts    # Переходы назад/вперёд боковыми кнопками мыши в панели навигации
 │   │   ├── usePinnedNavigationPanel.ts   # Управление закреплением (pin), позицией и вертикальным перемещением панели навигации
 │   │   ├── useSavedPlaylists.ts          # Управление состоянием сохраняемых плейлистов, реактивное обновление
+│   │   ├── useSavedPlaylistEscape.ts     # Приоритетная обработка Escape внутри панели сохранённых подборок
 │   │   ├── useWatchHistory.ts            # Отслеживание истории просмотра и прогресса файлов без избыточных запросов
 │   │   ├── useOverlayDismiss.ts          # Универсальный хук закрытия оверлеев, дроверов, модальных окон и контекстного меню (Escape, клик вне, прокрутка, блокировка подложки)
 │   │   ├── usePendingRowCollapse.ts      # Отложенное 185ms схлопывание строки перед удалением с гарантированным сохранением при размонтировании
@@ -524,7 +538,11 @@ L-MPV/
 │   │   │   ├── playback.rs               # Управление воспроизведением, навигацией, громкостью, скоростью, скриншотами
 │   │   │   ├── background_io.rs          # Приоритет чтения видео перед автосканированием и анализом
 │   │   │   ├── startup.rs                # Удержание первого CLI-файла на паузе до показа интерфейса
-│   │   │   ├── tracks.rs                 # Управление аудио/видео дорожками, субтитрами и экспорт через FFmpeg
+│   │   │   ├── tracks.rs                 # Фасад Tauri-команд управления аудио/видео дорожками и субтитрами
+│   │   │   ├── tracks/                   # Подмодули обработки дорожек:
+│   │   │   │   ├── external.rs           # Сканирование и кэш внешних аудио/субтитров
+│   │   │   │   ├── extraction.rs         # Экспорт дорожек через FFmpeg (байтовое чтение stderr, логирование ошибок и очистка частичных файлов)
+│   │   │   │   └── subtitle_analysis.rs  # Потоковый анализ дорожек субтитров и кодековые стратегии
 │   │   │   ├── subtitles.rs              # Поиск, парсинг ASS/SRT/VTT субтитров, временные метки и стили
 │   │   │   ├── rendering_stats.rs        # Показатели CPU/RAM/VRAM, декодера и синхронизации
 │   │   │   ├── system.rs                 # Системная интеграция, оконный менеджмент, диалоги выбора файлов, ассоциации
@@ -864,7 +882,7 @@ L-MPV/
 - Управляет независимым окном MediaInfo через async-команды `open_mediainfo_window` и `toggle_mediainfo_window`. Общий `MEDIAINFO_OPEN_LOCK` сериализует эти запросы; `open_or_update_mediainfo_window` создаёт первое окно из конфигурации, сохраняет целевой путь до загрузки React и затем показывает/обновляет его.
 - `get_detailed_media_info` выполняется в `spawn_blocking` и использует ограниченный сессионный кэш `ReportCache<DetailedMediaInfo>` из `media_report_cache.rs`: до 8 последних отчётов, ключ — канонический путь, размер и время изменения файла. Общий мьютекс охватывает проверку и анализ, поэтому одновременные запросы одного неизменённого файла используют один результат. Ошибки, сетевые адреса без доступных файловых метаданных и файлы, изменившиеся во время анализа, в кэш не записываются. Кэш хранится в памяти процесса и не заменяет DLL.
 - `StandaloneMediaInfoWindow` сохраняет готовый отчёт и состояние просмотра при повторном открытии того же пути; проверка актуальности кэша не очищает экран. Повторный запрос уже загружаемого пути пропускается. Поколение запроса защищает от подмены отчёта запоздалым ответом другого файла; первоначальное получение пути не отменяет более поздний выбор через событие или Drag & Drop.
-- Порядок разрешения нативных бинарников: каталог exe → `exe/resources/` → CWD → `src-tauri/binaries/` (legacy-фолбэк `src-tauri/`) → `Portable-L-MPV/`; тот же порядок (без `resources/`) для `ffmpeg.exe` в `commands/tracks.rs`.
+- Порядок разрешения нативных бинарников: каталог exe → `exe/resources/` → CWD → `src-tauri/binaries/` (legacy-фолбэк `src-tauri/`) → `Portable-L-MPV/`; тот же порядок (без `resources/`) для `ffmpeg.exe` в `commands/tracks/extraction.rs`.
 
 </details>
 
@@ -1414,7 +1432,7 @@ L-MPV/
   - Кнопки скачивания аудио и субтитров прямо в меню дорожек и контекстном меню ПКМ.
   - Direct Stream Copy (`-c copy`) без потери качества с многопоточным fallback (`-threads 0`).
   - **Органический индикатор прогресса (Organic Liquid Wave):** компонент `TrackDownloadVisuals.tsx` (`TrackLiquidProgressFill`) на монолитном бесшовном SVG-контуре с $C^1$-гладкими кубическими сплайнами Catmull-Rom. Симуляция нелинейной суперпозиции 4 частотных гармоник в `requestAnimationFrame` устраняет замирания и угловатость, а внутренний световой блик и динамический волновой поток повторяют форму волн до вершин уровня жидкости. Кнопка скачивания (`TrackRow.tsx`) растянута на полную высоту строки (`min-height: 36px`, `align-items: stretch`), обеспечивая идеальное совпадение высоты фона при наведении с плашкой активной дорожки, а иконка увеличена до 16px.
-  - **Потоковый статус и отмена по наведению:** бэкенд Rust (`src-tauri/src/commands/tracks.rs`) разбирает вывод FFmpeg (`-progress pipe:1`), вычисляет точный процент выполнения и передаёт его через событие `track-extract-progress`. В интерфейсе отображается аккуратный моноширинный счётчик процентов, который при наведении курсора мыши плавно заменяется на кнопку отмены (`TrackDownloadActionButton`). Нажатие вызывает команду `cancel_track_extract`, прерывает процесс FFmpeg и удаляет недописанный временный файл.
+  - **Потоковый статус и отмена по наведению:** бэкенд Rust (`src-tauri/src/commands/tracks/extraction.rs`) разбирает вывод FFmpeg (`-progress pipe:1`), читает `stderr` как сырые байты (`read_to_end` + `from_utf8_lossy`) и логирует сбои `emit`/`create_dir_all`/очистки через `crate::logging::log_warn`, передавая процент выполнения через `track-extract-progress`. В интерфейсе отображается аккуратный моноширинный счётчик процентов, который при наведении курсора мыши плавно заменяется на кнопку отмены (`TrackDownloadActionButton`). Нажатие вызывает команду `cancel_track_extract`, прерывает процесс FFmpeg и удаляет недописанный временный файл.
   - **Разрешение путей внешних дорожек:** `resolve_external_subtitle_path` обрабатывает относительные пути с учётом открытого видео. Для отсутствующего или недоступного файла экспорт может завершиться ошибкой.
 
 </details>
@@ -1669,12 +1687,12 @@ L-MPV/
   - **Модули:** `src/components/motion/PlayerMotionProvider.tsx` задаёт строгий `LazyMotion` с `domAnimation` внутри PlayerRoot; используется `m` из `motion/react-m`. Независимое окно MediaInfo не загружает этот provider. `motionPresets.ts` содержит длительности/кривые, `MotionSurface.tsx` — вход, выход, отмену и завершение; `useSurfaceDismiss.ts` — запрос закрытия без таймера.
   - **Охват:** настройки modal/sidebar, меню audio/sub/speed/overflow, плейлист/навигация, ContextMenu, главы, MediaInfo overlay, поиск субтитров, обновления/toast, ColorPicker. NavigationPopover показывается непосредственно после позиционирования и наследует presence родителя.
   - **Пресеты Motion (вход/выход):** popover 200/120 мс (6/4 px), dialog 240/150 мс (12/6 px), backdrop 180/150 мс, navigation panel 260/180 мс (8/4 px), sidebar 240/160 мс (24/16 px). Popover/panel используют независимый CSS `translate` через `--surface-y`: привязка к кнопке и pin/drag `transform` сохраняются.
-  - **Общее движение вкладок:** `SelectionRail.tsx` используется в modal/sidebar настроек, MediaInfo overlay/отдельном окне, Плейлист/Проводник и Обычный/Инспектор субтитров. Фон выделения перемещается за 220 мс; подписи имеют одинаковый вес 500, не масштабируются и не сдвигают соседей при выборе. У вкладок разной ширины размеры меняет только абсолютный индикатор. Замеры через layout-offset учитывают UI zoom; resize/перенос строк переставляет индикатор сразу.
+  - **Общее движение вкладок и гранулярные настройки:** `SelectionRail.tsx` используется в modal/sidebar настроек, MediaInfo overlay/отдельном окне, Плейлист/Проводник и Обычный/Инспектор субтитров и поддерживает режимы `off | slide | gooey | rubber` (`gooeyPhysics.ts` с переиспользуемыми буферами + `gooeyWebglEngine.ts` с пулом `MAX_GL_POOL = 2`; `rubberSegmentPhysics.ts` + изолированный `clip-path` оверлей `rubberSegmentDom.ts`; общая дробная геометрия `railGeometry.ts`). В `slide` фон выделения перемещается за 220 мс; подписи имеют одинаковый вес 500, не масштабируются и не сдвигают соседей. У вкладок разной ширины размеры меняет только абсолютный индикатор. `MutationObserver` сужен до `childList`, а `ResizeObserver` мгновенно переставляет индикатор при изменении геометрии. В [AnimationsSettingsSection.tsx](src/components/settings/sections/AnimationsSettingsSection.tsx) доступны общий переключатель, выбор `tabStyle` и `surfaceStyle` (`off | slide | fade`) и 10 отдельных тумблеров эффектов (`src/utils/animationPreferences.ts`, синхронизация с `config/settings.json` и пресетами). Стартовый экран (`Dot Grid` + `Liquid Ether`) всегда остаётся анимированным и зависит только от системного `prefers-reduced-motion`. У плавающей панели управления удалена тяжёлая hover-тень и неиспользуемый токен `--shadow-pill-hover`.
   - **Настройки без изменения чёткости при входе:** settingsDialog сохраняет opacity=1 и движется через постоянный индивидуальный CSS translate: вход 240 мс / 12px, выход 160 мс / 8px; settingsBackdrop анимирует только alpha фонового цвета за 180/150 мс при постоянной opacity=1. Вложенные затухания всего окна и подложки исключены.
   - **Интерактивные микроанимации:** hover SVG управления — scale(1.06) без отскока, press — scale(0.97); сами кнопки и подписи неподвижны, центр SVG задаётся border-box. Проверка обновлений использует общий SettingsUpdateAction: кнопка временно заменяется результатом («Актуальная версия» / «Current version»), затем возвращается.
   - **Стабильная шапка навигации:** в Модерне/Классическом refresh сохраняет скрытый disabled-слот. В Капсуле максимальная ширина действий зарезервирована колонкой grid, а сама правая карточка имеет естественную ширину и выравнивается вправо.
   - **Lifecycle:** AnimatePresence расположен выше условного/lazy-монтирования; стабильные ключи сохраняют логическую поверхность. `SettingsPresence` охватывает все маршруты закрытия настроек. Exiting DOM inert/aria-hidden, без pointer input; keyboard traps и глобальные listeners прекращают перехват.
-  - **Политика доступности:** `useMotionAllowed.ts` реактивно учитывает app switch, root class, storage/settings events и OS prefers-reduced-motion; подписка общая и освобождается после последнего потребителя. Off/reduced завершает presence мгновенно; видео не останавливается. CSS transitions перечисляют свойства явно.
+  - **Политика доступности:** `useMotionAllowed.ts` реактивно учитывает app switch, root class, storage/settings events и OS prefers-reduced-motion; общая подписка дедуплицирует избыточные события и освобождается после последнего потребителя. `useFeatureMotionAllowed(feature?)` и `useSurfaceAnimationStyle()` позволяют подписываться точечно без лишних ререндеров; `useFeedbackLifetime.ts` использует одну подписку. Off/reduced завершает presence мгновенно; видео не останавливается. CSS transitions перечисляют свойства явно.
   - **Программное движение:** `followScroll.ts` использует elapsed time, а не шаг на кадр; сохраняет паузу ручной навигации, учитывает zoom, границы и реально принятое DOM scrollTop. Далёкий seek и off/reduced переходят непосредственно к цели.
   - **Canvas и энергосбережение:** `useCanvasVisibility` отслеживает документ, viewport и замену узла; скрытые контролы прекращают rendering и spectrum IPC; off/reduced даёт статичный кадр с перерисовкой при config/resize.
   - **Ввод и синхронизация состояния:** ползунок громкости вызывает setVolume на каждом onChange, включая клавиатуру. IPC объединяется в окна 50 мс и не откладывается бесконечно при непрерывном вводе. seekTo сразу обновляет currentPositionRef и будит polling после IPC, сохраняя точный optimistic UI при последующем seekBy. Для непустого пути метаданные считаются инициализированными независимо от duration; при переходе duration 0→positive один раз считывается полный static snapshot для получения кодека, FPS и других метаданных.
@@ -2671,9 +2689,9 @@ L-MPV/
 <details>
 <summary><strong>5.45. Потоковый Анализатор Субтитров для Всех Форматов, Концентрические Скругления «Капсулы», Гармонизация Пресетов и Полировка ColorPicker</strong></summary>
 
-- **Универсальный потоковый анализ дорожек субтитров (`src-tauri/src/commands/tracks.rs`, `matroska/types.rs`, `matroska/builder.rs`):**
+- **Универсальный потоковый анализ дорожек субтитров (`src-tauri/src/commands/tracks/subtitle_analysis.rs`, `matroska/types.rs`, `matroska/builder.rs`):**
   - **In-memory пайпинг без временных файлов на диск:** команда `analyze_subtitle_track` читает дорожки исключительно потоком в оперативную память (`stdout` FFmpeg с флагом `-` либо прямой разбор EBML-блоков для Matroska).
-  - **Расширенный лимит и оптимизация памяти для тяжёлых субтитров (`subtitles.rs`, `tracks.rs`, `matroska/types.rs`):**
+  - **Расширенный лимит и оптимизация памяти для тяжёлых субтитров (`subtitles.rs`, `tracks/subtitle_analysis.rs`, `matroska/types.rs`):**
     - Лимит потока `MAX_SUBTITLE_STDOUT_BYTES` и заголовка Matroska `MAX_CODEC_PRIVATE_BYTES` увеличен с 8 МБ до 16 МБ (`16 * 1024 * 1024`), устраняя ошибку `Subtitle stream limit exceeded` на сложных дорожках с богатым оформлением.
     - В `parse_ass()` внедрён автоматический пропуск секций встроенных бинарных шрифтов (`[Fonts]`) и графики (`[Graphics]`), исключающий холостой перебор миллионов Base64-символов.
     - Парсер переведён на прямой безызбыточный обход `content.lines()` без промежуточной многомегабайтной аллокации нормализованной копии строки в куче.
@@ -2841,10 +2859,9 @@ L-MPV/
 <details>
 <summary><strong>5.48. Компактная настройка анимаций и 20 расцветок логотипа приложения</strong></summary>
 
-- **Компактное размещение анимаций интерфейса (`InterfaceAnimationsCard.tsx`):**
-  - Отдельный сворачиваемый блок анимаций удалён из вкладки «Кастом» (`AppearanceSettingsTab.tsx`).
-  - Создан компактный модуль `InterfaceAnimationsCard.tsx` с коротким заголовком («Анимации интерфейса» / «Interface Animations») и сегментным переключателем «Вкл / Выкл» (без громоздких текстовых подсказок).
-  - Карточка объединена в общую 2-колоночную строку `.player-appearance-compact-row` рядом с «Окно настроек» (`SettingsWindowCard`) непосредственно внутри раздела «Настройки интерфейса».
+- **Компактное размещение анимаций интерфейса (исторически `InterfaceAnimationsCard.tsx`, с `14b2ae4` / `adf7235` перенесено в `AnimationsSettingsSection.tsx`):**
+  - Первоначально отдельный сворачиваемый блок анимаций был объединён в 2-колоночную строку с `SettingsWindowCard`, а затем вынесен в выделенную секцию-аккордеон `AnimationsSettingsSection.tsx` с общим переключателем, вариациями вкладок (`Выкл / Slide / Gooey Nav / Rubber`), вариациями окон (`Выкл / Сдвиг / Затухание`) и 10 отдельными тумблерами эффектов.
+  - Файл `InterfaceAnimationsCard.tsx` удалён; `SettingsWindowCard` занимает компактную строку в «Настройках интерфейса».
 
 - **Выбор расцветки иконки приложения (10 градиентных и 10 однотонных пресетов на базе `assets/app-icon-svg.svg`):**
   - В раздел «Кастом» добавлена секция-аккордеон `AppIconSettingsSection.tsx` с двумя отдельными карточками (`.app-icon-cards`, без лишней шапки и кнопки сброса): **10 гладких градиентных вариаций** (`aqua` / Классика — оригинальный градиент `app-icon-svg.svg`, `arctic` / Арктика, `amethyst` / Аметист, `sunset` / Закат, `emerald` / Изумруд, `lime` / Лайм, `sakura` / Сакура, `gold` / Янтарь, `pearl` / Жемчуг, `monochrome` / Титан) и **10 однотонных цветов** (`solid_white` / Белый, `solid_gray` / Серый, `solid_blue` / Синий, `solid_cyan` / Голубой, `solid_green` / Зелёный, `solid_yellow` / Жёлтый, `solid_orange` / Оранжевый, `solid_red` / Красный, `solid_pink` / Розовый, `solid_purple` / Фиолетовый). В заголовке аккордеона используется однотонная иконка `currentColor` (`var(--accent-text)`), а превью карточек выводятся размером `44px` без тёмной подложки.
@@ -3056,17 +3073,19 @@ node scripts/check-context-menu-drag-preview.cjs
 </details>
 
 <details>
-<summary><strong>7.2. Рабочий процесс релиза (<code>release.yml</code>)</strong></summary>
+<summary><strong>7.2. Рабочий процесс релиза (<code>release.yml</code>) и CI (<code>ci.yml</code>)</strong></summary>
+
+- **Непрерывная интеграция (`ci.yml`):** на push/PR в Windows-раннере выполняется `npm ci` → `npm test` → `npm run build` → загрузка нативных зависимостей из `deps-v1` → `cargo test --manifest-path src-tauri/Cargo.toml --locked`.
+
+**Последовательность `release.yml` (атомарная публикация через черновик):**
 
 1. `actions/checkout@v7` — получение кода.
 2. `actions/setup-node@v7` и `rust-toolchain@stable`.
 3. Скачивание `mpv_libs.zip` и `dependency-sources.json` из релиза `deps-v1`, распаковка в `src-tauri/binaries/`, проверка источника libmpv против пинов текущего checkout и проверка фактических версий/PE AMD64/C-API через `verify-native-dependencies.py`. Устаревший `deps-v1` блокирует сборку, а не становится новым ожидаемым комплектом только за счёт встраивания его хеша.
-4. Синхронизация версии из Git-тега в `package.json` и `Cargo.toml`.
-5. Сборка и публикация инсталлятора NSIS через `tauri-apps/tauri-action@v0`.
-6. Сборка полного портативного архива `L-MPV-v<версия>-portable.zip` со всеми нативными библиотеками и структурой папок (`models/onnx`, `inference`, `config`, `screenshots`), а также загрузка автономного `l-mpv.exe` через `gh release upload`.
-7. **Автоматическая генерация манифеста целостности (`checksums.json`):**
-   - Компиляция и запуск вспомогательной утилиты `cargo run --example gen_checksums --manifest-path src-tauri/Cargo.toml` с передачей путей к собранным файлам (`l-mpv.exe`, `libmpv-2.dll`, `ffmpeg.exe`, `mediainfo.dll`).
-   - Публикация `checksums.json`, портативного ZIP и `l-mpv.exe`. DLL и FFmpeg по умолчанию входят только в ZIP; отдельные assets добавляются при необходимости обновить эти файлы у установленных плееров.
+4. Синхронизация версии из Git-тега в `package.json` и `Cargo.toml` (через `env: INPUT_TAG / REF_NAME`, без прямой подстановки `${{ ... }}` в PowerShell).
+5. Сборка установщика NSIS и загрузка в **черновик** релиза через `tauri-apps/tauri-action@v0` (`releaseDraft: true`).
+6. Подготовка полного портативного архива `L-MPV-v<версия>-portable.zip`, однократная сборка `gen_checksums` (`cargo build --release -q --example gen_checksums`), проверка BLAKE3-хеша `libmpv-2.dll` внутри `l-mpv.exe`, генерация `checksums.json` и загрузка архива, `checksums.json`, `l-mpv.exe` (и выбранных DLL/FFmpeg) **в черновик одним вызовом** `gh release upload ... --clobber` с проверкой `$LASTEXITCODE`.
+7. Отдельный финальный шаг публикации `gh release edit $tag --draft=false --latest` — установщик, архив, `l-mpv.exe` и `checksums.json` становятся видимы одновременно (включая срабатывание `release: [published]` в `downloads-chart.yml`).
 
 </details>
 
