@@ -163,7 +163,7 @@ pub fn get_settings_presets() -> Result<String, String> {
                     } else {
                         crate::logging::log_warn_throttled(
                             "presets",
-                            &format!("пропущен повреждённый пресет {}: ошибка разбора JSON", path.display()),
+                            &format!("Skipping damaged preset {}: invalid JSON", path.display()),
                             300,
                         );
                     }

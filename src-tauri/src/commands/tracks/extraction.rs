@@ -3,8 +3,18 @@
 use super::super::subtitles::resolve_external_subtitle_path;
 use super::super::types::get_app_dir;
 use crate::mpv_manager::MpvManager;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
+use tokio::sync::Notify;
+
+mod output;
+use output::{ffmpeg_extension, read_stderr_tail, StagedOutput};
+
+const CANCELLED_MESSAGE: &str = "Извлечение дорожки отменено пользователем.";
 
 /// Resolves path to the bundled or system FFmpeg executable.
 pub(super) fn resolve_ffmpeg_path() -> Result<PathBuf, String> {
@@ -37,28 +47,72 @@ pub struct TrackExtractProgress {
     pub status: String,
 }
 
-/// Cancellation controller for an active track extraction process.
-struct ActiveExtractControl {
-    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    abort_handle: Option<tokio::task::AbortHandle>,
+const RUNNING: u8 = 0;
+const CANCELLED: u8 = 1;
+const COMMITTING: u8 = 2;
+
+#[derive(Default)]
+struct ExtractControl {
+    state: AtomicU8,
+    cancelled: Notify,
 }
 
-/// Global registry of active track extraction tasks.
-static ACTIVE_TRACK_EXTRACTS: OnceLock<
-    std::sync::Mutex<std::collections::HashMap<String, ActiveExtractControl>>,
-> = OnceLock::new();
+impl ExtractControl {
+    fn is_cancelled(&self) -> bool {
+        self.state.load(Ordering::Acquire) == CANCELLED
+    }
 
-/// RAII guard ensuring active extraction entry cleanup.
-struct ExtractGuard {
-    key: Option<String>,
+    fn cancel(&self) -> bool {
+        if self
+            .state
+            .compare_exchange(RUNNING, CANCELLED, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return false;
+        }
+        self.cancelled.notify_one();
+        true
+    }
+
+    fn begin_commit(&self) -> Result<(), String> {
+        self.state
+            .compare_exchange(RUNNING, COMMITTING, Ordering::AcqRel, Ordering::Acquire)
+            .map(|_| ())
+            .map_err(|_| CANCELLED_MESSAGE.to_string())
+    }
 }
 
-impl Drop for ExtractGuard {
+static ACTIVE_TRACK_EXTRACTS: OnceLock<Mutex<HashMap<String, Arc<ExtractControl>>>> =
+    OnceLock::new();
+
+struct ExtractGuard<'a>(Option<&'a str>);
+
+impl<'a> ExtractGuard<'a> {
+    fn register(key: Option<&'a str>, control: &Arc<ExtractControl>) -> Result<Self, String> {
+        if let Some(key) = key {
+            let map = ACTIVE_TRACK_EXTRACTS.get_or_init(|| Mutex::new(HashMap::new()));
+            let mut active = map
+                .lock()
+                .map_err(|_| "Track extraction registry is unavailable")?;
+            match active.entry(key.to_string()) {
+                std::collections::hash_map::Entry::Vacant(slot) => {
+                    slot.insert(control.clone());
+                }
+                std::collections::hash_map::Entry::Occupied(_) => {
+                    return Err("Track extraction is already running".into())
+                }
+            }
+        }
+        Ok(Self(key))
+    }
+}
+
+impl Drop for ExtractGuard<'_> {
     fn drop(&mut self) {
-        if let Some(ref k) = self.key {
+        if let Some(key) = self.0 {
             if let Some(map) = ACTIVE_TRACK_EXTRACTS.get() {
-                if let Ok(mut guard) = map.lock() {
-                    guard.remove(k);
+                if let Ok(mut active) = map.lock() {
+                    active.remove(key);
                 }
             }
         }
@@ -93,21 +147,6 @@ fn emit_extract_progress(
     }
 }
 
-/// Removes an incomplete output file on timeout or cancellation, ignoring missing files.
-fn cleanup_partial_target(target_path: &str) {
-    if let Err(err) = std::fs::remove_file(target_path) {
-        if err.kind() != std::io::ErrorKind::NotFound {
-            crate::logging::log_warn(
-                "tracks::extraction",
-                &format!(
-                    "Failed to remove partial extracted track '{}': {}",
-                    target_path, err
-                ),
-            );
-        }
-    }
-}
-
 /// Parses current time position from FFmpeg `-progress pipe:1` output.
 fn parse_ffmpeg_progress_secs(line: &str) -> Option<f64> {
     if let Some(val) = line.strip_prefix("out_time=") {
@@ -130,23 +169,8 @@ fn parse_ffmpeg_progress_secs(line: &str) -> Option<f64> {
     None
 }
 
-/// Stores `AbortHandle` of the current FFmpeg task in the global cancel registry.
-fn set_active_extract_abort(
-    track_key: Option<&String>,
-    abort_handle: Option<tokio::task::AbortHandle>,
-) {
-    if let Some(key) = track_key {
-        if let Some(map) = ACTIVE_TRACK_EXTRACTS.get() {
-            if let Ok(mut guard) = map.lock() {
-                if let Some(ctrl) = guard.get_mut(key) {
-                    ctrl.abort_handle = abort_handle;
-                }
-            }
-        }
-    }
-}
-
-/// Runs FFmpeg asynchronously with progress reading and cancellation support.
+/// Runs FFmpeg with bounded diagnostics. Cancellation waits for the child to
+/// exit before its staged output can be removed, including on Windows.
 #[allow(clippy::too_many_arguments)]
 async fn run_ffmpeg_with_progress(
     ffmpeg_path: &Path,
@@ -154,137 +178,113 @@ async fn run_ffmpeg_with_progress(
     timeout_secs: u64,
     app: &tauri::AppHandle,
     track_key: Option<&String>,
-    total_duration_secs: Option<f64>,
-    cancel_flag: &std::sync::Arc<std::sync::atomic::AtomicBool>,
-    target_path: &str,
+    duration: Option<f64>,
+    control: &ExtractControl,
+    output: &Path,
 ) -> Result<(bool, String), String> {
-    use std::sync::atomic::Ordering;
-    use tokio::io::{AsyncBufReadExt, AsyncReadExt};
-
-    if cancel_flag.load(Ordering::SeqCst) {
-        emit_extract_progress(app, track_key, 0.0, "cancelled");
-        return Err("Извлечение дорожки отменено пользователем.".to_string());
+    if control.is_cancelled() {
+        return Err(CANCELLED_MESSAGE.into());
     }
-
     let mut cmd = tokio::process::Command::new(ffmpeg_path);
-    cmd.args(args);
     cmd.args(["-nostats", "-progress", "pipe:1"]);
+    cmd.args(args).arg(output);
     cmd.stdin(std::process::Stdio::null());
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
     cmd.kill_on_drop(true);
-
     #[cfg(target_os = "windows")]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("Не удалось запустить FFmpeg: {}", e))?;
-
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-    let app_clone = app.clone();
-    let key_clone = track_key.cloned();
-
-    let task = tokio::spawn(async move {
-        // Drain stderr as raw bytes in a separate task so non-UTF-8 FFmpeg diagnostics
-        // never abort pipe draining or risk a buffer deadlock.
-        let stderr_handle = tokio::spawn(async move {
-            let mut raw = Vec::new();
-            if let Some(mut err_pipe) = stderr {
-                if let Err(err) = err_pipe.read_to_end(&mut raw).await {
+        .map_err(|e| format!("Failed to start FFmpeg: {e}"))?;
+    let stdout = child.stdout.take().ok_or("Missing FFmpeg progress pipe")?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or("Missing FFmpeg diagnostics pipe")?;
+    let mut pipe_tasks = tokio::task::JoinSet::new();
+    pipe_tasks.spawn(async move { Some(read_stderr_tail(stderr).await) });
+    let event_app = app.clone();
+    let event_key = track_key.cloned();
+    pipe_tasks.spawn(async move {
+        let mut lines = tokio::io::BufReader::new(stdout).lines();
+        let mut last_pct = 0.0;
+        loop {
+            let line = match lines.next_line().await {
+                Ok(Some(line)) => line,
+                Ok(None) => break,
+                Err(error) => {
                     crate::logging::log_warn(
                         "tracks::extraction",
-                        &format!("Failed to read FFmpeg stderr stream: {}", err),
+                        &format!("Failed to read progress: {error}"),
                     );
+                    break;
                 }
-            }
-            String::from_utf8_lossy(&raw).into_owned()
-        });
-
-        let mut last_emitted_pct = 0.0_f64;
-
-        if let Some(out_pipe) = stdout {
-            let mut lines = tokio::io::BufReader::new(out_pipe).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                if let Some(secs) = parse_ffmpeg_progress_secs(&line) {
-                    if let Some(dur) = total_duration_secs {
-                        if dur > 0.1 {
-                            let pct = ((secs / dur) * 100.0).clamp(1.0, 99.0);
-                            if pct >= last_emitted_pct + 0.5 {
-                                last_emitted_pct = pct;
-                                emit_extract_progress(
-                                    &app_clone,
-                                    key_clone.as_ref(),
-                                    pct,
-                                    "running",
-                                );
-                            }
-                        }
-                    }
+            };
+            if let Some((secs, total)) = parse_ffmpeg_progress_secs(&line).zip(duration) {
+                let pct = ((secs / total) * 100.0).clamp(1.0, 99.0);
+                if pct >= last_pct + 0.5 {
+                    last_pct = pct;
+                    emit_extract_progress(&event_app, event_key.as_ref(), pct, "running");
                 }
             }
         }
-
-        let status = child
-            .wait()
-            .await
-            .map_err(|e| format!("Ошибка ожидания завершения FFmpeg: {}", e))?;
-        let err_log = stderr_handle.await.unwrap_or_default();
-        Ok::<(bool, String), String>((status.success(), err_log))
+        None
     });
 
-    let abort_handle = task.abort_handle();
-    set_active_extract_abort(track_key, Some(abort_handle.clone()));
+    use std::future::{poll_fn, Future};
+    use std::pin::pin;
+    use std::task::Poll;
 
-    let outcome = tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), task).await;
-
-    set_active_extract_abort(track_key, None);
-
-    match outcome {
-        Err(_) => {
-            abort_handle.abort();
-            cleanup_partial_target(target_path);
-            emit_extract_progress(app, track_key, 0.0, "error");
-            Err(format!(
-                "Время извлечения дорожки через FFmpeg истекло (таймаут {} сек). Процесс остановлен.",
-                timeout_secs
-            ))
-        }
-        Ok(Err(_join_err)) => {
-            cleanup_partial_target(target_path);
-            emit_extract_progress(app, track_key, 0.0, "cancelled");
-            Err("Извлечение дорожки отменено пользователем.".to_string())
-        }
-        Ok(Ok(res)) => {
-            if cancel_flag.load(Ordering::SeqCst) {
-                cleanup_partial_target(target_path);
-                emit_extract_progress(app, track_key, 0.0, "cancelled");
-                return Err("Извлечение дорожки отменено пользователем.".to_string());
+    let outcome = {
+        let run = async {
+            let status = child
+                .wait()
+                .await
+                .map_err(|e| format!("Failed to wait for FFmpeg: {e}"))?;
+            let mut diagnostic = String::new();
+            while let Some(joined) = pipe_tasks.join_next().await {
+                if let Ok(Some(message)) = joined {
+                    diagnostic = message;
+                }
             }
-            res
-        }
+            Ok((status.success(), diagnostic))
+        };
+        let mut run = pin!(tokio::time::timeout(Duration::from_secs(timeout_secs), run));
+        let mut cancelled = pin!(control.cancelled.notified());
+        poll_fn(|cx| {
+            if cancelled.as_mut().poll(cx).is_ready() {
+                return Poll::Ready(Err(CANCELLED_MESSAGE.into()));
+            }
+            run.as_mut().poll(cx).map(|result| {
+                result.unwrap_or_else(|_| {
+                    Err(format!(
+                        "FFmpeg extraction timed out after {timeout_secs} seconds"
+                    ))
+                })
+            })
+        })
+        .await
+    };
+    if outcome.is_err() {
+        // Stop progress delivery and close the pipes, then reap the child before file cleanup.
+        pipe_tasks.shutdown().await;
+        let _ = child.kill().await;
     }
+    outcome
 }
 
-/// Cancels active track extraction by key.
 pub(super) fn cancel(track_key: &str) -> Result<bool, String> {
-    if let Some(map) = ACTIVE_TRACK_EXTRACTS.get() {
-        if let Ok(guard) = map.lock() {
-            if let Some(ctrl) = guard.get(track_key) {
-                ctrl.cancelled
-                    .store(true, std::sync::atomic::Ordering::SeqCst);
-                if let Some(ref handle) = ctrl.abort_handle {
-                    handle.abort();
-                }
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
+    let Some(map) = ACTIVE_TRACK_EXTRACTS.get() else {
+        return Ok(false);
+    };
+    let active = map
+        .lock()
+        .map_err(|_| "Track extraction registry is unavailable")?;
+    Ok(active
+        .get(track_key)
+        .is_some_and(|control| control.cancel()))
 }
 
 pub(super) struct ExtractionRequest {
@@ -304,240 +304,208 @@ pub(super) async fn extract(
     mpv: &MpvManager,
     request: ExtractionRequest,
 ) -> Result<String, String> {
-    let ExtractionRequest {
-        video_path,
-        track_type,
-        track_index,
-        ff_index,
-        external_filename,
-        target_path,
-        track_key,
-        duration_sec,
-    } = request;
-    // When extracting an .aac audio track, automatically mux into .m4a container
-    let effective_target_path =
-        if track_type == "audio" && target_path.to_lowercase().ends_with(".aac") {
-            format!("{}.m4a", &target_path[..target_path.len() - 4])
-        } else {
-            target_path
-        };
+    let mut request = request;
+    if request.track_type == "audio" && request.target_path.to_ascii_lowercase().ends_with(".aac") {
+        request.target_path.truncate(request.target_path.len() - 4);
+        request.target_path.push_str(".m4a");
+    }
+    let control = Arc::new(ExtractControl::default());
+    let key = request.track_key.as_ref();
+    let _guard = ExtractGuard::register(key.map(String::as_str), &control)?;
+    emit_extract_progress(&app, key, 0.0, "running");
 
-    let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let target = Path::new(&request.target_path);
+    let result = async {
+        let staged = StagedOutput::create(target)
+            .map_err(|error| format!("Failed to prepare output '{}': {error}", target.display()))?;
+        extract_to_staging(&app, mpv, &request, &control, staged.path()).await?;
+        control.begin_commit()?;
+        staged.commit(target)
+    }
+    .await;
 
-    // Register task in global cancel registry
-    if let Some(ref key) = track_key {
-        let map = ACTIVE_TRACK_EXTRACTS
-            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-        if let Ok(mut guard) = map.lock() {
-            guard.insert(
-                key.clone(),
-                ActiveExtractControl {
-                    cancelled: cancel_flag.clone(),
-                    abort_handle: None,
-                },
-            );
+    match result {
+        Ok(()) => {
+            emit_extract_progress(&app, key, 100.0, "completed");
+            Ok(request.target_path.clone())
+        }
+        Err(_) if control.is_cancelled() => {
+            emit_extract_progress(&app, key, 0.0, "cancelled");
+            Err(CANCELLED_MESSAGE.into())
+        }
+        Err(error) => {
+            emit_extract_progress(&app, key, 0.0, "error");
+            Err(error)
         }
     }
-    let _guard = ExtractGuard {
-        key: track_key.clone(),
-    };
+}
 
-    emit_extract_progress(&app, track_key.as_ref(), 0.0, "running");
+async fn extract_to_staging(
+    app: &tauri::AppHandle,
+    mpv: &MpvManager,
+    request: &ExtractionRequest,
+    control: &ExtractControl,
+    output: &Path,
+) -> Result<(), String> {
+    let key = request.track_key.as_ref();
+    let duration = request
+        .duration_sec
+        .filter(|d| d.is_finite() && *d > 0.1)
+        .or_else(|| {
+            mpv.get_property_double("duration")
+                .ok()
+                .filter(|d| d.is_finite() && *d > 0.1)
+        });
 
-    // Determine total duration for accurate progress percentage calculation
-    let resolved_duration = match duration_sec {
-        Some(d) if d.is_finite() && d > 0.1 => Some(d),
-        _ => mpv
-            .get_property_double("duration")
-            .ok()
-            .filter(|d| d.is_finite() && *d > 0.1),
-    };
-
-    // Resolve bundled ffmpeg executable path
-    let ffmpeg_path = match resolve_ffmpeg_path() {
-        Ok(p) => p,
-        Err(e) => {
-            emit_extract_progress(&app, track_key.as_ref(), 0.0, "error");
-            return Err(e);
+    if let Some(external) = request
+        .external_filename
+        .as_deref()
+        .filter(|path| !path.is_empty())
+    {
+        let source = resolve_external_subtitle_path(external, &request.video_path)
+            .unwrap_or_else(|| PathBuf::from(external));
+        if !source.is_file() {
+            return Err(format!("Файл внешней дорожки не найден: {external}"));
         }
-    };
-
-    // Create parent directory if missing
-    if let Some(parent) = std::path::Path::new(&effective_target_path).parent() {
-        if !parent.as_os_str().is_empty() {
-            if let Err(err) = std::fs::create_dir_all(parent) {
-                crate::logging::log_warn(
-                    "tracks::extraction",
-                    &format!(
-                        "Failed to create target directory '{}': {}",
-                        parent.display(),
-                        err
-                    ),
-                );
-                emit_extract_progress(&app, track_key.as_ref(), 0.0, "error");
-                return Err(format!(
-                    "Не удалось создать целевой каталог '{}': {}",
-                    parent.display(),
-                    err
-                ));
-            }
-        }
-    }
-
-    // 1. Check external file: if track already comes from an external file
-    if let Some(ref ext_path) = external_filename {
-        if !ext_path.is_empty() {
-            let resolved = resolve_external_subtitle_path(ext_path, &video_path)
-                .unwrap_or_else(|| std::path::PathBuf::from(ext_path));
-            if resolved.exists() {
-                let resolved_str = resolved.to_string_lossy().to_string();
-                // If source file is aac and target container is m4a — remux via FFmpeg
-                if resolved_str.to_lowercase().ends_with(".aac")
-                    && effective_target_path.to_lowercase().ends_with(".m4a")
-                {
-                    let args = vec![
-                        "-y".to_string(),
-                        "-i".to_string(),
-                        resolved_str.clone(),
-                        "-c".to_string(),
-                        "copy".to_string(),
-                        effective_target_path.clone(),
-                    ];
-                    if let Ok((true, _)) = run_ffmpeg_with_progress(
-                        &ffmpeg_path,
-                        &args,
-                        60,
-                        &app,
-                        track_key.as_ref(),
-                        resolved_duration,
-                        &cancel_flag,
-                        &effective_target_path,
-                    )
-                    .await
-                    {
-                        emit_extract_progress(&app, track_key.as_ref(), 100.0, "completed");
-                        return Ok(effective_target_path);
-                    }
-                    if cancel_flag.load(std::sync::atomic::Ordering::SeqCst) {
-                        return Err("Извлечение дорожки отменено пользователем.".to_string());
-                    }
-                }
-
-                if let Err(e) = std::fs::copy(&resolved, &effective_target_path) {
-                    emit_extract_progress(&app, track_key.as_ref(), 0.0, "error");
-                    return Err(format!("Ошибка копирования внешнего файла: {}", e));
-                }
-                emit_extract_progress(&app, track_key.as_ref(), 100.0, "completed");
-                return Ok(effective_target_path);
+        if has_extension(&source, "aac") && has_extension(output, "m4a") {
+            let args = ["-y", "-i", &source.to_string_lossy(), "-c", "copy"].map(str::to_string);
+            let (success, diagnostic) = run_ffmpeg_with_progress(
+                &resolve_ffmpeg_path()?,
+                &args,
+                60,
+                app,
+                key,
+                duration,
+                control,
+                output,
+            )
+            .await?;
+            return if success {
+                Ok(())
             } else {
-                emit_extract_progress(&app, track_key.as_ref(), 0.0, "error");
-                return Err(format!("Файл внешней дорожки не найден: {}", ext_path));
-            }
+                Err(ffmpeg_error(&diagnostic))
+            };
         }
+        copy_external_track(&source, output, control)
+            .await
+            .map_err(|error| format!("Ошибка копирования внешнего файла: {error}"))?;
+        return Ok(());
     }
 
-    // 2. Check local video file (unless it is an http/https network stream)
-    let is_remote = video_path.starts_with("http://") || video_path.starts_with("https://");
-    if !is_remote {
-        let vpath = std::path::Path::new(&video_path);
-        if !vpath.exists() {
-            emit_extract_progress(&app, track_key.as_ref(), 0.0, "error");
-            return Err(format!("Исходный видеофайл не найден: {}", video_path));
-        }
+    let video_path = &request.video_path;
+    if !video_path.starts_with("http://")
+        && !video_path.starts_with("https://")
+        && !Path::new(video_path).exists()
+    {
+        return Err(format!("Исходный видеофайл не найден: {video_path}"));
     }
 
-    // FFmpeg stream specifier: use exact ff_index (if available), otherwise type:index
-    let stream_specifier = if let Some(ffi) = ff_index {
-        if ffi > 0 || (ffi == 0 && track_type != "sub") {
-            format!("0:{}", ffi)
-        } else if track_type == "audio" {
-            format!("0:a:{}", track_index.max(0))
-        } else {
-            format!("0:s:{}", track_index.max(0))
+    let stream = match request.ff_index {
+        Some(index) if index > 0 || (index == 0 && request.track_type != "sub") => {
+            format!("0:{index}")
         }
-    } else if track_type == "audio" {
-        format!("0:a:{}", track_index.max(0))
-    } else {
-        format!("0:s:{}", track_index.max(0))
+        _ => {
+            let kind = if request.track_type == "audio" {
+                "a"
+            } else {
+                "s"
+            };
+            format!("0:{kind}:{}", request.track_index.max(0))
+        }
     };
-
-    // Attempt 1: Direct stream copy (-c copy)
-    let copy_args = vec![
-        "-y".to_string(),
-        "-i".to_string(),
-        video_path.clone(),
-        "-map".to_string(),
-        stream_specifier.clone(),
-        "-c".to_string(),
-        "copy".to_string(),
-        effective_target_path.clone(),
-    ];
-
-    let (mut success, mut err_log) = run_ffmpeg_with_progress(
+    let ffmpeg_path = resolve_ffmpeg_path()?;
+    let mut args = ["-y", "-i", video_path, "-map", &stream, "-c", "copy"].map(str::to_string);
+    let (success, diagnostic) = run_ffmpeg_with_progress(
         &ffmpeg_path,
-        &copy_args,
+        &args,
         120,
-        &app,
-        track_key.as_ref(),
-        resolved_duration,
-        &cancel_flag,
-        &effective_target_path,
+        app,
+        key,
+        duration,
+        control,
+        output,
     )
     .await?;
+    if success {
+        return Ok(());
+    }
+    args[5] = "-threads".into();
+    args[6] = "0".into();
+    let (success, retry_diagnostic) = run_ffmpeg_with_progress(
+        &ffmpeg_path,
+        &args,
+        180,
+        app,
+        key,
+        duration,
+        control,
+        output,
+    )
+    .await?;
+    if success {
+        return Ok(());
+    }
+    Err(ffmpeg_error(if retry_diagnostic.is_empty() {
+        &diagnostic
+    } else {
+        &retry_diagnostic
+    }))
+}
 
-    // Attempt 2 (Fallback): If direct stream copy failed,
-    // try extracting with automatic FFmpeg conversion
-    if !success {
-        let retry_args = vec![
-            "-y".to_string(),
-            "-i".to_string(),
-            video_path.clone(),
-            "-map".to_string(),
-            stream_specifier,
-            "-threads".to_string(),
-            "0".to_string(),
-            effective_target_path.clone(),
-        ];
-        match run_ffmpeg_with_progress(
-            &ffmpeg_path,
-            &retry_args,
-            180,
-            &app,
-            track_key.as_ref(),
-            resolved_duration,
-            &cancel_flag,
-            &effective_target_path,
-        )
-        .await
-        {
-            Ok((retry_success, retry_err)) => {
-                success = retry_success;
-                if !retry_err.is_empty() {
-                    err_log = retry_err;
-                }
+fn has_extension(path: &Path, extension: &str) -> bool {
+    ffmpeg_extension(path)
+        .and_then(|value| value.to_str())
+        .is_some_and(|value| value.eq_ignore_ascii_case(extension))
+}
+
+async fn copy_external_track(
+    source: &Path,
+    output: &Path,
+    control: &ExtractControl,
+) -> std::io::Result<()> {
+    let mut source = tokio::fs::File::open(source).await?;
+    let mut output = tokio::fs::File::create(output).await?;
+    let mut buffer = vec![0; 64 * 1024];
+    let result = async {
+        while !control.is_cancelled() {
+            let size = source.read(&mut buffer).await?;
+            if size == 0 {
+                break;
             }
-            Err(e) => return Err(e),
+            output.write_all(&buffer[..size]).await?;
         }
+        Ok(())
     }
+    .await;
+    // Await the last queued write before the caller can clean up or rename on Windows.
+    result.and(output.flush().await)
+}
 
-    if !success {
-        emit_extract_progress(&app, track_key.as_ref(), 0.0, "error");
-        let last_err = err_log
-            .lines()
-            .rev()
-            .find(|l| {
-                l.contains("Error")
-                    || l.contains("error")
-                    || l.contains("Invalid")
-                    || l.contains("Could not")
-            })
-            .unwrap_or(
-                "Неизвестная ошибка извлечения потока \
-                 через FFmpeg",
-            );
-        return Err(format!("Ошибка FFmpeg: {}", last_err));
+fn ffmpeg_error(diagnostic: &str) -> String {
+    let last = diagnostic
+        .lines()
+        .rev()
+        .find(|line| {
+            ["Error", "error", "Invalid", "Could not"]
+                .iter()
+                .any(|tag| line.contains(tag))
+        })
+        .unwrap_or("Неизвестная ошибка извлечения потока через FFmpeg");
+    format!("Ошибка FFmpeg: {last}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cancellation_and_commit_are_mutually_exclusive() {
+        let cancelled = ExtractControl::default();
+        assert!(cancelled.cancel());
+        assert!(cancelled.begin_commit().is_err());
+
+        let committing = ExtractControl::default();
+        assert!(committing.begin_commit().is_ok());
+        assert!(!committing.cancel());
     }
-
-    emit_extract_progress(&app, track_key.as_ref(), 100.0, "completed");
-    Ok(effective_target_path)
 }

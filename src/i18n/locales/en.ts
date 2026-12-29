@@ -302,6 +302,26 @@ export const en: TranslationDict = {
       tileFrameTitle: "Frame Processing",
       tileFrameDesc:
         "What to do with the source signal before it reaches the screen. Deinterlacing removes combing from old SD recordings and DVDs by detecting interlaced frames from their flags. Plain Yadif does not jitter even fields on progressive video, which makes it safe by default; Yadif 2x doubles the frame count for the smoothest result at the cost of extra work. Hardware decoding offloads decompression to the GPU instead of the CPU: Auto Safe enables it only where the result is guaranteed to match software; Auto Copy widens codec support (useful for 10-bit HEVC and AV1) at the cost of copying frames back to system memory; Software returns to CPU decoding — higher CPU load but maximum predictability. Note: when AI upscaling is on, the decoding mode is set automatically for the selected backend.",
+      tileColorHdrTitle: "HDR & Dolby Vision",
+      tileColorHdrDesc:
+        "Control HDR output and tone mapping on the display hosting the player. Dolby Vision Safe Mode skips the optional enhancement layer and keeps GPU Next and Liquid Glass active.",
+      hdrOutputModeTitle: "HDR Display Output",
+      hdrOutputAuto: "Auto",
+      hdrOutputHdr: "HDR",
+      hdrOutputSdr: "SDR",
+      resetHdrOutputMode: "Reset HDR output to Auto",
+      hdrDisplayDetectedOn: "Display: HDR is on in Windows",
+      hdrDisplayDetectedOff: "Display: HDR is off in Windows",
+      hdrDisplayDetectedSdr: "Display: Windows reports no HDR support",
+      dvSafeModeTitle: "Dolby Vision Safe Mode",
+      dvSafeModeDesc:
+        "Try this if a dual-layer Dolby Vision Profile 7 video shows brightness or color issues. It disables the optional enhancement layer while retaining Dolby Vision metadata.",
+      resetDvSafeMode: "Turn off Dolby Vision Safe Mode",
+      HDR_OUTPUT_MODE_TIPS: {
+        auto: "Automatically detects Windows HDR on the monitor hosting the player window (updates live when dragged across screens).",
+        hdr: "Force direct HDR passthrough signaling to the display (target-colorspace-hint=yes).",
+        sdr: "Force HDR-to-SDR conversion using the selected tone-mapping curve.",
+      },
       tileAudioTitle: "Audio Path",
       tileAudioDesc:
         "Dynamic normalization smooths volume changes and Night mode turns down loud passages. The peak limiter works independently, before the volume control. The audio latency option helps devices that take time to wake up.",

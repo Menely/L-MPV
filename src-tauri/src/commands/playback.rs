@@ -663,23 +663,45 @@ pub fn get_fps(
     state.mpv.get_property_double("container-fps")
 }
 
-/// Returns full information about the current media file.
-/// Determines dynamic range (HDR10 / HLG / SDR) from gamma curve and matrix.
-pub(crate) fn resolve_hdr_info(gamma: &str, colormatrix: &str) -> String {
-    if gamma == "pq" || gamma == "smpte2084" {
+/// Determines dynamic range (HDR10 / HLG / Dolby Vision / SDR) from gamma curve and matrix.
+#[cfg(test)]
+fn resolve_hdr_info(gamma: &str, colormatrix: &str) -> String {
+    resolve_hdr_info_with_dovi(gamma, colormatrix, None)
+}
+
+/// Resolves the source dynamic range and Dolby Vision profile.
+pub(crate) fn resolve_hdr_info_with_dovi(
+    gamma: &str,
+    colormatrix: &str,
+    dovi_profile: Option<&str>,
+) -> String {
+    let gamma_lower = gamma.trim().to_ascii_lowercase();
+    let matrix_lower = colormatrix.trim().to_ascii_lowercase();
+    let clean_profile = dovi_profile
+        .map(str::trim)
+        .and_then(|p| p.parse::<u8>().ok())
+        .filter(|&p| p != 0);
+
+    let is_ipt_dovi = matrix_lower == "dolbyvision" || gamma_lower == "dovi";
+    if let Some(prof) = clean_profile {
+        return format!("Dolby Vision (P{prof})");
+    }
+    if is_ipt_dovi {
+        return "Dolby Vision".to_string();
+    }
+
+    if gamma_lower == "pq" || gamma_lower == "smpte2084" {
         "HDR10".to_string()
-    } else if gamma == "hlg" {
+    } else if gamma_lower == "hlg" {
         "HLG".to_string()
-    } else if gamma == "dovi" {
-        "Dolby Vision".to_string()
-    } else if colormatrix.contains("2020") {
+    } else if matrix_lower.contains("2020") {
         "HDR (BT.2020)".to_string()
-    } else if !gamma.is_empty()
-        && gamma != "bt.1886"
-        && gamma != "srgb"
-        && gamma != "gamma22"
+    } else if !gamma_lower.is_empty()
+        && gamma_lower != "bt.1886"
+        && gamma_lower != "srgb"
+        && gamma_lower != "gamma22"
     {
-        gamma.to_uppercase()
+        gamma.trim().to_uppercase()
     } else {
         "SDR".to_string()
     }
@@ -852,7 +874,14 @@ pub fn get_media_info(
         .get_property_string("video-params/hw-pixelformat")
         .unwrap_or_default();
 
-    let hdr_info = resolve_hdr_info(&gamma, &colormatrix);
+    let dovi_profile = mpv
+        .get_property_string("current-tracks/video/dolby-vision-profile")
+        .ok();
+    let hdr_info = resolve_hdr_info_with_dovi(
+        &gamma,
+        &colormatrix,
+        dovi_profile.as_deref(),
+    );
     let color_space = resolve_color_space(&primaries, &colormatrix);
     let bit_depth =
         resolve_bit_depth(&plane_depth_str, &[&pixel_format, &hw_pixel_format]);
@@ -993,6 +1022,19 @@ mod tests {
         assert_eq!(resolve_hdr_info("smpte2084", "bt.2020"), "HDR10");
         assert_eq!(resolve_hdr_info("hlg", "bt.2020"), "HLG");
         assert_eq!(resolve_hdr_info("dovi", "bt.2020"), "Dolby Vision");
+        assert_eq!(resolve_hdr_info("pq", "dolbyvision"), "Dolby Vision");
+        assert_eq!(
+            resolve_hdr_info_with_dovi("pq", "bt.2020-ncl", Some("7")),
+            "Dolby Vision (P7)"
+        );
+        assert_eq!(
+            resolve_hdr_info_with_dovi("pq", "dolbyvision", Some("5")),
+            "Dolby Vision (P5)"
+        );
+        assert_eq!(
+            resolve_hdr_info_with_dovi("pq", "bt.2020-ncl", Some("8")),
+            "Dolby Vision (P8)"
+        );
         assert_eq!(resolve_hdr_info("linear", "bt.2020"), "HDR (BT.2020)");
         assert_eq!(resolve_hdr_info("bt.1886", "bt.709"), "SDR");
         assert_eq!(resolve_hdr_info("", ""), "SDR");

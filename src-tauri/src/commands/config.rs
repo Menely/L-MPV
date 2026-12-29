@@ -4,6 +4,7 @@
 
 use super::types::{AppSettings, PlayerState, UiSettings};
 use crate::audio_filter::AudioNormalizeMode;
+use crate::hdr_display::{DisplayHdrStatus, HdrTargetMode};
 use tauri::State;
 
 /// Returns the current screenshots directory.
@@ -281,6 +282,10 @@ pub async fn save_ui_settings(
 #[derive(serde::Serialize, Debug, Clone)]
 pub struct VideoAudioSettingsSnapshot {
     pub audio_limiter_enabled: bool,
+    pub hdr_target_mode: String,
+    pub dolby_vision_safe_mode: bool,
+    pub display_hdr_supported: bool,
+    pub display_hdr_enabled: bool,
     pub tone_mapping: String,
     pub hdr_contrast_recovery: f64,
     pub dither_depth: String,
@@ -294,10 +299,18 @@ pub struct VideoAudioSettingsSnapshot {
 }
 
 impl VideoAudioSettingsSnapshot {
-    pub fn from_settings(s: &AppSettings) -> Self {
+    pub fn from_settings(s: &AppSettings, display: DisplayHdrStatus, dv_safe_mode: bool) -> Self {
         Self {
             audio_limiter_enabled: s.audio_limiter_enabled.unwrap_or(true),
-            tone_mapping: s.tone_mapping.clone().unwrap_or_else(|| "auto".to_string()),
+            hdr_target_mode: HdrTargetMode::from_str_or_default(
+                s.hdr_target_mode.as_deref().unwrap_or("auto"),
+            )
+            .as_str()
+            .to_string(),
+            dolby_vision_safe_mode: dv_safe_mode,
+            display_hdr_supported: display.hdr_supported,
+            display_hdr_enabled: display.hdr_enabled,
+            tone_mapping: crate::hdr_display::sanitize_tone_mapping_setting(s.tone_mapping.as_deref().unwrap_or("auto")).unwrap_or("auto").to_string(),
             hdr_contrast_recovery: s.hdr_contrast_recovery.unwrap_or(0.0),
             dither_depth: s.dither_depth.clone().unwrap_or_else(|| "auto".to_string()),
             deband_enabled: s.deband_enabled.unwrap_or(false),
@@ -347,6 +360,7 @@ pub async fn get_settings_modal_snapshot(
                     .clone()
                     .unwrap_or_else(|| "screenshots".to_string())
             });
+        let display_hdr = mpv.current_display_hdr_status();
         Ok(SettingsModalSnapshot {
             screenshot_dir,
             multi_instance: s.allow_multi_instance,
@@ -358,7 +372,7 @@ pub async fn get_settings_modal_snapshot(
             screenshot_subtitles: s.screenshot_subtitles,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             ambient: ambient_controller.get_settings(),
-            video_audio: VideoAudioSettingsSnapshot::from_settings(&s),
+            video_audio: VideoAudioSettingsSnapshot::from_settings(&s, display_hdr, mpv.is_dolby_vision_safe_mode()),
         })
     })
     .await
@@ -375,9 +389,17 @@ pub fn get_app_version() -> Result<String, String> {
 
 /// Returns current video/audio optimization settings from config/settings.json.
 #[tauri::command]
-pub fn get_video_audio_settings() -> Result<VideoAudioSettingsSnapshot, String> {
+pub fn get_video_audio_settings(
+    state: State<'_, PlayerState>,
+) -> Result<VideoAudioSettingsSnapshot, String> {
     let s = AppSettings::load_portable_result()?;
-    Ok(VideoAudioSettingsSnapshot::from_settings(&s))
+    let display = state.mpv.current_display_hdr_status();
+    Ok(VideoAudioSettingsSnapshot::from_settings(&s, display, state.mpv.is_dolby_vision_safe_mode()))
+}
+
+#[tauri::command]
+pub fn get_hdr_display_status(state: State<'_, PlayerState>) -> DisplayHdrStatus {
+    state.mpv.current_display_hdr_status()
 }
 
 /// Enables / disables the audio peak limiter (lavfi alimiter).
@@ -393,19 +415,70 @@ pub fn set_audio_limiter_setting(
     })
 }
 
+/// Sets the HDR display routing mode (`"auto"`, `"hdr"`, or `"sdr"`).
+#[tauri::command]
+pub async fn set_hdr_target_mode_setting(
+    state: State<'_, PlayerState>,
+    mode: String,
+) -> Result<DisplayHdrStatus, String> {
+    let parsed_mode = match mode.as_str() {
+        "auto" => HdrTargetMode::Auto,
+        "hdr" => HdrTargetMode::HdrPassthrough,
+        "sdr" => HdrTargetMode::SdrToneMap,
+        _ => return Err(format!("Unsupported HDR output mode: {mode}")),
+    };
+    let mpv = state.mpv.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        AppSettings::update_video_color(|settings| {
+            let (previous, _) = mpv.hdr_preferences();
+            let display = mpv.set_hdr_target_mode(parsed_mode)?;
+            settings.hdr_target_mode = Some(parsed_mode.as_str().to_string());
+            Ok((display, move || mpv.set_hdr_target_mode(previous).map(|_| ())))
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Enables / disables Dolby Vision Safe Mode (`@dvsafe:format=enhancement-layer=no`).
+#[tauri::command]
+pub async fn set_dolby_vision_safe_mode_setting(
+    state: State<'_, PlayerState>,
+    enabled: bool,
+) -> Result<(), String> {
+    let mpv = state.mpv.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        AppSettings::update_video_color(|settings| {
+            let previous = mpv.is_dolby_vision_safe_mode();
+            mpv.set_dolby_vision_safe_mode(enabled)?;
+            settings.dolby_vision_safe_mode = Some(enabled);
+            Ok(((), move || mpv.set_dolby_vision_safe_mode(previous)))
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Sets the HDR tone-mapping algorithm.
 ///
-/// Allowed values: `"auto"`, `"bt.2446a"`, `"spline"`, `"bt.2390"`.
+/// Accepts the supported libmpv tone-mapping curves.
 #[tauri::command]
-pub fn set_hdr_tone_mapping_setting(
+pub async fn set_hdr_tone_mapping_setting(
     state: State<'_, PlayerState>,
     algorithm: String,
 ) -> Result<(), String> {
-    state.mpv.set_hdr_tone_mapping(&algorithm)?;
-    AppSettings::update_portable(|settings| {
-        settings.tone_mapping = Some(algorithm);
+    let canonical = crate::hdr_display::sanitize_tone_mapping_setting(&algorithm)?;
+    let mpv = state.mpv.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        AppSettings::update_video_color(|settings| {
+            let (_, previous) = mpv.hdr_preferences();
+            mpv.set_hdr_tone_mapping(canonical)?;
+            settings.tone_mapping = Some(canonical.to_string());
+            Ok(((), move || mpv.set_hdr_tone_mapping(previous)))
+        })
     })
-    .map(|_| ())
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Sets HDR contrast recovery strength.

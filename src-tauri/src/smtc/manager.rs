@@ -38,7 +38,7 @@ impl SmtcService {
         };
 
         let mut controls = MediaControls::new(config)
-            .map_err(|e| format!("Ошибка создания MediaControls: {:?}", e))?;
+            .map_err(|e| format!("Failed to create MediaControls: {:?}", e))?;
 
         // Clone AppHandle for transfer into the event handler closure
         let app_handle_for_events = app_handle.clone();
@@ -47,11 +47,11 @@ impl SmtcService {
             .attach(move |event: MediaControlEvent| {
                 handle_incoming_smtc_event(&app_handle_for_events, event);
             })
-            .map_err(|e| format!("Ошибка привязки обработчика событий SMTC: {:?}", e))?;
+            .map_err(|e| format!("Failed to attach the SMTC event handler: {:?}", e))?;
 
         crate::logging::log_info(
             "SMTC",
-            &format!("Сервис Windows SMTC инициализирован для HWND: {:#x}", raw_hwnd),
+            &format!("Windows SMTC initialized for HWND {:#x}", raw_hwnd),
         );
 
         Ok(Self {
@@ -94,7 +94,7 @@ impl SmtcService {
 
         self.controls
             .set_metadata(metadata)
-            .map_err(|e| format!("Ошибка обновления метаданных SMTC: {:?}", e))?;
+            .map_err(|e| format!("Failed to update SMTC metadata: {:?}", e))?;
 
         Ok(())
     }
@@ -114,7 +114,7 @@ impl SmtcService {
 
         self.controls
             .set_playback(playback)
-            .map_err(|e| format!("Ошибка обновления статуса воспроизведения SMTC: {:?}", e))?;
+            .map_err(|e| format!("Failed to update SMTC playback status: {:?}", e))?;
 
         Ok(())
     }
@@ -123,7 +123,7 @@ impl SmtcService {
     pub fn clear(&mut self) -> Result<(), String> {
         self.controls
             .set_playback(MediaPlayback::Stopped)
-            .map_err(|e| format!("Ошибка остановки SMTC: {:?}", e))?;
+            .map_err(|e| format!("Failed to stop the SMTC session: {:?}", e))?;
 
         self.cached_cover_path = None;
         Ok(())

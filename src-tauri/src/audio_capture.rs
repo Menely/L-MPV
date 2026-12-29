@@ -399,7 +399,7 @@ impl AudioCaptureManager {
             .spawn(move || {
                 run_capture_loop(running_clone, active_clone, spectrum_clone);
             })
-            .expect("Не удалось запустить фоновый поток захвата звука");
+            .expect("Failed to start the audio capture thread");
 
         Self {
             is_running,
@@ -453,7 +453,7 @@ fn drain_wasapi_packets(
         Err(err) => {
             report_wasapi_error_once(
                 last_error,
-                format!("Поток WASAPI GetNextPacketSize прерван: {}", err),
+                format!("WASAPI GetNextPacketSize failed: {}", err),
             );
             return false;
         }
@@ -489,7 +489,7 @@ fn drain_wasapi_packets(
             if let Err(err) = hr {
                 report_wasapi_error_once(
                     last_error,
-                    format!("Ошибка IAudioCaptureClient::GetBuffer: {}", err),
+                    format!("IAudioCaptureClient::GetBuffer failed: {}", err),
                 );
             }
             return false;
@@ -513,7 +513,7 @@ fn run_capture_loop(
         if err.code().0 != -2147417850 {
             crate::logging::log_error(
                 "audio-visualizer",
-                &format!("Ошибка CoInitializeEx в потоке WASAPI: {}", err),
+                &format!("CoInitializeEx failed on the WASAPI thread: {}", err),
             );
         }
     }
@@ -548,7 +548,7 @@ fn run_capture_loop(
             report_wasapi_error_once(
                 &mut last_error,
                 format!(
-                    "Неподдерживаемый аудиоформат WASAPI Loopback: format_tag=0x{:04X}, bits={}, channels={}, rate={} Гц",
+                    "Unsupported WASAPI loopback format: format_tag=0x{:04X}, bits={}, channels={}, rate={} Hz",
                     tag, bits, channels, sample_rate
                 ),
             );
@@ -557,7 +557,7 @@ fn run_capture_loop(
         if let Err(err) = unsafe { audio_client.Start() } {
             report_wasapi_error_once(
                 &mut last_error,
-                format!("Ошибка запуска IAudioClient::Start: {}", err),
+                format!("IAudioClient::Start failed: {}", err),
             );
             thread::park_timeout(Duration::from_millis(200));
             continue;
@@ -567,7 +567,7 @@ fn run_capture_loop(
             crate::logging::log_info(
                 "audio-visualizer",
                 &format!(
-                    "WASAPI Loopback восстановлен ({} Гц, {} кан., формат {:?})",
+                    "WASAPI loopback recovered ({} Hz, {} channels, format {:?})",
                     sample_rate, channels, sample_format
                 ),
             );
@@ -604,7 +604,7 @@ unsafe fn init_wasapi_loopback(
     logged_console_fallback: &mut bool,
 ) -> Result<(IAudioClient, IAudioCaptureClient, u32, u32, SampleFormat), String> {
     let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
-        .map_err(|e| format!("Ошибка создания MMDeviceEnumerator: {}", e))?;
+        .map_err(|e| format!("Failed to create MMDeviceEnumerator: {}", e))?;
 
     let device = match enumerator.GetDefaultAudioEndpoint(eRender, eMultimedia) {
         Ok(dev) => {
@@ -618,7 +618,7 @@ unsafe fn init_wasapi_loopback(
                     crate::logging::log_warn(
                         "audio-visualizer",
                         &format!(
-                            "Не найдено устройство eMultimedia ({}), использован fallback eConsole",
+                            "No eMultimedia endpoint ({}); falling back to eConsole",
                             err_mm
                         ),
                     );
@@ -627,7 +627,7 @@ unsafe fn init_wasapi_loopback(
             }
             Err(err_console) => {
                 return Err(format!(
-                    "Ошибка получения аудиоустройства по умолчанию (eMultimedia: {}; eConsole: {})",
+                    "Failed to get the default audio endpoint (eMultimedia: {}; eConsole: {})",
                     err_mm, err_console
                 ));
             }
@@ -636,11 +636,11 @@ unsafe fn init_wasapi_loopback(
 
     let audio_client: IAudioClient = device
         .Activate(CLSCTX_ALL, None)
-        .map_err(|e| format!("Ошибка активации IAudioClient: {}", e))?;
+        .map_err(|e| format!("Failed to activate IAudioClient: {}", e))?;
 
     let mix_format_ptr = audio_client
         .GetMixFormat()
-        .map_err(|e| format!("Ошибка получения MixFormat: {}", e))?;
+        .map_err(|e| format!("GetMixFormat failed: {}", e))?;
     let _mix_format_guard = CoTaskMemGuard(mix_format_ptr as *const core::ffi::c_void);
 
     let wave_format = &*mix_format_ptr;
@@ -692,7 +692,7 @@ unsafe fn init_wasapi_loopback(
             )
             .map_err(|err_auto| {
                 format!(
-                    "Ошибка инициализации loopback audio client (20ms: {}; auto: {})",
+                    "Failed to initialize the loopback audio client (20 ms: {}; auto: {})",
                     err_20ms, err_auto
                 )
             })?;
@@ -700,7 +700,7 @@ unsafe fn init_wasapi_loopback(
 
     let capture_client: IAudioCaptureClient = audio_client
         .GetService()
-        .map_err(|e| format!("Ошибка получения IAudioCaptureClient: {}", e))?;
+        .map_err(|e| format!("Failed to obtain IAudioCaptureClient: {}", e))?;
 
     Ok((audio_client, capture_client, channels, sample_rate, sample_format))
 }

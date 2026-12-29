@@ -66,7 +66,7 @@ pub fn ensure_fonts_installed(exe_dir: &Path) {
         return;
     }
     if let Err(e) = std::fs::create_dir_all(&fonts_dir) {
-        eprintln!("[Fonts] Не удалось создать директорию fonts: {e}");
+        eprintln!("[Fonts] Failed to create the fonts directory: {e}");
         return;
     }
 
@@ -90,7 +90,7 @@ pub fn ensure_fonts_installed(exe_dir: &Path) {
 
         if need_write {
             if let Err(e) = std::fs::write(&dest, bytes) {
-                eprintln!("[Fonts] Ошибка записи шрифта {filename}: {e}");
+                eprintln!("[Fonts] Failed to write font {filename}: {e}");
                 all_ok = false;
             }
         }

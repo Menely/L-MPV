@@ -2,6 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 
 export interface VideoAudioSettingsSnapshot {
   audio_limiter_enabled: boolean;
+  hdr_target_mode: string;
+  dolby_vision_safe_mode: boolean;
+  display_hdr_supported: boolean;
+  display_hdr_enabled: boolean;
   tone_mapping: string;
   hdr_contrast_recovery: number;
   dither_depth: string;

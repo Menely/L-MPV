@@ -120,13 +120,13 @@ where
     if output.status.success() && !output.stdout.is_empty() {
         if output.stdout.len() > MAX_SUBTITLE_STDOUT_BYTES {
             eprintln!(
-                "[L-MPV] Поток субтитров превышает лимит {} байт для формата {}",
+                "[L-MPV] Subtitle stream exceeded the {} byte limit for format {}",
                 MAX_SUBTITLE_STDOUT_BYTES, fmt_opt
             );
             crate::logging::log_warn(
                 "tracks",
                 &format!(
-                    "Поток субтитров превышает лимит {MAX_SUBTITLE_STDOUT_BYTES} байт для формата {fmt_opt}, дорожка пропущена"
+                    "Subtitle stream exceeded the {MAX_SUBTITLE_STDOUT_BYTES} byte limit for format {fmt_opt}; skipping the track"
                 ),
             );
             return Ok(Vec::new());
@@ -144,7 +144,7 @@ where
         let err_msg = String::from_utf8_lossy(&output.stderr);
         if !err_msg.trim().is_empty() {
             eprintln!(
-                "[L-MPV] FFmpeg вернул ошибку при извлечении субтитров ({} -c:s {}, map {:?}): {}",
+                "[L-MPV] FFmpeg subtitle extraction failed ({} -c:s {}, map {:?}): {}",
                 fmt_opt,
                 codec_opt,
                 map_spec,
@@ -153,7 +153,7 @@ where
             crate::logging::log_warn(
                 "tracks",
                 &format!(
-                    "FFmpeg вернул ошибку при извлечении субтитров ({fmt_opt} -c:s {codec_opt}): {}",
+                    "FFmpeg subtitle extraction failed ({fmt_opt} -c:s {codec_opt}): {}",
                     err_msg.trim()
                 ),
             );
@@ -433,12 +433,12 @@ pub(super) async fn analyze(
             }
             Err(err) => {
                 eprintln!(
-                    "[L-MPV MatroskaParser] Ошибка прямого извлечения MKV (fallback на FFmpeg): {}",
+                    "[L-MPV MatroskaParser] Direct MKV extraction failed; falling back to FFmpeg: {}",
                     err
                 );
                 crate::logging::log_warn(
                     "tracks",
-                    &format!("Ошибка прямого извлечения MKV, fallback на FFmpeg: {err}"),
+                    &format!("Direct MKV extraction failed; falling back to FFmpeg: {err}"),
                 );
             }
         }

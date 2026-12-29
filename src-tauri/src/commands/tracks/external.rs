@@ -477,13 +477,12 @@ pub fn load_external_tracks_internal(
             let cmd = format!("audio-add \"{}\" auto", safe_path);
             if let Err(e) = mpv.command(&cmd) {
                 eprintln!(
-                    "Не удалось подключить внешнюю \
-                    аудиодорожку {}: {}",
+                    "Failed to add external audio track {}: {}",
                     path_str, e
                 );
                 crate::logging::log_warn(
                     "tracks",
-                    &format!("Не удалось подключить внешнюю аудиодорожку {path_str}: {e}"),
+                    &format!("Failed to add external audio track {path_str}: {e}"),
                 );
             } else {
                 existing_external_files.insert(norm_path);
@@ -553,13 +552,12 @@ pub fn load_external_tracks_internal(
             let cmd = format!("sub-add \"{}\" auto", safe_path);
             if let Err(e) = mpv.command(&cmd) {
                 eprintln!(
-                    "Не удалось подключить внешние \
-                    субтитры {}: {}",
+                    "Failed to add external subtitles {}: {}",
                     path_str, e
                 );
                 crate::logging::log_warn(
                     "tracks",
-                    &format!("Не удалось подключить внешние субтитры {path_str}: {e}"),
+                    &format!("Failed to add external subtitles {path_str}: {e}"),
                 );
             } else {
                 existing_external_files.insert(norm_path);

@@ -13,6 +13,7 @@ mod cli_dispatch;
 mod close_handling;
 pub mod commands;
 mod fonts_bundle;
+pub mod hdr_display;
 mod liquid_glass;
 pub mod logging;
 mod media_report_cache;
@@ -42,15 +43,15 @@ pub fn run() {
         std::process::exit(0);
     }
 
-    println!("[L-MPV] Запуск функции run()...");
+    println!("[L-MPV] Starting the application");
     // Determine the portable application directory
     let exe_dir = std::env::current_exe()
-        .expect("Не удалось определить путь к исполняемому файлу")
+        .expect("Failed to determine the executable path")
         .parent()
-        .expect("Не удалось определить директорию исполняемого файла")
+        .expect("Failed to determine the executable directory")
         .to_path_buf();
 
-    println!("[L-MPV] Директория exe: {:?}", exe_dir);
+    println!("[L-MPV] Executable directory: {:?}", exe_dir);
 
     // The profile path must be set before WebView2 creation. Heavy native setup
     // runs in a plugin after single-instance has forwarded any secondary launch.
@@ -79,7 +80,7 @@ pub fn run() {
     });
     startup_profiler::mark("settings_and_cli");
 
-    println!("[L-MPV] Инициализация Tauri Builder...");
+    println!("[L-MPV] Initializing the Tauri builder");
 
     let mut builder = tauri::Builder::default();
 
@@ -252,7 +253,10 @@ pub fn run() {
             commands::get_app_version,
             // Video and audio pipeline optimization
             commands::get_video_audio_settings,
+            commands::get_hdr_display_status,
             commands::set_audio_limiter_setting,
+            commands::set_hdr_target_mode_setting,
+            commands::set_dolby_vision_safe_mode_setting,
             commands::set_hdr_tone_mapping_setting,
             commands::set_hdr_contrast_recovery_setting,
             commands::set_dither_depth_setting,
@@ -350,11 +354,11 @@ pub fn run() {
             startup_runtime::schedule_maintenance(app.handle());
             startup_profiler::mark("tauri_setup_done");
 
-            println!("[L-MPV] Tauri Setup завершен!");
+            println!("[L-MPV] Tauri setup complete");
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("Ошибка сборки приложения L-MPV")
+        .expect("Failed to build the L-MPV application")
         .run(|app_handle, event| {
             if let tauri::RunEvent::ExitRequested { .. } = event {
                 close_handling::handle_exit_requested(app_handle);

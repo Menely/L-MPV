@@ -1054,7 +1054,7 @@ mod tests {
             let dynamic_resp = service
                 .get_window(path_str.clone(), Some(1), 3.6, Some(10.0), 25)
                 .await
-                .expect("Должен рассчитаться битрейт тяжёлой сцены");
+                .expect("High-complexity scene bitrate should be available");
             assert!(dynamic_resp.ready);
             assert_eq!(dynamic_resp.bin_index, 7);
             assert!(
@@ -1068,7 +1068,7 @@ mod tests {
             let static_resp = service
                 .get_window(path_str.clone(), Some(1), 4.2, Some(10.0), 25)
                 .await
-                .expect("Должен рассчитаться битрейт статичной сцены");
+                .expect("Static scene bitrate should be available");
             assert!(static_resp.ready);
             assert_eq!(static_resp.bin_index, 8);
             assert!(

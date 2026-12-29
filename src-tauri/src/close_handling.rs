@@ -61,7 +61,7 @@ pub fn handle_main_close(window: &tauri::Window) {
     let staged_applied = match updater::apply_staged_update_on_exit() {
         Ok(applied) => applied,
         Err(err) => {
-            let msg = format!("Ошибка отложенного применения обновления при выходе: {err}");
+            let msg = format!("Failed to apply the pending update on exit: {err}");
             eprintln!("[L-MPV] {msg}");
             logging::log_error("updater", &msg);
             false

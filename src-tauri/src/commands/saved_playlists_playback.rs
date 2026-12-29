@@ -53,10 +53,10 @@ fn load_external_tracks(
         if let Err(error) = crate::commands::tracks::load_external_tracks_internal(
             &mpv, std::path::Path::new(&target), settings.auto_select_external_audio, Some(generation), &previous,
         ) {
-            eprintln!("[L-MPV] Ошибка внешних дорожек сохранённого плейлиста: {error}");
+            eprintln!("[L-MPV] Failed to load external tracks for the saved playlist: {error}");
             crate::logging::log_warn(
                 "saved_playlists",
-                &format!("Ошибка внешних дорожек сохранённого плейлиста ({target}): {error}"),
+                &format!("Failed to load external tracks for the saved playlist ({target}): {error}"),
             );
         }
         opening.audio_selected();

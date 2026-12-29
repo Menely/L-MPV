@@ -207,6 +207,17 @@ pub struct AppSettings {
     #[serde(default)]
     pub audio_limiter_enabled: Option<bool>,
 
+    /// HDR display routing mode: `"auto"` (detect Windows HDR per monitor) / `"hdr"` / `"sdr"`.
+    /// `None` = `"auto"`.
+    #[serde(default)]
+    pub hdr_target_mode: Option<String>,
+
+    /// Dolby Vision Safe Mode: disables the optional Profile 7 enhancement layer
+    /// while keeping Dolby Vision metadata and the current renderer.
+    /// `None` = `false` (disabled by default).
+    #[serde(default)]
+    pub dolby_vision_safe_mode: Option<bool>,
+
     /// HDR tone-mapping algorithm: `"auto"` / `"bt.2446a"` / `"spline"` / `"bt.2390"`.
     /// `None` = mpv default (`"auto"`).
     #[serde(default)]
@@ -292,6 +303,8 @@ impl Default for AppSettings {
             ui: UiSettings::default(),
             // New optimization fields — None guarantees reading legacy settings.json without errors.
             audio_limiter_enabled: None,
+            hdr_target_mode: None,
+            dolby_vision_safe_mode: None,
             tone_mapping: None,
             hdr_contrast_recovery: None,
             dither_depth: None,
@@ -354,7 +367,7 @@ impl AppSettings {
                     }
                     return normalized;
                 }
-                eprintln!("L-MPV: Предупреждение: ошибка полного парсинга settings.json, попытка частичного восстановления");
+                eprintln!("L-MPV: Failed to parse settings.json; attempting partial recovery");
                 if let Ok(value) = serde_json::from_str::<serde_json::Value>(&content) {
                     let mut fallback = AppSettings::default();
                     if let Some(ui_value) = value.get("ui") {
@@ -535,6 +548,25 @@ impl AppSettings {
     {
         let dir = get_app_dir()?;
         Self::update(&dir, update)
+    }
+
+    pub(super) fn update_video_color<T, R: FnOnce() -> Result<(), String>>(
+        update: impl FnOnce(&mut Self) -> Result<(T, R), String>,
+    ) -> Result<T, String> {
+        let config_dir = get_app_dir()?;
+        let _guard = Self::lock_settings_file(&config_dir)?;
+        let path = Self::settings_path(&config_dir);
+        let mut settings = Self::load_for_mutation_locked(&config_dir, &path);
+        let (value, rollback) = update(&mut settings)?;
+        if let Err(error) = settings.save_unlocked(&config_dir) {
+            if let Err(restore_error) = rollback() {
+                crate::logging::log_warn("hdr", &format!("Failed to restore video settings: {restore_error}"));
+            }
+            return Err(error);
+        }
+        let stamp = Self::read_file_stamp(&path);
+        Self::store_cached_settings(path, &settings, stamp);
+        Ok(value)
     }
 
     pub(super) fn update_audio_processing(
@@ -799,6 +831,8 @@ mod settings_tests {
 
         let loaded = AppSettings::load_result(&root).unwrap();
         assert_eq!(loaded.audio_limiter_enabled, None);
+        assert_eq!(loaded.hdr_target_mode, None);
+        assert_eq!(loaded.dolby_vision_safe_mode, None);
         assert_eq!(loaded.tone_mapping, None);
         assert_eq!(loaded.hdr_contrast_recovery, None);
         assert_eq!(loaded.dither_depth, None);
@@ -817,6 +851,8 @@ mod settings_tests {
 
         AppSettings::update(&root, |s| {
             s.audio_limiter_enabled = Some(false);
+            s.hdr_target_mode = Some("sdr".to_string());
+            s.dolby_vision_safe_mode = Some(true);
             s.tone_mapping = Some("bt.2446a".to_string());
             s.hdr_contrast_recovery = Some(0.3);
             s.dither_depth = Some("10".to_string());
@@ -828,6 +864,8 @@ mod settings_tests {
 
         let loaded = AppSettings::load_result(&root).unwrap();
         assert_eq!(loaded.audio_limiter_enabled, Some(false));
+        assert_eq!(loaded.hdr_target_mode.as_deref(), Some("sdr"));
+        assert_eq!(loaded.dolby_vision_safe_mode, Some(true));
         assert_eq!(loaded.tone_mapping.as_deref(), Some("bt.2446a"));
         assert_eq!(loaded.hdr_contrast_recovery, Some(0.3));
         assert_eq!(loaded.dither_depth.as_deref(), Some("10"));

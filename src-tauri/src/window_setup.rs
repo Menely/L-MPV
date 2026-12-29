@@ -29,7 +29,7 @@ pub fn apply_window_setup(app: &tauri::AppHandle, initial_icon_variant: &'static
     #[cfg(target_os = "windows")]
     {
         let hwnd = window.hwnd().unwrap();
-        println!("[L-MPV] HWND получен: {:?}", hwnd);
+        println!("[L-MPV] Acquired HWND: {:?}", hwnd);
 
         // Apply initial DPI scale factor and saved aspect-ratio lock preference before subclassing.
         if let Ok(scale) = window.scale_factor() {
@@ -46,11 +46,13 @@ pub fn apply_window_setup(app: &tauri::AppHandle, initial_icon_variant: &'static
         let hwnd_value = hwnd.0 as isize;
         crate::startup_profiler::measure("window_wid_and_subclass", || {
             if let Err(e) = state.mpv.set_property_string("wid", &hwnd_value.to_string()) {
-                let msg = format!("Ошибка привязки HWND к mpv: {}", e);
+                let msg = format!("Failed to bind the window handle to mpv: {}", e);
                 println!("[L-MPV] {msg}");
                 logging::log_error("mpv-init", &msg);
             } else {
-                println!("[L-MPV] Успешно привязан HWND к mpv: {}", hwnd_value);
+                println!("[L-MPV] Bound HWND to mpv: {}", hwnd_value);
+                state.mpv.bind_window_hwnd_and_sync_hdr(hwnd_value);
+                watch_display_hdr(app.clone(), std::sync::Arc::downgrade(&state.mpv));
                 #[cfg(windows)]
                 unsafe {
                     use windows::Win32::UI::Shell::DragAcceptFiles;
@@ -62,9 +64,9 @@ pub fn apply_window_setup(app: &tauri::AppHandle, initial_icon_variant: &'static
 
                 // Install Win32 Subclassing for proportional resizing (Aspect Ratio Lock)
                 if window_aspect_ratio::install_aspect_ratio_subclass(hwnd_value) {
-                    println!("[L-MPV] Win32 сабкласс пропорционального масштабирования успешно установлен");
+                    println!("[L-MPV] Installed the Win32 aspect ratio subclass");
                 } else {
-                    let msg = "Не удалось установить сабкласс пропорционального масштабирования".to_string();
+                    let msg = "Failed to install the aspect ratio subclass".to_string();
                     eprintln!("[L-MPV] {msg}");
                     logging::log_warn("window-aspect", &msg);
                 }
@@ -75,11 +77,11 @@ pub fn apply_window_setup(app: &tauri::AppHandle, initial_icon_variant: &'static
         let saved_ambient = state.ambient_controller.get_settings();
         crate::startup_profiler::measure("window_ambient_apply", || {
             if let Err(e) = state.ambient_controller.apply(&saved_ambient) {
-                let msg = format!("Ошибка инициализации Blur: {}", e);
+                let msg = format!("Failed to initialize Ambient Blur: {}", e);
                 println!("[L-MPV] {msg}");
                 logging::log_warn("ambient-blur", &msg);
             } else {
-                println!("[L-MPV] Режим Blur инициализирован: {:?}", saved_ambient.mode);
+                println!("[L-MPV] Initialized Ambient Blur mode: {:?}", saved_ambient.mode);
             }
         });
 
@@ -93,10 +95,36 @@ pub fn apply_window_setup(app: &tauri::AppHandle, initial_icon_variant: &'static
                     }
                 }
                 Err(err) => {
-                    logging::log_error("smtc-init", &format!("Не удалось инициализировать SMTC: {err}"));
+                    logging::log_error("smtc-init", &format!("Failed to initialize SMTC: {err}"));
                 }
             }
         });
     }
     crate::startup_profiler::mark("window_setup_done");
+}
+
+#[cfg(windows)]
+fn watch_display_hdr(app: tauri::AppHandle, mpv: std::sync::Weak<crate::mpv_manager::MpvManager>) {
+    use tauri::Emitter;
+    use tokio::time::{interval, Duration, MissedTickBehavior};
+
+    tauri::async_runtime::spawn(async move {
+        let mut timer = interval(Duration::from_secs(1));
+        timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        timer.tick().await;
+        loop {
+            timer.tick().await;
+            let Some(window) = app.get_webview_window("main") else {
+                break;
+            };
+            let Some(manager) = mpv.upgrade() else {
+                break;
+            };
+            if let Ok(Some(display)) =
+                tauri::async_runtime::spawn_blocking(move || manager.sync_display_hdr()).await
+            {
+                let _ = window.emit("hdr-display-status-changed", display);
+            }
+        }
+    });
 }

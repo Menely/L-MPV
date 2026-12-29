@@ -749,14 +749,14 @@ pub async fn precompile_model_engine_1080p_impl(
 
         if is_playing {
             println!(
-                "[L-MPV][Upscale] Приостановка воспроизведения в mpv на время компиляции (разгрузка GPU)..."
+                "[L-MPV][Upscale] Pausing mpv playback during compilation to reduce GPU load"
             );
             let _ = player_state.mpv.set_property_string("pause", "yes");
         }
 
         let had_ai = if player_state.mpv.aji_filter_state() == crate::mpv_manager::AjiFilterState::Enabled {
             println!(
-                "[L-MPV][Upscale] Временное отключение фильтра AnimeJaNai в mpv для высвобождения VRAM..."
+                "[L-MPV][Upscale] Temporarily disabling the AnimeJaNai filter to free VRAM"
             );
             let _ = player_state.mpv.disable_ai_upscale();
             true
@@ -884,7 +884,7 @@ pub async fn precompile_model_engine_1080p_impl(
     }
 
     println!(
-        "[L-MPV][Upscale] Запуск предварительной компиляции 1080p для модели: {} (слот {})",
+        "[L-MPV][Upscale] Precompiling 1080p for model {} (slot {})",
         filename, slot
     );
 
@@ -1002,7 +1002,7 @@ pub async fn precompile_model_engine_1080p_impl(
         let log_content = std::fs::read_to_string(&build_log_path).unwrap_or_default();
         if is_oom_error(&log_content) {
             println!(
-                "[L-MPV][Upscale] Зафиксирована нехватка VRAM/RAM при уровне 5. Запуск безопасного режима (Level 3, workspace {fallback_workspace_pool})..."
+                "[L-MPV][Upscale] Insufficient VRAM/RAM at level 5; retrying at level 3 (workspace {fallback_workspace_pool})"
             );
 
             // Preserve Attempt 1's log so the real reason Level 5 failed is never lost.
@@ -1083,7 +1083,7 @@ pub async fn precompile_model_engine_1080p_impl(
 
         crate::log_error(
             "TensorRT Compiler",
-            &format!("Сбой оптимизации модели {}: {}", filename, err_detail),
+            &format!("Failed to optimize model {}: {}", filename, err_detail),
         );
 
         let _ = app.emit(
@@ -1177,7 +1177,7 @@ pub async fn precompile_model_engine_1080p_impl(
     let _ = std::fs::remove_file(&build_log_path);
     let _ = std::fs::remove_file(&attempt1_log_path);
     println!(
-        "[L-MPV][Upscale] Модель {} успешно скомпилирована для 1080p.",
+        "[L-MPV][Upscale] Compiled model {} for 1080p",
         filename
     );
     Ok(format!("Модель {} успешно оптимизирована для 1080p!", filename))
@@ -1194,7 +1194,7 @@ fn ensure_onnx_model_fp16(onnx_path: &std::path::Path, inf_dir: &std::path::Path
         let converter_exe = inf_dir.join("l-mpv_convert_fp16.exe");
         if converter_exe.exists() {
             println!(
-                "[L-MPV][Upscale] Найден нативный конвертер l-mpv_convert_fp16.exe, запуск..."
+                "[L-MPV][Upscale] Starting native converter l-mpv_convert_fp16.exe"
             );
             let mut cmd = std::process::Command::new(&converter_exe);
             cmd.arg(onnx_path.to_string_lossy().as_ref());
@@ -1204,14 +1204,14 @@ fn ensure_onnx_model_fp16(onnx_path: &std::path::Path, inf_dir: &std::path::Path
                 if let Ok(status) = child.wait() {
                     if status.success() {
                         println!(
-                            "[L-MPV][Upscale] Успешно выполнена проверка/конвертация нативным конвертером."
+                            "[L-MPV][Upscale] Native converter completed validation/conversion"
                         );
                         return;
                     }
                 }
             }
             println!(
-                "[L-MPV][Upscale] Нативный конвертер завершился с ошибкой, попытка использовать Python..."
+                "[L-MPV][Upscale] Native converter failed; trying Python"
             );
         }
 
@@ -1222,12 +1222,12 @@ try:
     p = sys.argv[1]
     m = onnx.load(p, load_external_data=False)
     if m.graph.input and m.graph.input[0].type.tensor_type.elem_type == 1:
-        print(f"[L-MPV][Upscale] Модель {p} имеет формат FP32...")
+        print(f"[L-MPV][Upscale] Model {p} uses FP32")
         m_fp16 = float16.convert_float_to_float16(m, keep_io_types=False)
         onnx.save(m_fp16, p)
-        print(f"[L-MPV][Upscale] Модель успешно сконвертирована в FP16.")
+        print(f"[L-MPV][Upscale] Converted the model to FP16")
 except Exception as e:
-    print(f"[L-MPV][Upscale] Ошибка проверки/конвертации FP16: {e}")
+    print(f"[L-MPV][Upscale] FP16 validation/conversion failed: {e}")
 "#;
 
         let binaries = ["python", "py", "python3"];

@@ -130,7 +130,7 @@ pub fn load_audio_file(
     path: String,
 ) -> Result<(), String> {
     println!(
-        "[L-MPV] Вызван load_audio_file с путем: {}",
+        "[L-MPV] load_audio_file requested for: {}",
         path
     );
     let safe_path = escape_mpv_path(&path);
@@ -171,8 +171,7 @@ pub fn load_audio_file(
                     );
                 }
                 println!(
-                    "[L-MPV] Хотлоад: переключено на \
-                     аудиодорожку id={}",
+                    "[L-MPV] Switched to hot-loaded audio track id={}",
                     aid
                 );
                 break;
