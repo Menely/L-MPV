@@ -66,8 +66,10 @@
 .volume-feedback__value {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  min-width: 52px;
+  justify-content: flex-start;
+  /* Reserve space for "150%" on the outer edge so the bar never shifts and both
+     icon↔bar and bar↔value gaps stay symmetrical across 0–150%. */
+  min-width: 3.1em;
   flex-shrink: 0;
   font-size: 16px;
   font-weight: 600;

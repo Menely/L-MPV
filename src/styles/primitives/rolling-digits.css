@@ -17,7 +17,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1ch;
+  /* Size to the active glyph's real tabular width; 1ch uses proportional '0',
+     which adds extra gaps in Outfit/Plus Jakarta Sans and squeezes Inter/Manrope. */
+  width: auto;
   height: 1.24em;
   line-height: 1.24em;
   letter-spacing: 0;
@@ -27,7 +29,6 @@
 
 .rolling-digit-slot__glyph {
   display: block;
-  width: 100%;
   text-align: center;
   line-height: 1.24em;
   letter-spacing: 0;
@@ -37,6 +38,7 @@
 .rolling-digit-slot__glyph--prev {
   position: absolute;
   inset: 0;
+  width: 100%;
   pointer-events: none;
 }
 

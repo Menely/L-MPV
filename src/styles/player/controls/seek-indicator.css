@@ -43,7 +43,7 @@
 
 /* Prevent horizontal clipping of dark text stroke/shadow inside RollingDigits slots */
 .seek-ruler__value .rolling-digit-slot {
-  width: calc(1ch + 0.16em);
+  width: auto;
   padding-inline: 0.08em;
   margin-inline: -0.08em;
 }
