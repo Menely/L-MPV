@@ -1,6 +1,6 @@
-# L-MPV (**2.8.6**) — Архитектура проекта и База Знаний
+# L-MPV (**2.8.7**) — Архитектура проекта и База Знаний
 
-Актуальная версия проекта: **2.8.6**. Документ содержит подробную техническую документацию L-MPV: архитектуру проекта, структуру директорий и модулей, описание всех функций и возможностей интерфейса, движок воспроизведения mpv, AI-апскейлинг, шейдерный конвейер Liquid Glass, дизайн-систему, реестр IPC-команд, форматы конфигураций и инструкции по сборке.
+Актуальная версия проекта: **2.8.7**. Документ содержит подробную техническую документацию L-MPV: архитектуру проекта, структуру директорий и модулей, описание всех функций и возможностей интерфейса, движок воспроизведения mpv, AI-апскейлинг, шейдерный конвейер Liquid Glass, дизайн-систему, реестр IPC-команд, форматы конфигураций и инструкции по сборке.
 
 ---
 
@@ -304,7 +304,7 @@ L-MPV/
 │   │   ├── settings/                     # Экран настроек и вкладки (Sidebar-форма + общий контент модалки):
 │   │   │   ├── SettingsPanel.tsx          # Sidebar-форма: адаптивная геометрия, динамический scroll-spy, реестр секций, lazy-mount тяжёлых вкладок
 │   │   │   ├── tabs/                      # Вкладки настроек:
-│   │   │   │   ├── GeneralSettingsTab.tsx    # Основные настройки (6 эргономичных блоков: язык, скриншоты, воспроизведение и окна, аудиодорожки и субтитры, качество видео и звука, контекстное меню ПКМ). Блок видео/аудио собран на тайлах OptionTile (4 карточки в сетке auto-fit 240px)
+│   │   │   │   ├── GeneralSettingsTab.tsx    # Основные настройки (6 эргономичных блоков: язык, скриншоты, воспроизведение и окна, аудиодорожки и субтитры, качество видео и звука, контекстное меню ПКМ). Блок видео/аудио собран на тайлах OptionTile (5 карточек в сетке auto-fit 240px, включая «HDR и Dolby Vision»)
 │   │   │   │   ├── AppearanceSettingsTab.tsx # Эргономичный дизайн: темы, прозрачность, скругление, масштаб, шрифты, стиль панели, 6 позиций времени, 4 формата
 │   │   │   │   ├── HotkeysSettingsTab.tsx    # Управление горячими клавишами и биндами
 │   │   │   │   ├── SystemSettingsTab.tsx     # Вкладка «Система»: по умолчанию свёрнутые характеристики, кеш, интеграции Windows и журнал операций; модульный дашборд SystemDiagnosticsSummary + diagnostics/ (DiagnosticGroupCard, DiagnosticRow, DiagnosticsCards, formatDiagnostics)
@@ -358,6 +358,7 @@ L-MPV/
 │   │   │       ├── loggingSettings.ts         # IPC-обёртка для чтения/сохранения режима логирования и открытия папки логов
 │   │   │       ├── settingsViewSession.ts     # Общий session-state обеих форм: активная секция/вкладка, accordion, scroll и draft имени пресета
 │   │   │       ├── settingsTabPreload.ts     # Кэш «холодных» данных тяжёлых вкладок (пресеты, upscale-статус) без повторных IPC-запросов
+│   │   │       ├── useHdrSettings.ts         # Хук настроек HDR/Dolby Vision с подпиской на hdr-display-status-changed и защитой от гонок (inFlight)
 │   │   │       ├── useSettingsTabTransition.ts # Анимация переходов между вкладками
 │   │   │       └── visualizerConstants.ts    # Константы визуалайзера
 │   │   ├── upscale/                      # Модульные подкомпоненты апскейлинга:
@@ -541,7 +542,8 @@ L-MPV/
 │   │   │   ├── tracks.rs                 # Фасад Tauri-команд управления аудио/видео дорожками и субтитрами
 │   │   │   ├── tracks/                   # Подмодули обработки дорожек:
 │   │   │   │   ├── external.rs           # Сканирование и кэш внешних аудио/субтитров
-│   │   │   │   ├── extraction.rs         # Экспорт дорожек через FFmpeg (байтовое чтение stderr, логирование ошибок и очистка частичных файлов)
+│   │   │   │   ├── extraction.rs         # Экспорт дорожек через FFmpeg (координация отмены и публикации через ExtractControl, логирование ошибок)
+│   │   │   │   ├── extraction/output.rs  # Атомарная публикация через временный файл StagedOutput (.part) и ограниченный буфер stderr (64 КиБ) с полным дренированием
 │   │   │   │   └── subtitle_analysis.rs  # Потоковый анализ дорожек субтитров и кодековые стратегии
 │   │   │   ├── subtitles.rs              # Поиск, парсинг ASS/SRT/VTT субтитров, временные метки и стили
 │   │   │   ├── rendering_stats.rs        # Показатели CPU/RAM/VRAM, декодера и синхронизации
@@ -621,7 +623,8 @@ L-MPV/
 │   │   ├── audio_capture.rs              # Нативный захват звука WASAPI Loopback, быстрый БПФ (FFT Radix-2), 32 логарифмические полосы
 │   │   ├── audio_filter.rs               # Модульная сборка и валидация lavfi аудиофильтров, матрица нормализации (dynaudnorm) и ночного режима (acompressor)
 │   │   ├── fonts_bundle.rs               # Автономная распаковка встроенных гарнитур, WinAPI AddFontResourceExW, IPC шрифтов
-│   │   ├── logging.rs                    # Централизованное логирование: локальное время, ротация до 2 МБ, автоочистка устаревших логов TensorRT
+│   │   ├── hdr_display.rs                # Определение HDR/SDR по конкретному монитору (Win32 CCD GET_ADVANCED_COLOR_INFO_2 с legacy-фолбэком), политика HdrTargetMode и валидация кривых tone-mapping
+│   │   ├── logging.rs                    # Централизованное логирование: английские нативные диагностики, локальное время, ротация до 2 МБ, отслеживание активного каталога в panic hook (try_lock), автоочистка логов TensorRT
 │   │   ├── mediainfo.rs                  # FFI-интеграция с mediainfo.dll, кэширование отчётов и независимое окно MediaInfo
 │   │   ├── media_report_cache.rs         # Кэш последних 8 отчётов по пути, размеру и времени изменения файла
 │   │   ├── subtitle_position.rs          # Временное смещение sub-pos и восстановление параметров ASS после скрытия UI
@@ -695,7 +698,14 @@ L-MPV/
 - **Приоритизация потоков и устранение микрофризов (Anti-Stuttering):**
   - Опция `priority`: устанавливает приоритет процесса воспроизведения (по умолчанию `"abovenormal"` с возможностью переопределения через `AppSettings.process_priority`).
   - Опция `vo-mmcss-profile=Playback` выбирает мультимедийный профиль планировщика Windows для видеовывода. Она не гарантирует отсутствие пропусков кадров при фоновой нагрузке.
-- **HDR & Color Management:** `target-colorspace-hint=yes`, `tone-mapping=auto` (настраиваемый: auto/bt.2446a/spline/bt.2390), `hdr-compute-peak=yes`, `gamut-mapping-mode=perceptual`, восстановление контраста `hdr-contrast-recovery` (0.0..2.0).
+- **HDR, Color Management и Dolby Vision (`hdr_display.rs`, `video_pipeline.rs`):**
+  - Помониторное определение состояния Windows HDR через Win32 DisplayConfig (CCD) `DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2` (отделяет истинный HDR от WCG/ACM; при отсутствии API используется legacy `GET_ADVANCED_COLOR_INFO` с исключением бита `wide_color_enforced`, для клонированных выходов берутся логическое `AND` и `min` битности).
+  - Соответствие монитора окну плеера определяется через `MonitorFromWindow` + `GetMonitorInfoW` и сопоставление имени GDI-устройства. На старте вызывается проба для основного экрана, после привязки HWND — `bind_window_hwnd_and_sync_hdr`, далее фоновый наблюдатель `watch_display_hdr` в `window_setup.rs` опрашивает состояние раз в 1 секунду и шлёт фронтенду событие `hdr-display-status-changed` при изменении.
+  - При сбое опроса (`None`) сохраняется **последний подтверждённый режим**, без принудительного сброса в SDR (`MpvManager::update_display_hdr`).
+  - Режим вывода `HdrTargetMode`: `Auto` (`"auto"` — HDR passthrough только когда HDR включён в Windows на мониторе окна, иначе SDR-тонмаппинг с `bt.2390`), `HdrPassthrough` (`"hdr"` — `target-colorspace-hint=yes` и `target-colorspace-hint-mode=source`), `SdrToneMap` (`"sdr"` — `target-colorspace-hint=no`, `bt.709` / `bt.1886`).
+  - `ResolvedHdrConfig::properties()` применяет 5 свойств (`target-prim`, `target-trc`, `tone-mapping`, `target-colorspace-hint-mode`, `target-colorspace-hint`) **транзакционно с откатом** при ошибке (`MpvManager::apply_resolved_hdr_config`). Включены `hdr-compute-peak=yes`, `gamut-mapping-mode=perceptual`, восстановление контраста `hdr-contrast-recovery` (`0.0..2.0`).
+  - **Dolby Vision Safe Mode:** видеофильтр `@dvsafe:format=enhancement-layer=no` отключает опциональный enhancement layer у двухслойных Profile 7 потоков, сохраняя базовые метаданные Dolby Vision и не нарушая работу `vo=gpu-next` и `Liquid Glass`.
+  - **Оптимизация опроса воспроизведения (`mpv_manager/track_queries.rs`):** повторное чтение свойства `vid` устранено — используется уже полученное значение `&current_vid`.
 - **Скриншоты и Тонмаппинг HDR/Dolby Vision:** `screenshot-format=png`, `screenshot-template=%F-%#04n`, `screenshot-tag-colorspace=no`; последняя опция отключает добавление исходных тегов цветового пространства к снимку. Фактический результат HDR-снимка зависит от версии mpv и параметров вывода; качество преобразования проверяется на конкретном материале.
   - При сохранении `take_screenshot` использует существующий разбор глубины декодированного и аппаратного пиксельных форматов: для 8 бит устанавливает `screenshot-high-bit-depth=no`, для большей или неизвестной глубины — `yes`. PNG хранит 8 либо 16 бит на канал, поэтому 10/12-битные кадры сохраняются в 16-битном контейнере без принудительного снижения до 8 бит. Текущий режим преобразования цветов в sRGB сохранён.
   - Имя и путь снимка: `<папка скриншотов>/<название тайтла>/<имя видео без расширения>-0001.png` (`screenshot-to-file` через `resolve_title_screenshot_target_for_mpv` в `commands/screenshots/naming.rs`, с резервированием индекса и без перезаписи существующих файлов или изменения базового `screenshot-directory`; сохранённые пути регистрируются асинхронно в `data/screenshots_manifest.json`). Название подпапки тайтла очищается от тегов в квадратных скобках, технических тегов разрешения/кодеков и номеров серий (`S01E02`, `- 14`, `1x02`), а для файлов без имени используется `media-title` или `Unsorted`. Каталог задаётся через `screenshot-directory` и сохраняется в `config/settings.json`. Режим захвата задаёт настройка `screenshot_subtitles`: выключена — `video` (только видеоряд), включена — `subtitles`; отдельные команды `take_screenshot_with_subtitles` и `copy_frame_to_clipboard_with_subtitles` снимают с субтитрами при любом положении настройки. Флаг `subtitles` (дефолт mpv) рендерит субтитры силами libass, поэтому в кадр попадает ровно то, что видно на экране (скрытые субтитры не появятся), а OSD в кадр не попадает — для него понадобился бы флаг `window`. Поведение флагов зависит от VO и используется тот же механизм, что и раньше.
@@ -1187,9 +1197,12 @@ L-MPV/
 |  | `save_ui_settings` | `ui: UiSettings` | `Result<(), String>` | Атомарное сохранение UI-настроек в `config/settings.json` |
 |  | `set_app_icon_variant` | `variant: String` | `Result<String, String>` | Смена расцветки системной иконки окон (`main`, `mediainfo`), ассоциаций файлов и `.exe` с сохранением в `config/settings.json` |
 |  | `sync_window_app_icon` | — | `String` | Повторное применение сохранённой расцветки к открытым окнам (включая вызов после показа скрытого окна) |
-| **Оптимизация видео- и аудиотракта** | `get_video_audio_settings` | — | `Result<serde_json::Value, String>` | Чтение параметров видео/аудио из `config/settings.json` (лимитер, тонемаппинг, дизеринг, бандинг, задержка) |
+| **Оптимизация видео- и аудиотракта** | `get_video_audio_settings` | — | `Result<VideoAudioSettingsSnapshot, String>` | Чтение снимка видео/аудио настроек из `config/settings.json` и живого состояния (`hdr_target_mode`, `dolby_vision_safe_mode`, `display_hdr_supported`, `display_hdr_enabled`, лимитер, тонемаппинг, дизеринг, бандинг, задержка) |
+|  | `get_hdr_display_status` | — | `DisplayHdrStatus` | Текущий статус HDR монитора окна плеера (`hdr_supported`, `hdr_enabled`, `bits_per_channel`) |
 |  | `set_audio_limiter_setting` | `enabled: bool` | `Result<(), String>` | Включение/выключение пикового лимитера звука (`lavfi alimiter`, limit=1, 0 dBFS, семпловые пики) |
-|  | `set_hdr_tone_mapping_setting` | `algorithm: String` | `Result<(), String>` | Выбор алгоритма тонемаппинга HDR (`auto`, `bt.2446a`, `spline`, `bt.2390`) |
+|  | `set_hdr_target_mode_setting` | `mode: String` | `Result<DisplayHdrStatus, String>` | Асинхронный выбор режима вывода HDR (`auto`, `hdr`, `sdr`) с транзакционным сохранением и откатом |
+|  | `set_dolby_vision_safe_mode_setting` | `enabled: bool` | `Result<(), String>` | Асинхронное переключение Dolby Vision Safe Mode (`@dvsafe:format=enhancement-layer=no`) с откатом при сбое |
+|  | `set_hdr_tone_mapping_setting` | `algorithm: String` | `Result<(), String>` | Асинхронный выбор кривой тонемаппинга HDR (`auto`, `bt.2390`, `bt.2446a`, `spline`, `clip`, `mobius`, `reinhard`, `hable`, `gamma`, `linear`, `st2094-40`, `st2094-10`) с откатом |
 |  | `set_hdr_contrast_recovery_setting` | `strength: f64` | `Result<(), String>` | Сила восстановления контраста HDR в тенях (0.0..2.0) |
 |  | `set_dither_depth_setting` | `depth: String` | `Result<(), String>` | Установка глубины дизеринга (`auto`, `8`, `10`, `0`) |
 |  | `set_deband_setting` | `enabled: bool` | `Result<(), String>` | Включение/выключение GPU-шейдера устранения бандинга |
@@ -1432,7 +1445,7 @@ L-MPV/
   - Кнопки скачивания аудио и субтитров прямо в меню дорожек и контекстном меню ПКМ.
   - Direct Stream Copy (`-c copy`) без потери качества с многопоточным fallback (`-threads 0`).
   - **Органический индикатор прогресса (Organic Liquid Wave):** компонент `TrackDownloadVisuals.tsx` (`TrackLiquidProgressFill`) на монолитном бесшовном SVG-контуре с $C^1$-гладкими кубическими сплайнами Catmull-Rom. Симуляция нелинейной суперпозиции 4 частотных гармоник в `requestAnimationFrame` устраняет замирания и угловатость, а внутренний световой блик и динамический волновой поток повторяют форму волн до вершин уровня жидкости. Кнопка скачивания (`TrackRow.tsx`) растянута на полную высоту строки (`min-height: 36px`, `align-items: stretch`), обеспечивая идеальное совпадение высоты фона при наведении с плашкой активной дорожки, а иконка увеличена до 16px.
-  - **Потоковый статус и отмена по наведению:** бэкенд Rust (`src-tauri/src/commands/tracks/extraction.rs`) разбирает вывод FFmpeg (`-progress pipe:1`), читает `stderr` как сырые байты (`read_to_end` + `from_utf8_lossy`) и логирует сбои `emit`/`create_dir_all`/очистки через `crate::logging::log_warn`, передавая процент выполнения через `track-extract-progress`. В интерфейсе отображается аккуратный моноширинный счётчик процентов, который при наведении курсора мыши плавно заменяется на кнопку отмены (`TrackDownloadActionButton`). Нажатие вызывает команду `cancel_track_extract`, прерывает процесс FFmpeg и удаляет недописанный временный файл.
+  - **Потоковый статус, атомарная публикация и отмена по наведению:** бэкенд Rust (`src-tauri/src/commands/tracks/extraction.rs` и `extraction/output.rs`) разбирает вывод FFmpeg (`-progress pipe:1`) и пишет результат во временный файл `StagedOutput` рядом с целью (`.lmpv-extract-<pid>-<counter>.part.<ext>`, отклоняя встроенные NUL-байты). Конечный файл заменяется атомарно через `replace_file_atomic` только после успешного завершения и перехода автомата `ExtractControl` (`RUNNING → COMMITTING`); при сбое или отмене `Drop` удаляет `.part`, не повреждая существующий файл. `read_stderr_tail` полностью дренирует канал `stderr` (без дедлоков), но удерживает в памяти только хвост объёмом до **64 КиБ** (`VecDeque` + `from_utf8_lossy`). В `PlayerStateContext.tsx` поздние события `running` для отменённого ключа игнорируются (`activeDownloadCancelledRef`), а в OSD показывается фактическое имя сохранённого файла из ответа `extract_track`. В интерфейсе моноширинный счётчик процентов при наведении заменяется кнопкой отмены (`TrackDownloadActionButton`), вызывающей `cancel_track_extract`.
   - **Разрешение путей внешних дорожек:** `resolve_external_subtitle_path` обрабатывает относительные пути с учётом открытого видео. Для отсутствующего или недоступного файла экспорт может завершиться ошибкой.
 
 </details>
@@ -2129,7 +2142,7 @@ L-MPV/
 
 
 Секция собрана на переиспользуемых тайлах `OptionTile` в стиле «Настроек
-интерфейса»: **4 карточки** в сетке `auto-fit minmax(240px, 1fr)` — две
+интерфейса»: **5 карточек** в сетке `auto-fit minmax(240px, 1fr)` — две
 колонки на широкой форме, одна на узкой; карточки в строке выравниваются
 по высоте (`align-items: stretch`). Правила оформления зафиксированы в
 компоненте после первой версии: **иконка только на карточке тайла** (в
@@ -2155,6 +2168,9 @@ L-MPV/
 | :--- | :--- | :--- |
 | **Обработка кадра** | Деинтерлейсинг | `no`, `auto`, `yadif`, `yadif2x` |
 | | Аппаратное декодирование | `auto-safe`, `auto-copy`, `no` |
+| **HDR и Dolby Vision** | Вывод HDR на экран | `auto`, `hdr`, `sdr` (с живой строкой состояния монитора) |
+| | Алгоритм тонемаппинга | `auto`, `bt.2390`, `bt.2446a`, `spline` |
+| | Безопасный режим Dolby Vision | вкл / выкл (`@dvsafe:format=enhancement-layer=no`) |
 | **Аудиотракт** | Пиковый лимитер | вкл / выкл |
 | | Нормализация громкости | `no`, `dynaudnorm`, `loudnorm`, `ebu128` |
 | | Фикс задержки устройства | вкл / выкл |
@@ -2195,17 +2211,18 @@ L-MPV/
   - `audio-resample-filter-size=32`, `audio-resample-phase-shift=14` (16 384 фазы), `audio-resample-linear=yes`.
 - **Устранение задержки аудиоустройств:**
    - `audio-stream-silence=yes` и `audio-wait-open=0.25` предназначены для устройств с задержкой запуска аудиовывода. Эффект зависит от драйвера и устройства; `audio-buffer=0.2` задаёт размер буфера.
-- **Автоматический тонемаппинг HDR и дизеринг:**
-  - В отличие от перегруженных плееров, параметры `tone-mapping=auto` (адаптивный сплайн с динамическим расчётом пиков `hdr-compute-peak=yes`), контраст теней `hdr-contrast-recovery=0.0` и адаптивный дизеринг синего шума `dither-depth=auto` зафиксированы в конвейере рендеринга `vo=gpu-next`. Это избавляет интерфейс от лишних переключателей и обеспечивает точную цветопередачу.
-  - Перцептуальное сжатие цветового охвата `gamut-mapping-mode=perceptual` без выбитых пересветов.
+- **Управление HDR, тонемаппинг, Dolby Vision Safe Mode и дизеринг:**
+  - Карточка «HDR и Dolby Vision» (`useHdrSettings.ts`) позволяет выбрать режим вывода (`auto` — по живому статусу Windows HDR на мониторе окна через `hdr_display.rs`, `hdr` — принудительный passthrough, `sdr` — принудительная конвертация в SDR), кривую тонемаппинга (`auto`, `bt.2390`, `bt.2446a`, `spline`; бэкенд принимает расширенный список кривых `libmpv`) и безопасный режим Dolby Vision (`@dvsafe:format=enhancement-layer=no`, сохраняющий базовые метаданные и работу `vo=gpu-next` / `Liquid Glass`).
+  - Автоматический расчёт пиков `hdr-compute-peak=yes`, перцептуальное сжатие цветового охвата `gamut-mapping-mode=perceptual` и адаптивный дизеринг синего шума `dither-depth=auto` (при поддержке переопределения через `config/settings.json`) работают по умолчанию.
+  - Изменения HDR-параметров и безопасного режима выполняются асинхронно и транзакционно (`AppSettings::update_video_color`) с откатом состояния mpv при ошибке сохранения.
 - **Шейдерное устранение бандинга (Deband, opt-in):**
   - По умолчанию выключен (`deband=no`, 0% просадок FPS на чистых 4K-ремуксах).
   - При включении доступны три пресета: *Лёгкий* (`iters=1, thresh=32, range=12, grain=16`), *Сбалансированный* (`iters=1, thresh=48, range=16, grain=32`), *Сильный* (`iters=2, thresh=64, range=16, grain=32`).
   - Устраняет ступенчатые градиентные полосы на небе, в ночных сценах и аниме с добавлением деликатного процедурного шума.
   - Честное предупреждение о выполнении шейдера после масштабирования в `vo=gpu-next` вынесено в подсказку тумблера, а не в отдельный блок: карточка не раздувается.
 - **Персистентность:**
-  - Значения хранятся в `config/settings.json` полями `deinterlace_mode`, `hwdec_mode`, `audio_normalize`, `demuxer_cache_mb` и накладываются поверх дефолтов в `mpv_manager` последним блоком инициализации.
-  - Старый `settings.json` без новых полей читается корректно: все поля `Option<String>`, отсутствие = дефолт.
+  - Значения хранятся в `config/settings.json` полями `hdr_target_mode`, `dolby_vision_safe_mode`, `tone_mapping`, `hdr_contrast_recovery`, `dither_depth`, `deband_enabled`, `deband_preset`, `audio_limiter_enabled`, `audio_latency_fix`, `deinterlace_mode`, `hwdec_mode`, `audio_normalize`, `demuxer_cache_mb` и накладываются поверх дефолтов в `mpv_manager` последним блоком инициализации.
+  - Старый `settings.json` без новых полей читается корректно: все поля `Option<...>`, отсутствие = дефолт.
 - **Бесшовное применение на лету:**
   - Все настройки применяются в работающем инстансе mpv без перезапуска плеера и без перезагрузки видеофайла.
 
@@ -2242,8 +2259,9 @@ L-MPV/
   - В `mpv_manager.rs` задано `msg-level="all=error,vf=v,animejanai=v,aji=v"`, консольный терминал отключён (`terminal=no`). Основные модули пишут ошибки, а видеофильтры и AI-модули — подробную диагностику уровня verbose. Поэтому `logs/mpv.log` может содержать служебные сообщения апскейлинга, а не только ошибки; объём зависит от активности фильтров.
 - **Автоочистка устаревших логов компиляции TensorRT:**
   - После показа окна отложенное обслуживание вызывает `prune_build_logs`: сканирует `logs/` и сохраняет последние 3 файла сборки TensorRT (`compile_*.log`). Ротация текущих логов вынесена в `prepare_session_logs` до создания mpv; очистка компиляций не задерживает первый показ.
-- **Глобальный перехват паник (`setup_panic_hook` & `write_panic_report`):**
-  - Неперехваченные паники Rust регистрируются с точным указанием исходного файла, строки, полезной нагрузки и локального времени сбоя, с каскадным резервированием путей (`logs/error.log` → `fallback_error.log` рядом с каталогом) без загрязнения рабочего каталога CWD.
+- **Английские нативные диагностики и глобальный перехват паник (`setup_panic_hook`, `panic_logs_dir`, `write_panic_report`):**
+  - Диагностические сообщения, системные предупреждения и строки ошибок нативного бэкенда Rust стандартизированы на английском языке (`logging.rs`, `mpv_manager`, `screenshot.rs`, `audio_capture.rs`, `mediainfo.rs`, `updater.rs`, `upscale/` и др.) для унифицированного разбора логов и баг-репортов.
+  - Неперехваченные паники Rust регистрируются с точным указанием исходного файла, строки, полезной нагрузки и локального времени сбоя, с каскадным резервированием путей (`error.log` → `fallback_error.log` рядом с каталогом) без загрязнения рабочего каталога CWD. Функция `panic_logs_dir` читает текущий активный каталог логов через `RUNTIME_LOGGING_STATE.try_lock()`, благодаря чему краш-репорты следуют за переключением папки логов без риска взаимной блокировки при панике во время смены каталога.
 
 </details>
 
