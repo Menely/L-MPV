@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import { SelectionRail } from "../../motion/SelectionRail";
 import React, { useRef } from "react";
 import type { MediaInfoOverlayTab } from "./mediaInfoOverlayUtils";
@@ -7,6 +8,7 @@ import { useTranslation } from "../../../i18n/LanguageContext";
  * Props for the MediaInfo popup tab switcher bar.
  */
 export interface MediaInfoTabsProps {
+  isCapsule: boolean;
   /** Active tab. */
   activeTab: MediaInfoOverlayTab;
   /** Tab switch handler. */
@@ -19,6 +21,7 @@ export interface MediaInfoTabsProps {
  * In "Modern" and "Classic" styles, rendered as a monolithic bar below the header.
  */
 export const MediaInfoTabs: React.FC<MediaInfoTabsProps> = ({
+  isCapsule,
   activeTab,
   onTabChange,
 }) => {
@@ -53,7 +56,7 @@ export const MediaInfoTabs: React.FC<MediaInfoTabsProps> = ({
 
   return (
     <SelectionRail activeKey={activeTab}
-      className="media-info__tabs"
+      {...glassSurface(isCapsule && "media-info", { motion: "none" })} className="media-info__tabs"
       role="tablist"
       aria-label={dict.mediaInfoModal.tabsAriaLabel}
       onWheel={handleWheel}

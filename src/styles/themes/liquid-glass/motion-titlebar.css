@@ -9,41 +9,35 @@
   to { opacity: 0; }
 }
 
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .titlebar {
+html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) [data-lg-anchor="top-bar"] {
   transform: translateY(0) !important;
   transition: opacity var(--t-base) var(--ease-smooth) !important;
 }
 
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .app-container--idle .titlebar,
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .app-container--hide-controls .titlebar {
+html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) [data-lg-chrome-idle] [data-lg-anchor="top-bar"] {
   transform: translateY(0) !important;
   transition: opacity var(--t-idle-hide) var(--ease-smooth) !important;
 }
 
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .player-controls-wrapper {
+html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) [data-lg-anchor="controls-wrapper"] {
   transform: translateY(0) !important;
   transition: left 220ms var(--ease-out), width 220ms var(--ease-out), opacity var(--t-panel) var(--ease-standard) !important;
 }
 
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .app-container--idle .player-controls-wrapper,
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .app-container--hide-controls .player-controls-wrapper {
+html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) [data-lg-chrome-idle] [data-lg-anchor="controls-wrapper"] {
   transform: translateY(0) !important;
   transition: left 220ms var(--ease-out), width 220ms var(--ease-out), opacity var(--t-idle-hide) var(--ease-smooth) !important;
 }
 
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .glass-hud-pill,
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .frame-osd,
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .volume-feedback-osd {
+html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) [data-lg-surface="hud"] {
   animation: liquidGlassFadeIn var(--t-pop, 200ms) var(--ease-decelerate);
 }
 
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .glass-hud-pill--closing,
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .frame-osd--closing,
-html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) .volume-feedback-osd--closing {
+html[data-interface-theme="glass"]:is([data-liquid-glass-active="true"], [data-liquid-glass-active="pending"]) [data-lg-surface="hud"][data-lg-leaving] {
   animation: liquidGlassFadeOut var(--t-fast) var(--ease-accelerate) forwards !important;
 }
 
-html[data-interface-theme="glass"] .navigation-popover {
+html[data-interface-theme="glass"] [data-lg-webview="navigation"] {
   animation: liquidGlassFadeIn var(--t-base) var(--ease-out);
 }
 
@@ -54,15 +48,15 @@ html[data-interface-theme="glass"] .volume-feedback-osd__icon--accent {
 }
 
 /* ─── Titlebar (.titlebar): in Liquid Glass dark scrim is replaced by GLSL blur just below the header ─── */
-html[data-interface-theme="glass"] .titlebar::before {
+html[data-interface-theme="glass"] [data-lg-anchor="top-bar"]::before {
   height: 50px;
 }
 
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .titlebar::before {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-anchor="top-bar"]::before {
   opacity: 0;
 }
 
-html[data-interface-theme="glass"][data-liquid-glass-active="true"][data-lg-top-bar="true"] .titlebar::before {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"][data-lg-top-bar="true"] [data-lg-anchor="top-bar"]::before {
   opacity: 0.55;
 }
 
@@ -83,13 +77,8 @@ html[data-interface-theme="glass"] .time-display--titlebar:hover {
 
 @media (prefers-reduced-motion: reduce) {
   html[data-interface-theme="glass"] :is(
-    .glass-hud-pill,
-    .glass-hud-pill--closing,
-    .frame-osd,
-    .frame-osd--closing,
-    .volume-feedback-osd,
-    .volume-feedback-osd--closing,
-    .navigation-popover
+    [data-lg-surface="hud"],
+    [data-lg-webview="navigation"]
   ) {
     animation: none !important;
   }

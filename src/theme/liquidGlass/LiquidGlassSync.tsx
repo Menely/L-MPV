@@ -20,6 +20,12 @@ import {
   syncAssignedSlotAttributes,
 } from "./surfaceCollector";
 import {
+  CONTROLS_LAYOUT_SELECTOR,
+  CONTROLS_WRAPPER_SELECTOR,
+  PLAYER_ROOT_SELECTOR,
+  TITLE_BAR_SELECTOR,
+} from "./surfaceRoles";
+import {
   createLiquidGlassSyncController,
   type LiquidGlassSyncController,
 } from "./syncController";
@@ -63,42 +69,22 @@ export function notifyLiquidGlassAnimation(durationMs = 280): void {
 // Ignore high-frequency mutations of progress bar, timeline thumb, time counter, and visualizer
 // to avoid spinning an unnecessary 144Hz RAF loop during steady playback.
 function isHighFrequencyPlaybackMutation(record: MutationRecord): boolean {
-  const target =
-    record.target instanceof HTMLElement ? record.target : record.target.parentElement;
+  const target = record.target instanceof Element ? record.target : record.target.parentElement;
   if (!target) return true;
   if (
-    target.closest(
-      ".timeline__track, .timeline__segments, .timeline__thumb, .volume-slider, .audio-visualizer, .media-info__sparkline, .screenshots-icon-btn__spin",
-    )
+    target.closest('[data-lg-mutation="ignore"]') ||
+    (record.type === "childList" && target.closest('[data-lg-mutation="text"]'))
   ) {
     return true;
   }
-  if (
-    record.type === "childList" &&
-    target.closest(".time-display, .media-info__value, .volume-slider__value")
-  ) {
-    return true;
-  }
-  if (
-    record.type === "attributes" &&
-    target.classList.contains("playlist-item__progress-fill")
-  ) {
-    return true;
-  }
-  return false;
+  return record.type === "attributes" && target.matches('[data-lg-mutation="attributes"]');
 }
 
 // Ignore inner-content mutations inside already-tracked glass surfaces that only scroll
 // or toggle local controls without changing outer window bounds directly.
 function isInnerScrollContentMutation(record: MutationRecord): boolean {
-  const target =
-    record.target instanceof HTMLElement ? record.target : record.target.parentElement;
-  if (!target) return false;
-  return Boolean(
-    target.closest(
-      ".settings-accordion__body, .cmenu-editor__list, .cmenu-editor__available-list, .chapters-list, .subtitles-search-card__list, .playlist-drawer__content, .explorer-panel__entries, .saved-playlists__entries, .screenshots-sidebar__list, .screenshots-grid-scroll, .screenshots-subfolders-strip, .screenshots-viewer",
-    ),
-  );
+  const target = record.target instanceof Element ? record.target : record.target.parentElement;
+  return Boolean(target?.closest('[data-lg-mutation="scroll"]'));
 }
 
 /**
@@ -149,6 +135,10 @@ export function LiquidGlassSync({
 
     const trackedSlotElements = new Set<HTMLElement>();
     const selfStyledNodes = new Set<Node>();
+    const appContainer = document.querySelector<HTMLElement>(PLAYER_ROOT_SELECTOR);
+    const wrapper = appContainer?.querySelector<HTMLElement>(CONTROLS_WRAPPER_SELECTOR) ?? null;
+    const titlebar = appContainer?.querySelector<HTMLElement>(TITLE_BAR_SELECTOR) ?? null;
+    let observedControls: Element | null = null;
     let clearSelfStyledScheduled = false;
 
     const markSelfStyled = (node: Node): void => {
@@ -248,7 +238,12 @@ export function LiquidGlassSync({
 
     const flush = (): void => {
       if (disposed) return;
-      const appContainer = document.querySelector<HTMLElement>(".app-container");
+      const controls = wrapper?.querySelector(CONTROLS_LAYOUT_SELECTOR) ?? null;
+      if (controls !== observedControls) {
+        if (observedControls) resizeObserver.unobserve(observedControls);
+        if (controls) resizeObserver.observe(controls);
+        observedControls = controls;
+      }
       const { surfaces, targets } = collectGlassSurfaces(appContainer);
       lastCollectedTargets = targets;
       const topBlur = collectTopBlur(appContainer);
@@ -383,10 +378,6 @@ export function LiquidGlassSync({
       }, 65);
     };
 
-    const wrapper = document.querySelector<HTMLElement>(".player-controls-wrapper");
-    const titlebar = document.querySelector<HTMLElement>(".titlebar");
-    const appContainer = document.querySelector<HTMLElement>(".app-container");
-
     const resizeObserver = new ResizeObserver(() => {
       syncNow();
       scheduleFrame(160);
@@ -394,8 +385,6 @@ export function LiquidGlassSync({
     if (appContainer) resizeObserver.observe(appContainer);
     if (wrapper) {
       resizeObserver.observe(wrapper);
-      const controls = wrapper.querySelector(".player-controls");
-      if (controls) resizeObserver.observe(controls);
       wrapper.addEventListener("transitionrun", handleTransition);
       wrapper.addEventListener("transitionstart", handleTransition);
       wrapper.addEventListener("animationstart", handleTransition);
@@ -425,6 +414,10 @@ export function LiquidGlassSync({
         ) {
           continue;
         }
+        if (record.attributeName === "data-lg-surface" || record.attributeName === "data-lg-clip") {
+          needsAnimationTrack = true;
+          break;
+        }
         if (isHighFrequencyPlaybackMutation(record)) {
           continue;
         }
@@ -453,6 +446,9 @@ export function LiquidGlassSync({
           "class",
           "style",
           "hidden",
+          "data-lg-surface",
+          "data-lg-clip",
+          "data-lg-root",
           "data-motion-surface",
           "inert",
           "aria-hidden",

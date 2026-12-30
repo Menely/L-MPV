@@ -1,8 +1,10 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import { useRef, type ReactNode } from "react";
 import { useMenuHoverRail } from "./useMenuHoverRail";
 
 interface ContextMenuGroupCardProps {
   role?: "group";
+  submenu?: boolean;
   ariaLabel?: string;
   className: string;
   openAnchorKey?: string | null;
@@ -14,6 +16,7 @@ interface ContextMenuGroupCardProps {
  */
 export function ContextMenuGroupCard({
   role = "group",
+  submenu = false,
   ariaLabel,
   className,
   openAnchorKey = null,
@@ -30,7 +33,7 @@ export function ContextMenuGroupCard({
       ref={cardRef}
       role={role}
       aria-label={ariaLabel}
-      className={`${className}${hoverEnabled ? " context-menu__hover-rail-host context-menu__hover-rail-host--active" : ""}`}
+      {...glassSurface(submenu ? "context-submenu" : "context-menu", { motion: "none" })} className={`${className}${hoverEnabled ? " context-menu__hover-rail-host context-menu__hover-rail-host--active" : ""}`}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >

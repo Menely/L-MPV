@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import { memo } from "react";
 import { VolumeMorphIcon } from "../controls/VolumeMorphIcon";
 import { RollingDigits } from "../../common/RollingDigits";
@@ -26,7 +27,7 @@ export const VolumeOsdCard = memo(function VolumeOsdCard({
 
   return (
     <div
-      className={`volume-feedback-osd${closing ? " volume-feedback-osd--closing" : ""}`}
+      {...glassSurface("hud")} data-lg-leaving={closing || undefined} className={`volume-feedback-osd${closing ? " volume-feedback-osd--closing" : ""}`}
       role="status"
       aria-live="polite"
       aria-atomic="true"
@@ -35,7 +36,7 @@ export const VolumeOsdCard = memo(function VolumeOsdCard({
         <VolumeMorphIcon
           volume={volume}
           size={22}
-          className={`volume-feedback-osd__icon ${
+          {...glassSurface("hud")} data-lg-leaving={closing || undefined} className={`volume-feedback-osd__icon ${
             isMuted
               ? "volume-feedback-osd__icon--muted"
               : "volume-feedback-osd__icon--accent"
@@ -46,7 +47,7 @@ export const VolumeOsdCard = memo(function VolumeOsdCard({
         <div className="volume-feedback-osd__text">
           <span className="volume-feedback-osd__label">{label}</span>
           <span
-            className={`volume-feedback-osd__value${
+            {...glassSurface("hud")} data-lg-leaving={closing || undefined} className={`volume-feedback-osd__value${
               isBoosted ? " volume-feedback-osd__value--boost" : ""
             }`}
           >

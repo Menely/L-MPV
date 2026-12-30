@@ -102,7 +102,72 @@ export function useModalRouter() {
     setContextMenu(null);
   }, []);
 
+  const toggleContextMenu = useCallback((coords?: { x: number; y: number }) => {
+    if (contextMenuRef.current || (Date.now() - lastContextMenuCloseTimeRef.current < 250)) {
+      closeContextMenu();
+    } else if (coords) {
+      setContextMenu({ x: coords.x, y: coords.y });
+    } else {
+      setContextMenu({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    }
+  }, [closeContextMenu]);
+
+  const toggleOverlay = useCallback((action: "screenshotsGallery" | "fileInfo" | "chapters" | "searchSubtitles") => {
+    switch (action) {
+      case "screenshotsGallery":
+        setShowScreenshots((v) => {
+          const next = !v;
+          if (next) {
+            setIsPlaylistOpen(false);
+            setShowMediaInfo(false);
+            setShowChapters(false);
+            setShowSubtitlesSearch(false);
+            setShowUpdateToast(false);
+            closeSettings();
+            closeContextMenu();
+          }
+          return next;
+        });
+        break;
+      case "fileInfo":
+        setShowMediaInfo((v) => {
+          const next = !v;
+          if (next) {
+            setShowChapters(false);
+            setShowScreenshots(false);
+            setShowSubtitlesSearch(false);
+          }
+          return next;
+        });
+        break;
+      case "chapters":
+        setShowChapters((v) => {
+          const next = !v;
+          if (next) {
+            setShowMediaInfo(false);
+            setShowScreenshots(false);
+            setShowSubtitlesSearch(false);
+          }
+          return next;
+        });
+        break;
+      case "searchSubtitles":
+        setShowSubtitlesSearch((v) => {
+          const next = !v;
+          if (next) {
+            setShowMediaInfo(false);
+            setShowChapters(false);
+            setShowScreenshots(false);
+          }
+          return next;
+        });
+        break;
+    }
+  }, [closeContextMenu, closeSettings, setIsPlaylistOpen]);
+
   return {
+    toggleContextMenu,
+    toggleOverlay,
     contextMenu,
     setContextMenu,
     contextMenuRef,

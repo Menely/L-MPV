@@ -2,10 +2,10 @@
    Only elements attributed with `data-lg-slot="true"` by `surfaceCollector.ts` lose their CSS
    backdrop. Surfaces beyond the 24-slot cap or waiting for shader confirmation automatically
    retain the readable smoky CSS glass fallback below. */
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-slot="true"]:not(.subtitles-card--follow-btn),
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-card--follow-btn[data-lg-slot="true"]:not(.subtitles-card--follow-btn--active):not(:hover),
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .playlist-drawer:not(.playlist-drawer--capsule)[data-lg-slot="true"]::before,
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .playlist-drawer--capsule .playlist-drawer__list-surface[data-lg-slot="true"] > :is(.explorer-panel__entries, .saved-playlists__entries) {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-slot="true"]:not([data-lg-material="toggle"]),
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-material="toggle"][data-lg-slot="true"]:not([data-lg-selected]):not(:hover),
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-before][data-lg-slot="true"]::before,
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-surface="navigation"][data-lg-slot="true"] > [data-lg-list-content] {
   background: transparent !important;
   background-color: transparent !important;
   border-color: transparent !important;
@@ -19,7 +19,7 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .playlist-dr
    If a slotted element sits entirely inside a bar (`data-lg-bar="full"`), solid frosted glass is restored.
    If a slotted element crosses the video boundary (`data-lg-bar="partial"`), strictly the protruding edges
    are filled without covering the GLSL glass over the video itself. */
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-slot="true"][data-lg-bar="full"]:not([data-lg-off]):not([hidden]) {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-root] [data-lg-slot="true"][data-lg-bar="full"]:not([data-lg-off]):not([hidden]) {
   background:
     linear-gradient(
       155deg,
@@ -34,7 +34,7 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-contain
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-slot="true"][data-lg-bar="full"][data-lg-nested="true"]:not([data-lg-off]):not([hidden]) {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-root] [data-lg-slot="true"][data-lg-bar="full"][data-lg-nested="true"]:not([data-lg-off]):not([hidden]) {
   background: linear-gradient(
     160deg,
     rgba(255, 255, 255, 0.17) 0%,
@@ -44,7 +44,7 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-contain
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
 }
 
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-slot="true"][data-lg-bar="partial"]:not([data-lg-off]):not([hidden]) {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-root] [data-lg-slot="true"][data-lg-bar="partial"]:not([data-lg-off]):not([hidden]) {
   --lg-bar-fill: color-mix(in srgb, rgba(var(--glass-tint-rgb, 20, 22, 28), 0.44) 64%, rgba(255, 255, 255, 0.16));
   --lg-bar-rim: rgba(255, 255, 255, 0.24);
   border-color: transparent !important;
@@ -88,122 +88,34 @@ html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-contain
     var(--lg-bar-r, 0px) 100% !important;
 }
 
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-slot="true"][data-lg-bar="partial"][data-lg-nested="true"]:not([data-lg-off]):not([hidden]) {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-root] [data-lg-slot="true"][data-lg-bar="partial"][data-lg-nested="true"]:not([data-lg-off]):not([hidden]) {
   --lg-bar-fill: rgba(255, 255, 255, 0.15);
   --lg-bar-rim: rgba(255, 255, 255, 0.22);
 }
 
 /* Prevent conflicting CSS backdrop transitions during per-frame GLSL tracking on slotted cards */
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-slot="true"]:is(
-  .track-popover__heading,
-  .track-popover__header-actions,
-  .track-popover__disable-sub-card,
-  .track-popover__list-surface,
-  .context-menu:not(.context-menu--capsule),
-  .context-menu__submenu--solid,
-  .context-menu__group,
-  .media-info-overlay:not(.media-info-overlay--capsule),
-  .media-info__header-left,
-  .media-info__tabs,
-  .media-info__header-actions,
-  .media-info__section,
-  .chapters-modal-card:not(.chapters-modal-card--capsule),
-  .chapters-modal-header-left,
-  .chapters-modal-header-actions,
-  .chapters-list,
-  .screenshots-modal-card:not(.screenshots-modal-card--capsule),
-  .screenshots-sidebar,
-  .screenshots-toolbar,
-  .screenshots-grid-panel,
-  .subtitles-search-card:not(.subtitles-search-card--capsule):not(.subtitles-search-card--opaque),
-  .subtitles-card:not(.subtitles-card--follow-btn),
-  .subtitles-search-card__bar,
-  .subtitles-search-card__list-surface,
-  .playlist-drawer__header-left,
-  .playlist-drawer__header-actions,
-  .playlist-drawer__search,
-  .explorer-panel__toolbar,
-  .update-card,
-  .modal--settings:not(.modal--settings-capsule),
-  .settings-card,
-  .settings-side-panel:not(.settings-side-panel--capsule),
-  .controls-island
-) {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-slot="true"][data-lg-motion="none"] {
   transition: none !important;
 }
 
 /* Keep smooth expand animation (width/height) for the update modal, disabling only backdrop transitions */
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .update-modal-card[data-lg-slot="true"] {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-slot="true"][data-lg-motion="resize"] {
   transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), height 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 /* Keep color/veil hover transitions for interactive Follow toggle without backdrop transitions */
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .subtitles-card--follow-btn[data-lg-slot="true"] {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-slot="true"][data-lg-motion="hover"] {
   transition: background-color var(--t-fast) var(--ease-smooth), border-color var(--t-fast) var(--ease-smooth), color var(--t-fast) var(--ease-smooth) !important;
 }
 
 /* ─── Readable smoky CSS fallback for unslotted surfaces (audio-only, rotated, non-gpu-next,
    shader warmup/error, or cards exceeding the 24-slot GLSL cap) ─── */
 html[data-interface-theme="glass"] :is(
-  .player-controls-wrapper .player-controls--modern,
-  .player-controls-wrapper .player-controls--docked,
-  .player-controls-wrapper .controls-islands-row,
-  .player-controls-wrapper .controls-island--timeline,
-  .player-controls-wrapper .controls-island--time,
-  .player-controls-wrapper .time-display--floating-center,
-  .player-controls-wrapper .timeline-preview-card,
-  .player-controls-wrapper .waveform-activity-strip__badge,
-  .player-controls-wrapper .track-popover:not(.track-popover--capsule),
-  .player-controls-wrapper .track-popover--capsule .track-popover__heading,
-  .player-controls-wrapper .track-popover--capsule .track-popover__header-actions,
-  .player-controls-wrapper .track-popover--capsule .track-popover__disable-sub-card,
-  .player-controls-wrapper .track-popover--capsule .track-popover__list-surface,
-  .player-controls-wrapper .controls-overflow,
-  .context-menu:not(.context-menu--capsule),
-  .context-menu__submenu--solid,
-  .context-menu--capsule .context-menu__group,
-  .context-menu__submenu--capsule .context-menu__group,
-  .media-info-overlay:not(.media-info-overlay--capsule),
-  .media-info-overlay--capsule .media-info__header-left,
-  .media-info-overlay--capsule .media-info__tabs,
-  .media-info-overlay--capsule .media-info__header-actions,
-  .media-info-overlay--capsule .media-info__section,
-  .chapters-modal-card:not(.chapters-modal-card--capsule),
-  .chapters-modal-card--capsule .chapters-modal-header-left,
-  .chapters-modal-card--capsule .chapters-modal-header-actions,
-  .chapters-modal-card--capsule .chapters-list,
-  .screenshots-modal-card:not(.screenshots-modal-card--capsule),
-  .screenshots-modal-card--capsule .screenshots-sidebar,
-  .screenshots-modal-card--capsule .screenshots-toolbar,
-  .screenshots-modal-card--capsule .screenshots-grid-panel,
-  .subtitles-search-card:not(.subtitles-search-card--capsule):not(.subtitles-search-card--opaque),
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-card:not(.subtitles-card--follow-btn--active):not(.subtitles-card--follow-btn:hover),
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__no-tracks,
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__bar,
-  .subtitles-search-card--capsule:not(.subtitles-search-card--opaque) .subtitles-search-card__list-surface,
-  .glass-hud-pill,
-  .frame-osd,
-  .volume-feedback-osd,
-  .update-toast:not(.update-toast--capsule),
-  .update-toast--capsule .update-toast__island,
-  .update-modal-card,
-  .update-modal-capsule .update-card,
-  .modal--settings:not(.modal--settings-capsule),
-  .modal--settings-capsule .settings-card,
-  .settings-side-panel:not(.settings-side-panel--capsule),
-  .settings-side-panel--capsule .settings-card,
-  .playlist-drawer:not(.playlist-drawer--capsule),
-  .playlist-drawer--capsule .playlist-drawer__header-left,
-  .playlist-drawer--capsule .playlist-drawer__header-actions,
-  .playlist-drawer--capsule .playlist-drawer__search,
-  .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .playlist-drawer__content),
-  .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .explorer-panel__entries),
-  .playlist-drawer--capsule .playlist-drawer__list-surface:has(> .saved-playlists__entries),
-  .playlist-drawer--capsule .explorer-panel__toolbar,
-  .playlist-drawer--capsule .saved-playlists__source,
-  .playlist-drawer--capsule .saved-playlists__info
+  [data-lg-material="panel"]:not([data-lg-clip-required]),
+  [data-lg-clip] [data-lg-material="panel"][data-lg-clip-required],
+  [data-lg-material="toggle"]:not([data-lg-selected]):not(:hover)
 ):not([data-lg-slot="true"]),
-html[data-interface-theme="glass"] .playlist-drawer:not(.playlist-drawer--capsule):not([data-lg-slot="true"])::before {
+html[data-interface-theme="glass"] [data-lg-before]:not([data-lg-slot="true"])::before {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.62) !important;
   border-color: rgba(255, 255, 255, 0.16) !important;
   box-shadow: none !important;
@@ -211,8 +123,8 @@ html[data-interface-theme="glass"] .playlist-drawer:not(.playlist-drawer--capsul
   -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
 }
 
-/* Inner rename form inside `.navigation-popover` stays clean so the parent popover owns the smoky blur */
-html[data-interface-theme="glass"] .navigation-popover .saved-playlists__editor {
+/* The rename form shares the backdrop of its containing popover. */
+html[data-interface-theme="glass"] [data-lg-webview="navigation"] [data-lg-webview="content"] {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -222,13 +134,7 @@ html[data-interface-theme="glass"] .navigation-popover .saved-playlists__editor 
 
 /* Dropdown menus inside Playlist/Explorer, Subtitle Search, and overlays above settings (ColorPickerModal / ConfirmDialog)
    open on top of HTML cards, so they use their own smoky WebView glass with blur without blending underlying text */
-html[data-interface-theme="glass"] .navigation-popover,
-html[data-interface-theme="glass"] .subtitles-search-card .subtitles-search-card__track-picker-menu,
-html[data-interface-theme="glass"] .update-modal-card .version-picker-popover,
-html[data-interface-theme="glass"] .update-modal-capsule .version-picker-popover,
-html[data-interface-theme="glass"] .color-picker-modal:not(.color-picker-modal--capsule),
-html[data-interface-theme="glass"] .color-picker-modal--capsule .color-picker-card,
-html[data-interface-theme="glass"] .confirm-dialog {
+html[data-interface-theme="glass"] :is([data-lg-webview="navigation"], [data-lg-webview="popup"]) {
   background: rgba(var(--glass-tint-rgb, 16, 19, 26), 0.72) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   box-shadow: none !important;
@@ -237,8 +143,8 @@ html[data-interface-theme="glass"] .confirm-dialog {
 }
 
 /* Nested Capsule button islands when unslotted (fallback mode or exceeding 24-slot cap) */
-html[data-interface-theme="glass"] .player-controls-wrapper .controls-islands-row .controls-island:not(.controls-island--visualizer):not([data-lg-slot="true"]),
-html[data-interface-theme="glass"] .player-controls-wrapper .controls-islands-row .controls-island:not(.controls-island--visualizer):not([data-lg-slot="true"]):hover {
+html[data-interface-theme="glass"] [data-lg-anchor="controls-wrapper"] [data-lg-surface="bar-capsule"] [data-lg-material="nested"]:not([data-lg-slot="true"]),
+html[data-interface-theme="glass"] [data-lg-anchor="controls-wrapper"] [data-lg-surface="bar-capsule"] [data-lg-material="nested"]:not([data-lg-slot="true"]):hover {
   background: rgba(var(--glass-tint-rgb, 20, 22, 28), 0.26) !important;
   border-color: rgba(255, 255, 255, 0.15) !important;
   backdrop-filter: blur(22px) saturate(155%) !important;
@@ -247,22 +153,15 @@ html[data-interface-theme="glass"] .player-controls-wrapper .controls-islands-ro
 
 /* If the parent Capsule row already owns a GLSL slot, unslotted nested islands keep their translucent pill
    tint without spinning a redundant WebView2 backdrop-filter over a transparent HTML layer */
-html[data-interface-theme="glass"][data-liquid-glass-active="true"] .player-controls-wrapper .controls-islands-row[data-lg-slot="true"] .controls-island:not(.controls-island--visualizer):not([data-lg-slot="true"]) {
+html[data-interface-theme="glass"][data-liquid-glass-active="true"] [data-lg-anchor="controls-wrapper"] [data-lg-surface="bar-capsule"][data-lg-slot="true"] [data-lg-material="nested"]:not([data-lg-slot="true"]) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 /* During short initial GLSL warmup on video start, keep the readable 0.62 tint fill while avoiding
    a heavy temporary WebView2 backdrop-filter pass on primary chrome */
-html[data-interface-theme="glass"][data-liquid-glass-active="pending"] .titlebar,
-html[data-interface-theme="glass"][data-liquid-glass-active="pending"] .player-controls-wrapper :is(
-  .player-controls--modern,
-  .player-controls--docked,
-  .controls-islands-row,
-  .controls-island,
-  .controls-island--timeline,
-  .controls-island--time
-) {
+html[data-interface-theme="glass"][data-liquid-glass-active="pending"] [data-lg-anchor="top-bar"],
+html[data-interface-theme="glass"][data-liquid-glass-active="pending"] [data-lg-warmup] {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

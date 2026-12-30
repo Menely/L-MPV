@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React, { useCallback } from "react";
 import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -47,6 +48,7 @@ const TelegramIcon: React.FC<{ size?: number; className?: string }> = ({
 
 interface SettingsFooterProps {
   isCapsule: boolean;
+  glassRole: "settings-modal" | "settings-panel";
   appVersion: string;
   isLoadingVersionInfo: boolean;
   isCheckingUpdate: boolean;
@@ -62,6 +64,7 @@ interface SettingsFooterProps {
  */
 export const SettingsFooter = React.memo(function SettingsFooter({
   isCapsule,
+  glassRole,
   appVersion,
   isLoadingVersionInfo,
   isCheckingUpdate,
@@ -152,21 +155,21 @@ export const SettingsFooter = React.memo(function SettingsFooter({
   if (isCapsule) {
     return (
       <div className="settings-capsule-footer">
-        <div className="settings-card settings-card--footer-brand">
+        <div {...glassSurface(glassRole, { motion: "none" })} className="settings-card settings-card--footer-brand">
           {brandNode}
         </div>
 
-        <div className="settings-card settings-card--footer-socials">
+        <div {...glassSurface(glassRole, { motion: "none" })} className="settings-card settings-card--footer-socials">
           {socialButtonsNode}
         </div>
 
-        <div className="settings-card settings-card--footer-version">
+        <div {...glassSurface(glassRole, { motion: "none" })} className="settings-card settings-card--footer-version">
           {versionButtonNode}
           <span className="settings-footer__divider" aria-hidden="true" />
           {updateActionNode}
         </div>
 
-        <div className="settings-card settings-card--footer-edition">
+        <div {...glassSurface(glassRole, { motion: "none" })} className="settings-card settings-card--footer-edition">
           {editionNode}
         </div>
       </div>

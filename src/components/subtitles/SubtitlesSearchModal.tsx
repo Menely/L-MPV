@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import {
   useState,
   useEffect,
@@ -510,7 +511,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
       }}
       >
       <MotionSurface kind="popover" glslTracked={!isOpaque}
-        className={`media-info__section subtitles-search-card ${
+        {...glassSurface(!isCapsule && !isOpaque && "subtitles", { motion: "none" })} className={`media-info__section subtitles-search-card ${
           isCapsule ? "subtitles-search-card--capsule" : ""
         } ${
           isOpaque ? "subtitles-search-card--opaque" : ""
@@ -562,7 +563,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
               }}
             >
               {/* Card 1: Track selector */}
-              <div className="subtitles-card subtitles-card--track-picker">
+              <div {...glassSurface(!isOpaque && "subtitles", { motion: "none" })} className="subtitles-card subtitles-card--track-picker">
                 <TrackPicker
                   subTracks={subTracks}
                   activeTrack={activeTrack}
@@ -580,7 +581,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
               <button
                 type="button"
                 onClick={() => setFollowPlayback((prev) => !prev)}
-                className={`subtitles-card subtitles-card--follow-btn hover-bright ${
+                {...glassSurface(!isOpaque && "subtitles", { motion: "hover", selected: followPlayback })} className={`subtitles-card subtitles-card--follow-btn hover-bright ${
                   followPlayback ? "subtitles-card--follow-btn--active" : ""
                 }`}
                 title={dict.subtitlesSearch.followTooltip}
@@ -654,7 +655,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
           )
         ) : (
           <div
-            className={`subtitles-search-card__no-tracks ${isCapsule ? "subtitles-card" : ""}`}
+            {...glassSurface(isCapsule && !isOpaque && "subtitles", { motion: "none" })} className={`subtitles-search-card__no-tracks ${isCapsule ? "subtitles-card" : ""}`}
             style={{
               padding: "8px 12px",
               background: isCapsule ? undefined : "rgba(255, 255, 255, 0.03)",
@@ -671,6 +672,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
 
         {/* Search bar */}
         <SubtitleSearchBar
+          glassCard={isCapsule && !isOpaque}
           searchQuery={searchQuery}
           totalLines={lines.length}
           totalWords={corpusStats.totalWords}
@@ -697,7 +699,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
         />
 
         {/* Subtitle cue list */}
-        <div className="scroll-surface subtitles-search-card__list-surface">
+        <div {...glassSurface(isCapsule && !isOpaque && "subtitles-list", { motion: "none" })} className="scroll-surface subtitles-search-card__list-surface">
           <div
             ref={listContainerRef}
             onScroll={handleListScroll}
@@ -712,7 +714,7 @@ export function SubtitlesSearchModal({ onClose }: SubtitlesSearchModalProps) {
                 setFollowPlayback(false);
               }
             }}
-            className="custom-scrollbar subtitles-search-card__list"
+            data-lg-mutation="scroll" className="custom-scrollbar subtitles-search-card__list"
             style={{
               flex: 1,
               minHeight: 0,

@@ -447,7 +447,7 @@ test("SelectionRail, WebGL2 & Rubber engines, AnimationsSettingsSection, Rust Ui
   assert.match(settingsSync, /ANIMATION_PREFERENCES_CHANGED_EVENT/);
   assert.match(settingsSync, /TAB_ANIMATION_STYLE_CHANGED_EVENT/);
 
-  const presets = read("src/utils/presetsUtils.ts");
+  const presets = read("src/presets/types.ts");
   assert.match(presets, /tabAnimationStyle\?: TabAnimationStyle/);
   assert.match(presets, /animationPreferences\?: AnimationPreferences/);
 

@@ -137,7 +137,7 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle }: TitlebarPr
   const dragAttr = !isFullscreen ? true : undefined;
 
   return (
-    <div className="titlebar" data-tauri-drag-region={dragAttr}>
+    <div data-lg-anchor="top-bar" className="titlebar" data-tauri-drag-region={dragAttr}>
       {/* Left section: L-MPV logo */}
       <div className="titlebar__left" data-tauri-drag-region={dragAttr}>
         <span className="titlebar__title" data-tauri-drag-region={dragAttr}>

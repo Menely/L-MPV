@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
@@ -777,6 +778,7 @@ export function PlayerControls({
     timePosition === "timeline_floating_center" ? (
       <div className="timeline-floating-time">
         <TimeDisplay
+          glassLayout={controlBarStyle === "capsule" ? "capsule" : "classic"}
           className="time-display--floating-center"
           timeFormat={timeFormat}
           onCycleFormat={handleCycleTimeFormat}
@@ -869,7 +871,7 @@ export function PlayerControls({
 
   const renderVolumeSlider = () => (
     <div
-      className="volume-slider"
+      data-lg-mutation="ignore" className="volume-slider"
       onWheel={(e) => {
         const delta = e.deltaY < 0 ? 5 : -5;
         const newVol = Math.max(0, Math.min(150, volume + delta));
@@ -1276,7 +1278,7 @@ export function PlayerControls({
     // rather than mixing into the shared utilities card.
     const isAutoStandaloneSpeed = visibleButtons.speed !== true && isSpeedButtonShown();
     const speedCardNode = isAutoStandaloneSpeed ? (
-      <div key="utility-island-auto-speed" className="controls-island controls-island--speed">
+      <div key="utility-island-auto-speed" {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--speed">
         {renderSpeedButtonContent()}
       </div>
     ) : null;
@@ -1296,6 +1298,7 @@ export function PlayerControls({
         <>
           {speedCardNode}
           <div
+            {...glassSurface("bar-button", { motion: "none" })}
             className={
               toolbarRightTimeNode
                 ? "controls-island controls-island--utilities"
@@ -1361,7 +1364,7 @@ export function PlayerControls({
             card.items[card.items.length - 1].id === "fullscreen";
 
           return (
-            <div key={`utility-island-${card.cardIdx}`} className={`${islandClass} ${responsiveClass}`}>
+            <div key={`utility-island-${card.cardIdx}`} {...glassSurface("bar-button", { motion: "none" })} className={`${islandClass} ${responsiveClass}`}>
               {hasTime && toolbarRightTimeNode}
               {lastIsFullscreenInMulti ? (
                 <>
@@ -1392,7 +1395,7 @@ export function PlayerControls({
               card.items[0].id !== "speed" &&
               card.items[0].id !== "skipOpening"),
         ) && (
-          <div className="controls-island controls-island--fullscreen controls-island--single-icon controls-island--more-only">
+          <div {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--fullscreen controls-island--single-icon controls-island--more-only">
             {renderMoreButton()}
           </div>
         )}
@@ -1428,7 +1431,7 @@ export function PlayerControls({
 
   return (
     <div
-      className={`player-controls-wrapper ${
+data-lg-anchor="controls-wrapper"       className={`player-controls-wrapper ${
         isFullscreen ? "player-controls-wrapper--fullscreen" : ""
       } ${
         controlBarStyle === "docked" ? "player-controls-wrapper--docked" : ""

@@ -341,7 +341,7 @@ export function ScreenshotStageViewer({
   const visibleSlice = files.slice(startIdx, endIdx + 1);
 
   return (
-    <div ref={stageRef} className="screenshots-viewer" tabIndex={-1}>
+    <div ref={stageRef} data-lg-mutation="scroll" className="screenshots-viewer" tabIndex={-1}>
       <div className="screenshots-stage">
         <div
           className="screenshots-stage__canvas"

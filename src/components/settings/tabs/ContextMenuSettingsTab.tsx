@@ -395,7 +395,7 @@ export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
               items={itemKeys}
               strategy={verticalListSortingStrategy}
               >
-              <div className="cmenu-editor__list" ref={scrollContainerRef}>
+              <div data-lg-mutation="scroll" className="cmenu-editor__list" ref={scrollContainerRef}>
                 {entries.length === 0 ? (
                   <div className="cmenu-editor__empty">
                     <span>{dict.settings.contextMenuConfig.emptyCurrent}</span>
@@ -461,7 +461,7 @@ export const ContextMenuSettingsTab = memo(function ContextMenuSettingsTab() {
             <span>{dict.settings.contextMenuConfig.colAvailable}</span>
             <span className="cmenu-editor__count">{availableItems.length}</span>
           </div>
-          <div className="cmenu-editor__available-list">
+          <div data-lg-mutation="scroll" className="cmenu-editor__available-list">
             {availableItems.length === 0 ? (
               <div className="cmenu-editor__empty">
                 <Check size={16} className="t-accent" />

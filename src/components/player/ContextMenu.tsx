@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { saveAmbientSettings } from "../../utils/ambientPreviewQueue";
 import { useEffect, useLayoutEffect, useCallback, useRef, useState, useMemo } from "react";
 import { usePlayerState } from "../../contexts/PlayerStateContext";
@@ -1325,6 +1326,7 @@ export function ContextMenu({
             <ContextMenuSubmenu
               open={Boolean(isSubmenuOpen && item.children)}
               submenuKey={submenuId}
+              isCapsule={isCapsule}
               isLeftPosition={isLeftPosition}
               ariaLabel={item.label}
               useHoverRail={controlBarStyle !== "capsule"}
@@ -1359,6 +1361,7 @@ export function ContextMenu({
                 ? groupSubmenuChildren(item.children).map((group, gi) => (
                     <ContextMenuGroupCard
                       key={`group-${gi}`}
+                      submenu
                       ariaLabel={group.header}
                       className="context-menu__group"
                       openAnchorKey={isNestedSubmenu ? null : activeNestedSubmenu}
@@ -1471,7 +1474,7 @@ export function ContextMenu({
       ref={menuRef}
       role="menu"
       aria-label={dict.controls.contextMenu}
-      className={`context-menu ${
+      {...glassSurface(!isCapsule && "context-menu", { motion: "none" })} className={`context-menu ${
         isCapsule ? "context-menu--capsule" : ""
       }${mainRailActive ? " context-menu__hover-rail-host context-menu__hover-rail-host--active" : ""}`}
       style={{

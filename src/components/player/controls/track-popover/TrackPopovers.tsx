@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../../theme/liquidGlass/surfaceRoles";
 import React, { useRef } from "react";
 import { MotionSurface } from "../../../motion/MotionSurface";
 import { hoverRailHostClass, useHoverRail } from "../../../motion/useHoverRail";
@@ -111,6 +112,7 @@ export const TrackPopovers: React.FC<TrackPopoversProps> = ({
     }
   };
 
+  const isCapsule = controlBarStyle === "capsule";
   const rootClass = [
     "track-popover",
     controlBarStyle === "capsule" ? "track-popover--capsule" : "",
@@ -119,8 +121,9 @@ export const TrackPopovers: React.FC<TrackPopoversProps> = ({
     .join(" ");
 
   return (
-    <MotionSurface kind="popover" ref={popoverRef} className={rootClass}>
+    <MotionSurface kind="popover" ref={popoverRef} {...glassSurface(!isCapsule && "controls-popover")} className={rootClass}>
       <TrackPopoverHeader
+        isCapsule={isCapsule}
         title={isAudio ? dict.controls.audioTracks : dict.controls.subtitles}
         count={kindTracks.length}
         searchLabel={isAudio ? undefined : dict.controls.searchSubtitles}
@@ -135,7 +138,7 @@ export const TrackPopovers: React.FC<TrackPopoversProps> = ({
       />
 
       {!isAudio && (
-        <div className="track-popover__disable-sub-card">
+        <div {...glassSurface(isCapsule && "controls-popover", { motion: "none" })} className="track-popover__disable-sub-card">
           <TrackRow
             label={dict.controls.disableSubtitles}
             isActive={isNoSubsActive}
@@ -150,7 +153,7 @@ export const TrackPopovers: React.FC<TrackPopoversProps> = ({
         </div>
       )}
 
-      <div className="scroll-surface track-popover__list-surface">
+      <div {...glassSurface(isCapsule && "controls-popover", { motion: "none" })} className="scroll-surface track-popover__list-surface">
         <div
           ref={listRef}
           className={hoverRailHostClass("track-popover__list", hoverRail.hoverEnabled)}

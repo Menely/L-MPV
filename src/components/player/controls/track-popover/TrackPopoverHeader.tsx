@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import { Search } from "lucide-react";
 
@@ -5,6 +6,7 @@ import { Search } from "lucide-react";
  * Props for the track popover header.
  */
 export interface TrackPopoverHeaderProps {
+  isCapsule: boolean;
   /** Window title ("Audio Tracks" / "Subtitles"). */
   title: string;
   /** Number of available tracks for the counter badge. */
@@ -21,18 +23,19 @@ export interface TrackPopoverHeaderProps {
  * In other styles, renders as a standard header row of a monolithic window.
  */
 export const TrackPopoverHeader: React.FC<TrackPopoverHeaderProps> = ({
+  isCapsule,
   title,
   count,
   searchLabel,
   onSearch,
 }) => (
   <div className="track-popover__header">
-    <div className="track-popover__heading">
+    <div {...glassSurface(isCapsule && "controls-popover", { motion: "none" })} className="track-popover__heading">
       <span className="track-popover__title">{title}</span>
       <span className="track-popover__badge">{count}</span>
     </div>
     {onSearch && searchLabel && (
-      <div className="track-popover__header-actions">
+      <div {...glassSurface(isCapsule && "controls-popover", { motion: "none" })} className="track-popover__header-actions">
         <button
           type="button"
           className="track-popover__icon-btn"

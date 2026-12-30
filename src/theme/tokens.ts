@@ -623,10 +623,11 @@ export function applyUiFont(fontId: UiFontId, customFamily?: string): void {
  */
 export function saveUiFont(fontId: UiFontId, customFamily?: string): void {
   try {
+    const prevFont = localStorage.getItem(UI_FONT_STORAGE_KEY);
     localStorage.setItem(UI_FONT_STORAGE_KEY, fontId);
     if (customFamily) {
       localStorage.setItem(UI_FONT_FAMILY_STORAGE_KEY, customFamily);
-    } else if (UI_FONT_PRESETS.some((f) => f.id === fontId)) {
+    } else if (UI_FONT_PRESETS.some((f) => f.id === fontId) || prevFont !== fontId) {
       localStorage.removeItem(UI_FONT_FAMILY_STORAGE_KEY);
     }
   } catch (e) {

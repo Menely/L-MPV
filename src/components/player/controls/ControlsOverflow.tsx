@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Check, Settings } from "lucide-react";
 import { MotionSurface } from "../../motion/MotionSurface";
@@ -86,7 +87,7 @@ export function ControlsOverflow({
       id="player-controls-overflow"
       role="dialog"
       aria-label={dict.controls.more}
-      className="controls-overflow"
+      {...glassSurface("controls-overflow")} className="controls-overflow"
     >
       <div className="controls-overflow__title">{dict.controls.more}</div>
       <div

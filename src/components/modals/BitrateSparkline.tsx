@@ -45,7 +45,7 @@ export const BitrateSparkline = memo(function BitrateSparkline({
       width={WIDTH}
       height={HEIGHT}
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      className="media-info__sparkline"
+      data-lg-mutation="ignore" className="media-info__sparkline"
       aria-hidden="true"
       >
       <defs>

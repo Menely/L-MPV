@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React, { useState, useEffect } from "react";
 import { X, AlertCircle } from "lucide-react";
 import { RefreshMorphIcon } from "../../common/RefreshMorphIcon";
@@ -203,21 +204,21 @@ export const UpdateToast: React.FC<UpdateToastProps> = ({
     return (
       <MotionSurface kind="popover" className="update-toast update-toast--capsule">
         <div className="update-toast__capsule-header">
-          <div className="update-toast__island update-toast__island--info">
+          <div {...glassSurface("update-toast")} className="update-toast__island update-toast__island--info">
             {headerInfoContent}
           </div>
-          <div className="update-toast__island update-toast__island--close">
+          <div {...glassSurface("update-toast")} className="update-toast__island update-toast__island--close">
             {closeButton}
           </div>
         </div>
 
         {bodyContent && (
-          <div className="update-toast__island update-toast__island--body">
+          <div {...glassSurface("update-toast")} className="update-toast__island update-toast__island--body">
             {bodyContent}
           </div>
         )}
 
-        <div className="update-toast__island update-toast__island--actions">
+        <div {...glassSurface("update-toast")} className="update-toast__island update-toast__island--actions">
           {actionsContent}
         </div>
       </MotionSurface>
@@ -225,7 +226,7 @@ export const UpdateToast: React.FC<UpdateToastProps> = ({
   }
 
   return (
-    <MotionSurface kind="popover" className={`update-toast update-toast--${controlBarStyle}`}>
+    <MotionSurface kind="popover" {...glassSurface(!isCapsule && "update-toast")} className={`update-toast update-toast--${controlBarStyle}`}>
       <div className="update-toast__header">
         {headerInfoContent}
         {closeButton}

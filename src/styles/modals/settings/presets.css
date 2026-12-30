@@ -22,6 +22,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.presets-creator__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .presets-creator__title {
@@ -92,6 +101,40 @@
 
 .presets-creator__btn-save:active {
   filter: none;
+}
+
+.presets-creator__btn-save:disabled,
+.presets-share-card__btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.presets-share-card__input {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-sm);
+}
+
+.presets-share-card__btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) 14px;
+  background: var(--surface-level-3);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: var(--fs-base);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--t-fast) var(--ease-smooth),
+              border-color var(--t-fast) var(--ease-smooth),
+              color var(--t-fast) var(--ease-smooth);
+}
+
+.presets-share-card__btn-secondary:hover:not(:disabled) {
+  background: var(--hover-veil);
+  border-color: var(--border-pill-hover);
 }
 
 /* ─── Preset Lists ───────────────────────────────────────── */
@@ -463,7 +506,7 @@
   justify-content: center;
   gap: 6px;
   flex-shrink: 0;
-  width: 96px;
+  width: 122px;
   align-self: center;
 }
 
@@ -489,6 +532,15 @@
   justify-content: space-between;
   width: 100%;
   gap: 3px;
+}
+
+.preset-card__actions-row--builtin {
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.preset-card__actions-row--builtin .preset-action-btn--icon {
+  width: 28px;
 }
 
 .preset-card__actions-grid {
@@ -535,6 +587,13 @@
 
 .preset-action-btn--icon:hover svg {
   opacity: 1;
+}
+
+.preset-action-btn--copied,
+.presets-btn-text--copied {
+  color: var(--accent-text, var(--accent)) !important;
+  border-color: var(--selection-frame) !important;
+  background: var(--surface-accent-subtle) !important;
 }
 
 /* Preset deletion confirmation dialog */

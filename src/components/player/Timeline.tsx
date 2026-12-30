@@ -538,9 +538,9 @@ export const Timeline = React.memo(() => {
         />
       )}
 
-      <div className="timeline__track">
+      <div data-lg-mutation="ignore" className="timeline__track">
         <div
-          className="timeline__segments"
+          data-lg-mutation="ignore" className="timeline__segments"
           style={{
             gap: hasChapters ? "3px" : "0px",
           }}
@@ -567,7 +567,7 @@ export const Timeline = React.memo(() => {
         </div>
 
         <div
-          className={`timeline__thumb ${isDraggingState ? "timeline__thumb--dragging" : ""}`}
+          data-lg-mutation="ignore" className={`timeline__thumb ${isDraggingState ? "timeline__thumb--dragging" : ""}`}
           style={{ left: `${thumbPct}%` }}
         />
       </div>

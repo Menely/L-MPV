@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React, { useState, useEffect, useLayoutEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -243,12 +244,13 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
 
   return (
     <MotionSurface kind="popover"
-      className={rootClass}
+      {...glassSurface(!isCapsule && "media-info", { motion: "none" })} className={rootClass}
       role="dialog"
       aria-labelledby="media-info-title"
       onClick={(e) => e.stopPropagation()}
     >
       <MediaInfoHeader
+        isCapsule={isCapsule}
         title={dict.mediaInfo.title}
         closeLabel={dict.mediaInfo.close}
         activeTab={activeTab}
@@ -256,7 +258,7 @@ export const MediaInfoOverlay: React.FC<MediaInfoOverlayProps> = ({ onClose }) =
         onClose={handleClose}
       />
 
-      <div className="media-info__body">
+      <div data-lg-clip={isCapsule || undefined} className="media-info__body">
         {/* Tab 1: Summary */}
         {activeTab === "summary" && (
           <>

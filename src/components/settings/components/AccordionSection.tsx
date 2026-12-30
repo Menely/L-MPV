@@ -102,7 +102,7 @@ export const AccordionSection = memo(function AccordionSection({
       >
         <div className="settings-accordion__inner">
           <div
-            className={`settings-accordion__body${
+            data-lg-mutation="scroll" className={`settings-accordion__body${
               applyRestingHidden ? " settings-accordion__body--resting-closed" : ""
             }`}
           >

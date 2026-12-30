@@ -285,13 +285,13 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
         >
           {/* Top row of islands: Title and close button */}
           <div className="color-picker-capsule-header">
-            <div className="color-picker-card color-picker-capsule-card--header">
+            <div data-lg-webview="popup" className="color-picker-card color-picker-capsule-card--header">
               <Palette size={16} className="t-accent" style={{ flexShrink: 0 }} />
               <span className="color-picker-capsule-title">
                 {dict.settings.appearance.colorScheme.colorPickerTitle}
               </span>
             </div>
-            <div className="color-picker-card color-picker-capsule-card--close">
+            <div data-lg-webview="popup" className="color-picker-card color-picker-capsule-card--close">
               <button
                 ref={closeButtonRef}
                 type="button"
@@ -305,12 +305,12 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
           </div>
 
           {/* Center island: Color picker controls */}
-          <div className="color-picker-card color-picker-capsule-card--body">
+          <div data-lg-webview="popup" className="color-picker-card color-picker-capsule-card--body">
             {controlsContent}
           </div>
 
           {/* Bottom island: Symmetric action buttons */}
-          <div className="color-picker-card color-picker-capsule-card--footer">
+          <div data-lg-webview="popup" className="color-picker-card color-picker-capsule-card--footer">
             {actionsContent}
           </div>
         </MotionSurface>
@@ -320,7 +320,7 @@ export const ColorPickerModal: React.FC<ColorPickerModalProps> = ({
           kind="dialog"
           glslTracked={false}
           ref={dialogRef}
-          className={`modal color-picker-modal ${
+          data-lg-webview="popup" className={`modal color-picker-modal ${
             isModern ? "color-picker-modal--modern" : "color-picker-modal--docked"
           }`}
           role="dialog"

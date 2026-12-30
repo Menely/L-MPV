@@ -1,59 +1,48 @@
-import { SettingsIcon } from "../components/SettingsIcon";
-import { useTranslation } from "../../../i18n/LanguageContext";
-import { getIntlLocale } from "../../../i18n";
-import React, { useState, useEffect, useCallback, useRef, useId } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  Sparkles,
-  Plus,
-  Play,
-  Check,
-  RotateCw,
-  Edit2,
-  Trash2,
-  Download,
-  Upload,
-  Layers,
-  Scaling,
-  PanelsTopLeft,
-  Palette,
-  Eye,
-  AudioWaveform,
-  SlidersHorizontal,
-  Sun,
   ChevronDown,
+  Download,
   FolderOpen,
-  Keyboard,
-  Globe,
-  Droplets,
-  Aperture,
-  BarChart3,
+  Layers,
+  Palette,
+  Plus,
+  RotateCw,
+  Sparkles,
+  Upload,
 } from "lucide-react";
+import { useTranslation } from "../../../i18n/LanguageContext";
 import {
-  SettingsPreset,
   BUILT_IN_PRESETS,
-  captureCurrentSettings,
+  PresetShareCodeError,
   applySettingsPreset,
-  loadUserPresets,
-  saveUserPresets,
-  exportPresetToFile,
+  captureCurrentSettings,
+  copyPresetShareCode,
+  decodePresetShareCode,
   exportAllPresetsToFile,
-  importPresetsFromNativeDialog,
-  openPresetsFolder,
+  exportPresetToFile,
   getSavedActivePresetId,
-  saveActivePresetId,
+  importPresetsFromNativeDialog,
   isSettingsMatchingPreset,
+  loadUserPresets,
+  openPresetsFolder,
+  saveActivePresetId,
+  saveUserPresets,
+  type SettingsPreset,
 } from "../../../utils/presetsUtils";
-import { PLAYER_THEMES, PlayerThemeId } from "../../../theme/colors";
+import { EmptyState } from "../components/SettingBlocks";
+import { SettingsIcon } from "../components/SettingsIcon";
 import {
   getPreloadedUserPresets,
   loadPreloadedUserPresets,
   storeUserPresets,
 } from "../lib/settingsTabPreload";
-import { EmptyState } from "../components/SettingBlocks";
 import {
   getSettingsViewSession,
   updateSettingsViewSession,
 } from "../lib/settingsViewSession";
+import { PresetCard } from "./presets/PresetCard";
+import { PresetDeleteDialog } from "./presets/PresetDeleteDialog";
+import { PresetShareCodeBox } from "./presets/PresetShareCodeBox";
 
 const PRESETS_USER_OPEN_KEY = "l-mpv-presets-user-open";
 const PRESETS_BUILTIN_OPEN_KEY = "l-mpv-presets-builtin-open";
@@ -75,6 +64,17 @@ function writeGroupOpen(key: string, val: boolean): void {
   }
 }
 
+function makeUniquePresetName(baseName: string, existing: readonly SettingsPreset[]): string {
+  const trimmed = baseName.trim() || "Shared Preset";
+  const taken = new Set(existing.map((p) => p.name.trim().toLowerCase()));
+  if (!taken.has(trimmed.toLowerCase())) return trimmed;
+  let index = 2;
+  while (taken.has(`${trimmed} (${index})`.toLowerCase())) {
+    index += 1;
+  }
+  return `${trimmed} (${index})`;
+}
+
 interface PresetsSectionProps {
   /** Optional callback on preset apply for external handlers */
   onPresetApplied?: (preset: SettingsPreset) => void;
@@ -84,16 +84,17 @@ interface PresetsSectionProps {
  * Interactive settings preset management section in L-MPV.
  *
  * Lets the user snapshot the current visual and functional player configuration,
- * switch between presets in one click, rename, delete,
- * as well as export and import presets.
+ * switch between presets in one click, share or apply text codes without files,
+ * rename, delete, and export/import JSON presets.
  */
 export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied }) => {
-  const { dict, locale } = useTranslation();
+  const { dict } = useTranslation();
   const userPresetsId = useId();
   const builtInPresetsId = useId();
-  // Synchronous read of preloaded cache: first paint is already complete,
-  // settings window does not jump when data arrives.
-  const [userPresets, setUserPresets] = useState<SettingsPreset[]>(() => getPreloadedUserPresets() ?? []);
+
+  const [userPresets, setUserPresets] = useState<SettingsPreset[]>(
+    () => getPreloadedUserPresets() ?? [],
+  );
   const [newPresetName, setNewPresetName] = useState<string>(
     () => getSettingsViewSession().draftPresetName,
   );
@@ -101,6 +102,9 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     setNewPresetName(value);
     updateSettingsViewSession({ draftPresetName: value });
   }, []);
+
+  const [shareCodeInput, setShareCodeInput] = useState<string>("");
+  const [copiedCodeTarget, setCopiedCodeTarget] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string>("");
   const [pendingDelete, setPendingDelete] = useState<SettingsPreset | null>(null);
@@ -108,17 +112,23 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
   const [activePresetId, setActivePresetId] = useState<string | null>(
     () => getSavedActivePresetId(),
   );
-  // Groups collapsed by default: tab height is stable from first paint,
-  // selection is persisted across restarts.
-  const [isUserPresetsOpen, setIsUserPresetsOpen] = useState<boolean>(() => readGroupOpen(PRESETS_USER_OPEN_KEY, false));
-  const [isBuiltInPresetsOpen, setIsBuiltInPresetsOpen] = useState<boolean>(() => readGroupOpen(PRESETS_BUILTIN_OPEN_KEY, false));
+
+  const [isUserPresetsOpen, setIsUserPresetsOpen] = useState<boolean>(
+    () => readGroupOpen(PRESETS_USER_OPEN_KEY, false),
+  );
+  const [isBuiltInPresetsOpen, setIsBuiltInPresetsOpen] = useState<boolean>(
+    () => readGroupOpen(PRESETS_BUILTIN_OPEN_KEY, false),
+  );
   const [hasUserPresetsOpened, setHasUserPresetsOpened] = useState<boolean>(isUserPresetsOpen);
-  const [hasBuiltInPresetsOpened, setHasBuiltInPresetsOpened] = useState<boolean>(isBuiltInPresetsOpen);
+  const [hasBuiltInPresetsOpened, setHasBuiltInPresetsOpened] = useState<boolean>(
+    isBuiltInPresetsOpen,
+  );
   if (isUserPresetsOpen && !hasUserPresetsOpened) setHasUserPresetsOpened(true);
   if (isBuiltInPresetsOpen && !hasBuiltInPresetsOpened) setHasBuiltInPresetsOpened(true);
 
   const isMountedRef = useRef<boolean>(true);
   const toastTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
   const detectTimerRef = useRef<number | null>(null);
   const detectRevisionRef = useRef(0);
   const userPresetsRef = useRef<SettingsPreset[]>([]);
@@ -137,7 +147,19 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     }, 2800);
   }, []);
 
-  // Determine which preset matches current player settings
+  const flashCopiedTarget = useCallback((targetId: string) => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    setCopiedCodeTarget(targetId);
+    copiedTimerRef.current = window.setTimeout(() => {
+      if (isMountedRef.current) {
+        setCopiedCodeTarget(null);
+      }
+      copiedTimerRef.current = null;
+    }, 1800);
+  }, []);
+
   const detectActivePreset = useCallback(async (availablePresets?: SettingsPreset[]) => {
     const revision = ++detectRevisionRef.current;
     try {
@@ -169,12 +191,11 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         saveActivePresetId(null);
         setActivePresetId(null);
       }
-    } catch (e) {
-      console.error("Ошибка проверки активного пресета:", e);
+    } catch (error) {
+      console.error("Failed to check active preset:", error);
     }
   }, []);
 
-  // Initial load of user presets
   useEffect(() => {
     isMountedRef.current = true;
     loadPreloadedUserPresets()
@@ -188,24 +209,25 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           detectTimerRef.current = window.setTimeout(() => {
             detectTimerRef.current = null;
             if (isMountedRef.current) {
-              detectActivePreset([...presets, ...BUILT_IN_PRESETS]);
+              void detectActivePreset([...presets, ...BUILT_IN_PRESETS]);
             }
           }, 260);
         }
       })
       .catch((err) => {
-        console.error("Ошибка загрузки пресетов:", err);
+        console.error("Failed to load presets:", err);
       });
 
     const handleFocus = () => {
-      // Load without forcing redundant disk read
       loadPreloadedUserPresets(false)
         .then((presets) => {
           if (isMountedRef.current) {
             setUserPresets(presets);
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn("Skipped preset focus refresh:", err);
+        });
     };
 
     const handleSettingsChanged = () => {
@@ -214,7 +236,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       }
       detectTimerRef.current = window.setTimeout(() => {
         detectTimerRef.current = null;
-        detectActivePreset();
+        void detectActivePreset();
       }, 250);
     };
 
@@ -225,7 +247,8 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           window.clearTimeout(detectTimerRef.current);
           detectTimerRef.current = null;
         }
-        setActivePresetId(customEvent.detail.id);
+        const savedId = getSavedActivePresetId();
+        setActivePresetId(savedId === customEvent.detail.id ? customEvent.detail.id : savedId);
       }
     };
 
@@ -248,27 +271,28 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
       if (detectTimerRef.current !== null) {
         window.clearTimeout(detectTimerRef.current);
       }
     };
   }, [detectActivePreset]);
 
-  // Manual preset list refresh
   const handleReload = async () => {
     try {
       const presets = await loadUserPresets();
       storeUserPresets(presets);
       setUserPresets(presets);
-      detectActivePreset([...presets, ...BUILT_IN_PRESETS]);
+      void detectActivePreset([...presets, ...BUILT_IN_PRESETS]);
       showToast(dict.settings.presets.toastUpdatedList);
     } catch (err) {
-      console.error("Ошибка перезагрузки пресетов:", err);
+      console.error("Failed to reload presets:", err);
       showToast(dict.settings.presets.toastReloadFail);
     }
   };
 
-  // Save current settings under a new name
   const handleSaveCurrent = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const name = newPresetName.trim();
@@ -281,7 +305,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     try {
       const newPreset = await captureCurrentSettings(name);
       const existingIdx = userPresets.findIndex(
-        (p) => p.name.trim().toLowerCase() === name.toLowerCase()
+        (p) => p.name.trim().toLowerCase() === name.toLowerCase(),
       );
       let updated: SettingsPreset[];
       let targetId = newPreset.id;
@@ -302,39 +326,39 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       }
       setUserPresets(updated);
       await saveUserPresets(updated);
-       updateDraftName("");
+      updateDraftName("");
       saveActivePresetId(targetId);
       setActivePresetId(targetId);
     } catch (err) {
       setUserPresets(previous);
-      console.error("Ошибка сохранения пресета:", err);
+      console.error("Failed to save preset:", err);
       showToast(dict.settings.presets.toastSaveFail);
     }
   };
 
-  // Apply preset
-  const handleApply = async (preset: SettingsPreset) => {
+  const handleApply = useCallback(async (preset: SettingsPreset) => {
     try {
       await applySettingsPreset(preset);
       saveActivePresetId(preset.id);
       setActivePresetId(preset.id);
-      showToast(dict.settings.presets.toastApplied(preset.name));
-      if (onPresetApplied) {
-        onPresetApplied(preset);
-      }
+      const displayName =
+        preset.isBuiltIn && dict.settings.presets.builtinPresets[preset.id]?.name
+          ? dict.settings.presets.builtinPresets[preset.id].name
+          : preset.name;
+      showToast(dict.settings.presets.toastApplied(displayName));
+      onPresetApplied?.(preset);
     } catch (err) {
-      console.error("Ошибка применения пресета:", err);
+      console.error("Failed to apply preset:", err);
       showToast(dict.settings.presets.toastApplyFail);
     }
-  };
+  }, [dict.settings.presets, onPresetApplied, showToast]);
 
-  // Overwrite preset with current player settings
-  const handleOverwrite = async (preset: SettingsPreset) => {
-    const previous = userPresets;
+  const handleOverwrite = useCallback(async (preset: SettingsPreset) => {
+    const previous = userPresetsRef.current;
     try {
       const fresh = await captureCurrentSettings(preset.name);
-      const updated = userPresets.map((p) =>
-        p.id === preset.id ? { ...p, data: fresh.data, updatedAt: Date.now() } : p
+      const updated = previous.map((p) =>
+        p.id === preset.id ? { ...p, data: fresh.data, updatedAt: Date.now() } : p,
       );
       setUserPresets(updated);
       await saveUserPresets(updated);
@@ -343,29 +367,29 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       showToast(dict.settings.presets.toastPresetUpdated(preset.name));
     } catch (err) {
       setUserPresets(previous);
-      console.error("Ошибка обновления пресета:", err);
+      console.error("Failed to overwrite preset:", err);
       showToast(dict.settings.presets.toastUpdateFail);
     }
-  };
+  }, [dict.settings.presets, showToast]);
 
-  // Delete user preset
-  const handleDelete = async (preset: SettingsPreset) => {
-    const previous = userPresets;
-    const updated = userPresets.filter((p) => p.id !== preset.id);
+  // Delete user preset using latest ref/storage state to avoid stale closures inside confirm dialog
+  const handleDelete = useCallback(async (preset: SettingsPreset) => {
+    const previous = userPresetsRef.current;
+    const updated = previous.filter((p) => p.id !== preset.id);
     try {
       setUserPresets(updated);
       await saveUserPresets(updated);
-      if (activePresetId === preset.id) {
+      if (getSavedActivePresetId() === preset.id) {
         saveActivePresetId(null);
         setActivePresetId(null);
       }
       showToast(dict.settings.presets.toastDeleted(preset.name));
     } catch (err) {
       setUserPresets(previous);
-      console.error("Ошибка удаления пресета:", err);
+      console.error("Failed to delete preset:", err);
       showToast(dict.settings.presets.toastSaveFail);
     }
-  };
+  }, [dict.settings.presets, showToast]);
 
   // Custom confirmation dialog instead of system window.confirm
   const requestDelete = useCallback((preset: SettingsPreset) => {
@@ -380,7 +404,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     const target = pendingDelete;
     setPendingDelete(null);
     if (target) void handleDelete(target);
-  }, [pendingDelete]);
+  }, [pendingDelete, handleDelete]);
 
   // Escape closes the dialog without reaching the global settings handler
   useEffect(() => {
@@ -396,6 +420,15 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [pendingDelete, cancelDelete]);
 
+  const handleStartRename = useCallback((preset: SettingsPreset) => {
+    setEditingId(preset.id);
+    setEditingName(preset.name);
+  }, []);
+
+  const handleCancelRename = useCallback(() => {
+    setEditingId(null);
+  }, []);
+
   // Save new preset name
   const handleSaveRename = async (presetId: string) => {
     const trimmed = editingName.trim();
@@ -405,7 +438,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
     if (!current || current.name === trimmed) return;
     const previous = userPresets;
     const updated = userPresets.map((p) =>
-      p.id === presetId ? { ...p, name: trimmed, updatedAt: Date.now() } : p
+      p.id === presetId ? { ...p, name: trimmed, updatedAt: Date.now() } : p,
     );
     try {
       setUserPresets(updated);
@@ -413,7 +446,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       showToast(dict.settings.presets.toastRenamed(trimmed));
     } catch (err) {
       setUserPresets(previous);
-      console.error("Ошибка переименования пресета:", err);
+      console.error("Failed to rename preset:", err);
       showToast(dict.settings.presets.toastSaveFail);
     }
   };
@@ -430,13 +463,12 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       showToast(dict.settings.presets.toastImported(imported.length));
     } catch (err) {
       if (isMountedRef.current) setUserPresets(previous);
-      console.error("Ошибка импорта:", err);
+      console.error("Failed to import preset:", err);
       showToast(dict.settings.presets.toastImportFail);
     }
   };
 
-  // Export single preset via Explorer dialog
-  const handleExportSingle = async (preset: SettingsPreset) => {
+  const handleExportSingle = useCallback(async (preset: SettingsPreset) => {
     try {
       const savedPath = await exportPresetToFile(preset);
       if (savedPath) {
@@ -444,12 +476,11 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         showToast(dict.settings.presets.toastExported(fileName));
       }
     } catch (err) {
-      console.error("Ошибка экспорта пресета:", err);
+      console.error("Failed to export preset:", err);
       showToast(dict.settings.presets.toastExportFail);
     }
-  };
+  }, [dict.settings.presets, showToast]);
 
-  // Export all presets via Explorer dialog
   const handleExportAll = async () => {
     try {
       const savedPath = await exportAllPresetsToFile(userPresets);
@@ -458,419 +489,156 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
         showToast(dict.settings.presets.toastExportAll(fileName));
       }
     } catch (err) {
-      console.error("Ошибка экспорта всех пресетов:", err);
+      console.error("Failed to export all presets:", err);
       showToast(dict.settings.presets.toastExportAllFail);
     }
   };
 
-  // Open config/presets folder in Windows Explorer
   const handleOpenFolder = async () => {
     try {
       await openPresetsFolder();
     } catch (err) {
-      console.error("Ошибка открытия папки:", err);
+      console.error("Failed to open presets folder:", err);
       showToast(dict.settings.presets.toastOpenFolderFail);
     }
   };
 
-  // Date formatting
-  const formatDate = (timestamp: number): string => {
-    try {
-      const dateLocale = getIntlLocale(locale);
-      return new Date(timestamp).toLocaleDateString(dateLocale, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return "";
-    }
-  };
-
-  // Render preset parameter badges
-  const renderPresetBadges = (preset: SettingsPreset) => {
-    const { data } = preset;
-    const isWindows = data.accentColor === "windows";
-    const colorHex = isWindows ? "#7fc7ff" : data.accentColor;
-    const themeConfig = data.playerTheme ? PLAYER_THEMES[data.playerTheme as PlayerThemeId] : null;
-
-    // Determine corner radius description per current UI_RADIUS_PRESETS tokens
-    let radiusText = "";
-    if (data.uiRadius) {
-      if (typeof data.uiRadius === "string") {
-        const rStr = data.uiRadius as string;
-        const valMap: Record<string, string> = { none: "0px", minimal: "8px", default: "16px", smooth: "22px", pill: "30px" };
-        radiusText = dict.settings.presets.radiusLabel(valMap[rStr] || rStr);
-      } else {
-        radiusText = dict.settings.presets.radiusLabel(`${data.uiRadius.value ?? 16}px`);
+  const showShareCodeDecodeError = useCallback((error: unknown) => {
+    if (error instanceof PresetShareCodeError) {
+      switch (error.reason) {
+        case "empty":
+          showToast(dict.settings.presets.toastCodeEmpty);
+          return;
+        case "not_a_code":
+          showToast(dict.settings.presets.toastCodeInvalid);
+          return;
+        case "unsupported_version":
+          showToast(dict.settings.presets.toastCodeUnsupported);
+          return;
+        case "too_large":
+        case "corrupted":
+          showToast(dict.settings.presets.toastCodeCorrupted);
+          return;
       }
     }
+    showToast(dict.settings.presets.toastCodeCorrupted);
+  }, [dict.settings.presets, showToast]);
 
-    // Determine UI scale
-    const scaleValue = data.uiScale?.value ?? 1.0;
-    const scaleText = Math.round(scaleValue * 100) !== 100 ? `${dict.settings.appearance.scale}: ${Math.round(scaleValue * 100)}%` : null;
+  const handleCopyPresetCode = useCallback(async (preset: SettingsPreset) => {
+    try {
+      const localizedName =
+        preset.isBuiltIn && dict.settings.presets.builtinPresets[preset.id]?.name
+          ? dict.settings.presets.builtinPresets[preset.id].name
+          : preset.name;
+      await copyPresetShareCode({ ...preset, name: localizedName });
+      flashCopiedTarget(preset.id);
+      showToast(dict.settings.presets.toastCodeCopied(localizedName));
+    } catch (err) {
+      console.error("Failed to copy preset share code:", err);
+      showToast(dict.settings.presets.toastCodeCopyFail);
+    }
+  }, [dict.settings.presets, flashCopiedTarget, showToast]);
 
-    // Hotkey count
-    const hotkeyCount = data.customHotkeys ? Object.keys(data.customHotkeys).length : 0;
+  const handleCopyCurrentCode = useCallback(async () => {
+    try {
+      const fallbackName = newPresetName.trim() || dict.settings.presets.currentStyleDefaultName;
+      const snapshot = await captureCurrentSettings(fallbackName);
+      await copyPresetShareCode(snapshot);
+      flashCopiedTarget("__current__");
+      showToast(dict.settings.presets.toastCurrentCodeCopied);
+    } catch (err) {
+      console.error("Failed to copy current settings code:", err);
+      showToast(dict.settings.presets.toastCodeCopyFail);
+    }
+  }, [dict.settings.presets, flashCopiedTarget, newPresetName, showToast]);
 
-    const isGlassPreset = data.playerInterfaceTheme === "glass";
-    const interfaceLabel = data.playerInterfaceTheme
-      ? isGlassPreset
-        ? "Liquid Glass"
-        : "L-MPV"
-      : null;
-    const rawBarStyle = isGlassPreset
-      ? (data.liquidGlassStyle || data.controlBarStyle)
-      : data.controlBarStyle;
-    const barStyleLabel =
-      rawBarStyle === "capsule"
-        ? dict.settings.appearance.styleCapsule
-        : rawBarStyle === "docked"
-          ? `Classic · ${dict.settings.appearance.panelDocked}`
-          : rawBarStyle
-            ? `Classic · ${dict.settings.appearance.panelFloating}`
-            : null;
-    const glassTintId = (data.liquidGlassTint || "transparent") as string;
-    const glassTintConfig =
-      glassTintId !== "transparent" && glassTintId in PLAYER_THEMES
-        ? PLAYER_THEMES[glassTintId as PlayerThemeId]
-        : null;
+  const handlePasteClipboardCode = useCallback(async () => {
+    try {
+      if (!navigator.clipboard?.readText) {
+        throw new Error("Clipboard read unavailable");
+      }
+      const text = await navigator.clipboard.readText();
+      if (text && text.trim()) {
+        setShareCodeInput(text.trim());
+      } else {
+        showToast(dict.settings.presets.toastCodeEmpty);
+      }
+    } catch (err) {
+      console.error("Failed to read clipboard for preset share code:", err);
+      showToast(dict.settings.presets.toastClipboardReadFail);
+    }
+  }, [dict.settings.presets, showToast]);
 
-    return (
-      <div className="preset-card__tags">
-        {/* 0. Interface appearance mode (L-MPV / Liquid Glass) */}
-        {interfaceLabel && (
-          <div className="preset-tag">
-            <Layers size={12} />
-            <span>{interfaceLabel}</span>
-          </div>
-        )}
+  const handleApplyShareCode = useCallback(async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    let decoded: SettingsPreset;
+    try {
+      decoded = decodePresetShareCode(shareCodeInput);
+    } catch (err) {
+      showShareCodeDecodeError(err);
+      return;
+    }
 
-        {/* 0.1 Control bar style (Capsule / Classic) */}
-        {barStyleLabel && (
-          <div className="preset-tag">
-            <Palette size={12} />
-            <span>{barStyleLabel}</span>
-          </div>
-        )}
+    try {
+      await applySettingsPreset(decoded, { persistActiveId: false });
+      setActivePresetId(null);
+      setShareCodeInput("");
+      showToast(dict.settings.presets.toastApplied(decoded.name));
+      onPresetApplied?.(decoded);
+    } catch (err) {
+      console.error("Failed to apply preset from share code:", err);
+      showToast(dict.settings.presets.toastApplyFail);
+    }
+  }, [dict.settings.presets, onPresetApplied, shareCodeInput, showShareCodeDecodeError, showToast]);
 
-        {/* 1. Liquid Glass tint or L-MPV player theme */}
-        {isGlassPreset ? (
-          (() => {
-            const tintName =
-              glassTintId === "transparent"
-                ? dict.settings.appearance.colorScheme.playerThemes.transparent || "Прозрачный"
-                : dict.settings.appearance.colorScheme.playerThemes[glassTintId] ||
-                  glassTintConfig?.name ||
-                  glassTintId;
-            return (
-              <div
-                className="preset-tag"
-                title={dict.settings.presets.glassTintTitle(tintName)}
-              >
-                {glassTintConfig ? (
-                  <span
-                    className="preset-tag__color-dot"
-                    style={{
-                      backgroundColor: glassTintConfig.dotColor,
-                      border: "1.5px solid rgba(255, 255, 255, 0.35)",
-                    }}
-                  />
-                ) : (
-                  <span className="preset-tag__color-dot preset-tag__color-dot--transparent" />
-                )}
-                <span>{dict.settings.presets.glassTintLabel(tintName)}</span>
-              </div>
-            );
-          })()
-        ) : (
-          themeConfig &&
-          (() => {
-            const themeName = data.playerTheme
-              ? dict.settings.appearance.colorScheme.playerThemes[data.playerTheme] || themeConfig.name
-              : themeConfig.name;
-            return (
-              <div className="preset-tag" title={dict.settings.presets.themeTitle(themeName)}>
-                <span
-                  className="preset-tag__color-dot"
-                  style={{
-                    backgroundColor: themeConfig.dotColor,
-                    border: "1.5px solid rgba(255, 255, 255, 0.35)",
-                  }}
-                />
-                <span>{dict.settings.presets.themeLabel(themeName)}</span>
-              </div>
-            );
-          })()
-        )}
+  const handleSaveShareCode = useCallback(async () => {
+    let decoded: SettingsPreset;
+    try {
+      decoded = decodePresetShareCode(shareCodeInput);
+    } catch (err) {
+      showShareCodeDecodeError(err);
+      return;
+    }
 
-        {/* 2. Accent color */}
-        {data.accentColor && (
-          <div className="preset-tag" title={dict.settings.presets.accentTitle(data.accentColor)}>
-            <span
-              className="preset-tag__color-dot"
-              style={{
-                backgroundColor: colorHex,
-                boxShadow: "none",
-              }}
-            />
-            <span>{isWindows ? "Windows" : data.accentColor.toUpperCase()}</span>
-          </div>
-        )}
+    const previous = userPresetsRef.current;
+    const uniqueName = makeUniquePresetName(decoded.name, previous);
+    const presetToSave: SettingsPreset = { ...decoded, name: uniqueName };
+    const updated = [presetToSave, ...previous];
 
-        {/* 3. Neon glow intensity */}
-        {data.glowIntensity && data.glowIntensity !== "off" && (
-          <div className="preset-tag" title={dict.settings.presets.neonTitle}>
-            <Sparkles size={12} color="var(--accent-text, var(--accent))" />
-            <span>
-              {data.glowIntensity === "soft"
-                ? dict.settings.presets.neonSoft
-                : data.glowIntensity === "medium"
-                ? dict.settings.presets.neonBalance
-                : dict.settings.presets.neonIntense}
-            </span>
-          </div>
-        )}
+    try {
+      setUserPresets(updated);
+      await saveUserPresets(updated);
+    } catch (err) {
+      setUserPresets(previous);
+      console.error("Failed to save preset from share code:", err);
+      showToast(dict.settings.presets.toastSaveFail);
+      return;
+    }
 
-        {/* 4. Blur */}
-        {data.ambient && (
-          <div className="preset-tag">
-            <Sun size={12} />
-            <span>
-              {data.ambient.mode === "blur"
-                ? dict.settings.presets.ambientBlur
-                : dict.settings.presets.ambientOff}
-            </span>
+    setShareCodeInput("");
+    if (!isUserPresetsOpen) {
+      setIsUserPresetsOpen(true);
+      writeGroupOpen(PRESETS_USER_OPEN_KEY, true);
+    }
 
-          </div>
-        )}
-
-        {/* 5. Audio visualizer */}
-        {data.visualizer && (
-          <div className="preset-tag" title={dict.settings.presets.visualizerTitle}>
-            <AudioWaveform size={12} />
-            <span>
-              {data.visualizer.enabled && data.visualizer.placement !== "off"
-                ? dict.settings.presets.visualizerMode(data.visualizer.mode)
-                : dict.settings.presets.visualizerOff}
-            </span>
-          </div>
-        )}
-
-        {/* 5.1. Timeline activity heatmap */}
-        {data.heatmap?.enabled && (
-          <div className="preset-tag" title={dict.settings.presets.heatmapTitle}>
-            <BarChart3 size={12} />
-            <span>{dict.settings.presets.heatmapLabel(data.heatmap.style)}</span>
-          </div>
-        )}
-
-        {/* 6. Liquid Glass blur and refraction or L-MPV UI opacity */}
-        {isGlassPreset ? (
-          <>
-            {typeof data.liquidGlassBlur === "number" && (
-              <div className="preset-tag" title={dict.settings.presets.glassBlurTitle}>
-                <Droplets size={12} />
-                <span>{dict.settings.presets.glassBlurLabel(Math.round(data.liquidGlassBlur))}</span>
-              </div>
-            )}
-            {typeof data.liquidGlassRefraction === "number" && (
-              <div className="preset-tag" title={dict.settings.presets.glassRefractionTitle}>
-                <Aperture size={12} />
-                <span>
-                  {dict.settings.presets.glassRefractionLabel(
-                    Math.round(data.liquidGlassRefraction),
-                  )}
-                </span>
-              </div>
-            )}
-            {typeof data.liquidGlassDispersion === "number" && (
-              <div className="preset-tag" title={dict.settings.presets.glassDispersionTitle}>
-                <Sparkles size={12} />
-                <span>
-                  {dict.settings.presets.glassDispersionLabel(
-                    Math.round(data.liquidGlassDispersion),
-                  )}
-                </span>
-              </div>
-            )}
-          </>
-        ) : (
-          typeof data.uiOpacity === "number" &&
-          data.uiOpacity < 1 && (
-            <div className="preset-tag" title={dict.settings.presets.opacityTitle}>
-              <Eye size={12} />
-              <span>{Math.round(data.uiOpacity * 100)}%</span>
-            </div>
-          )
-        )}
-
-        {/* 7. Corner radius */}
-        {radiusText && (
-          <div className="preset-tag" title={dict.settings.presets.radiusTitleTooltip}>
-            <SlidersHorizontal size={12} />
-            <span>{radiusText}</span>
-          </div>
-        )}
-
-        {/* 8. UI scale (if not 100%) */}
-        {scaleText && (
-          <div className="preset-tag" title={dict.settings.presets.scaleTitle}>
-            <Scaling size={12} />
-            <span>{scaleText}</span>
-          </div>
-        )}
-
-        {/* 9. Custom keybindings (if any) */}
-        {hotkeyCount> 0 && (
-          <div className="preset-tag" title={dict.settings.presets.hotkeysTitle}>
-            <Keyboard size={12} />
-            <span>{dict.settings.presets.hotkeysLabel(hotkeyCount)}</span>
-          </div>
-        )}
-
-        {/* 10. UI language (if saved in preset) */}
-        {data.language && (
-          <div className="preset-tag" title={`${dict.settings.general.languageTitle}: ${data.language.toUpperCase()}`}>
-            <Globe size={12} />
-            <span>{data.language.toUpperCase()}</span>
-          </div>
-        )}
-
-        {/* 11. Settings menu style (if saved in preset) */}
-        {data.settingsStyle && (
-          <div className="preset-tag" title={`${dict.settings.appearance.settingsWindow.title}: ${data.settingsStyle === "modal" ? dict.settings.appearance.settingsWindow.modal : dict.settings.appearance.settingsWindow.sidebar}`}>
-            <PanelsTopLeft size={12} />
-            <span>{data.settingsStyle === "modal" ? dict.settings.appearance.settingsWindow.modal : dict.settings.appearance.settingsWindow.sidebar}</span>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  // Unified preset card renderer (for both user and built-in presets)
-  const renderPresetCard = (preset: SettingsPreset) => {
-    const isBuiltIn = !!preset.isBuiltIn;
-    const isEditing = editingId === preset.id;
-    const isApplied = activePresetId === preset.id;
-
-    return (
-      <div key={preset.id} className={`preset-card ${isBuiltIn ? "preset-card--builtin" : ""} ${isApplied ? "preset-card--active" : ""}`}>
-        <div className="preset-card__top">
-          <div className="preset-card__info">
-            <div className="preset-card__name-row">
-              {isEditing ? (
-                <input
-                  type="text"
-                  className="preset-card__rename-input"
-                  value={editingName}
-                  autoFocus
-                  onChange={(e) => setEditingName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSaveRename(preset.id);
-                    if (e.key === "Escape") setEditingId(null);
-                  }}
-                  onBlur={() => handleSaveRename(preset.id)}
-                />
-              ) : (
-                <span className="preset-card__name" title={isBuiltIn && dict.settings.presets.builtinPresets[preset.id]?.name ? dict.settings.presets.builtinPresets[preset.id].name : preset.name}>
-                  {isBuiltIn && dict.settings.presets.builtinPresets[preset.id]?.name ? dict.settings.presets.builtinPresets[preset.id].name : preset.name}
-                </span>
-              )}
-              {isBuiltIn ? (
-                <span className="preset-card__badge-builtin">{dict.settings.presets.badgeBuiltin}</span>
-              ) : (
-                <span className="preset-card__meta">
-                  {formatDate(preset.updatedAt || preset.createdAt)}
-                </span>
-              )}
-            </div>
-
-            {isBuiltIn && (preset.description || dict.settings.presets.builtinPresets[preset.id]?.description) && (
-              <span className="preset-card__desc">
-                {dict.settings.presets.builtinPresets[preset.id]?.description || preset.description}
-              </span>
-            )}
-
-            {renderPresetBadges(preset)}
-          </div>
-
-          <div className="preset-card__actions-col">
-            <button
-              type="button"
-              className={`preset-action-btn ${isApplied ? "preset-action-btn--applied" : "preset-action-btn--apply"}`}
-              onClick={() => handleApply(preset)}
-              title={isBuiltIn ? dict.settings.presets.btnApplyBuiltinTitle : dict.settings.presets.btnApplyUserTitle}
-              >
-              {isApplied ? (
-                <Check size={14} strokeWidth={2.5} className="no-shrink" />
-              ) : (
-                <Play size={14} className="no-shrink" />
-              )}
-              <span>{isApplied ? dict.settings.presets.btnActive : dict.settings.presets.btnApply}</span>
-            </button>
-
-            {!isBuiltIn ? (
-              <div className="preset-card__actions-row">
-                <button
-                  type="button"
-                  className="preset-action-btn preset-action-btn--icon"
-                  onClick={() => handleOverwrite(preset)}
-                  title={dict.settings.presets.btnUpdateTitle}
-                  aria-label={dict.settings.presets.btnUpdateTitle}
-                  >
-                  <RotateCw size={12} />
-                </button>
-
-                <button
-                  type="button"
-                  className="preset-action-btn preset-action-btn--icon"
-                  onClick={() => {
-                    setEditingId(preset.id);
-                    setEditingName(preset.name);
-                  }}
-                  title={dict.settings.presets.btnRenameTitle}
-                  aria-label={dict.settings.presets.btnRenameTitle}
-                  >
-                  <Edit2 size={12} />
-                </button>
-
-                <button
-                  type="button"
-                  className="preset-action-btn preset-action-btn--icon"
-                  onClick={() => handleExportSingle(preset)}
-                  title={dict.settings.presets.btnExportTitle}
-                  aria-label={dict.settings.presets.btnExportTitle}
-                  >
-                  <Download size={12} />
-                </button>
-
-                <button
-                  type="button"
-                  className="preset-action-btn preset-action-btn--icon preset-action-btn--danger"
-                  onClick={() => requestDelete(preset)}
-                  title={dict.settings.presets.btnDeleteConfirm}
-                  aria-label={dict.settings.presets.btnDeleteConfirm}
-                  >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="preset-action-btn preset-action-btn--icon"
-                onClick={() => handleExportSingle(preset)}
-                title={dict.settings.presets.btnExportTitle}
-                aria-label={dict.settings.presets.btnExportTitle}
-                >
-                <Download size={13} />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
+    try {
+      await applySettingsPreset(presetToSave);
+      saveActivePresetId(presetToSave.id);
+      setActivePresetId(presetToSave.id);
+      showToast(dict.settings.presets.toastCodeSaved(presetToSave.name));
+      onPresetApplied?.(presetToSave);
+    } catch (err) {
+      console.error("Failed to apply saved preset from share code:", err);
+      showToast(dict.settings.presets.toastApplyFail);
+    }
+  }, [
+    dict.settings.presets,
+    isUserPresetsOpen,
+    onPresetApplied,
+    shareCodeInput,
+    showShareCodeDecodeError,
+    showToast,
+  ]);
 
   return (
     <div className="presets-container">
@@ -878,7 +646,9 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       <div className="presets-creator">
         <div className="presets-creator__header">
           <div className="presets-creator__title">
-            <SettingsIcon section><Sparkles size={18} color="var(--accent-text, var(--accent))" /></SettingsIcon>
+            <SettingsIcon section>
+              <Sparkles size={18} color="var(--accent-text, var(--accent))" />
+            </SettingsIcon>
             <span>{dict.settings.presets.saveCurrentTitle}</span>
           </div>
           <button
@@ -886,7 +656,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
             className="presets-btn-text"
             onClick={handleNativeImport}
             title={dict.settings.presets.importTitle}
-            >
+          >
             <Upload size={14} />
             <span>{dict.settings.presets.btnImport}</span>
           </button>
@@ -901,7 +671,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
             className="presets-creator__input"
             placeholder={dict.settings.presets.savePlaceholder}
             value={newPresetName}
-             onChange={(e) => updateDraftName(e.target.value)}
+            onChange={(e) => updateDraftName(e.target.value)}
           />
           <button type="submit" className="presets-creator__btn-save">
             <Plus size={15} />
@@ -909,6 +679,17 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </button>
         </form>
       </div>
+
+      {/* ── Shareable preset code block ── */}
+      <PresetShareCodeBox
+        codeInput={shareCodeInput}
+        isCurrentCopied={copiedCodeTarget === "__current__"}
+        onCodeInputChange={setShareCodeInput}
+        onCopyCurrentCode={handleCopyCurrentCode}
+        onPasteClipboard={handlePasteClipboardCode}
+        onApplyCode={handleApplyShareCode}
+        onSaveCode={handleSaveShareCode}
+      />
 
       {/* Notification toast */}
       {toastMessage && (
@@ -925,7 +706,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
             fontWeight: 500,
             animation: "fadeIn var(--t-fast) var(--ease-decelerate)",
           }}
-          >
+        >
           {toastMessage}
         </div>
       )}
@@ -938,19 +719,23 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
             className="presets-section-heading__title"
             aria-expanded={isUserPresetsOpen}
             aria-controls={userPresetsId}
-            onClick={() => setIsUserPresetsOpen((prev) => {
-              const next = !prev;
-              writeGroupOpen(PRESETS_USER_OPEN_KEY, next);
-              return next;
-            })}
-            >
+            onClick={() =>
+              setIsUserPresetsOpen((prev) => {
+                const next = !prev;
+                writeGroupOpen(PRESETS_USER_OPEN_KEY, next);
+                return next;
+              })
+            }
+          >
             <ChevronDown
               size={15}
               className={`presets-section-heading__chevron ${
                 !isUserPresetsOpen ? "presets-section-heading__chevron--collapsed" : ""
               }`}
             />
-            <SettingsIcon section><Layers size={18} /></SettingsIcon>
+            <SettingsIcon section>
+              <Layers size={18} />
+            </SettingsIcon>
             <span>{dict.settings.presets.myPresetsLabel(userPresets.length)}</span>
           </button>
 
@@ -960,7 +745,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
               className="presets-btn-text"
               onClick={handleReload}
               title={dict.settings.presets.refreshTitle}
-              >
+            >
               <RotateCw size={14} />
               <span>{dict.settings.presets.btnRefresh}</span>
             </button>
@@ -969,18 +754,18 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
               className="presets-btn-text"
               onClick={handleNativeImport}
               title={dict.settings.presets.importTitle}
-              >
+            >
               <Upload size={14} />
               <span>{dict.settings.presets.btnImport}</span>
             </button>
-            {userPresets.length> 0 && (
+            {userPresets.length > 0 && (
               <>
                 <button
                   type="button"
                   className="presets-btn-text"
                   onClick={handleExportAll}
                   title={dict.settings.presets.exportAllTitle}
-                  >
+                >
                   <Download size={14} />
                   <span>{dict.settings.presets.btnExportAll}</span>
                 </button>
@@ -989,7 +774,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
                   className="presets-btn-text"
                   onClick={handleOpenFolder}
                   title={dict.settings.presets.folderTitle}
-                  >
+                >
                   <FolderOpen size={14} />
                   <span>{dict.settings.presets.btnFolder}</span>
                 </button>
@@ -998,15 +783,16 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           </div>
         </div>
 
-        {/*
-          The group always stays mounted: expansion uses a smooth
-          collapse-fold (like an accordion) so the tab height does not jump.
-        */}
-        <div id={userPresetsId} className={`collapse-fold ${isUserPresetsOpen ? "collapse-fold--open" : ""}`} inert={!isUserPresetsOpen} aria-hidden={!isUserPresetsOpen}>
+        <div
+          id={userPresetsId}
+          className={`collapse-fold ${isUserPresetsOpen ? "collapse-fold--open" : ""}`}
+          inert={!isUserPresetsOpen}
+          aria-hidden={!isUserPresetsOpen}
+        >
           <div className="collapse-fold__inner">
             <div className="collapse-fold__body mt-4">
-              {(isUserPresetsOpen || hasUserPresetsOpened) && (
-                userPresets.length === 0 ? (
+              {(isUserPresetsOpen || hasUserPresetsOpened) &&
+                (userPresets.length === 0 ? (
                   <EmptyState
                     icon={<Palette size={24} />}
                     title={dict.settings.presets.noPresetsTitle}
@@ -1014,10 +800,27 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
                   />
                 ) : (
                   <div className="presets-list">
-                    {userPresets.map((preset) => renderPresetCard(preset))}
+                    {userPresets.map((preset) => (
+                      <PresetCard
+                        key={preset.id}
+                        preset={preset}
+                        isApplied={activePresetId === preset.id}
+                        isEditing={editingId === preset.id}
+                        editingName={editingName}
+                        isCodeCopied={copiedCodeTarget === preset.id}
+                        onEditingNameChange={setEditingName}
+                        onStartRename={handleStartRename}
+                        onSaveRename={handleSaveRename}
+                        onCancelRename={handleCancelRename}
+                        onApply={handleApply}
+                        onCopyCode={handleCopyPresetCode}
+                        onOverwrite={handleOverwrite}
+                        onExportSingle={handleExportSingle}
+                        onRequestDelete={requestDelete}
+                      />
+                    ))}
                   </div>
-                )
-              )}
+                ))}
             </div>
           </div>
         </div>
@@ -1031,29 +834,56 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
             className="presets-section-heading__title"
             aria-expanded={isBuiltInPresetsOpen}
             aria-controls={builtInPresetsId}
-            onClick={() => setIsBuiltInPresetsOpen((prev) => {
-              const next = !prev;
-              writeGroupOpen(PRESETS_BUILTIN_OPEN_KEY, next);
-              return next;
-            })}
-            >
+            onClick={() =>
+              setIsBuiltInPresetsOpen((prev) => {
+                const next = !prev;
+                writeGroupOpen(PRESETS_BUILTIN_OPEN_KEY, next);
+                return next;
+              })
+            }
+          >
             <ChevronDown
               size={15}
               className={`presets-section-heading__chevron ${
                 !isBuiltInPresetsOpen ? "presets-section-heading__chevron--collapsed" : ""
               }`}
             />
-            <SettingsIcon section><Sparkles size={18} /></SettingsIcon>
+            <SettingsIcon section>
+              <Sparkles size={18} />
+            </SettingsIcon>
             <span>{dict.settings.presets.builtinLabel(BUILT_IN_PRESETS.length)}</span>
           </button>
         </div>
 
-        <div id={builtInPresetsId} className={`collapse-fold ${isBuiltInPresetsOpen ? "collapse-fold--open" : ""}`} inert={!isBuiltInPresetsOpen} aria-hidden={!isBuiltInPresetsOpen}>
+        <div
+          id={builtInPresetsId}
+          className={`collapse-fold ${isBuiltInPresetsOpen ? "collapse-fold--open" : ""}`}
+          inert={!isBuiltInPresetsOpen}
+          aria-hidden={!isBuiltInPresetsOpen}
+        >
           <div className="collapse-fold__inner">
             <div className="collapse-fold__body mt-4">
               {(isBuiltInPresetsOpen || hasBuiltInPresetsOpened) && (
                 <div className="presets-list">
-                  {BUILT_IN_PRESETS.map((preset) => renderPresetCard(preset))}
+                  {BUILT_IN_PRESETS.map((preset) => (
+                    <PresetCard
+                      key={preset.id}
+                      preset={preset}
+                      isApplied={activePresetId === preset.id}
+                      isEditing={false}
+                      editingName=""
+                      isCodeCopied={copiedCodeTarget === preset.id}
+                      onEditingNameChange={setEditingName}
+                      onStartRename={handleStartRename}
+                      onSaveRename={handleSaveRename}
+                      onCancelRename={handleCancelRename}
+                      onApply={handleApply}
+                      onCopyCode={handleCopyPresetCode}
+                      onOverwrite={handleOverwrite}
+                      onExportSingle={handleExportSingle}
+                      onRequestDelete={requestDelete}
+                    />
+                  ))}
                 </div>
               )}
             </div>
@@ -1062,49 +892,11 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       </div>
 
       {pendingDelete && (
-        <div
-          className="confirm-overlay"
-          onClick={cancelDelete}
-          role="presentation"
-          >
-          <div
-            className="confirm-dialog"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirm-delete-title"
-            >
-            <h3 className="confirm-dialog__title" id="confirm-delete-title">
-              {dict.settings.presets.confirmDeleteTitle}
-            </h3>
-
-            <p className="confirm-dialog__message">
-              {dict.settings.presets.confirmDelete(pendingDelete.name)}
-            </p>
-
-            <p className="confirm-dialog__warning">
-              {dict.settings.presets.confirmDeleteWarning}
-            </p>
-
-            <div className="confirm-dialog__actions">
-              <button
-                type="button"
-                className="confirm-dialog__btn confirm-dialog__btn--cancel"
-                onClick={cancelDelete}
-                autoFocus
-                >
-                {dict.settings.presets.btnDeleteCancel}
-              </button>
-              <button
-                type="button"
-                className="confirm-dialog__btn confirm-dialog__btn--confirm confirm-dialog__btn--danger"
-                onClick={confirmDelete}
-                >
-                {dict.settings.presets.btnDeleteConfirm}
-              </button>
-            </div>
-          </div>
-        </div>
+        <PresetDeleteDialog
+          preset={pendingDelete}
+          onCancel={cancelDelete}
+          onConfirm={confirmDelete}
+        />
       )}
     </div>
   );

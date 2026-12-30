@@ -128,6 +128,7 @@ export function TrackPicker({
       {isOpen && (
         <div
           ref={menuRef}
+          data-lg-webview="popup"
           className={hoverRailHostClass(
             "subtitles-search-card__track-picker-menu",
             hoverRail.hoverEnabled,

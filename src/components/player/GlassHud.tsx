@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import React, { useEffect, useState } from "react";
 import {
   Volume2,
@@ -220,7 +221,7 @@ export const GlassHud: React.FC<GlassHudProps> = ({
 
   return (
     <div
-      className={`glass-hud-pill glass-hud-pill--${controlBarStyle} ${
+      {...glassSurface("hud")} data-lg-leaving={isOsdClosing || undefined} className={`glass-hud-pill glass-hud-pill--${controlBarStyle} ${
         isMultiline ? "glass-hud-pill--multiline" : ""
       } ${
         isOsdError ? "glass-hud-pill--error" : ""

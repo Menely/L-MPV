@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { SettingsFooter } from "../settings/components/SettingsFooter";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useIsPresent } from "motion/react";
@@ -272,10 +273,12 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     if (data.uiFont) setUiFont(data.uiFont as UiFontId);
     if (data.timePosition) setTimePosition(data.timePosition);
     if (data.timeFormat) setTimeFormat(data.timeFormat);
-    if (data.controlBarStyle) setControlBarStyle(data.controlBarStyle);
+    setControlBarStyle(getSavedControlBarStyle("lmpv"));
     if (typeof data.animationsEnabled === "boolean") setAnimationsEnabled(data.animationsEnabled);
     if (typeof data.showTrackNames === "boolean") setShowTrackNames(data.showTrackNames);
-    if (data.visibleButtons) setVisibleButtons(data.visibleButtons);
+    if (data.visibleButtons && Object.keys(data.visibleButtons).length > 0) {
+      setVisibleButtons(data.visibleButtons);
+    }
     if (typeof data.saveTracksToVideoDir === "boolean") setSaveTracksToVideoDir(data.saveTracksToVideoDir);
     if (typeof data.hotloadEnabled === "boolean") setHotloadEnabled(data.hotloadEnabled);
     if (typeof data.skipOpeningSeconds === "number") setSkipOpeningSeconds(data.skipOpeningSeconds);
@@ -324,10 +327,21 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     const handleSettingsChanged = () => {
       setTimePosition(getSavedTimePosition());
       setTimeFormat(getSavedTimeFormat());
-      setControlBarStyle(getSavedControlBarStyle());
-      setSubtitlesAvoidUi(localStorage.getItem('l-mpv-subtitles-avoid-ui') === 'true');
+      setControlBarStyle(getSavedControlBarStyle("lmpv"));
+      setSubtitlesAvoidUi(localStorage.getItem("l-mpv-subtitles-avoid-ui") === "true");
+      setAnimationsEnabled(localStorage.getItem("l-mpv-animations-enabled") !== "false");
+      setShowTrackNames(localStorage.getItem("l-mpv-show-track-names") !== "false");
+      setHotloadEnabled(localStorage.getItem("l-mpv-hotload-enabled") === "true");
+      setHideControlsInUpperHalf(localStorage.getItem("l-mpv-hide-controls-upper-half") === "true");
+      setSaveTracksToVideoDir(localStorage.getItem("l-mpv-save-tracks-to-video-dir") !== "false");
       setSkipOpeningSeconds(getSavedSkipOpeningSeconds());
       setSeekStepSeconds(getSavedSeekStepSeconds());
+      try {
+        const rawButtons = localStorage.getItem("l-mpv-visible-buttons");
+        if (rawButtons) setVisibleButtons(JSON.parse(rawButtons));
+      } catch (error) {
+        console.warn("Failed to parse saved visible buttons in SettingsModal:", error);
+      }
     };
     window.addEventListener("l-mpv-ui-radius-changed", handleRadiusChanged);
     window.addEventListener("l-mpv-ui-scale-changed", handleScaleChanged);
@@ -567,6 +581,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
 
   const footerElement = (
     <SettingsFooter
+      glassRole="settings-modal"
       isCapsule={isCapsule}
       appVersion={appVersion}
       isLoadingVersionInfo={isLoadingVersionInfo}
@@ -586,7 +601,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
         <MotionSurface
           kind="settingsDialog"
           ref={modalRef}
-          className="modal modal--settings"
+          {...glassSurface("settings-modal", { motion: "none" })} className="modal modal--settings"
           role="dialog"
           aria-modal="true"
           aria-labelledby="settings-modal-title"
@@ -681,14 +696,14 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
 
             {/* Card 1: Gear */}
             <div
-              className="settings-card settings-card--gear"
+              {...glassSurface("settings-modal", { motion: "none" })} className="settings-card settings-card--gear"
               aria-label={dict.settings.title}
             >
               <Settings size={20} color="var(--accent-text, var(--accent))" />
             </div>
 
             {/* Card 2: Tabs */}
-            <SelectionRail activeKey={activeTab} className="settings-card settings-card--tabs">
+            <SelectionRail activeKey={activeTab} {...glassSurface("settings-modal", { motion: "none" })} className="settings-card settings-card--tabs">
               {tabItems.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -710,7 +725,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
             </SelectionRail>
 
             {/* Card 3: Close cross */}
-            <div className="settings-card settings-card--close">
+            <div {...glassSurface("settings-modal", { motion: "none" })} className="settings-card settings-card--close">
               <button
                 ref={closeButtonRef}
                 type="button"
@@ -725,7 +740,7 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
           </div>
 
           {/* Card 2: Main settings body */}
-          <div className="settings-card settings-card--body">
+          <div {...glassSurface("settings-modal", { motion: "none" })} className="settings-card settings-card--body">
             <div className="settings-card__scroll-container" ref={bodyRef}>
               <div ref={panelRef} className="settings-tab-panel">
                 {renderTabContent()}

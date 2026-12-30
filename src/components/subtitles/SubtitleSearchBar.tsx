@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 /**
  * Subtitle search bar.
  * Includes: input with search icon, match navigation buttons
@@ -11,6 +12,7 @@ import type { KeyboardEvent } from "react";
 import { useTranslation } from "../../i18n/LanguageContext";
 
 interface SubtitleSearchBarProps {
+  glassCard: boolean;
   searchQuery: string;
   totalLines: number;
   totalWords?: number;
@@ -30,6 +32,7 @@ interface SubtitleSearchBarProps {
 }
 
 export function SubtitleSearchBar({
+  glassCard,
   searchQuery,
   totalLines,
   totalWords,
@@ -52,7 +55,7 @@ export function SubtitleSearchBar({
 
   return (
     <div
-      className="subtitles-search-card__bar"
+      {...glassSurface(glassCard && "subtitles-search", { motion: "none" })} className="subtitles-search-card__bar"
       style={{
         display: "flex",
         flexDirection: "column",

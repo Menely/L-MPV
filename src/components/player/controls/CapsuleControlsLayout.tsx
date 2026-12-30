@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import type { ControlsLayoutProps } from "./types";
 import { Timeline } from "../Timeline";
@@ -57,7 +58,7 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
   return (
     <div
       ref={controlsPillRef}
-      className={`player-controls player-controls--capsule ${
+      data-lg-anchor="controls-layout" className={`player-controls player-controls--capsule ${
         isFullscreen ? "player-controls--fullscreen" : ""
       } ${
         visualizerConfig.enabled && visualizerConfig.placement === "above_timeline"
@@ -74,7 +75,7 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
         {timePosition === "timeline_left" && (
           <button
             type="button"
-            className="controls-island controls-island--time"
+            {...glassSurface("bar-time", { motion: "none" })} className="controls-island controls-island--time"
             onClick={onCycleTimeFormat}
             title={dict.controls.timeFormatHint}
             aria-label={dict.controls.timeFormatHint}
@@ -88,7 +89,7 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
           </button>
         )}
 
-        <div className="controls-island controls-island--timeline">
+        <div {...glassSurface("bar-timeline", { motion: "none" })} className="controls-island controls-island--timeline">
           {renderAudioVisualizerAbove()}
           {renderFloatingCenterTime()}
           <div className="timeline-col timeline-col--capsule">
@@ -103,7 +104,7 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
         {timePosition === "timeline_right" && (
           <button
             type="button"
-            className="controls-island controls-island--time"
+            {...glassSurface("bar-time", { motion: "none" })} className="controls-island controls-island--time"
             onClick={onCycleTimeFormat}
             title={dict.controls.timeFormatHint}
             aria-label={dict.controls.timeFormatHint}
@@ -119,7 +120,7 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
         {timePosition === "volume_right" && (
           <button
             type="button"
-            className="controls-island controls-island--time controls-island--compact-time"
+            {...glassSurface("bar-time", { motion: "none" })} className="controls-island controls-island--time controls-island--compact-time"
             onClick={onCycleTimeFormat}
             title={dict.controls.timeFormatHint}
             aria-label={dict.controls.timeFormatHint}
@@ -131,16 +132,16 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
       </div>
 
       {/* Bottom row: 3 stations on grid (1fr auto 1fr) aligned to timeline edges */}
-      <div className="controls-islands-row">
+      <div {...glassSurface("bar-capsule")} className="controls-islands-row">
         {/* Left station: independent floating volume and track islands (aligned left) */}
         <div className="controls-group controls-group--left">
           {/* Island 1: Audio tracks and subtitles */}
-          <div className="controls-island controls-island--tracks">
+          <div {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--tracks">
             {renderTrackButtons()}
           </div>
 
           {/* Island 2: Sound (volume) */}
-          <div className="controls-island controls-island--volume">
+          <div {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--volume">
             {renderVolumeSlider()}
             {timePosition === "volume_right" && (
               <TimeDisplay
@@ -154,14 +155,14 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
 
           {/* Island 3: Audio visualizer (only when enabled and in toolbar mode) */}
           {visualizerConfig.enabled && visualizerConfig.placement === "toolbar" && (
-            <div className="controls-island controls-island--visualizer">
+            <div data-lg-warmup="true" className="controls-island controls-island--visualizer">
               <AudioVisualizer placement="toolbar" />
             </div>
           )}
         </div>
 
         {/* Center station: Transport control buttons (strictly centered on timeline) */}
-        <div className="controls-island controls-island--transport">
+        <div {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--transport">
           {renderTransportButtons()}
         </div>
 
@@ -172,16 +173,16 @@ export const CapsuleControlsLayout: React.FC<ControlsLayoutProps> = ({
           ) : (
             <>
               {speedButtonNode && (
-                <div className="controls-island controls-island--speed">
+                <div {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--speed">
                   {speedButtonNode}
                 </div>
               )}
-              <div className="controls-island controls-island--utilities">
+              <div {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--utilities">
                 {toolbarRightTimeNode}
                 {renderUtilityButtons({ excludeFullscreen: true })}
               </div>
               {fullscreenButtonNode && (
-                <div className="controls-island controls-island--fullscreen">
+                <div {...glassSurface("bar-button", { motion: "none" })} className="controls-island controls-island--fullscreen">
                   {fullscreenButtonNode}
                 </div>
               )}

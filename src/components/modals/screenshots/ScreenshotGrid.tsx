@@ -188,7 +188,7 @@ export function ScreenshotGrid({
   return (
     <div
       ref={scrollRef}
-      className="screenshots-grid-scroll"
+      data-lg-mutation="scroll" className="screenshots-grid-scroll"
       onScroll={handleScroll}
     >
       <div ref={trackRef} className="screenshots-grid-track">

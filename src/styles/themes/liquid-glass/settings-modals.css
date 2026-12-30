@@ -187,6 +187,7 @@ html[data-interface-theme="glass"] :is(.modal--settings, .settings-side-panel) :
   .theme-card,
   .color-column-card,
   .settings-preview-card,
+  .presets-creator,
   .preset-card,
   .player-appearance,
   .player-appearance-window,

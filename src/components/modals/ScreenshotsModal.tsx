@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import {
   useCallback,
   useDeferredValue,
@@ -645,7 +646,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={text.title}
-        className={`screenshots-modal-card${isCapsule ? " screenshots-modal-card--capsule" : ""}`}
+        {...glassSurface(!isCapsule && "screenshots", { motion: "none" })} className={`screenshots-modal-card${isCapsule ? " screenshots-modal-card--capsule" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <AnimatePresence initial={false}>
@@ -683,7 +684,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
         </AnimatePresence>
 
         <div className="screenshots-main">
-          <div className="screenshots-toolbar">
+          <div {...glassSurface(isCapsule && "screenshots", { motion: "none" })} className="screenshots-toolbar">
             <div className="screenshots-toolbar__nav">
               <button
                 type="button"
@@ -847,7 +848,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                 onClick={handleRefresh}
               >
                 <m.span
-                  className="screenshots-icon-btn__spin"
+                  data-lg-mutation="ignore" className="screenshots-icon-btn__spin"
                   initial={false}
                   animate={{ rotate: iconMotionAllowed ? refreshSpin * 360 : 0 }}
                   transition={
@@ -881,7 +882,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
             </div>
           </div>
 
-          <div className="screenshots-grid-panel">
+          <div {...glassSurface(isCapsule && "screenshots", { motion: "none" })} className="screenshots-grid-panel">
             {activeFile && (
               <ScreenshotStageViewer
                 files={visibleFiles}
@@ -919,7 +920,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
               style={activeFile ? { display: "none" } : undefined}
             >
               {directSubfolders.length > 0 && (
-                <div className="screenshots-subfolders-strip">
+                <div data-lg-mutation="scroll" className="screenshots-subfolders-strip">
                   {directSubfolders.map((folder) => (
                     <button
                       key={folder.rel_path}
@@ -938,21 +939,21 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
               )}
 
               {error ? (
-                <div className="screenshots-grid-scroll">
+                <div data-lg-mutation="scroll" className="screenshots-grid-scroll">
                   <div className="screenshots-state">{text.loadError(error)}</div>
                 </div>
               ) : loading && !snapshot ? (
-                <div className="screenshots-grid-scroll">
+                <div data-lg-mutation="scroll" className="screenshots-grid-scroll">
                   <div className="screenshots-state">{text.loading}</div>
                 </div>
               ) : visibleFiles.length === 0 && directSubfolders.length === 0 ? (
-                <div className="screenshots-grid-scroll">
+                <div data-lg-mutation="scroll" className="screenshots-grid-scroll">
                   <div className="screenshots-state">
                     {fileSearch.trim() ? text.noFileMatches : text.emptyFolder}
                   </div>
                 </div>
               ) : visibleFiles.length === 0 ? (
-                <div className="screenshots-grid-scroll">
+                <div data-lg-mutation="scroll" className="screenshots-grid-scroll">
                   <div className="screenshots-state screenshots-state--compact">
                     {fileSearch.trim() ? text.noFileMatches : text.onlySubfolders}
                   </div>

@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { SelectionRail } from "../motion/SelectionRail";
 import { useMotionAllowed } from "../motion/useMotionAllowed";
 import { computePlaylistRevealScrollTop } from "./playlistScroll";
@@ -109,7 +110,7 @@ const PlaylistItemRow = React.memo(function PlaylistItemRow({
       {showProgress && (
         <div className="playlist-item__progress-track">
           <div
-            className={`playlist-item__progress-fill ${
+            data-lg-mutation="attributes" className={`playlist-item__progress-fill ${
               isWatched ? "playlist-item__progress-fill--watched" : ""
             }`}
             style={{ width: `${isWatched ? 100 : Math.min(100, Math.max(0, watchProgress))}%` }}
@@ -560,7 +561,7 @@ export function PlaylistDrawer() {
       {isPlaylistOpen && (
         <MotionSurface kind="panel" key="navigation"
           ref={drawerRef}
-          className={`playlist-drawer ${isCapsule ? "playlist-drawer--capsule" : ""} ${pinnedPanel.pinned ? "playlist-drawer--pinned" : ""}  ${
+          {...glassSurface(!isCapsule && "navigation", { before: true })} className={`playlist-drawer ${isCapsule ? "playlist-drawer--capsule" : ""} ${pinnedPanel.pinned ? "playlist-drawer--pinned" : ""}  ${
             isResizing ? "playlist-drawer--resizing" : ""
           }`}
           style={{
@@ -579,7 +580,7 @@ export function PlaylistDrawer() {
             onDoubleClick={handleResetWidth}
           />
           <div className="playlist-drawer__header">
-          <SelectionRail activeKey={activeTab} className="playlist-drawer__header-left navigation-panel__tabs" role="tablist" aria-label={dict.playlist.tabsLabel}>
+          <SelectionRail activeKey={activeTab} {...glassSurface(isCapsule && "navigation", { motion: "none" })} className="playlist-drawer__header-left navigation-panel__tabs" role="tablist" aria-label={dict.playlist.tabsLabel}>
             {(["playlist", "explorer"] as const).map(tab => <button key={tab} type="button" role="tab"
               id={`navigation-tab-${tab}`} aria-selected={activeTab === tab} aria-controls={`navigation-${tab}`}
               tabIndex={activeTab === tab ? 0 : -1} className="navigation-panel__tab"
@@ -593,7 +594,7 @@ export function PlaylistDrawer() {
                 {tab === "playlist" && !savedSource && countBadge && <span className="playlist-drawer__badge" aria-hidden="true">{countBadge}</span>}
               </button>)}
           </SelectionRail>
-            <div className="playlist-drawer__header-actions">
+            <div {...glassSurface(isCapsule && "navigation", { motion: "none" })} className="playlist-drawer__header-actions">
               <button
                 type="button"
                 hidden={activeTab !== "playlist" || savedSource}
@@ -633,15 +634,15 @@ export function PlaylistDrawer() {
           {hasExplorerOpened && (
             <div className="navigation-panel__explorer-host" hidden={activeTab !== "explorer"}
               style={activeTab !== "explorer" ? { display: "none" } : undefined} aria-hidden={activeTab !== "explorer"}>
-              <ExplorerPanel active={isPlaylistOpen && activeTab === "explorer"} panelActive={isPlaylistOpen}
+              <ExplorerPanel isCapsule={isCapsule} active={isPlaylistOpen && activeTab === "explorer"} panelActive={isPlaylistOpen}
                 onRequestActivate={() => changeTab("explorer")} search={explorerSearch} onSearch={setExplorerSearch}
                 initialPath={explorerPath} onLocation={setExplorerPath} />
             </div>
           )}
-          {activeTab === "playlist" && <SavedPlaylistPanel active={isPlaylistOpen} folderPaths={folderPaths}
+          {activeTab === "playlist" && <SavedPlaylistPanel isCapsule={isCapsule} active={isPlaylistOpen} folderPaths={folderPaths}
             mediaPath={mediaInfo?.path ?? ""} refreshPlaylist={refreshPlaylist} onSourceChange={setSavedSource}
             onFolderRequested={async () => { await invoke("reload_folder_playlist"); await refreshPlaylist(); }}>
-          <div className="playlist-drawer__search">
+          <div {...glassSurface(isCapsule && "navigation", { motion: "none" })} className="playlist-drawer__search">
             <Search size={15} className="playlist-drawer__search-icon" />
             <input
               type="text"
@@ -674,10 +675,10 @@ export function PlaylistDrawer() {
           </div>
 
           {isPlaylistOpen && <PlaylistProgressObserver onChange={setLiveProgress} />}
-          <div className="scroll-surface playlist-drawer__list-surface">
+          <div {...glassSurface(isCapsule && "navigation")} className="scroll-surface playlist-drawer__list-surface">
             <div
               ref={contentContainerRef}
-              className={hoverRailHostClass("playlist-drawer__content", hoverRail.hoverEnabled)}
+              data-lg-mutation="scroll" className={hoverRailHostClass("playlist-drawer__content", hoverRail.hoverEnabled)}
               onScroll={handleListScroll}
               onPointerMove={hoverRail.handlePointerMove}
               onPointerLeave={hoverRail.handlePointerLeave}

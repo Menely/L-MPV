@@ -67,7 +67,7 @@ export function useSettingsState() {
   const [uiFont, setUiFont] = useState<UiFontId>(() => getSavedUiFont());
   const [timePosition, setTimePosition] = useState<TimeDisplayPosition>(() => getSavedTimePosition());
   const [timeFormat, setTimeFormat] = useState<TimeFormatMode>(() => getSavedTimeFormat());
-  const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle());
+  const [controlBarStyle, setControlBarStyle] = useState<ControlBarStyle>(() => getSavedControlBarStyle("lmpv"));
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(
     () => getSettingsViewSession().openSections,

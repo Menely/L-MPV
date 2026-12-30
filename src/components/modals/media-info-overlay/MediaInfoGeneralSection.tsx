@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import type { MediaInfo } from "../../../contexts/PlayerStateContext";
 import { formatTime } from "../../../utils/timeUtils";
@@ -26,11 +27,11 @@ export const MediaInfoGeneralSection: React.FC<MediaInfoGeneralSectionProps> = (
   const filename = mediaInfo?.path ? mediaInfo.path.split(/[/\\]/).pop() : "—";
 
   return (
-    <div className="media-info__section">
+    <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
       <div className="media-info__row media-info__row--filename">
         <span className="media-info__label">{dict.mediaInfoModal.file}</span>
         <span
-          className="media-info__value media-info__value--filename"
+          data-lg-mutation="text" className="media-info__value media-info__value--filename"
           title={filename}
         >
           {filename}
@@ -38,19 +39,19 @@ export const MediaInfoGeneralSection: React.FC<MediaInfoGeneralSectionProps> = (
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.size}</span>
-        <span className="media-info__value">
+        <span data-lg-mutation="text" className="media-info__value">
           {mediaInfo && mediaInfo.file_size > 0 ? formatBytes(mediaInfo.file_size) : "—"}
         </span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.duration}</span>
-        <span className="media-info__value">
+        <span data-lg-mutation="text" className="media-info__value">
           {mediaInfo && mediaInfo.duration > 0 ? formatTime(mediaInfo.duration) : "—"}
         </span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.currentPosition}</span>
-        <span className="media-info__value">{currentPosition > 0 ? formatTime(currentPosition) : "00:00"}</span>
+        <span data-lg-mutation="text" className="media-info__value">{currentPosition > 0 ? formatTime(currentPosition) : "00:00"}</span>
       </div>
     </div>
   );

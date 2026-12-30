@@ -1,7 +1,5 @@
 import { useVideoZoom } from "./hooks/useVideoZoom";
 import { AnimatePresence } from "motion/react";
-import { toggleAmbientMode } from "./utils/ambientPreviewQueue";
-import { upscaleErrorMessage, upscaleFailureReasonMessage } from "./utils/upscaleCompatibility";
 import {
   useState,
   useCallback,
@@ -16,15 +14,11 @@ import { usePlayerState } from "./contexts/PlayerStateContext";
 import { useOsd } from "./hooks/useOsd";
 import { useAutoUpscale } from "./hooks/useAutoUpscale";
 import { useUpscaleRuntimeMonitor } from "./hooks/useUpscaleRuntimeMonitor";
-import type { UpscaleRuntimeState } from "./components/upscale/types";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open } from "@tauri-apps/plugin-dialog";
 import { EmptyScreen } from "./components/player/EmptyScreen";
 import "./index.css";
 import { Titlebar } from "./components/player/Titlebar";
 import { FileDragPreview } from "./components/player/FileDragPreview";
 import { PlayerControls } from "./components/player/PlayerControls";
-import { formatSpeedValue } from "./components/player/controls/SpeedPopover";
 import { LiquidGlassSync } from "./theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "./theme/liquidGlass/preferences";
 import {
@@ -36,34 +30,24 @@ import { SeekIndicator } from "./components/player/SeekIndicator";
 import { VolumeIndicator } from "./components/player/VolumeIndicator";
 import { GlassHud } from "./components/player/GlassHud";
 import { ScreenshotFlashOverlay } from "./components/player/ScreenshotFlashOverlay";
-import { triggerScreenshotEffect } from "./utils/screenshotFeedback";
-import { emitScreenshotSaved } from "./components/modals/screenshots/types";
 import { triggerVolumeFeedback } from "./utils/volumeFeedback";
 import {
   resolveActiveUpdateRelease,
   type UpdateInfo,
 } from "./components/modals/update/updateTypes";
 import { useAppUpdater } from "./hooks/useAppUpdater";
-import { getVisualizerConfig, saveVisualizerConfig, VisualizerMode } from "./components/player/AudioVisualizer";
 import { applyAccentColor } from "./theme/colors";
 import {
   VIDEO_MOUSE_ACTIONS,
 } from "./utils/hotkeyUtils";
-import { getFavoriteModel } from "./utils/favoriteModel";
-import { normalizeAmbientSettings } from "./utils/ambientSettingsUtils";
-import { getDict, getEffectiveLocale, saveLocale, type Locale } from "./i18n";
-import {
-  getSavedSeekStepSeconds,
-  getSavedSkipOpeningSeconds,
-  triggerSeekIndicator,
-} from "./utils/seekUtils";
+import { getDict, getEffectiveLocale } from "./i18n";
+import { usePlayerActions } from "./player/actions/usePlayerActions";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { useHotkeysState, useKeydownDispatcher } from "./hooks/useGlobalHotkeys";
 import { useModalRouter } from "./hooks/useModalRouter";
 import { useStartupReveal } from "./hooks/useStartupReveal";
 import { subtitleControlsOffset } from "./utils/subtitleUiGeometry";
 import { AmbientOverlay } from "./components/player/ambient";
-import type { AmbientMode } from "./utils/ambientSettingsUtils";
 import {
   useSettingsModulePreload,
 } from "./components/settings/lib/settingsModulePreload";
@@ -136,6 +120,8 @@ function App() {
     openSettings,
     closeSettings,
     toggleSettings,
+    toggleOverlay,
+    toggleContextMenu,
   } = useModalRouter();
   const appUpdater = useAppUpdater();
 
@@ -177,7 +163,6 @@ function App() {
   const mediaTitle = mediaInfo?.path ? mediaInfo.path.split(/[/\\]/).pop() || "" : "";
 
   const clickTimerRef = useRef<number | null>(null);
-  const isSteppingRef = useRef(false);
   const { wheel: zoomVideo, reset: resetVideoZoom } = useVideoZoom(
     hasMedia ? mediaInfo?.path : undefined,
     (zoom) => {
@@ -358,18 +343,6 @@ function App() {
   useAutoUpscale(mediaInfo?.path);
   useUpscaleRuntimeMonitor();
 
-  // ─── Top-left frame OSD display ────
-  const triggerFrameOsd = useCallback(async () => {
-    try {
-      await new Promise(r => setTimeout(r, 60));
-      const frame = await invoke<number>("get_frame_number");
-      const count = await invoke<number>("get_frame_count");
-      triggerOsd(`${frame} / ${count}`, 2000, false, "frame");
-    } catch (e) {
-      console.error(e);
-    }
-  }, [triggerOsd]);
-
   const hotkeys = useHotkeysState();
 
   const latestRef = useRef({
@@ -408,545 +381,17 @@ function App() {
     prolongControlsIfActive,
   };
 
-  const handleOpenFile = useCallback(async (filePath?: string) => {
-    try {
-      if (filePath) {
-        await invoke("open_file", { path: filePath });
-        return;
-      }
-      const file = await open({
-        multiple: false,
-        directory: false,
-        filters: [
-          {
-            name: "Video",
-            extensions: [
-              "mkv",
-              "mp4",
-              "avi",
-              "mov",
-              "webm",
-              "yuv",
-            ],
-          },
-        ],
-      });
-      if (file) {
-        await invoke("open_file", { path: file });
-      }
-    } catch (err) {
-      console.error("Ошибка открытия файла:", err);
-      const dict = getDict(getEffectiveLocale());
-      triggerOsd(dict.osd.openFileErr, 3200, true);
-    }
-  }, [triggerOsd]);
-
-  const executeAction = useCallback(async (actionId: string, coords?: { x: number; y: number }) => {
-    const {
-      hasMedia: curHasMedia,
-      mediaInfo: curMediaInfo,
-      togglePause: curTogglePause,
-      seekBy: curSeekBy,
-      setVolume: curSetVolume,
-      toggleFullscreen: curToggleFullscreen,
-      cycleAudioTrack: curCycleAudioTrack,
-      cycleSubTrack: curCycleSubTrack,
-      isPlaylistOpen: curIsPlaylistOpen,
-      setIsPlaylistOpen: curSetIsPlaylistOpen,
-      showSettings: curShowSettings,
-      prolongControlsIfActive: curProlongControlsIfActive,
-    } = latestRef.current;
-
-    const curLocale = getEffectiveLocale();
-    const dict = getDict(curLocale);
-
-    switch (actionId) {
-      case "togglePause":
-        curProlongControlsIfActive();
-        if (curHasMedia) {
-          try {
-            await curTogglePause();
-          } catch (e) {
-            console.error(e);
-          }
-        }
-        break;
-      case "seekBack": {
-        curProlongControlsIfActive();
-        const step = getSavedSeekStepSeconds();
-        triggerSeekIndicator("left", step);
-        await curSeekBy(-step);
-        break;
-      }
-      case "seekForward": {
-        curProlongControlsIfActive();
-        const step = getSavedSeekStepSeconds();
-        triggerSeekIndicator("right", step);
-        await curSeekBy(step);
-        break;
-      }
-      case "skipOpening": {
-        curProlongControlsIfActive();
-        const seconds = getSavedSkipOpeningSeconds();
-        await curSeekBy(seconds);
-        break;
-      }
-      case "volumeUp":
-        curProlongControlsIfActive();
-        if (curMediaInfo) {
-          const prevVolume = curMediaInfo.volume ?? 100;
-          const volume = Math.min(150, prevVolume + 5);
-          curSetVolume(volume);
-          triggerVolumeFeedback(volume, prevVolume);
-        }
-        break;
-      case "volumeDown":
-        curProlongControlsIfActive();
-        if (curMediaInfo) {
-          const prevVolume = curMediaInfo.volume ?? 100;
-          const volume = Math.max(0, prevVolume - 5);
-          curSetVolume(volume);
-          triggerVolumeFeedback(volume, prevVolume);
-        }
-        break;
-      case "toggleMute":
-        if (curMediaInfo) {
-          const prevVolume = curMediaInfo.volume;
-          const volume = prevVolume === 0 ? 100 : 0;
-          curSetVolume(volume);
-          triggerVolumeFeedback(volume, prevVolume);
-        }
-        break;
-      case "fullscreen":
-        curToggleFullscreen();
-        break;
-      case "frameBack":
-        if (isSteppingRef.current) return;
-        isSteppingRef.current = true;
-        try {
-          await invoke("frame_back_step");
-          triggerFrameOsd();
-        } finally {
-          isSteppingRef.current = false;
-        }
-        break;
-      case "frameForward":
-        if (isSteppingRef.current) return;
-        isSteppingRef.current = true;
-        try {
-          await invoke("frame_step");
-          triggerFrameOsd();
-        } finally {
-          isSteppingRef.current = false;
-        }
-        break;
-      case "openFile":
-        handleOpenFile();
-        break;
-      case "copyFrame":
-        try {
-          const dataUrl = await invoke<string>("copy_frame_to_clipboard");
-          triggerScreenshotEffect("copy", dataUrl ? { dataUrl } : null);
-          triggerOsd(dict.osd.frameCopied, 2000, false, "screenshot");
-        } catch (err) {
-          console.error(err);
-        }
-        break;
-      case "copyFrameWithSubs":
-        try {
-          const dataUrl = await invoke<string>("copy_frame_to_clipboard_with_subtitles");
-          triggerScreenshotEffect("copy", dataUrl ? { dataUrl } : null);
-          triggerOsd(dict.osd.frameCopied, 2000, false, "screenshot");
-        } catch (err) {
-          console.error(err);
-        }
-        break;
-      case "screenshot":
-        try {
-          const relPath = await invoke<string>("take_screenshot");
-          triggerScreenshotEffect("save", relPath ? { relPath } : null);
-          emitScreenshotSaved();
-          triggerOsd(dict.osd.frameSaved, 2000, false, "screenshot");
-        } catch (err) {
-          console.error(err);
-        }
-        break;
-      case "screenshotsGallery":
-        setShowScreenshots((v) => {
-          const next = !v;
-          if (next) {
-            setIsPlaylistOpen(false);
-            setShowMediaInfo(false);
-            setShowChapters(false);
-            setShowSubtitlesSearch(false);
-            setShowUpdateToast(false);
-            closeSettings();
-            closeContextMenu();
-          }
-          return next;
-        });
-        break;
-      case "screenshotWithSubs":
-        try {
-          const relPath = await invoke<string>("take_screenshot_with_subtitles");
-          triggerScreenshotEffect("save", relPath ? { relPath } : null);
-          emitScreenshotSaved();
-          triggerOsd(dict.osd.frameSaved, 2000, false, "screenshot");
-        } catch (err) {
-          console.error(err);
-        }
-        break;
-      case "fileInfo":
-        setShowMediaInfo((v) => {
-          const next = !v;
-          if (next) {
-            setShowChapters(false);
-            setShowScreenshots(false);
-            setShowSubtitlesSearch(false);
-          }
-          return next;
-        });
-        break;
-      case "detailedMediaInfo":
-        invoke("toggle_mediainfo_window", { path: mediaInfo?.path || null }).catch(console.error);
-        break;
-      case "chapters":
-        setShowChapters((v) => {
-          const next = !v;
-          if (next) {
-            setShowMediaInfo(false);
-            setShowScreenshots(false);
-            setShowSubtitlesSearch(false);
-          }
-          return next;
-        });
-        break;
-      case "searchSubtitles":
-        setShowSubtitlesSearch((v) => {
-          const next = !v;
-          if (next) {
-            setShowMediaInfo(false);
-            setShowChapters(false);
-            setShowScreenshots(false);
-          }
-          return next;
-        });
-        break;
-      case "settings":
-        if (curShowSettings) {
-          closeSettings();
-        } else {
-          openSettings();
-        }
-        break;
-      case "toggleVisualizer": {
-        const cfg = getVisualizerConfig();
-        const nextEnabled = !cfg.enabled;
-        saveVisualizerConfig({ ...cfg, enabled: nextEnabled });
-        triggerOsd(dict.osd.visualizerStatus(nextEnabled), 1500, false, "visualizer");
-        break;
-      }
-      case "cycleVisualizerMode": {
-        const cfg = getVisualizerConfig();
-        const modes: VisualizerMode[] = ["waveform", "spectrum", "bars", "matrix", "ribbon", "particles", "circular", "blob", "strings"];
-        const nextIdx = (modes.indexOf(cfg.mode) + 1) % modes.length;
-        const nextMode = modes[nextIdx];
-        saveVisualizerConfig({ ...cfg, enabled: true, mode: nextMode });
-        triggerOsd(dict.osd.visualizerMode(nextMode), 1500, false, "visualizer");
-        break;
-      }
-      case "rotateVideo": {
-        try {
-          const curRot = (mediaInfo as any)?.rotation || 0;
-          const nextRot = (curRot + 90) % 360;
-          await invoke("set_rotation", { degrees: nextRot });
-          window.dispatchEvent(new Event("l-mpv-preview-transform-changed"));
-          triggerOsd(dict.osd.rotation(nextRot), 1500, false, "rotate");
-        } catch (e) {
-          console.error(e);
-        }
-        break;
-      }
-      case "toggleLanguage": {
-        const nextLocale: Locale = curLocale === "ru" ? "en" : "ru";
-        saveLocale(nextLocale);
-        const langName = nextLocale === "ru" ? "Русский" : "English";
-        const nextDict = getDict(nextLocale);
-        const osdMsg = nextDict.osd.languageSwitched(langName);
-        triggerOsd(osdMsg, 1500, false, "language");
-        break;
-      }
-      case "resetZoom":
-        resetVideoZoom();
-        break;
-      case "playlist":
-        curSetIsPlaylistOpen(!curIsPlaylistOpen);
-        break;
-      case "openContextMenu":
-        if (contextMenuRef.current || (Date.now() - lastContextMenuCloseTimeRef.current < 250)) {
-          closeContextMenu();
-        } else if (coords) {
-          setContextMenu({ x: coords.x, y: coords.y });
-        } else {
-          setContextMenu({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-        }
-        break;
-      case "cycleAudioTrack":
-        curCycleAudioTrack();
-        break;
-      case "cycleSubTrack":
-        curCycleSubTrack();
-        break;
-      case "toggleAudioMenu":
-        window.dispatchEvent(new CustomEvent("l-mpv-toggle-popover", { detail: { type: "audio" } }));
-        break;
-      case "toggleSubMenu":
-        window.dispatchEvent(new CustomEvent("l-mpv-toggle-popover", { detail: { type: "sub" } }));
-        break;
-      case "playlistPrev":
-        invoke("playlist_prev").catch(console.error);
-        break;
-      case "playlistNext":
-        invoke("playlist_next").catch(console.error);
-        break;
-      case "speedUp":
-        if (curMediaInfo) {
-          const newSpeed = Math.min(4.0, (curMediaInfo.speed || 1.0) + 0.25);
-          invoke("set_speed", { speed: newSpeed }).catch(console.error);
-          triggerOsd(dict.osd.speed(formatSpeedValue(newSpeed)), 1400, false, "speed");
-        }
-        break;
-      case "speedDown":
-        if (curMediaInfo) {
-          const newSpeed = Math.max(0.25, (curMediaInfo.speed || 1.0) - 0.25);
-          invoke("set_speed", { speed: newSpeed }).catch(console.error);
-          triggerOsd(dict.osd.speed(formatSpeedValue(newSpeed)), 1400, false, "speed");
-        }
-        break;
-      case "speedReset":
-        invoke("set_speed", { speed: 1.0 }).catch(console.error);
-        triggerOsd(dict.osd.speed(formatSpeedValue(1.0)), 1400, false, "speed");
-        break;
-      case "toggleShuffle":
-        invoke("toggle_shuffle").catch(console.error);
-        break;
-      case "alwaysOnTop":
-        try {
-          const appWindow = getCurrentWindow();
-          const current = await appWindow.isAlwaysOnTop();
-          await appWindow.setAlwaysOnTop(!current);
-          window.dispatchEvent(new CustomEvent("l-mpv-action", { detail: actionId }));
-        } catch (e) { console.error(e); }
-        break;
-      case "toggleRepeat":
-        window.dispatchEvent(new CustomEvent("l-mpv-action", { detail: actionId }));
-        break;
-      case "toggleAmbient":
-        try {
-          const res = normalizeAmbientSettings(await toggleAmbientMode());
-          const labels: Record<AmbientMode, string> = {
-            off: dict.settings.cmenuUI.ambientOff,
-            blur: dict.settings.cmenuUI.ambientBlur,
-            ambilight: dict.settings.cmenuUI.ambientAmbilight,
-          };
-          triggerOsd(dict.osd.ambientMode(labels[res.mode] || res.mode), 2000, false, "ambient");
-          window.dispatchEvent(new CustomEvent("l-mpv-ambient-changed", { detail: res }));
-          window.dispatchEvent(new Event("l-mpv-settings-changed"));
-        } catch (e) {
-          console.error("Ошибка переключения подсветки полос:", e);
-        }
-        break;
-      case "upscaleStats": {
-
-        try {
-          const mode = localStorage.getItem("l-mpv-upscale-mode") || "off";
-          const backend = localStorage.getItem("l-mpv-upscale-backend") || "DirectML";
-          const slot = parseInt(localStorage.getItem("l-mpv-upscale-slot") || "1001", 10);
-          const selectedModel = localStorage.getItem("l-mpv-upscale-selected-model") || "";
-
-          // If stats OSD is already open, pressing the hotkey again hides it (toggle)
-          const currentOsd = getOsdText();
-          if (currentOsd && currentOsd.startsWith("4K AI Upscaling:")) {
-            clearOsd();
-            break;
-          }
-
-          const [status, runtime] = await Promise.all([
-            invoke<{
-              models: Array<{ slot: number; display_name: string; filename: string; has_engine_1080p: boolean }>;
-              gpu_info?: { name: string; recommended_backend: string; supports_tensorrt: boolean };
-            }>("get_upscale_status").catch(() => null),
-            invoke<UpscaleRuntimeState>("get_upscale_runtime_state").catch(() => null),
-          ]);
-
-          const isHideModelNames = localStorage.getItem("l-mpv-hide-model-names") === "true";
-          const rt = dict.settings.upscaling.runtime;
-
-          if (runtime?.phase === "failed") {
-            const reasonText = upscaleFailureReasonMessage(runtime.failure_reason, dict);
-            const detailLine = runtime.last_error ? `\n${runtime.last_error}` : "";
-            triggerOsd(
-              `${dict.osd.upscaleError(rt.failedPrefix(reasonText))}${detailLine}\n${rt.logsSavedHint}`,
-              5500,
-              true,
-              "sparkles",
-            );
-            break;
-          }
-
-          if (mode === "ai") {
-            const modelIndex = status?.models?.findIndex((m) => m.slot === slot || m.filename === selectedModel);
-            const modelNumber = modelIndex !== undefined && modelIndex !== -1 ? modelIndex + 1 : 1;
-            const activeModel = status?.models?.find((m) => m.slot === slot || m.filename === selectedModel);
-            const rawName = activeModel?.display_name || (selectedModel ? selectedModel.replace(/\.onnx$/i, "") : (curLocale === "en" ? `Slot #${slot}` : `Слот #${slot}`));
-            const modelName = isHideModelNames ? (curLocale === "en" ? `Model #${modelNumber}` : `Модель #${modelNumber}`) : rawName;
-            
-            let backendDesc = backend;
-            if (backend === "TensorRT") {
-              backendDesc = activeModel?.has_engine_1080p
-                ? "NVIDIA TensorRT 11 (1080p Engine)"
-                : "NVIDIA TensorRT 11 (JIT Dynamic)";
-            } else if (backend === "DirectML") {
-              backendDesc = "DirectML (GPU OnnxRuntime)";
-            }
-
-            let videoStats = "";
-            if (runtime?.phase === "active" && runtime.input_resolution && runtime.output_resolution) {
-              const fmt = runtime.hwdec_format ? ` (${runtime.hwdec_format})` : "";
-              videoStats = `\n${rt.activeWithRes(runtime.input_resolution, runtime.output_resolution)}${fmt}`;
-            } else if (runtime?.phase === "building_engine") {
-              videoStats = `\n${rt.buildingEngine}`;
-            } else if (runtime?.phase === "passthrough") {
-              videoStats = `\n${rt.passthrough}`;
-            } else if (runtime?.phase === "starting") {
-              videoStats = `\n${rt.starting}`;
-            } else if (runtime?.phase === "idle") {
-              videoStats = `\n${rt.idle}`;
-            } else if (mediaInfo?.width && mediaInfo?.height) {
-              const fpsText = mediaInfo.fps ? ` @ ${mediaInfo.fps.toFixed(2)} fps` : "";
-              videoStats = curLocale === "en"
-                ? `\nVideo: ${mediaInfo.width}×${mediaInfo.height}${fpsText}`
-                : `\nВидео: ${mediaInfo.width}×${mediaInfo.height}${fpsText}`;
-            }
-
-            const message = dict.osd.upscaleStatsAi(slot, modelName, backendDesc, videoStats);
-            triggerOsd(message, 4000, false, "sparkles");
-          } else {
-            let gpuHint = "";
-            if (status?.gpu_info?.name) {
-              gpuHint = `\nGPU: ${status.gpu_info.name} (${status.gpu_info.recommended_backend})`;
-            }
-            const message = dict.osd.upscaleStatsOff(gpuHint);
-            triggerOsd(message, 3500, false, "sparkles");
-          }
-        } catch (e) {
-          console.error("Ошибка отображения статистики апскейлинга:", e);
-        }
-        break;
-      }
-      case "upscaleOff":
-        try {
-          const backend = localStorage.getItem("l-mpv-upscale-backend") || "DirectML";
-          await invoke("switch_upscale_network_hotkey", { slot: 0, backend });
-          localStorage.setItem("l-mpv-upscale-mode", "off");
-          triggerOsd(dict.osd.upscaleOff, 2000, false, "sparkles");
-          window.dispatchEvent(new Event("l-mpv-settings-changed"));
-        } catch (e) { console.error("Ошибка отключения апскейлинга:", e); triggerOsd(dict.osd.upscaleError(upscaleErrorMessage(e, dict)), 3000, true); }
-        break;
-      case "upscaleFavorite": {
-        try {
-          const favorite = getFavoriteModel();
-          if (!favorite) {
-            triggerOsd(dict.osd.upscaleNoFavorite, 2500, false, "sparkles");
-            break;
-          }
-          const models = await invoke<Array<{ slot: number; display_name: string; filename: string }>>("scan_onnx_models").catch(() => []);
-          const targetModel = models.find((m) => m.filename === favorite);
-
-          if (!targetModel) {
-            triggerOsd(dict.osd.upscaleFavoriteNotFound(favorite), 2500, false, "sparkles");
-            break;
-          }
-
-          const backend = localStorage.getItem("l-mpv-upscale-backend") || "DirectML";
-          const mode = localStorage.getItem("l-mpv-upscale-mode") || "off";
-          const curSlot = Number(localStorage.getItem("l-mpv-upscale-slot") || 1001);
-          const curModel = localStorage.getItem("l-mpv-upscale-selected-model") || "";
-          const isFavoriteActive = mode === "ai" && (curModel ? curModel === targetModel.filename : curSlot === targetModel.slot);
-
-          if (isFavoriteActive) {
-            await invoke("switch_upscale_network_hotkey", { slot: 0, backend });
-            localStorage.setItem("l-mpv-upscale-mode", "off");
-            triggerOsd(dict.osd.upscaleOff, 2000, false, "sparkles");
-          } else {
-            await invoke("switch_upscale_network_hotkey", { slot: targetModel.slot, backend });
-            localStorage.setItem("l-mpv-upscale-mode", "ai");
-            localStorage.setItem("l-mpv-upscale-slot", String(targetModel.slot));
-            localStorage.setItem("l-mpv-upscale-selected-model", targetModel.filename);
-
-            const isHideModelNames = localStorage.getItem("l-mpv-hide-model-names") === "true";
-            const modelTitle = isHideModelNames
-              ? dict.osd.upscaleFavoriteLabel
-              : targetModel.display_name;
-            triggerOsd(dict.osd.upscaleModel(modelTitle), 2000, false, "sparkles");
-          }
-
-          window.dispatchEvent(new Event("l-mpv-settings-changed"));
-        } catch (e) {
-          console.error("Ошибка переключения избранной модели по хоткею:", e);
-          if (String(e).includes("UPSCALE_FILTER_FAILED")) {
-            localStorage.setItem("l-mpv-upscale-mode", "off");
-            window.dispatchEvent(new Event("l-mpv-settings-changed"));
-          }
-          triggerOsd(dict.osd.upscaleError(upscaleErrorMessage(e, dict)), 3000, true);
-        }
-        break;
-      }
-      case "upscaleNet1":
-      case "upscaleNet2":
-      case "upscaleNet3":
-      case "upscaleNet4":
-      case "upscaleNet5":
-      case "upscaleNet6":
-      case "upscaleNet7":
-      case "upscaleNet8":
-      case "upscaleNet9": {
-        try {
-          const index = parseInt(actionId.replace("upscaleNet", ""), 10) - 1;
-          const models = await invoke<Array<{ slot: number; display_name: string; filename: string }>>("scan_onnx_models").catch(() => []);
-          const targetModel = models[index];
-
-          if (targetModel) {
-            const slot = targetModel.slot;
-            const backend = localStorage.getItem("l-mpv-upscale-backend") || "DirectML";
-
-            // Selecting any model via hotkey always activates "ai" mode
-            await invoke("switch_upscale_network_hotkey", { slot, backend });
-            localStorage.setItem("l-mpv-upscale-mode", "ai");
-            localStorage.setItem("l-mpv-upscale-slot", String(slot));
-            localStorage.setItem("l-mpv-upscale-selected-model", targetModel.filename);
-
-            const isHideModelNames = localStorage.getItem("l-mpv-hide-model-names") === "true";
-            const modelTitle = isHideModelNames ? (curLocale === "en" ? `Model #${index + 1}` : `Модель #${index + 1}`) : targetModel.display_name;
-
-            triggerOsd(dict.osd.upscaleModel(modelTitle), 2000, false, "sparkles");
-
-            window.dispatchEvent(new Event("l-mpv-settings-changed"));
-          } else {
-            triggerOsd(dict.osd.upscaleModelNotFound(index + 1), 2000, false, "sparkles");
-          }
-        } catch (e) {
-          console.error("Ошибка переключения нейросети по хоткею:", e);
-          if (String(e).includes("UPSCALE_FILTER_FAILED")) {
-            localStorage.setItem("l-mpv-upscale-mode", "off");
-            window.dispatchEvent(new Event("l-mpv-settings-changed"));
-          }
-          triggerOsd(dict.osd.upscaleError(upscaleErrorMessage(e, dict)), 3000, true);
-        }
-        break;
-      }
-    }
-  }, [clearOsd, closeSettings, getOsdText, handleOpenFile, openSettings, triggerFrameOsd, triggerOsd]);
+  const { executeAction, handleOpenFile } = usePlayerActions({
+    latestRef,
+    openSettings,
+    closeSettings,
+    toggleOverlay,
+    toggleContextMenu,
+    resetVideoZoom,
+    triggerOsd,
+    clearOsd,
+    getOsdText,
+  });
 
   const handleVideoClick = useCallback(
     (e: React.MouseEvent) => {
@@ -1071,6 +516,8 @@ function App() {
 
   return (
     <div
+      data-lg-root={hasMedia ? "media" : "idle"}
+      data-lg-chrome-idle={((isIdle && hasMedia) || shouldHideControlsInUpperHalf) || undefined}
       className={`app-container ${
         isIdle && hasMedia ? "app-container--idle" : ""
       } ${!hasMedia ? "app-container--empty" : ""} ${

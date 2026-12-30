@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import type { MediaInfo } from "../../../contexts/PlayerStateContext";
 import { BitrateSparkline } from "../BitrateSparkline";
@@ -86,32 +87,32 @@ export const MediaInfoVideoSection: React.FC<MediaInfoVideoSectionProps> = ({
     : "—";
 
   return (
-    <div className="media-info__section">
+    <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.video}</span>
-        <span className="media-info__value" title={videoResolutionTitle}>{videoText}</span>
+        <span data-lg-mutation="text" className="media-info__value" title={videoResolutionTitle}>{videoText}</span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.frames}</span>
-        <span className="media-info__value">{framesText}</span>
+        <span data-lg-mutation="text" className="media-info__value">{framesText}</span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.fpsHdr}</span>
-        <span className="media-info__value">{fpsHdrText}</span>
+        <span data-lg-mutation="text" className="media-info__value">{fpsHdrText}</span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.colorSpace}</span>
-        <span className="media-info__value">{mediaInfo?.color_space || "—"}</span>
+        <span data-lg-mutation="text" className="media-info__value">{mediaInfo?.color_space || "—"}</span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.bitDepth}</span>
-        <span className="media-info__value">{mediaInfo?.bit_depth || "—"}</span>
+        <span data-lg-mutation="text" className="media-info__value">{mediaInfo?.bit_depth || "—"}</span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.currentBitrate}</span>
         <div className="media-info__bitrate-wrap">
           <BitrateSparkline data={bitrateHistory} />
-          <span className="media-info__value">
+          <span data-lg-mutation="text" className="media-info__value">
             {currentVideoBitrate > 0
               ? `${Math.round(currentVideoBitrate / 1000).toLocaleString(numberLocale)} ${dict.mediaInfoModal.kbps}`
               : "—"}
@@ -120,7 +121,7 @@ export const MediaInfoVideoSection: React.FC<MediaInfoVideoSectionProps> = ({
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.totalBitrate}</span>
-        <span className="media-info__value">
+        <span data-lg-mutation="text" className="media-info__value">
           {mediaInfo?.total_bitrate && mediaInfo.total_bitrate > 0
             ? `${Math.round(mediaInfo.total_bitrate / 1000).toLocaleString(numberLocale)} ${dict.mediaInfoModal.kbps}`
             : "—"}
@@ -128,7 +129,7 @@ export const MediaInfoVideoSection: React.FC<MediaInfoVideoSectionProps> = ({
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.droppedFrames}</span>
-        <span className="media-info__value">{droppedFrames}</span>
+        <span data-lg-mutation="text" className="media-info__value">{droppedFrames}</span>
       </div>
     </div>
   );

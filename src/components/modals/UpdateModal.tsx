@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import React, { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -323,7 +324,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       {!isCapsule ? (
         <MotionSurface
           kind="dialog"
-          className={`modal-container update-modal-card update-modal--${controlBarStyle}`}
+          {...glassSurface("update-dialog", { motion: "resize" })} className={`modal-container update-modal-card update-modal--${controlBarStyle}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="update-modal-title"
@@ -537,12 +538,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <div className={`update-capsule-header${isVersionInfo ? " update-capsule-header--compact" : ""}`}>
-            <div className="update-card update-card--logo">
+            <div {...glassSurface("update-card", { motion: "none" })} className="update-card update-card--logo">
               <AppLogoIcon size={28} />
             </div>
 
             <div
-              className="update-card update-card--header-info"
+              {...glassSurface("update-card", { motion: "none" })} className="update-card update-card--header-info"
               onDoubleClick={() => setIsExpanded((prev) => !prev)}
             >
               <div className="update-card__title-group">
@@ -553,7 +554,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </div>
             </div>
 
-            <div className="update-card update-card--header-actions">
+            <div {...glassSurface("update-card", { motion: "none" })} className="update-card update-card--header-actions">
               <button
                 type="button"
                 onClick={() => setIsExpanded((prev) => !prev)}
@@ -573,7 +574,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           </div>
 
-          <div className="update-card update-card--body">
+          <div {...glassSurface("update-card", { motion: "none" })} className="update-card update-card--body">
             <div className="update-card__body-header">
               <span className="update-card__body-title">{changelogText}</span>
               <button
@@ -624,7 +625,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             )}
           </div>
 
-          <div className="update-card update-card--footer update-modal-footer">
+          <div {...glassSurface("update-card", { motion: "none" })} className="update-card update-card--footer update-modal-footer">
             {versionPickerNode}
             <div className="update-card__actions update-modal-actions">
               {actionButtonsNode}

@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { useState, useCallback } from "react";
 import { Subtitles, X, SlidersHorizontal } from "lucide-react";
 import { SelectionRail } from "../motion/SelectionRail";
@@ -130,7 +131,7 @@ export function SubtitlesModalHeader({
     return (
       <div className="subtitles-capsule-row subtitles-capsule-row--header">
         <div
-          className="subtitles-card subtitles-card--icon"
+          {...glassSurface(!isOpaque && "subtitles", { motion: "none" })} className="subtitles-card subtitles-card--icon"
           onMouseDown={onDragStart}
           onDoubleClick={onResetPosition}
         >
@@ -139,12 +140,12 @@ export function SubtitlesModalHeader({
 
         <SelectionRail
           activeKey={viewMode}
-          className="subtitles-card subtitles-card--mode-switch"
+          {...glassSurface(!isOpaque && "subtitles", { motion: "none" })} className="subtitles-card subtitles-card--mode-switch"
         >
           {renderModeButtons()}
         </SelectionRail>
 
-        <div className="subtitles-card subtitles-card--actions">
+        <div {...glassSurface(!isOpaque && "subtitles", { motion: "none" })} className="subtitles-card subtitles-card--actions">
           {renderWindowActionButtons()}
         </div>
       </div>

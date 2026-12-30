@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import { memo, useMemo, useRef } from "react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -197,7 +198,7 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
 
   return (
     <m.aside
-      className="screenshots-sidebar"
+      {...glassSurface(isCapsule && "screenshots", { motion: "none" })} className="screenshots-sidebar"
       initial={
         motionAllowed
           ? { opacity: 0, width: 0, marginRight: 0, borderLeftWidth: 0, borderRightWidth: 0 }
@@ -279,7 +280,7 @@ export const FolderTreeSidebar = memo(function FolderTreeSidebar({
 
         <div
           ref={listRef}
-          className={hoverRailHostClass("screenshots-sidebar__list", hoverRail.hoverEnabled)}
+          data-lg-mutation="scroll" className={hoverRailHostClass("screenshots-sidebar__list", hoverRail.hoverEnabled)}
           onPointerMove={hoverRail.handlePointerMove}
           onPointerLeave={hoverRail.handlePointerLeave}
           onScroll={hoverRail.handleScroll}

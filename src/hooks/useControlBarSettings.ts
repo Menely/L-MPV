@@ -19,6 +19,7 @@ const VISIBLE_BUTTONS_KEY = "l-mpv-visible-buttons";
 /** Events that may change control-bar settings written by any surface. */
 const SYNC_EVENTS = [
   "l-mpv-settings-changed",
+  "l-mpv-interface-theme-changed",
   "l-mpv-player-theme-changed",
   "l-mpv-time-format-changed",
   "l-mpv-control-bar-style-changed",

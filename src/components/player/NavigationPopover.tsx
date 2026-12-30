@@ -75,7 +75,7 @@ export function NavigationPopover({ anchor, onClose, children, label, role = "me
     : "navigation-popover";
 
   return createPortal(<div ref={panel} id={id} role={role} aria-label={label} data-style={style}
-    data-navigation-popover data-saved-playlist-editor
+    data-navigation-popover data-saved-playlist-editor data-lg-webview="navigation"
     className={className}
     inert={!isPresent} aria-hidden={!isPresent || undefined}
     onPointerMove={isMenuList ? hoverRail.handlePointerMove : undefined}

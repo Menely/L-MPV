@@ -276,6 +276,25 @@ function queueUiSettingsSnapshot(snapshot: UiSettings): void {
   void flushUiSettingsQueue();
 }
 
+const SYNC_VISUALIZER_PLACEMENTS = ["above_timeline", "toolbar", "inside_timeline", "off"] as const;
+const SYNC_VISUALIZER_MODES = ["waveform", "spectrum", "bars", "matrix", "ribbon", "particles", "circular", "blob", "strings"] as const;
+const SYNC_VISUALIZER_THEMES = [
+  "accent",
+  "pastel",
+  "neon",
+  "sunset",
+  "aurora",
+  "ocean",
+  "crimson",
+  "mint",
+  "violet",
+  "gold",
+  "fire",
+  "ice",
+  "matrix",
+  "plasma",
+] as const;
+
 /**
  * Collect all active visual settings from localStorage and system utilities.
  */
@@ -298,15 +317,12 @@ export function collectCurrentUiSettings(): UiSettings {
     const rawVisualizer = localStorage.getItem("l-mpv-visualizer-settings");
     if (rawVisualizer) {
       const parsed = JSON.parse(rawVisualizer) as Partial<StoredVisualizerSettings>;
-      const placements = ["above_timeline", "toolbar", "inside_timeline", "off"];
-      const modes = ["waveform", "spectrum", "bars", "matrix", "ribbon", "particles", "circular", "blob", "strings"];
-      const themes = ["accent", "pastel", "neon", "sunset", "aurora", "ocean", "crimson", "mint", "violet", "gold"];
       const height = Number(parsed.height);
       visualizerConfig = {
         enabled: parsed.enabled === true,
-        placement: placements.includes(parsed.placement || "") ? parsed.placement! : "above_timeline",
-        mode: modes.includes(parsed.mode || "") ? parsed.mode! : "waveform",
-        theme: themes.includes(parsed.theme || "") ? parsed.theme! : "accent",
+        placement: (SYNC_VISUALIZER_PLACEMENTS as readonly string[]).includes(parsed.placement || "") ? parsed.placement! : "above_timeline",
+        mode: (SYNC_VISUALIZER_MODES as readonly string[]).includes(parsed.mode || "") ? parsed.mode! : "waveform",
+        theme: (SYNC_VISUALIZER_THEMES as readonly string[]).includes(parsed.theme || "") ? parsed.theme! : "accent",
         height: Number.isFinite(height) ? Math.min(80, Math.max(8, Math.round(height))) : 22,
       };
     }
@@ -674,15 +690,12 @@ function applyUiSettingsSnapshot(ui: UiSettings): boolean {
   }
   if (ui.visualizer_config && typeof ui.visualizer_config === "object") {
     const visualizer = ui.visualizer_config;
-    const placements = ["above_timeline", "toolbar", "inside_timeline", "off"];
-    const modes = ["waveform", "spectrum", "bars", "matrix", "ribbon", "particles", "circular", "blob", "strings"];
-    const themes = ["accent", "pastel", "neon", "sunset", "aurora", "ocean", "crimson", "mint", "violet", "gold"];
     const height = Number(visualizer.height);
     localStorage.setItem("l-mpv-visualizer-settings", JSON.stringify({
       enabled: visualizer.enabled === true,
-      placement: placements.includes(visualizer.placement) ? visualizer.placement : "above_timeline",
-      mode: modes.includes(visualizer.mode) ? visualizer.mode : "waveform",
-      theme: themes.includes(visualizer.theme) ? visualizer.theme : "accent",
+      placement: (SYNC_VISUALIZER_PLACEMENTS as readonly string[]).includes(visualizer.placement) ? visualizer.placement : "above_timeline",
+      mode: (SYNC_VISUALIZER_MODES as readonly string[]).includes(visualizer.mode) ? visualizer.mode : "waveform",
+      theme: (SYNC_VISUALIZER_THEMES as readonly string[]).includes(visualizer.theme) ? visualizer.theme : "accent",
       height: Number.isFinite(height) ? Math.min(80, Math.max(8, Math.round(height))) : 22,
     } satisfies StoredVisualizerSettings));
     restored = true;

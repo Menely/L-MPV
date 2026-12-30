@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useIsPresent } from "motion/react";
@@ -22,6 +23,7 @@ import { useMotionAllowed } from "../motion/useMotionAllowed";
 import "../../styles/player/explorer-panel.css";
 
 interface Props {
+  isCapsule: boolean;
   active: boolean;
   panelActive?: boolean;
   onRequestActivate?: () => void;
@@ -32,7 +34,7 @@ interface Props {
 }
 const icons = { directory: Folder, video: Clapperboard, audio: FileAudio, subtitle: Subtitles, image: FileImage, playlist: ListMusic, file: File };
 
-export function ExplorerPanel({ active, panelActive = active, onRequestActivate, search, onSearch, initialPath, onLocation }: Props) {
+export function ExplorerPanel({ active, isCapsule, panelActive = active, onRequestActivate, search, onSearch, initialPath, onLocation }: Props) {
   const isPresent = useIsPresent();
   const { dict } = useTranslation();
   const text = dict.explorer;
@@ -110,7 +112,7 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
     }
   };
   return <section className="explorer-panel" id="navigation-explorer" role="tabpanel" aria-labelledby="navigation-tab-explorer">
-    <div className="explorer-panel__toolbar">
+    <div {...glassSurface(isCapsule && "navigation", { motion: "none" })} className="explorer-panel__toolbar">
       <button type="button" className="playlist-drawer__action-btn" title={text.parent} aria-label={text.parent}
         disabled={!directory?.parent || loading} onClick={() => { onSearch(""); void load(directory?.parent ?? undefined); }}><ArrowUp size={16} /></button>
       <ExplorerPath path={directory?.path || text.title} />
@@ -128,17 +130,17 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
         }}><Check size={15} style={{ opacity: playableOnly ? 1 : 0 }} /><span>{text.playableOnly}</span></button>
       </NavigationPopover>}
     </div>
-    <div className="playlist-drawer__search">
+    <div {...glassSurface(isCapsule && "navigation", { motion: "none" })} className="playlist-drawer__search">
       <Search size={15} className="playlist-drawer__search-icon" />
       <input type="text" value={search} onChange={event => onSearch(event.target.value)} placeholder={text.search}
         aria-label={text.search} className="playlist-drawer__search-input" autoComplete="off" spellCheck={false} />
       {search && <button type="button" className="playlist-drawer__search-clear" aria-label={dict.playlist.clearSearch} onClick={() => onSearch("")}><X size={14} /></button>}
     </div>
     {(error || openError) && <p className="explorer-panel__message explorer-panel__message--error" role="alert">{openError || error}</p>}
-    <div className="scroll-surface playlist-drawer__list-surface">
+    <div {...glassSurface(isCapsule && "navigation")} className="scroll-surface playlist-drawer__list-surface">
       <div
         ref={entriesContainerRef}
-        className="explorer-panel__entries"
+        data-lg-list-content data-lg-mutation="scroll" className="explorer-panel__entries"
         aria-busy={loading}
         onScroll={hoverRail.handleScroll}
       >

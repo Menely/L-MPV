@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { AnimatePresence, useAnimationControls, usePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -12,6 +13,7 @@ interface ContextMenuSubmenuProps {
   submenuKey: string;
   isLeftPosition: boolean;
   className: string;
+  isCapsule: boolean;
   ariaLabel?: string;
   useHoverRail?: boolean;
   openAnchorKey?: string | null;
@@ -54,6 +56,7 @@ function submenuPose(
 
 interface SubmenuSurfaceBaseProps {
   className: string;
+  isCapsule: boolean;
   ariaLabel?: string;
   useHoverRail: boolean;
   openAnchorKey: string | null;
@@ -63,6 +66,7 @@ interface SubmenuSurfaceBaseProps {
 
 function StaticSubmenuSurface({
   className,
+  isCapsule,
   ariaLabel,
   useHoverRail,
   openAnchorKey,
@@ -91,7 +95,7 @@ function StaticSubmenuSurface({
       ref={surfaceRef}
       role="menu"
       aria-label={ariaLabel}
-      className={`${className}${
+      {...glassSurface(!isCapsule && "context-submenu", { motion: "none" })} className={`${className}${
         railActive ? " context-menu__hover-rail-host context-menu__hover-rail-host--active" : ""
       }`}
       onMouseEnter={onMouseEnter}
@@ -115,6 +119,7 @@ function AnimatedSubmenuSurface({
   isLeftPosition,
   fadeOnly,
   className,
+  isCapsule,
   ariaLabel,
   useHoverRail,
   openAnchorKey,
@@ -169,7 +174,7 @@ function AnimatedSubmenuSurface({
       ref={surfaceRef}
       role="menu"
       aria-label={ariaLabel}
-      className={`${className}${
+      {...glassSurface(!isCapsule && "context-submenu", { motion: "none" })} className={`${className}${
         railActive ? " context-menu__hover-rail-host context-menu__hover-rail-host--active" : ""
       }`}
       data-submenu-exiting={!present ? "true" : undefined}
@@ -204,6 +209,7 @@ export function ContextMenuSubmenu({
   submenuKey,
   isLeftPosition,
   className,
+  isCapsule,
   ariaLabel,
   useHoverRail = false,
   openAnchorKey = null,
@@ -222,6 +228,7 @@ export function ContextMenuSubmenu({
       <StaticSubmenuSurface
         key={submenuKey}
         className={className}
+        isCapsule={isCapsule}
         ariaLabel={ariaLabel}
         useHoverRail={useHoverRail}
         openAnchorKey={openAnchorKey}
@@ -240,6 +247,7 @@ export function ContextMenuSubmenu({
           isLeftPosition={isLeftPosition}
           fadeOnly={fadeOnly}
           className={className}
+        isCapsule={isCapsule}
           ariaLabel={ariaLabel}
           useHoverRail={useHoverRail}
           openAnchorKey={openAnchorKey}

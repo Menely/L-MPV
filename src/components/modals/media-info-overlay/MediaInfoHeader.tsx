@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import { X } from "lucide-react";
 import { MediaInfoTabs } from "./MediaInfoTabs";
@@ -7,6 +8,7 @@ import type { MediaInfoOverlayTab } from "./mediaInfoOverlayUtils";
  * Props for the MediaInfo overlay header component.
  */
 export interface MediaInfoHeaderProps {
+  isCapsule: boolean;
   /** Window title text. */
   title: string;
   /** Tooltip and aria-label for the close button. */
@@ -28,6 +30,7 @@ export interface MediaInfoHeaderProps {
  * In other styles, rendered as a unified header bar with a divider.
  */
 export const MediaInfoHeader: React.FC<MediaInfoHeaderProps> = ({
+  isCapsule,
   title,
   closeLabel,
   activeTab,
@@ -36,15 +39,15 @@ export const MediaInfoHeader: React.FC<MediaInfoHeaderProps> = ({
 }) => {
   return (
     <div className="media-info__header">
-      <div className="media-info__header-left">
+      <div {...glassSurface(isCapsule && "media-info", { motion: "none" })} className="media-info__header-left">
         <h2 id="media-info-title" className="media-info__title">
           {title}
         </h2>
       </div>
 
-      <MediaInfoTabs activeTab={activeTab} onTabChange={onTabChange} />
+      <MediaInfoTabs isCapsule={isCapsule} activeTab={activeTab} onTabChange={onTabChange} />
 
-      <div className="media-info__header-actions">
+      <div {...glassSurface(isCapsule && "media-info", { motion: "none" })} className="media-info__header-actions">
         <button
           type="button"
           className="modal__close media-info__close"

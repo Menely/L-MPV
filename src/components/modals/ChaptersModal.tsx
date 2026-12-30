@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { X } from "lucide-react";
@@ -155,14 +156,14 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
     <div className="chapters-modal-overlay" onClick={handleClose}>
       <MotionSurface
         kind="popover"
-        className={`chapters-modal-card${isCapsule ? " chapters-modal-card--capsule" : ""}`}
+        {...glassSurface(!isCapsule && "chapters", { motion: "none" })} className={`chapters-modal-card${isCapsule ? " chapters-modal-card--capsule" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="chapters-modal-title"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="chapters-modal-header">
-          <div className="chapters-modal-header-left">
+          <div {...glassSurface(isCapsule && "chapters", { motion: "none" })} className="chapters-modal-header-left">
             <h2 id="chapters-modal-title" className="chapters-modal-title">
               {dict.chapters.title}
             </h2>
@@ -172,7 +173,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
               </span>
             )}
           </div>
-          <div className="chapters-modal-header-actions">
+          <div {...glassSurface(isCapsule && "chapters", { motion: "none" })} className="chapters-modal-header-actions">
             <button
               type="button"
               className="modal__close chapters-modal__close"
@@ -188,7 +189,7 @@ export function ChaptersModal({ onClose }: ChaptersModalProps) {
           ref={listRef}
           activeKey={String(activeIndex)}
           gooey={false}
-          className={hoverRailHostClass("chapters-list", hoverRail.hoverEnabled)}
+          {...glassSurface(isCapsule && "chapters", { motion: "none" })} data-lg-mutation="scroll" className={hoverRailHostClass("chapters-list", hoverRail.hoverEnabled)}
           onPointerMove={hoverRail.handlePointerMove}
           onPointerLeave={hoverRail.handlePointerLeave}
           onScroll={hoverRail.handleScroll}

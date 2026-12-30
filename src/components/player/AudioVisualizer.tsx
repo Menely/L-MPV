@@ -326,7 +326,7 @@ const ActiveVisualizer: React.FC<ActiveVisualizerProps> = React.memo(({
   return (
     <div
       ref={containerRef}
-      className={`audio-visualizer audio-visualizer--${placement} audio-visualizer--mode-${config.mode} ${className}`}
+      data-lg-mutation="ignore" className={`audio-visualizer audio-visualizer--${placement} audio-visualizer--mode-${config.mode} ${className}`}
       style={height !== undefined ? { height: `${height}px` } : undefined}
       onClick={placement === "toolbar" ? handleToggleStyle : undefined}
       >

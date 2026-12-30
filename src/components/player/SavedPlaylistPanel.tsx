@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useIsPresent } from "motion/react";
@@ -18,12 +19,12 @@ import { usePlaylistFileDrop } from "../../hooks/usePlaylistFileDrop";
 import { notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
 import { usePendingRowCollapse } from "../../hooks/usePendingRowCollapse";
 
-interface Props { active: boolean; folderPaths: string[]; mediaPath: string; refreshPlaylist: () => Promise<void>; onFolderRequested: () => Promise<void>; onSourceChange?: (saved: boolean) => void; children: ReactNode }
+interface Props { active: boolean; isCapsule: boolean; folderPaths: string[]; mediaPath: string; refreshPlaylist: () => Promise<void>; onFolderRequested: () => Promise<void>; onSourceChange?: (saved: boolean) => void; children: ReactNode }
 type Editor = { kind: "create" | "folder" | "rename"; id?: string } | null;
 const MEDIA_EXTENSIONS = ["mkv", "mp4", "avi", "mov", "webm", "m4v", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "mka", "m4a", "aac", "mp3", "ogg", "opus", "flac", "wav", "ac3", "eac3", "dts", "thd", "wma", "aif", "aiff", "ape"];
 
 /** Named lists are a source within Playlist; selecting one never starts playback. */
-export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlaylist, onFolderRequested, onSourceChange, children }: Props) {
+export function SavedPlaylistPanel({ active, isCapsule, folderPaths, mediaPath, refreshPlaylist, onFolderRequested, onSourceChange, children }: Props) {
   const isPresent = useIsPresent();
   const { dict } = useTranslation(); const text = dict.savedPlaylist;
   const { mediaInfo } = usePlayerState();
@@ -152,7 +153,7 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
     }}
     id="navigation-playlist" role="tabpanel" aria-labelledby="navigation-tab-playlist"
     data-saved-playlist-editor={editor || confirmDelete || menu || query ? true : undefined}>
-    <div className="saved-playlists__source" ref={sourceRef}>
+    <div {...glassSurface(isCapsule && "navigation")} className="saved-playlists__source" ref={sourceRef}>
       <SavedPlaylistSource value={library.source} lists={library.lists} folderLabel={text.currentFolder}
         label={text.source} disabled={library.loading || dialogBusy} onChoose={chooseSource} />
       <button type="button" className="playlist-drawer__action-btn" aria-label={text.create} title={text.create} disabled={blocked} onClick={() => begin("create")}><Plus size={16} /></button>
@@ -165,7 +166,7 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
           {selected && <button type="button" role="menuitem" data-destructive disabled={blocked} onClick={() => { setMenu(false); setConfirmDelete(true); }}><Trash2 size={14} /><span>{text.delete}</span></button>}
         </NavigationPopover>}
     </div>
-    {editor && <NavigationPopover anchor={sourceRef} role="dialog" label={text.name} onClose={() => setEditor(null)} matchWidth><form className="saved-playlists__editor" data-saved-playlist-editor onSubmit={event => {event.preventDefault(); void submitName();}}>
+    {editor && <NavigationPopover anchor={sourceRef} role="dialog" label={text.name} onClose={() => setEditor(null)} matchWidth><form data-lg-webview="content" className="saved-playlists__editor" data-saved-playlist-editor onSubmit={event => {event.preventDefault(); void submitName();}}>
       <input autoFocus aria-label={text.name} placeholder={text.name} value={name} maxLength={120} onChange={event => setName(event.target.value)} disabled={blocked} />
       <button type="submit" className="playlist-drawer__action-btn" disabled={!name.trim() || blocked} aria-label={text.save}><Check size={16} /></button>
       <button type="button" className="playlist-drawer__action-btn" onClick={() => setEditor(null)} aria-label={text.cancel}><X size={16} /></button>
@@ -178,19 +179,19 @@ export function SavedPlaylistPanel({ active, folderPaths, mediaPath, refreshPlay
       {selected && <button type="button" disabled={blocked} onClick={() => void library.update(selected.id, {})}>{text.retry}</button>}</div>}
     {library.loading && <p className="saved-playlists__status" role="status"><RefreshMorphIcon size={15} spinning />{text.loading}</p>}
     {!library.source ? children : <section className="saved-playlists__body" aria-label={selected?.name || text.source}>
-      <div className="saved-playlists__info">
+      <div {...glassSurface(isCapsule && "navigation")} className="saved-playlists__info">
       <div className="saved-playlists__tools">
         <button type="button" disabled={!selected || blocked} onClick={addFiles}><FilePlus size={15} />{text.addFiles}</button>
         <span role="status">{library.busy ? text.saving : text.count(selected?.paths.length ?? 0)}</span>
       </div>
       {!matchesQueue && selected && <p className="saved-playlists__hint">{text.playHint}</p>}
       </div>
-      <div className="playlist-drawer__search"><Search size={15} className="playlist-drawer__search-icon" />
+      <div {...glassSurface(isCapsule && "navigation", { motion: "none" })} className="playlist-drawer__search"><Search size={15} className="playlist-drawer__search-icon" />
         <input aria-label={dict.playlist.search} className="playlist-drawer__search-input" value={query} onChange={event => setQuery(event.target.value)} placeholder={dict.playlist.search} />
       </div>
-      <div className="scroll-surface playlist-drawer__list-surface">
+      <div {...glassSurface(isCapsule && "navigation")} className="scroll-surface playlist-drawer__list-surface">
         <div
-          className={`${hoverRailHostClass("saved-playlists__entries", hoverRail.hoverEnabled)}${
+          data-lg-list-content data-lg-mutation="scroll" className={`${hoverRailHostClass("saved-playlists__entries", hoverRail.hoverEnabled)}${
             isCollapsing ? " saved-playlists__entries--collapsing" : ""
           }`}
           ref={entriesRef}

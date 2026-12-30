@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { MotionSurface } from "../../motion/MotionSurface";
@@ -164,7 +165,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
     <MotionSurface
       kind="popover"
       ref={popoverRef}
-      className={rootClass}
+      {...glassSurface(!isCapsule && "controls-popover")} className={rootClass}
       style={popoverPosStyle}
       role="menu"
       aria-label={dict.controls.speed || "Скорость"}
@@ -173,13 +174,13 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
     >
       {/* Window header: icon and "Speed" title on the left, close cross on the right */}
       <div className="track-popover__header">
-        <div className="track-popover__heading">
+        <div {...glassSurface(isCapsule && "controls-popover", { motion: "none" })} className="track-popover__heading">
           <SpeedIcon speed={currentSpeed} size={14} />
           <span className="track-popover__title">
             {dict.controls.speed || "Скорость"}
           </span>
         </div>
-        <div className="track-popover__header-actions">
+        <div {...glassSurface(isCapsule && "controls-popover", { motion: "none" })} className="track-popover__header-actions">
           <button
             type="button"
             className="track-popover__icon-btn speed-popover__close-btn"
@@ -195,7 +196,7 @@ export const SpeedPopover: React.FC<SpeedPopoverProps> = ({
       </div>
 
       {/* Compact list of speeds */}
-      <div className="scroll-surface track-popover__list-surface">
+      <div {...glassSurface(isCapsule && "controls-popover", { motion: "none" })} className="scroll-surface track-popover__list-surface">
         <div
           ref={listRef}
           className={hoverRailHostClass("track-popover__list speed-popover__list", hoverRail.hoverEnabled)}

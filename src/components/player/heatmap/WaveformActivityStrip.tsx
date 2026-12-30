@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 /**
  * Cinematic timeline Activity Heatmap Strip component.
  *
@@ -647,7 +648,7 @@ export const WaveformActivityStrip: React.FC<WaveformActivityStripProps> = React
       {/* Informative floating HUD badge above cursor */}
       {hoverMetrics && hoverRatio !== null && (
         <div
-          className="waveform-activity-strip__badge"
+          {...glassSurface("activity-preview")} className="waveform-activity-strip__badge"
           style={{
             left: `clamp(64px, ${hoverRatio * 100}%, calc(100% - 64px))`,
           }}

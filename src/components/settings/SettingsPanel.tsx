@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { SettingsFooter } from "./components/SettingsFooter";
 import { MotionSurface } from "../motion/MotionSurface";
 import { SelectionRail } from "../motion/SelectionRail";
@@ -354,10 +355,12 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     if (data.uiFont) setUiFont(data.uiFont as UiFontId);
     if (data.timePosition) setTimePosition(data.timePosition);
     if (data.timeFormat) setTimeFormat(data.timeFormat);
-    if (data.controlBarStyle) setControlBarStyle(data.controlBarStyle);
+    setControlBarStyle(getSavedControlBarStyle("lmpv"));
     if (typeof data.animationsEnabled === "boolean") setAnimationsEnabled(data.animationsEnabled);
     if (typeof data.showTrackNames === "boolean") setShowTrackNames(data.showTrackNames);
-    if (data.visibleButtons) setVisibleButtons(data.visibleButtons);
+    if (data.visibleButtons && Object.keys(data.visibleButtons).length > 0) {
+      setVisibleButtons(data.visibleButtons);
+    }
     if (typeof data.saveTracksToVideoDir === "boolean") setSaveTracksToVideoDir(data.saveTracksToVideoDir);
     if (typeof data.hotloadEnabled === "boolean") setHotloadEnabled(data.hotloadEnabled);
     if (typeof data.skipOpeningSeconds === "number") setSkipOpeningSeconds(data.skipOpeningSeconds);
@@ -406,7 +409,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     const handleSettingsChanged = () => {
       setTimePosition(getSavedTimePosition());
       setTimeFormat(getSavedTimeFormat());
-      setControlBarStyle(getSavedControlBarStyle());
+      setControlBarStyle(getSavedControlBarStyle("lmpv"));
       setSubtitlesAvoidUi(localStorage.getItem("l-mpv-subtitles-avoid-ui") === "true");
       setAnimationsEnabled(localStorage.getItem("l-mpv-animations-enabled") !== "false");
       setShowTrackNames(localStorage.getItem("l-mpv-show-track-names") !== "false");
@@ -418,8 +421,8 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
       try {
         const rawButtons = localStorage.getItem("l-mpv-visible-buttons");
         if (rawButtons) setVisibleButtons(JSON.parse(rawButtons));
-      } catch {
-        setVisibleButtons({});
+      } catch (error) {
+        console.warn("Failed to parse saved visible buttons in SettingsPanel:", error);
       }
     };
     window.addEventListener("l-mpv-ui-radius-changed", handleRadiusChanged);
@@ -643,6 +646,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
 
   const footerElement = (
     <SettingsFooter
+      glassRole="settings-panel"
       isCapsule={isCapsule}
       appVersion={appVersion}
       isLoadingVersionInfo={isLoadingVersionInfo}
@@ -667,7 +671,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     <div className="settings-panel-overlay">
       <MotionSurface kind="sidebar"
         ref={panelRef}
-        className={`settings-side-panel ${isCapsule ? "settings-side-panel--capsule" : ""} `}
+        {...glassSurface(!isCapsule && "settings-panel", { motion: "none" })} className={`settings-side-panel ${isCapsule ? "settings-side-panel--capsule" : ""} `}
         role="region"
         aria-label={dict.settings.title}
       >
@@ -681,14 +685,14 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
 
               {/* Card 1: Gear */}
               <div
-                className="settings-card settings-card--gear"
+                {...glassSurface("settings-panel", { motion: "none" })} className="settings-card settings-card--gear"
                 aria-label={dict.settings.title}
               >
                 <Settings size={20} color="var(--accent-text, var(--accent))" />
               </div>
 
               {/* Card 2: Category navigation tabs */}
-              <SelectionRail activeKey={activeSection} className="settings-card settings-card--tabs">
+              <SelectionRail activeKey={activeSection} {...glassSurface("settings-panel", { motion: "none" })} className="settings-card settings-card--tabs">
                 {sectionItems.map(({ id, Icon, label }) => {
                   const isActive = activeSection === id;
                   return (
@@ -708,7 +712,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
               </SelectionRail>
 
               {/* Card 3: Close cross */}
-              <div className="settings-card settings-card--close">
+              <div {...glassSurface("settings-panel", { motion: "none" })} className="settings-card settings-card--close">
                 <button
                   type="button"
                   className="island-action"
@@ -721,7 +725,7 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
             </div>
 
             {/* Card 2: Scrollable main settings body */}
-            <div className="settings-card settings-card--body">
+            <div {...glassSurface("settings-panel", { motion: "none" })} className="settings-card settings-card--body">
               <div className="settings-card__scroll-container" ref={scrollRef}>
                 {renderSections()}
               </div>

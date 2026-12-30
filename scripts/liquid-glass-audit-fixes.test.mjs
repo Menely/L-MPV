@@ -626,153 +626,100 @@ test("P0 #2 & #3: recovers from IPC error, caps ready/error retries, preserves f
   }
 });
 
-test("P1 #6: per-surface slot attribution prioritizes modals/menus and preserves fallback beyond 24 slots", () => {
+function installSurfaceFixture() {
   installBrowserGlobals();
+  const defaultRect = { left: 20, top: 20, right: 220, bottom: 80, width: 200, height: 60 };
 
   class FakeElement {
-    constructor(classes = [], children = []) {
-      this.classSet = new Set(classes);
+    constructor(attrs = {}, children = [], rect = defaultRect) {
       this.children = children;
       this.parentElement = null;
-      this.attrs = new Map();
-      this.hidden = false;
+      this.attrs = new Map(
+        Object.entries(attrs).filter(([, value]) => value !== undefined)
+          .map(([key, value]) => [key, String(value)]),
+      );
       this.offsetWidth = 200;
-      for (const child of children) {
-        child.parentElement = this;
-      }
-      this.classList = {
-        contains: (cls) => this.classSet.has(cls),
+      this.rect = rect;
+      for (const child of children) child.parentElement = this;
+    }
+    get dataset() {
+      return {
+        lgRoot: this.getAttribute("data-lg-root"),
+        lgSurface: this.getAttribute("data-lg-surface"),
       };
     }
-    setAttribute(k, v) {
-      this.attrs.set(k, String(v));
+    setAttribute(key, value) { this.attrs.set(key, String(value)); }
+    getAttribute(key) { return this.attrs.get(key) ?? null; }
+    hasAttribute(key) { return this.attrs.has(key); }
+    removeAttribute(key) { this.attrs.delete(key); }
+    getBoundingClientRect() { return this.rect; }
+    matches(selector) {
+      const match = selector.match(/^\[([\w-]+)(?:="([^"]+)")?\]$/);
+      assert.ok(match, `Expected a semantic attribute selector, got ${selector}`);
+      return match[2] === undefined ? this.hasAttribute(match[1]) : this.getAttribute(match[1]) === match[2];
     }
-    getAttribute(k) {
-      return this.attrs.has(k) ? this.attrs.get(k) : null;
+    closest(selector) {
+      if (this.matches(selector)) return this;
+      return this.parentElement?.closest(selector) ?? null;
     }
-    hasAttribute(k) {
-      return this.attrs.has(k);
-    }
-    removeAttribute(k) {
-      this.attrs.delete(k);
-    }
-    getBoundingClientRect() {
-      return { left: 20, top: 20, right: 220, bottom: 80, width: 200, height: 60 };
-    }
-    matchesSingle(sel) {
-      if (sel.includes(":not(")) {
-        const [base, rest] = sel.split(":not(");
-        const excluded = rest.replace(/\)$/, "");
-        return this.matchesSingle(base) && !this.matchesSingle(excluded);
-      }
-      if (sel.startsWith(".")) {
-        return this.classSet.has(sel.slice(1));
-      }
-      return false;
+    contains(node) {
+      return this === node || this.children.some((child) => child.contains(node));
     }
     querySelectorAll(selector) {
-      const parts = selector.split(",").map((s) => s.trim());
-      const out = [];
-      const walk = (node) => {
-        for (const child of node.children) {
-          for (const part of parts) {
-            const tokens = part.split(/\s+/);
-            const leaf = tokens[tokens.length - 1];
-            if (child.matchesSingle(leaf)) {
-              if (
-                tokens.length === 1 ||
-                this.hasAncestorMatching(child, tokens.slice(0, -1))
-              ) {
-                out.push(child);
-                break;
-              }
-            }
-          }
-          walk(child);
-        }
-      };
-      walk(this);
-      return out;
+      return this.children.flatMap((child) => [
+        ...(child.matches(selector) ? [child] : []),
+        ...child.querySelectorAll(selector),
+      ]);
     }
-    hasAncestorMatching(node, ancestorTokens) {
-      let cur = node.parentElement;
-      let idx = ancestorTokens.length - 1;
-      while (cur && cur !== this.parentElement && idx >= 0) {
-        if (cur.matchesSingle(ancestorTokens[idx])) {
-          idx -= 1;
-        }
-        cur = cur.parentElement;
-      }
-      return idx < 0;
-    }
-    querySelector(selector) {
-      return this.querySelectorAll(selector)[0] ?? null;
-    }
+    querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   }
 
   globalThis.HTMLElement = FakeElement;
+  const { load } = createTsLoader();
+  const { glassSurface } = load("src/theme/liquidGlass/surfaceRoles.ts");
+  return {
+    node: (...args) => new FakeElement(...args),
+    surface: (role, children, rect) => new FakeElement(glassSurface(role), children, rect),
+    ...load("src/theme/liquidGlass/surfaceCollector.ts"),
+  };
+}
 
-  const { load } = createTsLoader({
-    "@tauri-apps/api/core": { invoke: async () => null },
-  });
-  const { collectGlassSurfaces, syncAssignedSlotAttributes } = load(
-    "src/theme/liquidGlass/surfaceCollector.ts",
-  );
+test("class-free surfaces keep slot priority, clipping and fallback beyond 24 slots", () => {
+  const { node, surface, collectGlassSurfaces, syncAssignedSlotAttributes } = installSurfaceFixture();
 
-  // Build a scene with 28 visible candidates:
-  // 4 Settings Capsule cards + 14 MediaInfo Capsule cards (3 header + 11 sections)
-  // + 2 ContextMenu groups + 1 Timeline + 1 Time + 1 Capsule row + 5 Nested Capsule islands = 28
-  const settingsCards = Array.from({ length: 4 }, () => new FakeElement(["settings-card"]));
-  const settingsModal = new FakeElement(
-    ["modal--settings", "modal--settings-capsule"],
-    settingsCards,
+  const settingsCards = Array.from({ length: 4 }, () => surface("settings-modal"));
+  const settingsModal = node({}, settingsCards);
+  const mediaSections = Array.from({ length: 11 }, () => surface("media-info-section"));
+  const mediaClip = { left: 25, top: 30, right: 220, bottom: 80, width: 195, height: 50 };
+  const mediaOverlay = node({}, [
+    surface("media-info"),
+    surface("media-info"),
+    surface("media-info"),
+    node({ "data-lg-clip": true }, mediaSections, mediaClip),
+  ]);
+  const contextGroups = [surface("context-menu"), surface("context-menu")];
+  const contextMenu = node({}, contextGroups);
+  const nestedIslands = Array.from({ length: 5 }, () => surface("bar-button"));
+  const capsuleRow = surface("bar-capsule", nestedIslands);
+  const timelineIsland = surface("bar-timeline");
+  const timeIsland = surface("bar-time");
+  const wrapper = node(
+    { "data-lg-anchor": "controls-wrapper" },
+    [node({ "data-lg-anchor": "controls-layout" }, [timeIsland, timelineIsland, capsuleRow])],
   );
-
-  const mediaSections = Array.from(
-    { length: 11 },
-    () => new FakeElement(["media-info__section"]),
-  );
-  const mediaOverlay = new FakeElement(
-    ["media-info-overlay", "media-info-overlay--capsule"],
-    [
-      new FakeElement(["media-info__header-left"]),
-      new FakeElement(["media-info__tabs"]),
-      new FakeElement(["media-info__header-actions"]),
-      new FakeElement(["media-info__body"], mediaSections),
-    ],
-  );
-
-  const contextGroups = [
-    new FakeElement(["context-menu__group", "context-menu__group--main"]),
-    new FakeElement(["context-menu__group", "context-menu__group--main"]),
-  ];
-  const contextMenu = new FakeElement(
-    ["context-menu", "context-menu--capsule"],
-    contextGroups,
-  );
-
-  const nestedIslands = Array.from(
-    { length: 5 },
-    () => new FakeElement(["controls-island"]),
-  );
-  const capsuleRow = new FakeElement(["controls-islands-row"], nestedIslands);
-  const timelineIsland = new FakeElement(["controls-island--timeline"]);
-  const timeIsland = new FakeElement(["controls-island--time"]);
-  const playerControls = new FakeElement(
-    ["player-controls", "player-controls--capsule"],
-    [timelineIsland, timeIsland, capsuleRow],
-  );
-  const wrapper = new FakeElement(["player-controls-wrapper"], [playerControls]);
-
-  const appRoot = new FakeElement(
-    ["app-container"],
-    [settingsModal, mediaOverlay, contextMenu, wrapper],
-  );
+  // Put controls first in the DOM to exercise shader priority instead of document order.
+  const appRoot = node({ "data-lg-root": "media" }, [wrapper, contextMenu, mediaOverlay, settingsModal]);
 
   const tracked = new Set();
   const collected = collectGlassSurfaces(appRoot);
   assert.equal(collected.surfaces.length, 24);
   assert.equal(collected.targets.length, 24);
+  assert.deepEqual(collected.targets.slice(0, 4).map(({ el }) => el), settingsCards);
+  assert.equal(collected.targets[7].clipRect, mediaClip);
+  assert.ok(collected.surfaces[7].h < collected.surfaces[6].h);
+  assert.deepEqual(collected.targets.slice(20, 23).map(({ el }) => el), [timelineIsland, timeIsland, capsuleRow]);
+  assert.equal(collected.surfaces[23].f, 2);
+  assert.equal(collected.targets[23].nested, true);
 
   syncAssignedSlotAttributes(tracked, collected.targets, true);
   assert.equal(tracked.size, 24);
@@ -811,6 +758,25 @@ test("P1 #6: per-surface slot attribution prioritizes modals/menus and preserves
   assert.equal(tracked.size, 0);
   for (const island of nestedIslands) {
     assert.equal(island.getAttribute("data-lg-slot"), null);
+  }
+});
+
+test("classic floating and attached bars keep their shader profiles independently of CSS classes", () => {
+  for (const [role, docked] of [["bar-floating", false], ["bar-docked", true]]) {
+    const { node, surface, collectGlassSurfaces, collectTopBlur } = installSurfaceFixture();
+    const bar = surface(role);
+    const clock = surface("bar-clock-classic");
+    const topBar = node({ "data-lg-anchor": "top-bar" });
+    const wrapper = node({ "data-lg-anchor": "controls-wrapper" }, [clock, bar]);
+    const app = node({ "data-lg-root": "media" }, [topBar, wrapper, surface("media-info-section")]);
+
+    const { surfaces, targets } = collectGlassSurfaces(app);
+    assert.deepEqual(targets.map(({ el }) => el), [bar, clock]);
+    assert.deepEqual(surfaces.map(({ f }) => f), [0, 0]);
+    assert.equal(surfaces[0].dockedBottom ?? false, docked);
+    assert.ok(collectTopBlur(app));
+    app.setAttribute("data-lg-root", "idle");
+    assert.equal(collectTopBlur(app), null);
   }
 });
 

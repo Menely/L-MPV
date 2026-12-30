@@ -69,7 +69,7 @@ export const VersionPicker: React.FC<VersionPickerProps> = React.memo(({
     </button>
 
     {isPickerOpen && !disabled && (
-      <div className="version-picker-popover" role="menu">
+      <div data-lg-webview="popup" className="version-picker-popover" role="menu">
         <div className="version-picker-header">
           {isLoadingReleases
             ? dict.updateModal.loadingReleases

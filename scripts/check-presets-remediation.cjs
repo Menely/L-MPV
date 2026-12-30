@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const ts = require('typescript');
+const root = path.resolve(__dirname, '..');
 
 function compile(source) {
   return ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
@@ -30,8 +32,9 @@ const globals = {
   window: {dispatchEvent() {}}, CustomEvent: class {},
 };
 function load(file) {
-  if (modules.has(file)) return modules.get(file);
-  const exports = {}; modules.set(file, exports);
+  const absFile = path.isAbsolute(file) ? file : path.join(root, file);
+  if (modules.has(absFile)) return modules.get(absFile);
+  const exports = {}; modules.set(absFile, exports);
   const requireModule = name => {
     if (name === '@tauri-apps/api/core') return {invoke: async (cmd, args) => {
       const response = await invoke(cmd);
@@ -40,9 +43,22 @@ function load(file) {
     }};
     if (name.endsWith('presetsUtils')) return load('src/utils/presetsUtils.ts');
     if (name.endsWith('userPresetsCache')) return load('src/utils/userPresetsCache.ts');
-    return new Proxy({}, {get: (_, key) => key === 'normalizeAmbientSettings' ? value => value ?? {} : {}});
+    if (name.startsWith('.')) {
+      const base = path.resolve(path.dirname(absFile), name);
+      const presetsDir = path.join(root, 'src', 'presets');
+      for (const candidate of [`${base}.ts`, path.join(base, 'index.ts')]) {
+        if (candidate.startsWith(presetsDir + path.sep) && fs.existsSync(candidate)) {
+          return load(candidate);
+        }
+      }
+    }
+    return new Proxy({}, {get: (_, key) => {
+      if (key === '__esModule') return false;
+      if (key === 'PLAYER_THEMES') return null;
+      return key === 'normalizeAmbientSettings' ? value => value ?? {} : {};
+    }});
   };
-  new Function('exports', 'require', ...Object.keys(globals), compile(fs.readFileSync(file, 'utf8')))(exports, requireModule, ...Object.values(globals));
+  new Function('exports', 'require', ...Object.keys(globals), compile(fs.readFileSync(absFile, 'utf8')))(exports, requireModule, ...Object.values(globals));
   return exports;
 }
 const presets = load('src/utils/presetsUtils.ts');
@@ -58,6 +74,9 @@ async function checkPresets() {
   let current = [first, second];
   preload.storeUserPresets(current);
   const bindings = {
+    useCallback: (fn) => fn,
+    userPresetsRef: { current },
+    getSavedActivePresetId: () => null,
     userPresets: current, setUserPresets: value => {current = value;}, saveUserPresets: presets.saveUserPresets,
     activePresetId: null, saveActivePresetId() {}, setActivePresetId() {}, showToast() {},
     dict: {settings: {presets: {toastDeleted: () => '', toastRenamed: () => ''}}},
@@ -66,6 +85,7 @@ async function checkPresets() {
   await handler('const handleDelete =', '// Custom confirmation dialog', bindings)(first);
   assert.deepEqual((await preload.loadPreloadedUserPresets()).map(p => p.id), ['B'], 'Deleted preset must stay deleted after reopen');
   bindings.userPresets = current;
+  bindings.userPresetsRef.current = current;
   await handler('const handleSaveRename =', '// Native preset import', bindings)('B');
   assert.equal((await preload.loadPreloadedUserPresets())[0].name, 'Renamed', 'Reopen must retain rename');
   await presets.saveUserPresets([...await preload.loadPreloadedUserPresets(), {id: 'C', name: 'New'}]);

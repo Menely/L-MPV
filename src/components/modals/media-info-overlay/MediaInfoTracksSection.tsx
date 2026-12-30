@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React, { useRef } from "react";
 import type { TrackInfo, Chapter } from "../../../contexts/PlayerStateContext";
 import { hoverRailHostClass, useHoverRail } from "../../motion/useHoverRail";
@@ -73,7 +74,7 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
   return (
     <>
       {/* ─── Card 1: Audio Tracks ─── */}
-      <div className="media-info__section">
+      <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
             {dict.mediaInfoModal.audioTracksTitle} ({audioTracks.length})
@@ -133,7 +134,7 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
       </div>
 
       {/* ─── Card 2: Subtitles ─── */}
-      <div className="media-info__section">
+      <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
             {dict.mediaInfoModal.subTracksTitle} ({subTracks.length})
@@ -193,7 +194,7 @@ export const MediaInfoTracksSection: React.FC<MediaInfoTracksSectionProps> = ({
       </div>
 
       {/* ─── Card 3: Chapters ─── */}
-      <div className="media-info__section">
+      <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
             {dict.mediaInfoModal.chaptersTitle} ({chapters.length})

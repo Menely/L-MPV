@@ -15,7 +15,7 @@ const getGlassStyle = () => getSavedControlBarStyle("glass");
 
 export const PlayerAppearanceCard = memo(function PlayerAppearanceCard(props: PlayerAppearanceProps) {
   const { dict } = useTranslation();
-  const { controlBarStyle, setControlBarStyle, saveControlBarStyle } = props;
+  const { controlBarStyle, setControlBarStyle } = props;
   const theme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
   const glassStyle = useSyncExternalStore(subscribePlayerTheme, getGlassStyle);
   const activeStyle = theme === "glass" ? glassStyle : controlBarStyle;
@@ -24,12 +24,12 @@ export const PlayerAppearanceCard = memo(function PlayerAppearanceCard(props: Pl
     if (activeStyle !== "capsule") classicStyle.current = activeStyle;
   }, [activeStyle]);
   const chooseStyle = (style: typeof controlBarStyle) => {
-    setControlBarStyle(style);
     if (theme === "glass") {
       saveThemeControlBarStyle(style, "glass");
       return;
     }
-    saveControlBarStyle(style);
+    setControlBarStyle(style);
+    saveThemeControlBarStyle(style, "lmpv");
   };
   const classic = activeStyle !== "capsule";
   const previewDocked = (classic ? activeStyle : classicStyle.current) === "docked";

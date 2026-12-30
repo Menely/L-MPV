@@ -1,3 +1,4 @@
+import { glassSurface } from "../../theme/liquidGlass/surfaceRoles";
 import { useLayoutEffect, useRef } from "react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -20,6 +21,7 @@ export interface TimeDisplayProps {
   speed?: number;
   /** Interactivity flag (if false, renders as a passive span without button role or tabIndex) */
   isInteractive?: boolean;
+  glassLayout?: "capsule" | "classic";
 }
 
 const MODE_SWAP_DURATION = 0.18;
@@ -36,6 +38,7 @@ export function TimeDisplay({
   onCycleFormat,
   speed = 1.0,
   isInteractive = true,
+  glassLayout,
 }: TimeDisplayProps) {
   const { dict, locale } = useTranslation();
   const { position, duration } = usePlayerProgress();
@@ -88,9 +91,10 @@ export function TimeDisplay({
     </span>
   );
 
+  const glass = glassSurface(glassLayout === "capsule" ? "bar-clock-capsule" : glassLayout === "classic" && "bar-clock-classic");
   if (!isInteractive) {
     return (
-      <span className={`time-display ${className}`}>
+      <span {...glass} data-lg-mutation="text" className={`time-display ${className}`}>
         {content}
       </span>
     );
@@ -98,7 +102,7 @@ export function TimeDisplay({
 
   return (
     <span
-      className={`time-display ${className}`}
+      {...glass} data-lg-mutation="text" className={`time-display ${className}`}
       role="button"
       tabIndex={0}
       onClick={(e) => {

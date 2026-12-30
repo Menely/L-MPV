@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import type { RenderingAndSystemStats } from "./mediaInfoOverlayUtils";
 import { formatBytes } from "./mediaInfoOverlayUtils";
@@ -76,7 +77,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
   return (
     <>
       {/* ─── Card 1: Hardware Monitor ─── */}
-      <div className="media-info__section">
+      <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
             {dict.mediaInfoModal.hardwareTitle}
@@ -84,26 +85,26 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
         </div>
         <div className="media-info__row">
           <span className="media-info__label">{dict.mediaInfoModal.cpu}</span>
-          <span className="media-info__value">{cpuText}</span>
+          <span data-lg-mutation="text" className="media-info__value">{cpuText}</span>
         </div>
         <div className="media-info__row">
           <span className="media-info__label">{dict.mediaInfoModal.ram}</span>
-          <span className="media-info__value">{ramText}</span>
+          <span data-lg-mutation="text" className="media-info__value">{ramText}</span>
         </div>
         <div className="media-info__row">
           <span className="media-info__label">{dict.mediaInfoModal.gpu}</span>
-          <span className="media-info__value" title={gpuName}>
+          <span data-lg-mutation="text" className="media-info__value" title={gpuName}>
             {gpuLoadText}
           </span>
         </div>
         <div className="media-info__row">
           <span className="media-info__label">{dict.mediaInfoModal.vram}</span>
-          <span className="media-info__value">{vramText}</span>
+          <span data-lg-mutation="text" className="media-info__value">{vramText}</span>
         </div>
       </div>
 
       {/* ─── Card 2: Decoder & Color ─── */}
-      <div className="media-info__section">
+      <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
             {dict.mediaInfoModal.decoderTitle}
@@ -112,7 +113,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
         <div className="media-info__row">
           <span className="media-info__label">{dict.mediaInfoModal.hwdec}</span>
           <span
-            className={`media-info__value ${
+            data-lg-mutation="text" className={`media-info__value ${
               stats?.hwdec_active ? "media-info__value--accent" : ""
             }`}
           >
@@ -123,7 +124,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
           <span className="media-info__label">
             {dict.mediaInfoModal.pixelFormat}
           </span>
-          <span className="media-info__value">
+          <span data-lg-mutation="text" className="media-info__value">
             {stats?.pixel_format || "—"}
           </span>
         </div>
@@ -131,7 +132,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
           <span className="media-info__label">
             {dict.mediaInfoModal.colorRange}
           </span>
-          <span className="media-info__value">
+          <span data-lg-mutation="text" className="media-info__value">
             {stats?.color_range || "—"}
           </span>
         </div>
@@ -139,7 +140,7 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
           <span className="media-info__label">
             {dict.mediaInfoModal.colorTransfer}
           </span>
-          <span className="media-info__value">
+          <span data-lg-mutation="text" className="media-info__value">
             {stats?.color_transfer || stats?.color_space || "—"}
           </span>
         </div>
@@ -147,12 +148,12 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
           <span className="media-info__label">
             {dict.mediaInfoModal.maxCllFall}
           </span>
-          <span className="media-info__value">{cllFallText}</span>
+          <span data-lg-mutation="text" className="media-info__value">{cllFallText}</span>
         </div>
       </div>
 
       {/* ─── Card 3: Sync & Display ─── */}
-      <div className="media-info__section">
+      <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
         <div className="media-info__section-header">
           <span className="media-info__section-title">
             {dict.mediaInfoModal.displaySyncTitle}
@@ -162,19 +163,19 @@ export const MediaInfoRenderingSection: React.FC<MediaInfoRenderingSectionProps>
           <span className="media-info__label">
             {dict.mediaInfoModal.displayFps}
           </span>
-          <span className="media-info__value">{displayFpsText}</span>
+          <span data-lg-mutation="text" className="media-info__value">{displayFpsText}</span>
         </div>
         <div className="media-info__row">
           <span className="media-info__label">
             {dict.mediaInfoModal.avSync}
           </span>
-          <span className="media-info__value">{avSyncText}</span>
+          <span data-lg-mutation="text" className="media-info__value">{avSyncText}</span>
         </div>
         <div className="media-info__row">
           <span className="media-info__label">
             {dict.mediaInfoModal.voDelayed}
           </span>
-          <span className="media-info__value">{delayedText}</span>
+          <span data-lg-mutation="text" className="media-info__value">{delayedText}</span>
         </div>
       </div>
     </>

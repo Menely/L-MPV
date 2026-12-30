@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import type { ControlsLayoutProps } from "./types";
 import { TimeDisplay } from "../TimeDisplay";
@@ -33,7 +34,7 @@ export const ModernControlsLayout: React.FC<ControlsLayoutProps> = ({
   return (
     <div
       ref={controlsPillRef}
-      className={`player-controls player-controls--${controlBarStyle} ${
+      data-lg-anchor="controls-layout" {...glassSurface(controlBarStyle === "docked" ? "bar-docked" : "bar-floating")} className={`player-controls player-controls--${controlBarStyle} ${
         isFullscreen ? "player-controls--fullscreen" : ""
       } ${
         visualizerConfig.enabled && visualizerConfig.placement === "above_timeline"

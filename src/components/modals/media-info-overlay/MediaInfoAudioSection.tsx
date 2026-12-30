@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import React from "react";
 import type { MediaInfo } from "../../../contexts/PlayerStateContext";
 import { useTranslation } from "../../../i18n/LanguageContext";
@@ -40,14 +41,14 @@ export const MediaInfoAudioSection: React.FC<MediaInfoAudioSectionProps> = ({
     : "—";
 
   return (
-    <div className="media-info__section">
+    <div {...glassSurface("media-info-section", { motion: "none" })} className="media-info__section">
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.audio}</span>
-        <span className="media-info__value">{audioText}</span>
+        <span data-lg-mutation="text" className="media-info__value">{audioText}</span>
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.bitrate}</span>
-        <span className="media-info__value">
+        <span data-lg-mutation="text" className="media-info__value">
           {audioBitrate > 0
             ? `${Math.round(audioBitrate / 1000).toLocaleString(numberLocale)} ${dict.mediaInfoModal.kbps}`
             : "—"}
@@ -55,7 +56,7 @@ export const MediaInfoAudioSection: React.FC<MediaInfoAudioSectionProps> = ({
       </div>
       <div className="media-info__row">
         <span className="media-info__label">{dict.mediaInfoModal.volume}</span>
-        <span className="media-info__value">{Math.round(currentVolume)}%</span>
+        <span data-lg-mutation="text" className="media-info__value">{Math.round(currentVolume)}%</span>
       </div>
     </div>
   );

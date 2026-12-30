@@ -1,3 +1,4 @@
+import { glassSurface } from "../../../theme/liquidGlass/surfaceRoles";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import { useTimelineThumbnail } from "../../../hooks/useTimelineThumbnail";
@@ -127,7 +128,7 @@ export const TimelinePreview = memo(function TimelinePreview({
   return (
     <div
       ref={card}
-      className={`timeline-preview-card ${showChapter ? "timeline-preview-card--with-chapter" : ""} ${
+      {...glassSurface("timeline-preview")} className={`timeline-preview-card ${showChapter ? "timeline-preview-card--with-chapter" : ""} ${
         showFrame ? "timeline-preview-card--with-frame" : ""
       }`}
       style={{
