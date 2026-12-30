@@ -75,6 +75,24 @@ test("GeneralSettingsTab uses explicit snapshot status instead of nullable senti
   assert.doesNotMatch(general, /videoAudioSnapshot\s*===\s*null/);
 });
 
+test("GeneralSettingsTab wires HDR display auto-detection and Dolby Vision Safe Mode", () => {
+  const general = read("src/components/settings/tabs/GeneralSettingsTab.tsx");
+  const snapshot = read("src/components/settings/lib/settingsModalSnapshot.ts");
+
+  assert.match(snapshot, /hdr_target_mode:\s*string/);
+  assert.match(snapshot, /dolby_vision_safe_mode:\s*boolean/);
+  assert.match(snapshot, /display_hdr_supported:\s*boolean/);
+  assert.match(snapshot, /display_hdr_enabled:\s*boolean/);
+
+  assert.match(general, /useHdrSettings\(\)/);
+  const hdr = read("src/components/settings/lib/useHdrSettings.ts");
+  assert.match(hdr, /set_hdr_target_mode_setting/);
+  assert.match(hdr, /set_dolby_vision_safe_mode_setting/);
+  assert.match(hdr, /set_hdr_tone_mapping_setting/);
+  assert.match(hdr, /hdr-display-status-changed/);
+  assert.match(hdr, /get_hdr_display_status/);
+});
+
 test("measureTargetRect accounts for CSS zoom and container scroll offset", () => {
   const container = {
     offsetWidth: 200,

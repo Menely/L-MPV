@@ -1,18 +1,82 @@
 /**
  * Centralized animation timing controller for L-MPV.
  *
- * Problem solved by this module:
- * - previously, close durations (120/140/200ms) were hardcoded in each
- *   `setTimeout` separately from CSS variables `--t-close-*`,
- *   causing clipped or stuck animations on desync.
- *
- * Now: single source of truth. CSS variables in `variables.css` are the baseline,
- * and the constants below are their JS mirror. Keep in sync when updating timings.
+ * CSS variables in `variables.css` are the baseline, and the constants below
+ * are their JS mirror. Keep in sync when updating timings.
  *
  * Kinetic model (5 levels):
  *   instant -> fast -> pop -> panel -> modal
  * Exit rule: exit ≈ 70% of entry (frees the screen faster).
  */
+
+import { dispatchSettingsChanged } from "../theme/events";
+import {
+  ANIMATION_PREFERENCES_CHANGED_EVENT,
+  ANIMATION_TOGGLE_KEYS,
+  DEFAULT_ANIMATION_PREFERENCES,
+  DEFAULT_SURFACE_ANIMATION_STYLE,
+  DEFAULT_TAB_ANIMATION_STYLE,
+  TAB_ANIMATION_STYLE_CHANGED_EVENT,
+  applyAnimationPreferencesToDom,
+  applyTabAnimationStyleToDom,
+  areAnimationPreferencesEqual,
+  fromAnimationPreferencesDto,
+  getAnimationPreferences,
+  getAnimationPreferencesRawStamp,
+  getSurfaceAnimationStyle,
+  getTabAnimationStyle,
+  isAnimationPreferenceEnabled,
+  isSurfaceAnimationStyle,
+  isTabAnimationStyle,
+  normalizeAnimationPreferences,
+  normalizeSurfaceAnimationStyle,
+  normalizeTabAnimationStyle,
+  resetAnimationPreferences,
+  resetAnimationToggles,
+  setTabAnimationStyle,
+  toAnimationPreferencesDto,
+  updateAnimationPreferences,
+  type AnimationFeatureKey,
+  type AnimationPreferences,
+  type AnimationPreferencesDto,
+  type AnimationToggleKey,
+  type SurfaceAnimationStyle,
+  type TabAnimationStyle,
+} from "./animationPreferences";
+
+export {
+  ANIMATION_PREFERENCES_CHANGED_EVENT,
+  ANIMATION_TOGGLE_KEYS,
+  DEFAULT_ANIMATION_PREFERENCES,
+  DEFAULT_SURFACE_ANIMATION_STYLE,
+  DEFAULT_TAB_ANIMATION_STYLE,
+  TAB_ANIMATION_STYLE_CHANGED_EVENT,
+  applyAnimationPreferencesToDom,
+  applyTabAnimationStyleToDom,
+  areAnimationPreferencesEqual,
+  fromAnimationPreferencesDto,
+  getAnimationPreferences,
+  getAnimationPreferencesRawStamp,
+  getSurfaceAnimationStyle,
+  getTabAnimationStyle,
+  isAnimationPreferenceEnabled,
+  isSurfaceAnimationStyle,
+  isTabAnimationStyle,
+  normalizeAnimationPreferences,
+  normalizeSurfaceAnimationStyle,
+  normalizeTabAnimationStyle,
+  resetAnimationPreferences,
+  resetAnimationToggles,
+  setTabAnimationStyle,
+  toAnimationPreferencesDto,
+  updateAnimationPreferences,
+  type AnimationFeatureKey,
+  type AnimationPreferences,
+  type AnimationPreferencesDto,
+  type AnimationToggleKey,
+  type SurfaceAnimationStyle,
+  type TabAnimationStyle,
+};
 
 /* ─── Entry durations (ms) — mirrors CSS --t-* ───────── */
 export const T_INSTANT_MS = 100;  // = --t-instant  (tactile feedback)
@@ -44,7 +108,6 @@ export function getCloseCssMs(kind: CloseKind): number {
     case "pop":   return CLOSE_POP_MS;
     case "panel": return CLOSE_PANEL_MS;
     case "modal": return CLOSE_MODAL_MS;
-    /* backward compatibility */
     case "base":  return CLOSE_POP_MS;
     case "osd":   return CLOSE_OSD_MS;
     default:      return CLOSE_POP_MS;
@@ -58,7 +121,7 @@ export function getCloseTimeoutMs(kind: CloseKind): number {
 
 const ANIM_KEY = "l-mpv-animations-enabled";
 
-/** Are animations allowed? Respects manual toggle and system prefers-reduced-motion. */
+/** Are animations allowed globally? Respects manual toggle and system prefers-reduced-motion. */
 export function isMotionAllowed(): boolean {
   try {
     if (typeof document !== "undefined") {
@@ -73,6 +136,14 @@ export function isMotionAllowed(): boolean {
   return true;
 }
 
+/**
+ * Checks whether both global motion (`isMotionAllowed()`) AND the specified
+ * granular animation feature are enabled.
+ */
+export function isFeatureMotionAllowed(feature: AnimationFeatureKey): boolean {
+  return isMotionAllowed() && isAnimationPreferenceEnabled(feature);
+}
+
 export function isAnimationsEnabled(): boolean {
   try {
     return localStorage.getItem(ANIM_KEY) !== "false";
@@ -82,7 +153,7 @@ export function isAnimationsEnabled(): boolean {
 }
 
 /**
- * Single toggle point for animations.
+ * Single toggle point for global animations.
  * Syncs localStorage + class + data attribute + event.
  * Performs no IPC — persistence to settings.json happens via existing uiSettingsSync.
  */
@@ -99,13 +170,13 @@ export function setAnimationsEnabled(enabled: boolean): void {
     /* ignore */
   }
   try {
-    window.dispatchEvent(new Event("l-mpv-settings-changed"));
+    dispatchSettingsChanged();
   } catch {
     /* ignore */
   }
 }
 
-/** Apply the current flag value to the DOM (call on startup/hydration). */
+/** Apply the current global flag value to the DOM (call on startup/hydration). */
 export function applyAnimationsFlagToDom(): void {
   const enabled = isAnimationsEnabled();
   try {

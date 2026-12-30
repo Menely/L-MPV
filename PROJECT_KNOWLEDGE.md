@@ -1,6 +1,6 @@
-# L-MPV (**2.8.6**) — Архитектура проекта и База Знаний
+# L-MPV (**2.8.7**) — Архитектура проекта и База Знаний
 
-Актуальная версия проекта: **2.8.6**. Документ содержит подробную техническую документацию L-MPV: архитектуру проекта, структуру директорий и модулей, описание всех функций и возможностей интерфейса, движок воспроизведения mpv, AI-апскейлинг, шейдерный конвейер Liquid Glass, дизайн-систему, реестр IPC-команд, форматы конфигураций и инструкции по сборке.
+Актуальная версия проекта: **2.8.7**. Документ содержит подробную техническую документацию L-MPV: архитектуру проекта, структуру директорий и модулей, описание всех функций и возможностей интерфейса, движок воспроизведения mpv, AI-апскейлинг, шейдерный конвейер Liquid Glass, дизайн-систему, реестр IPC-команд, форматы конфигураций и инструкции по сборке.
 
 ---
 
@@ -41,40 +41,40 @@
 
 Вместо стандартного браузерного `backdrop-filter` (который в WebView2 на Windows не видит аппаратную поверхность видео под окном) используется **гибридный конвейер реального преломления на GPU**:
 
-1. **Сбор геометрии на фронтенде ([LiquidGlassSync.tsx](src/theme/liquidGlass/LiquidGlassSync.tsx), [settingsSync.ts](src/theme/settingsSync.ts)):**
-   - Атрибуты `data-interface-theme="glass"` и `--glass-tint-rgb` выставляются на `<html>` сразу при применении визуальных настроек (`applyAllVisualSettings`), а при наличии медиафайлa (`hasMedia && playerTheme === "glass"`) `LiquidGlassSync` отслеживает геометрию без пересоздания наблюдателей на `videoReady`/`mediaPath` и выставляет `data-liquid-glass-active="true|false"`.
-   - `collectGlassSurfaces()` собирает до `24` видимых поверхностей (с наивысшим приоритетом: модальное окно настроек / островки Капсулы `.modal--settings`, боковая панель настроек `.settings-side-panel`, окно обновления `.update-modal-*`; затем островки/панель управления, центральное время, всплывающая карточка скорости, карточка предпросмотра, тепловая карта, поповеры дорожек/переполнения, ПКМ-меню и подменю, MediaInfo, Главы, Поиск по субтитрам, Плейлист/Проводник, HUD-баннеры, тост обновления и вложенные карточки Капсулы с `f = 2`, исключая визуализатор) в нормализованных координатах экрана с учётом каскадной прозрачности (`measureEffectiveOpacity`), скругления (с компенсацией `zoom: var(--ui-scale)`), `frost` и `clipRect`.
+1. **Сбор геометрии и управление состоянием на фронтенде ([LiquidGlassSync.tsx](src/theme/liquidGlass/LiquidGlassSync.tsx), [surfaceCollector.ts](src/theme/liquidGlass/surfaceCollector.ts), [syncController.ts](src/theme/liquidGlass/syncController.ts), [transport.ts](src/theme/liquidGlass/transport.ts), [hybridBackdrop.ts](src/theme/liquidGlass/hybridBackdrop.ts), [settingsSync.ts](src/theme/settingsSync.ts)):**
+   - Атрибуты `data-interface-theme="glass"` и `--glass-tint-rgb` выставляются на `<html>` сразу при применении визуальных настроек (`applyAllVisualSettings`), а при наличии медиафайлa (`hasMedia && playerTheme === "glass"`) `LiquidGlassSync` отслеживает геометрию без пересоздания наблюдателей на `videoReady`/`mediaPath`, ведёт счётчик поколения сеанса `mediaEpoch` (сбрасывая кэш границ/сигнатуры при смене файла и отбрасывая запоздавшие ответы), ограничивает повторы при `ready: false` и IPC-сбоях с переводом `data-liquid-glass-active` из `pending` в `false` (читаемый CSS-фон) и переводит в `true` только после подтверждения активного шейдера и валидных границ видео.
+   - `collectGlassSurfaces()` собирает до `24` видимых поверхностей по 4 уровням приоритета (1 — модальные окна обновлений, настроек, MediaInfo, глав, скриншотов, поиска субтитров; 2 — ПКМ-меню и подменю, поповеры дорожек/переполнения, превью таймлайна, HUD-баннеры и тост обновлений; 3 — боковая панель настроек, плейлист/проводник и основные оболочки панели управления; 4 — вложенные островки Капсулы с `f = 2`, исключая визуализатор) в нормализованных координатах экрана с учётом каскадной прозрачности (`measureEffectiveOpacity`), скругления (с компенсацией `zoom: var(--ui-scale)`), `frost` и `clipRect`. Поверхности, реально получившие слот при подтверждённом шейдере, помечаются атрибутом `data-lg-slot="true"`; карточки сверх лимита 24 слотов сохраняют резервный CSS-фон.
    - `collectTopBlur()` формирует компактную полосу размытия (`50px`) чуть ниже `.titlebar`, заменяя в `Liquid Glass` тёмный скрам заголовка.
    - Синхронизация запускается по `ResizeObserver`, `MutationObserver` (с фильтрацией высокочастотных мутаций прогресс-бара, бегунка, таймера и визуализатора), событиям переходов и скролла. При входе/выходе в fullscreen (`DWMWA_CLOAK`, когда `rAF` приостанавливается браузером) срабатывает `syncNow()` + серия таймеров.
 
 2. **Мост Rust / Tauri и портативный кэш ([src-tauri/src/liquid_glass.rs](src-tauri/src/liquid_glass.rs), [mpv_manager.rs](src-tauri/src/mpv_manager.rs)):**
    - Встроенные Lua/GLSL-файлы кэшируются строго внутри папки плеера в `data/cache/liquid_glass/` с валидацией по BLAKE3-маркеру `.assets-hash` (без записи в системный `%TEMP%`). Стабильный путь `data/cache/liquid_glass/floating_glass.glsl` гарантирует попадание `libplacebo` в скомпилированный кэш `data/cache/shaders/`.
-   - При старте в теме `glass` `lib.rs` сразу вызывает `prewarm_liquid_glass()`, заранее загружая `lmpv_liquid_glass.lua` в `mpv` с `mzg_on=0` до открытия видео; `configure_liquid_glass` также восстанавливает ассеты при ручной очистке кэша и дожидается флага готовности при первом включении.
-   - Для `Liquid Glass` включаются `video-sync=display-resample` (синхронизация с частотой монитора) и `blend-subtitles=yes` (растеризация и композитинг субтитров в полном разрешении окна **до** прохода `//!HOOK OUTPUT`, благодаря чему субтитры всегда остаются **под** стеклянными окнами и корректно размываются/преломляются ими).
+   - При старте в теме `glass` вызывается `prewarm_liquid_glass()`, заранее загружая `lmpv_liquid_glass.lua` в `mpv` с `mzg_on=0` и сверяя фактические свойства синхронизации `mpv`; `configure_liquid_glass` нумерует запросы монотонным `seq` и учитывает `mediaEpoch`, чтобы не возвращать устаревший статус или границы предыдущего файла.
+   - При подтверждённой активности `Liquid Glass` транзакционно применяются `interpolation=no`, `video-sync=display-resample` и `blend-subtitles=yes` (при частичном сбое изменения откатываются к сохранённым исходным значениям без записи ложного флага успеха; для неподдерживаемого видеовыхода или аудиофайлов восстанавливается `video-sync=audio`, `blend-subtitles=no`).
 
 3. **Контроллер Lua в mpv ([lmpv_liquid_glass.lua](src-tauri/src/liquid_glass/lmpv_liquid_glass.lua), [glass.lua](src-tauri/src/liquid_glass/glass.lua)):**
-   - При инициализации сразу регистрирует `floating_glass.glsl` с `mzg_on=0` (проходы в `libplacebo` отключены директивой `//!WHEN`, поэтому компиляция происходит заранее без нагрузки в покое и без лага на первом кадре).
-   - Переводит координаты в область видео (`osd-dimensions` с учётом леттербокса `ml/mr/mt/mb`). При рассинхроне размеров WebView2 и mpv во время resize/fullscreen удерживает физический размер и радиус по `dpr` и краевой привязке (edge-anchoring), полностью устраняя кратковременную деформацию панелей.
+   - Проверяет фактическое присутствие `floating_glass.glsl` в списке `glsl-shaders` после `change-list`, отслеживает ошибки асинхронного применения `glsl-shader-opts` и публикует атомарный JSON-снимок состояния в `user-data/lmpv-liquid-glass-state` (`seq`, `voSupported`, `shaderLoaded`, `shaderActive`, `warming`, `videoBounds`, `reason`, `error`).
+   - Переводит координаты в область видео (`osd-dimensions` с учётом леттербокса `ml/mr/mt/mb`). При рассинхроне размеров WebView2 и mpv во время resize/fullscreen удерживает физический размер и радиус по `dpr` и краевой привязке (edge-anchoring).
    - Обновляет опции `glsl-shader-opts` (до 24 слотов `mzg_0..mzg_23`, верхнее размытие `mzg_top_*`, цвет `mzg_tint_*`, сила размытия `lg_blur`, множитель преломления `lg_refraction` и хроматической дисперсии `lg_disp` из шкал 0–10) и будит `vo=gpu-next` на паузе 0-пиксельным ASS-вызовом `nudge_redraw()`.
 
 4. **GPU-шейдер `//!HOOK OUTPUT` для `vo=gpu-next` ([floating_glass.glsl](src-tauri/src/liquid_glass/floating_glass.glsl)):**
    - **Проходы размытия (`MZG_A` -> `MZG_B` -> `MZG_C`):** даунскейл в фиксированные 220 строк (`<= 4×4` билинейные выборки) + сепарабельный 11-точечный Гаусс по X и Y с шагом `blur_scale <= 1.32` (глубокое гладкое размытие без интерференционной гребёнки).
-   - **Финальный композит:** двухуровневое раннее AABB-отсечение (`mzg_box_n`), точная геометрия скругления по правилам CSS `border-radius` L-MPV с единичным градиентом расстояния ($|\nabla d| \equiv 1.0$) и субпиксельным сглаживанием по евклидовой норме градиента (`length(vec2(dFdx, dFdy))`), гладкий профиль линзы с аналитической softplus-нормалью без швов на осях симметрии, регулируемое 3D-преломление по Снеллиусу (`IOR = 1.52`, параметр `lg_refraction`: `0` отключает искажение, `5` = `1.0×`, `10` = `2.2×`), физическая призматическая дисперсия Коши на фаске (`lg_disp`, сохраняемая во внутреннем кольце размытия и сглаженная по `MZG_A` на хрустальной кромке без 1px-артефактов на субтитрах), усиленная двухкольцевая фильтрация со сжатием шага на фаске и треугольным суббитным дизерингом (`IGN`), деликатное приглушение только светлых сцен (`under > 0.34`) и лёгкий подъём глубоких теней в тон сцены, оптическая фильтрация по Беру—Ламберту (`crystal_scatter`), двунаправленный контурный блик с приглушённым свечением фаски, окрашенным цветами и яркостью самой сцены (`scene_edge_tint`, `scene_light_gain`), и чистое размытие под заголовком без затемнения кадра и внешней тени на видеокадре.
-   - **Вложенные слои и резервный CSS fallback:** внутренние карточки Настроек (аккордеоны, секции, сегменты, поля ввода), карточки Поиска субтитров и сами строки `.sub-line-row` поверх активного GLSL используют анти-матрёшечный бюджет мягкого тонирования от `var(--glass-tint-rgb)` (`0.12–0.24`, без наложения фона на `.settings-accordion__body`) с усиленным локальным `backdrop-filter: blur(...)` и без `box-shadow`. Если `vo=gpu-next` недоступен (например, аудио без видео или видео с поворотом), `liquid-glass.css` автоматически включает полупрозрачную WebView2-подложку на основе `var(--glass-tint-rgb)` с `backdrop-filter`. Захват скриншотов и чистого кадра использует `lg_capture=0`.
+   - **Финальный композит:** двухуровневое раннее AABB-отсечение (`mzg_box_n`), точная геометрия скругления по правилам CSS `border-radius` L-MPV с субпиксельным сглаживанием по евклидовой норме градиента (`length(vec2(dFdx, dFdy))`), гладкий профиль линзы с аналитической softplus-нормалью без швов на осях симметрии, регулируемое 3D-преломление по Снеллиусу (`IOR = 1.52`, параметр `lg_refraction`: `0` отключает искажение, `5` = `1.0×`, `10` = `2.2×`), физическая призматическая дисперсия Коши на фаске (`lg_disp`; при `lg_disp == 0` переходит на одиночную RGB-выборку текстур, а `MZG_A` читается только при ненулевой `edge_clarity`), двухкольцевая фильтрация со сжатием шага на фаске и треугольным суббитным дизерингом (`IGN`), приглушение светлых сцен (`under > 0.34`) и лёгкий подъём глубоких теней в тон сцены, оптическая фильтрация по Беру—Ламберту (`crystal_scatter`), двунаправленный контурный блик (`scene_edge_tint`, `scene_light_gain`) и полоса размытия под заголовком.
+   - **Вложенные слои и резервный CSS fallback:** внутренние карточки Настроек, Поиска субтитров и строки `.sub-line-row` поверх активного GLSL используют мягкое тонирование от `var(--glass-tint-rgb)` (`0.12–0.24`) с локальным `backdrop-filter: blur(...)` и без `box-shadow`. Если шейдер не подтверждён или поверхность не попала в 24 слота (`:not([data-lg-slot="true"])`), [glsl-surfaces.css](src/styles/themes/liquid-glass/glsl-surfaces.css) сохраняет полупрозрачную WebView2-подложку на основе `var(--glass-tint-rgb)`. Захват чистого кадра временно выставляет `lg_capture=1` ([frame_capture.rs](src-tauri/src/mpv_manager/frame_capture.rs)).
 
-5. **Автодетект чёрных полос (Letterbox / Pillarbox) и умная гибридная подложка ([LiquidGlassSync.tsx](src/theme/liquidGlass/LiquidGlassSync.tsx), [glsl-surfaces.css](src/styles/themes/liquid-glass/glsl-surfaces.css)):**
-   - **Ограничение конвейера mpv:** этап `//!HOOK OUTPUT` выполняется строго внутри активного прямоугольника видеокадра `dst_rect` (`W - ml - mr` × `H - mt - mb`). Чёрные полосы леттербоксинга и пилларбоксинга не попадают в шейдер. Поскольку при активном Liquid Glass фоны и рамки элементов интерфейса в CSS отключаются, элементы, выходящие за пределы кадра, теряли фон.
-   - **Автодетектирование границ кадра:** [glass.lua](src-tauri/src/liquid_glass/glass.lua) непрерывно анализирует свойство `osd-dimensions`, вычисляет нормализованные границы `b_left`, `b_top`, `b_right`, `b_bottom` и передаёт их в mpv через `user-data/lmpv-liquid-glass-video-bounds`. Бэкенд Rust ([liquid_glass.rs](src-tauri/src/liquid_glass.rs)) парсит и кэширует `video_bounds`, отдавая структуру `VideoBounds` фронтенду в ответе `configure_liquid_glass`.
-   - **Динамическая адаптация поверхностей:** [LiquidGlassSync.tsx](src/theme/liquidGlass/LiquidGlassSync.tsx) сопоставляет экранные координаты каждого из 24 элементов со слотом видео:
-     - При нахождении целиком в чёрной полосе выставляется `data-lg-bar="full"`: подключается светлая стеклянная дымка (`rgba(255, 255, 255, 0.14-0.22)` поверх тонирования `0.36`) с хрустальным контуром `rgba(255, 255, 255, 0.22)` и верхним бликом.
-     - При пересечении границы кадра выставляется `data-lg-bar="partial"` с CSS-переменными смещений `--lg-bar-t/b/l/r` (с учётом `--ui-scale`): через многослойные CSS-градиенты (`linear-gradient`) с привязкой к `padding-box` и `border-box` бесшовно докрашивается строго выступающий сегмент без видимого стыка на границе видео.
+5. **Автодетект чёрных полос (Letterbox / Pillarbox) и умная гибридная подложка ([hybridBackdrop.ts](src/theme/liquidGlass/hybridBackdrop.ts), [glsl-surfaces.css](src/styles/themes/liquid-glass/glsl-surfaces.css)):**
+   - **Ограничение конвейера mpv:** этап `//!HOOK OUTPUT` выполняется строго внутри активного прямоугольника видеокадра `dst_rect` (`W - ml - mr` × `H - mt - mb`). Чёрные полосы леттербоксинга и пилларбоксинга не попадают в шейдер.
+   - **Автодетектирование границ кадра:** [glass.lua](src-tauri/src/liquid_glass/glass.lua) анализирует `osd-dimensions`, вычисляет нормализованные границы `[b_left, b_top, b_right, b_bottom]` и публикует их в `user-data/lmpv-liquid-glass-state` и `user-data/lmpv-liquid-glass-video-bounds`. Бэкенд Rust ([liquid_glass.rs](src-tauri/src/liquid_glass.rs)) валидирует `video_bounds` и отдаёт их фронтенду в ответе `configure_liquid_glass`.
+   - **Динамическая адаптация поверхностей:** [hybridBackdrop.ts](src/theme/liquidGlass/hybridBackdrop.ts) сопоставляет экранные координаты каждого элемента со слотом (`data-lg-slot="true"`) с границами видео:
+     - При нахождении целиком в чёрной полосе выставляется `data-lg-bar="full"`: подключается светлая стеклянная дымка (`rgba(255, 255, 255, 0.14-0.22)` поверх тонирования `0.36`) с контуром `rgba(255, 255, 255, 0.24)`.
+     - При пересечении границы кадра выставляется `data-lg-bar="partial"` с CSS-переменными смещений `--lg-bar-t/b/l/r` (с учётом `--ui-scale`): через многослойные CSS-градиенты (`linear-gradient`) с привязкой к `padding-box` и `border-box` докрашивается выступающий сегмент.
      - В реестр `selfStyledNodes` записываются узлы со стилями смещений для исключения циклов в `MutationObserver`.
-   - **Реакция на события кадра:** события смены соотношения сторон (`fit`/`fill`/`stretch`), поворота видео ([ContextMenu.tsx](src/components/player/ContextMenu.tsx)) и видеозума ([useVideoZoom.ts](src/hooks/useVideoZoom.ts)) генерируют событие `l-mpv-video-bounds-changed`, инициируя мгновенный пересчёт подложки.
+   - **Реакция на события кадра:** смена файла (`mediaPath` / `videoReady`), изменение соотношения сторон (`fit`/`fill`/`stretch`), поворот видео ([ContextMenu.tsx](src/components/player/ContextMenu.tsx)) и видеозум ([useVideoZoom.ts](src/hooks/useVideoZoom.ts)) инициируют принудительное обновление границ (`forceBounds: true`).
 
 ### 3. Цвета, акценты OKLCH и пресеты
 
-- **Цвет стекла (`l-mpv-liquid-glass-tint`) и адаптация акцентов ([colorMath.ts](src/theme/colorMath.ts), [colors.ts](src/theme/colors.ts)):** доступно чистое бесцветное стекло `transparent` и все 15 оттенков из `PLAYER_THEMES` (перевод в кристаллический оптический фильтр через OKLCH в `getGlassTintShaderParams()`). Для читаемости поверх живого видео акцентные цвета автоматически адаптируются через `readableColor` в переменные `--glass-accent`, `--glass-accent-hover`, `--glass-accent-text`, `--glass-accent-rgb`, `--glass-on-accent`.
-- **Пресеты ([presetsUtils.ts](src/utils/presetsUtils.ts), [PresetsSection.tsx](src/components/settings/sections/PresetsSection.tsx)):** `SettingsPresetData` хранит `playerInterfaceTheme`, `liquidGlassStyle`, `liquidGlassBlur`, `liquidGlassRefraction`, `liquidGlassTint`, шрифт, радиус скруглений, свечение, параметры тепловой карты таймлайна (`heatmap`), режим подсветки полос (`ambient`) и аудио-визуализатора (`visualizer`). Встроенная библиотека (`BUILT_IN_PRESETS`) насчитывает 10 уникальных авторских стилей оформления: `Classic L-MPV` («Классический L-MPV»), `Crystal Glass` («Кристальное стекло»), `Night Cinema` («Ночной кинозал»), `Silent Titanium` («Тихий титан»), `Neon Tokyo` («Неоновый Токио»), `Aurora Prism` («Призма Авроры»), `Velvet Amethyst` («Бархатный аметист»), `Obsidian Studio` («Обсидиан Студио»), `Espresso Lounge` («Эспрессо Лаунж») и `Solar Horizon` («Солнечный горизонт»); карточки отображают бейджи темы, стиля, оттенка/шашечки прозрачности, радиуса (`0px / 8px / 16px / 22px / 30px`), свечения, тепловой карты таймлайна, размытия и степени преломления. Функция `isSettingsMatchingPreset` осуществляет глубокую сверку всех визуальных параметров.
+- **Цвет стекла (`l-mpv-liquid-glass-tint`) и адаптация акцентов ([colorMath.ts](src/theme/colorMath.ts), [colors.ts](src/theme/colors.ts), [palettes.ts](src/theme/palettes.ts)):** доступно чистое бесцветное стекло `transparent` и все 15 оттенков из `PLAYER_THEMES` (валидация идентификаторов выполняется через `Object.prototype.hasOwnProperty.call`, перевод в оптический фильтр — через OKLCH в `getGlassTintShaderParams()`). Для читаемости поверх живого видео акцентные цвета адаптируются через `readableColor` в переменные `--glass-accent`, `--glass-accent-hover`, `--glass-accent-text`, `--glass-accent-rgb`, `--glass-on-accent`.
+- **Пресеты ([presetsUtils.ts](src/utils/presetsUtils.ts), [PresetsSection.tsx](src/components/settings/sections/PresetsSection.tsx)):** `SettingsPresetData` хранит `playerInterfaceTheme`, независимые стили панели `lmpvControlBarStyle` и `liquidGlassStyle` (с обратной совместимостью по `controlBarStyle`), `liquidGlassBlur`, `liquidGlassRefraction`, `liquidGlassDispersion`, `liquidGlassTint`, шрифт, радиус скруглений, свечение, параметры тепловой карты таймлайна (`heatmap`), режим подсветки полос (`ambient`) и аудио-визуализатора (`visualizer`). Встроенная библиотека (`BUILT_IN_PRESETS`) насчитывает 10 авторских стилей оформления: `Classic L-MPV` («Классический L-MPV»), `Crystal Glass` («Кристальное стекло»), `Night Cinema` («Ночной кинозал»), `Silent Titanium` («Тихий титан»), `Neon Tokyo` («Неоновый Токио»), `Aurora Prism` («Призма Авроры»), `Velvet Amethyst` («Бархатный аметист»), `Obsidian Studio` («Обсидиан Студио»), `Espresso Lounge` («Эспрессо Лаунж») и `Solar Horizon` («Солнечный горизонт»); применение пресета объединяет уведомления настроек через `beginSettingsBatch()` / `endSettingsBatch()`, а функция `isSettingsMatchingPreset` сверяет все визуальные параметры.
 
 <details>
 <summary><strong>1. Стек технологий и Портативность</strong></summary>
@@ -284,22 +284,33 @@ L-MPV/
 │   │   │   └── morphIconPrimitives.tsx   # Общие SVG-примитивы и центр трансформации для морфинг-иконок
 │   │   ├── motion/                       # Подсистема декларативных анимаций и Motion-хуков:
 │   │   │   ├── PlayerMotionProvider.tsx  # LazyMotion (domAnimation) провайдер оболочки плеера
-│   │   │   ├── MotionSurface.tsx         # Единый присутствующий контейнер окон, поповеров и панелей (L-MPV / Liquid Glass fadeOnly)
-│   │   │   ├── SelectionRail.tsx         # Аппаратный скользящий рельс активных вкладок и списков
+│   │   │   ├── MotionSurface.tsx         # Единый присутствующий контейнер окон, поповеров и панелей (L-MPV / Liquid Glass fadeOnly, surfaceStyle)
+│   │   │   ├── SelectionRail.tsx         # Рельс активных вкладок и списков (off / slide / gooey / rubber, childList-наблюдатель)
+│   │   │   ├── railGeometry.ts           # Общая дробная padding-box геометрия с учётом UI zoom и рамок
+│   │   │   ├── gooeyPhysics.ts           # Физика метаболов GooeyNav с переиспользуемыми буферами snapshot/drops
+│   │   │   ├── gooeyWebglEngine.ts       # Временный WebGL2 SDF-оверлей с пулом MAX_GL_POOL = 2 и поддержкой hover-оттенков
+│   │   │   ├── rubberSegmentPhysics.ts   # Двухфазная физика растяжения/пружины RubberSegment
+│   │   │   ├── rubberSegmentDom.ts       # Изолированный clip-path оверлей для анимации RubberSegment
+│   │   │   ├── hoverRailGeometry.ts      # Измерение геометрии строк для скользящей подсветки
+│   │   │   ├── HoverRailTrack.tsx        # Единый GPU-композитный трек подсветки строк
+│   │   │   ├── useHoverRail.ts           # Хук скользящей подсветки строк в списках и меню
 │   │   │   ├── motionPresets.ts          # Кривые, длительности и helper shouldUseGlassFadeOnly
-│   │   │   ├── useMotionAllowed.ts       # Реактивная проверка флага анимаций и prefers-reduced-motion
+│   │   │   ├── useAnimationPreferences.ts # Подписка на гранулярные настройки анимаций и useSurfaceAnimationStyle
+│   │   │   ├── useTabAnimationStyle.ts   # Подписка на выбранный стиль переключения вкладок
+│   │   │   ├── useMotionAllowed.ts       # Общая дедуплицированная подписка (useMotionAllowed, useFeatureMotionAllowed)
 │   │   │   ├── useLiquidGlassShaderActive.ts # Подписка на активность GLSL-шейдера Liquid Glass
 │   │   │   ├── useSurfaceDismiss.ts      # Безопасное закрытие анимированной поверхности по Escape/backdrop
 │   │   │   └── useCountUpValue.ts        # Одиночный и пакетный (single-rAF) CountUp-хуки (useCountUpValue, useCountUpProgress)
 │   │   ├── settings/                     # Экран настроек и вкладки (Sidebar-форма + общий контент модалки):
 │   │   │   ├── SettingsPanel.tsx          # Sidebar-форма: адаптивная геометрия, динамический scroll-spy, реестр секций, lazy-mount тяжёлых вкладок
 │   │   │   ├── tabs/                      # Вкладки настроек:
-│   │   │   │   ├── GeneralSettingsTab.tsx    # Основные настройки (6 эргономичных блоков: язык, скриншоты, воспроизведение и окна, аудиодорожки и субтитры, качество видео и звука, контекстное меню ПКМ). Блок видео/аудио собран на тайлах OptionTile (4 карточки в сетке auto-fit 240px)
+│   │   │   │   ├── GeneralSettingsTab.tsx    # Основные настройки (6 эргономичных блоков: язык, скриншоты, воспроизведение и окна, аудиодорожки и субтитры, качество видео и звука, контекстное меню ПКМ). Блок видео/аудио собран на тайлах OptionTile (5 карточек в сетке auto-fit 240px, включая «HDR и Dolby Vision»)
 │   │   │   │   ├── AppearanceSettingsTab.tsx # Эргономичный дизайн: темы, прозрачность, скругление, масштаб, шрифты, стиль панели, 6 позиций времени, 4 формата
 │   │   │   │   ├── HotkeysSettingsTab.tsx    # Управление горячими клавишами и биндами
 │   │   │   │   ├── SystemSettingsTab.tsx     # Вкладка «Система»: по умолчанию свёрнутые характеристики, кеш, интеграции Windows и журнал операций; модульный дашборд SystemDiagnosticsSummary + diagnostics/ (DiagnosticGroupCard, DiagnosticRow, DiagnosticsCards, formatDiagnostics)
 │   │   │   │   └── ContextMenuSettingsTab.tsx # Интерактивный Drag-and-Drop редактор контекстного меню ПКМ (@dnd-kit)
 │   │   │   ├── sections/                  # Секции настроек:
+│   │   │   │   ├── AnimationsSettingsSection.tsx # Секция «Анимации»: общий Вкл/Выкл, стили вкладок и окон, 10 тумблеров эффектов без сдвигов макета
 │   │   │   │   ├── PresetsSection.tsx        # Секция управления пресетами («Мои пресеты» и «Готовые стили») с унифицированными кнопками
 │   │   │   │   ├── UpscalingSettingsSection.tsx # Управление 4K AI апскейлингом (DirectML / TensorRT, библиотека ONNX моделей, порядок моделей мышкой, хоткеи)
 │   │   │   │   ├── VisualizerSettingsSection.tsx # Секция настроек аудио-визуалайзера (размещение, режимы, палитры, locked-состояния)
@@ -337,15 +348,17 @@ L-MPV/
 │   │   │   │   ├── OptionTile.tsx           # Переиспользуемые тайлы настроек: OptionCard (контейнер), OptionBlock (сетка сегментов + кнопка сброса), OptionToggleRow (тумблер + пояснение)
 │   │   │   │   └── optionCardStyles.ts       # Общие стили карточек опций
 │   │   │   ├── appearance/                # Примитивы вкладки «Кастом»:
-│   │   │   │   ├── InterfaceAnimationsCard.tsx # Компактный переключатель анимаций интерфейса (Вкл / Выкл) без подсказки
 │   │   │   │   ├── SettingsWindowCard.tsx     # Карточка выбора формы окна настроек (Сбоку / Модальное)
 │   │   │   │   └── ambientPrimitives.tsx     # VerticalSlider, AmbientTuneRow, getAmbientPreviewColor (вынесены из AppearanceSettingsTab)
 │   │   │   └── lib/                       # Инфраструктура настроек:
+│   │   │       ├── useSettingsAmbient.ts      # Общий хук предпросмотра, очереди сохранения и отмены Ambient для модалки и сайдбара
+│   │   │       ├── useSettingsUpdates.ts      # Общий хук проверки обновлений и offline fallback для модалки и сайдбара
 │   │   │       ├── cacheRingGeometry.ts       # Пропорциональные дуги с равными зазорами и округлёнными концами
 │   │   │       ├── cacheUsage.ts              # Снимок размеров кеша, объединение запросов и форматирование путей
 │   │   │       ├── loggingSettings.ts         # IPC-обёртка для чтения/сохранения режима логирования и открытия папки логов
 │   │   │       ├── settingsViewSession.ts     # Общий session-state обеих форм: активная секция/вкладка, accordion, scroll и draft имени пресета
 │   │   │       ├── settingsTabPreload.ts     # Кэш «холодных» данных тяжёлых вкладок (пресеты, upscale-статус) без повторных IPC-запросов
+│   │   │       ├── useHdrSettings.ts         # Хук настроек HDR/Dolby Vision с подпиской на hdr-display-status-changed и защитой от гонок (inFlight)
 │   │   │       ├── useSettingsTabTransition.ts # Анимация переходов между вкладками
 │   │   │       └── visualizerConstants.ts    # Константы визуалайзера
 │   │   ├── upscale/                      # Модульные подкомпоненты апскейлинга:
@@ -499,8 +512,10 @@ L-MPV/
 │   │   ├── useTimelineStoryboard.ts      # Хук фоновой раскадровки таймлайна с управлением сессиями и отменой
 │   │   ├── useChapterThumbnails.ts       # Поочерёдная ленивая загрузка минипревью первого кадра глав с приоритетом видимых через IntersectionObserver и отменой сессии
 │   │   ├── useExplorerDirectory.ts       # Асинхронная загрузка каталогов, отмена устаревших запросов и фильтрация файлов
+│   │   ├── useExplorerHistoryMouse.ts    # Переходы назад/вперёд боковыми кнопками мыши в панели навигации
 │   │   ├── usePinnedNavigationPanel.ts   # Управление закреплением (pin), позицией и вертикальным перемещением панели навигации
 │   │   ├── useSavedPlaylists.ts          # Управление состоянием сохраняемых плейлистов, реактивное обновление
+│   │   ├── useSavedPlaylistEscape.ts     # Приоритетная обработка Escape внутри панели сохранённых подборок
 │   │   ├── useWatchHistory.ts            # Отслеживание истории просмотра и прогресса файлов без избыточных запросов
 │   │   ├── useOverlayDismiss.ts          # Универсальный хук закрытия оверлеев, дроверов, модальных окон и контекстного меню (Escape, клик вне, прокрутка, блокировка подложки)
 │   │   ├── usePendingRowCollapse.ts      # Отложенное 185ms схлопывание строки перед удалением с гарантированным сохранением при размонтировании
@@ -524,7 +539,12 @@ L-MPV/
 │   │   │   ├── playback.rs               # Управление воспроизведением, навигацией, громкостью, скоростью, скриншотами
 │   │   │   ├── background_io.rs          # Приоритет чтения видео перед автосканированием и анализом
 │   │   │   ├── startup.rs                # Удержание первого CLI-файла на паузе до показа интерфейса
-│   │   │   ├── tracks.rs                 # Управление аудио/видео дорожками, субтитрами и экспорт через FFmpeg
+│   │   │   ├── tracks.rs                 # Фасад Tauri-команд управления аудио/видео дорожками и субтитрами
+│   │   │   ├── tracks/                   # Подмодули обработки дорожек:
+│   │   │   │   ├── external.rs           # Сканирование и кэш внешних аудио/субтитров
+│   │   │   │   ├── extraction.rs         # Экспорт дорожек через FFmpeg (координация отмены и публикации через ExtractControl, логирование ошибок)
+│   │   │   │   ├── extraction/output.rs  # Атомарная публикация через временный файл StagedOutput (.part) и ограниченный буфер stderr (64 КиБ) с полным дренированием
+│   │   │   │   └── subtitle_analysis.rs  # Потоковый анализ дорожек субтитров и кодековые стратегии
 │   │   │   ├── subtitles.rs              # Поиск, парсинг ASS/SRT/VTT субтитров, временные метки и стили
 │   │   │   ├── rendering_stats.rs        # Показатели CPU/RAM/VRAM, декодера и синхронизации
 │   │   │   ├── system.rs                 # Системная интеграция, оконный менеджмент, диалоги выбора файлов, ассоциации
@@ -603,7 +623,8 @@ L-MPV/
 │   │   ├── audio_capture.rs              # Нативный захват звука WASAPI Loopback, быстрый БПФ (FFT Radix-2), 32 логарифмические полосы
 │   │   ├── audio_filter.rs               # Модульная сборка и валидация lavfi аудиофильтров, матрица нормализации (dynaudnorm) и ночного режима (acompressor)
 │   │   ├── fonts_bundle.rs               # Автономная распаковка встроенных гарнитур, WinAPI AddFontResourceExW, IPC шрифтов
-│   │   ├── logging.rs                    # Централизованное логирование: локальное время, ротация до 2 МБ, автоочистка устаревших логов TensorRT
+│   │   ├── hdr_display.rs                # Определение HDR/SDR по конкретному монитору (Win32 CCD GET_ADVANCED_COLOR_INFO_2 с legacy-фолбэком), политика HdrTargetMode и валидация кривых tone-mapping
+│   │   ├── logging.rs                    # Централизованное логирование: английские нативные диагностики, локальное время, ротация до 2 МБ, отслеживание активного каталога в panic hook (try_lock), автоочистка логов TensorRT
 │   │   ├── mediainfo.rs                  # FFI-интеграция с mediainfo.dll, кэширование отчётов и независимое окно MediaInfo
 │   │   ├── media_report_cache.rs         # Кэш последних 8 отчётов по пути, размеру и времени изменения файла
 │   │   ├── subtitle_position.rs          # Временное смещение sub-pos и восстановление параметров ASS после скрытия UI
@@ -677,7 +698,14 @@ L-MPV/
 - **Приоритизация потоков и устранение микрофризов (Anti-Stuttering):**
   - Опция `priority`: устанавливает приоритет процесса воспроизведения (по умолчанию `"abovenormal"` с возможностью переопределения через `AppSettings.process_priority`).
   - Опция `vo-mmcss-profile=Playback` выбирает мультимедийный профиль планировщика Windows для видеовывода. Она не гарантирует отсутствие пропусков кадров при фоновой нагрузке.
-- **HDR & Color Management:** `target-colorspace-hint=yes`, `tone-mapping=auto` (настраиваемый: auto/bt.2446a/spline/bt.2390), `hdr-compute-peak=yes`, `gamut-mapping-mode=perceptual`, восстановление контраста `hdr-contrast-recovery` (0.0..2.0).
+- **HDR, Color Management и Dolby Vision (`hdr_display.rs`, `video_pipeline.rs`):**
+  - Помониторное определение состояния Windows HDR через Win32 DisplayConfig (CCD) `DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2` (отделяет истинный HDR от WCG/ACM; при отсутствии API используется legacy `GET_ADVANCED_COLOR_INFO` с исключением бита `wide_color_enforced`, для клонированных выходов берутся логическое `AND` и `min` битности).
+  - Соответствие монитора окну плеера определяется через `MonitorFromWindow` + `GetMonitorInfoW` и сопоставление имени GDI-устройства. На старте вызывается проба для основного экрана, после привязки HWND — `bind_window_hwnd_and_sync_hdr`, далее фоновый наблюдатель `watch_display_hdr` в `window_setup.rs` опрашивает состояние раз в 1 секунду и шлёт фронтенду событие `hdr-display-status-changed` при изменении.
+  - При сбое опроса (`None`) сохраняется **последний подтверждённый режим**, без принудительного сброса в SDR (`MpvManager::update_display_hdr`).
+  - Режим вывода `HdrTargetMode`: `Auto` (`"auto"` — HDR passthrough только когда HDR включён в Windows на мониторе окна, иначе SDR-тонмаппинг с `bt.2390`), `HdrPassthrough` (`"hdr"` — `target-colorspace-hint=yes` и `target-colorspace-hint-mode=source`), `SdrToneMap` (`"sdr"` — `target-colorspace-hint=no`, `bt.709` / `bt.1886`).
+  - `ResolvedHdrConfig::properties()` применяет 5 свойств (`target-prim`, `target-trc`, `tone-mapping`, `target-colorspace-hint-mode`, `target-colorspace-hint`) **транзакционно с откатом** при ошибке (`MpvManager::apply_resolved_hdr_config`). Включены `hdr-compute-peak=yes`, `gamut-mapping-mode=perceptual`, восстановление контраста `hdr-contrast-recovery` (`0.0..2.0`).
+  - **Dolby Vision Safe Mode:** видеофильтр `@dvsafe:format=enhancement-layer=no` отключает опциональный enhancement layer у двухслойных Profile 7 потоков, сохраняя базовые метаданные Dolby Vision и не нарушая работу `vo=gpu-next` и `Liquid Glass`.
+  - **Оптимизация опроса воспроизведения (`mpv_manager/track_queries.rs`):** повторное чтение свойства `vid` устранено — используется уже полученное значение `&current_vid`.
 - **Скриншоты и Тонмаппинг HDR/Dolby Vision:** `screenshot-format=png`, `screenshot-template=%F-%#04n`, `screenshot-tag-colorspace=no`; последняя опция отключает добавление исходных тегов цветового пространства к снимку. Фактический результат HDR-снимка зависит от версии mpv и параметров вывода; качество преобразования проверяется на конкретном материале.
   - При сохранении `take_screenshot` использует существующий разбор глубины декодированного и аппаратного пиксельных форматов: для 8 бит устанавливает `screenshot-high-bit-depth=no`, для большей или неизвестной глубины — `yes`. PNG хранит 8 либо 16 бит на канал, поэтому 10/12-битные кадры сохраняются в 16-битном контейнере без принудительного снижения до 8 бит. Текущий режим преобразования цветов в sRGB сохранён.
   - Имя и путь снимка: `<папка скриншотов>/<название тайтла>/<имя видео без расширения>-0001.png` (`screenshot-to-file` через `resolve_title_screenshot_target_for_mpv` в `commands/screenshots/naming.rs`, с резервированием индекса и без перезаписи существующих файлов или изменения базового `screenshot-directory`; сохранённые пути регистрируются асинхронно в `data/screenshots_manifest.json`). Название подпапки тайтла очищается от тегов в квадратных скобках, технических тегов разрешения/кодеков и номеров серий (`S01E02`, `- 14`, `1x02`), а для файлов без имени используется `media-title` или `Unsorted`. Каталог задаётся через `screenshot-directory` и сохраняется в `config/settings.json`. Режим захвата задаёт настройка `screenshot_subtitles`: выключена — `video` (только видеоряд), включена — `subtitles`; отдельные команды `take_screenshot_with_subtitles` и `copy_frame_to_clipboard_with_subtitles` снимают с субтитрами при любом положении настройки. Флаг `subtitles` (дефолт mpv) рендерит субтитры силами libass, поэтому в кадр попадает ровно то, что видно на экране (скрытые субтитры не появятся), а OSD в кадр не попадает — для него понадобился бы флаг `window`. Поведение флагов зависит от VO и используется тот же механизм, что и раньше.
@@ -864,7 +892,7 @@ L-MPV/
 - Управляет независимым окном MediaInfo через async-команды `open_mediainfo_window` и `toggle_mediainfo_window`. Общий `MEDIAINFO_OPEN_LOCK` сериализует эти запросы; `open_or_update_mediainfo_window` создаёт первое окно из конфигурации, сохраняет целевой путь до загрузки React и затем показывает/обновляет его.
 - `get_detailed_media_info` выполняется в `spawn_blocking` и использует ограниченный сессионный кэш `ReportCache<DetailedMediaInfo>` из `media_report_cache.rs`: до 8 последних отчётов, ключ — канонический путь, размер и время изменения файла. Общий мьютекс охватывает проверку и анализ, поэтому одновременные запросы одного неизменённого файла используют один результат. Ошибки, сетевые адреса без доступных файловых метаданных и файлы, изменившиеся во время анализа, в кэш не записываются. Кэш хранится в памяти процесса и не заменяет DLL.
 - `StandaloneMediaInfoWindow` сохраняет готовый отчёт и состояние просмотра при повторном открытии того же пути; проверка актуальности кэша не очищает экран. Повторный запрос уже загружаемого пути пропускается. Поколение запроса защищает от подмены отчёта запоздалым ответом другого файла; первоначальное получение пути не отменяет более поздний выбор через событие или Drag & Drop.
-- Порядок разрешения нативных бинарников: каталог exe → `exe/resources/` → CWD → `src-tauri/binaries/` (legacy-фолбэк `src-tauri/`) → `Portable-L-MPV/`; тот же порядок (без `resources/`) для `ffmpeg.exe` в `commands/tracks.rs`.
+- Порядок разрешения нативных бинарников: каталог exe → `exe/resources/` → CWD → `src-tauri/binaries/` (legacy-фолбэк `src-tauri/`) → `Portable-L-MPV/`; тот же порядок (без `resources/`) для `ffmpeg.exe` в `commands/tracks/extraction.rs`.
 
 </details>
 
@@ -1169,9 +1197,12 @@ L-MPV/
 |  | `save_ui_settings` | `ui: UiSettings` | `Result<(), String>` | Атомарное сохранение UI-настроек в `config/settings.json` |
 |  | `set_app_icon_variant` | `variant: String` | `Result<String, String>` | Смена расцветки системной иконки окон (`main`, `mediainfo`), ассоциаций файлов и `.exe` с сохранением в `config/settings.json` |
 |  | `sync_window_app_icon` | — | `String` | Повторное применение сохранённой расцветки к открытым окнам (включая вызов после показа скрытого окна) |
-| **Оптимизация видео- и аудиотракта** | `get_video_audio_settings` | — | `Result<serde_json::Value, String>` | Чтение параметров видео/аудио из `config/settings.json` (лимитер, тонемаппинг, дизеринг, бандинг, задержка) |
+| **Оптимизация видео- и аудиотракта** | `get_video_audio_settings` | — | `Result<VideoAudioSettingsSnapshot, String>` | Чтение снимка видео/аудио настроек из `config/settings.json` и живого состояния (`hdr_target_mode`, `dolby_vision_safe_mode`, `display_hdr_supported`, `display_hdr_enabled`, лимитер, тонемаппинг, дизеринг, бандинг, задержка) |
+|  | `get_hdr_display_status` | — | `DisplayHdrStatus` | Текущий статус HDR монитора окна плеера (`hdr_supported`, `hdr_enabled`, `bits_per_channel`) |
 |  | `set_audio_limiter_setting` | `enabled: bool` | `Result<(), String>` | Включение/выключение пикового лимитера звука (`lavfi alimiter`, limit=1, 0 dBFS, семпловые пики) |
-|  | `set_hdr_tone_mapping_setting` | `algorithm: String` | `Result<(), String>` | Выбор алгоритма тонемаппинга HDR (`auto`, `bt.2446a`, `spline`, `bt.2390`) |
+|  | `set_hdr_target_mode_setting` | `mode: String` | `Result<DisplayHdrStatus, String>` | Асинхронный выбор режима вывода HDR (`auto`, `hdr`, `sdr`) с транзакционным сохранением и откатом |
+|  | `set_dolby_vision_safe_mode_setting` | `enabled: bool` | `Result<(), String>` | Асинхронное переключение Dolby Vision Safe Mode (`@dvsafe:format=enhancement-layer=no`) с откатом при сбое |
+|  | `set_hdr_tone_mapping_setting` | `algorithm: String` | `Result<(), String>` | Асинхронный выбор кривой тонемаппинга HDR (`auto`, `bt.2390`, `bt.2446a`, `spline`, `clip`, `mobius`, `reinhard`, `hable`, `gamma`, `linear`, `st2094-40`, `st2094-10`) с откатом |
 |  | `set_hdr_contrast_recovery_setting` | `strength: f64` | `Result<(), String>` | Сила восстановления контраста HDR в тенях (0.0..2.0) |
 |  | `set_dither_depth_setting` | `depth: String` | `Result<(), String>` | Установка глубины дизеринга (`auto`, `8`, `10`, `0`) |
 |  | `set_deband_setting` | `enabled: bool` | `Result<(), String>` | Включение/выключение GPU-шейдера устранения бандинга |
@@ -1414,7 +1445,7 @@ L-MPV/
   - Кнопки скачивания аудио и субтитров прямо в меню дорожек и контекстном меню ПКМ.
   - Direct Stream Copy (`-c copy`) без потери качества с многопоточным fallback (`-threads 0`).
   - **Органический индикатор прогресса (Organic Liquid Wave):** компонент `TrackDownloadVisuals.tsx` (`TrackLiquidProgressFill`) на монолитном бесшовном SVG-контуре с $C^1$-гладкими кубическими сплайнами Catmull-Rom. Симуляция нелинейной суперпозиции 4 частотных гармоник в `requestAnimationFrame` устраняет замирания и угловатость, а внутренний световой блик и динамический волновой поток повторяют форму волн до вершин уровня жидкости. Кнопка скачивания (`TrackRow.tsx`) растянута на полную высоту строки (`min-height: 36px`, `align-items: stretch`), обеспечивая идеальное совпадение высоты фона при наведении с плашкой активной дорожки, а иконка увеличена до 16px.
-  - **Потоковый статус и отмена по наведению:** бэкенд Rust (`src-tauri/src/commands/tracks.rs`) разбирает вывод FFmpeg (`-progress pipe:1`), вычисляет точный процент выполнения и передаёт его через событие `track-extract-progress`. В интерфейсе отображается аккуратный моноширинный счётчик процентов, который при наведении курсора мыши плавно заменяется на кнопку отмены (`TrackDownloadActionButton`). Нажатие вызывает команду `cancel_track_extract`, прерывает процесс FFmpeg и удаляет недописанный временный файл.
+  - **Потоковый статус, атомарная публикация и отмена по наведению:** бэкенд Rust (`src-tauri/src/commands/tracks/extraction.rs` и `extraction/output.rs`) разбирает вывод FFmpeg (`-progress pipe:1`) и пишет результат во временный файл `StagedOutput` рядом с целью (`.lmpv-extract-<pid>-<counter>.part.<ext>`, отклоняя встроенные NUL-байты). Конечный файл заменяется атомарно через `replace_file_atomic` только после успешного завершения и перехода автомата `ExtractControl` (`RUNNING → COMMITTING`); при сбое или отмене `Drop` удаляет `.part`, не повреждая существующий файл. `read_stderr_tail` полностью дренирует канал `stderr` (без дедлоков), но удерживает в памяти только хвост объёмом до **64 КиБ** (`VecDeque` + `from_utf8_lossy`). В `PlayerStateContext.tsx` поздние события `running` для отменённого ключа игнорируются (`activeDownloadCancelledRef`), а в OSD показывается фактическое имя сохранённого файла из ответа `extract_track`. В интерфейсе моноширинный счётчик процентов при наведении заменяется кнопкой отмены (`TrackDownloadActionButton`), вызывающей `cancel_track_extract`.
   - **Разрешение путей внешних дорожек:** `resolve_external_subtitle_path` обрабатывает относительные пути с учётом открытого видео. Для отсутствующего или недоступного файла экспорт может завершиться ошибкой.
 
 </details>
@@ -1669,12 +1700,12 @@ L-MPV/
   - **Модули:** `src/components/motion/PlayerMotionProvider.tsx` задаёт строгий `LazyMotion` с `domAnimation` внутри PlayerRoot; используется `m` из `motion/react-m`. Независимое окно MediaInfo не загружает этот provider. `motionPresets.ts` содержит длительности/кривые, `MotionSurface.tsx` — вход, выход, отмену и завершение; `useSurfaceDismiss.ts` — запрос закрытия без таймера.
   - **Охват:** настройки modal/sidebar, меню audio/sub/speed/overflow, плейлист/навигация, ContextMenu, главы, MediaInfo overlay, поиск субтитров, обновления/toast, ColorPicker. NavigationPopover показывается непосредственно после позиционирования и наследует presence родителя.
   - **Пресеты Motion (вход/выход):** popover 200/120 мс (6/4 px), dialog 240/150 мс (12/6 px), backdrop 180/150 мс, navigation panel 260/180 мс (8/4 px), sidebar 240/160 мс (24/16 px). Popover/panel используют независимый CSS `translate` через `--surface-y`: привязка к кнопке и pin/drag `transform` сохраняются.
-  - **Общее движение вкладок:** `SelectionRail.tsx` используется в modal/sidebar настроек, MediaInfo overlay/отдельном окне, Плейлист/Проводник и Обычный/Инспектор субтитров. Фон выделения перемещается за 220 мс; подписи имеют одинаковый вес 500, не масштабируются и не сдвигают соседей при выборе. У вкладок разной ширины размеры меняет только абсолютный индикатор. Замеры через layout-offset учитывают UI zoom; resize/перенос строк переставляет индикатор сразу.
+  - **Общее движение вкладок и гранулярные настройки:** `SelectionRail.tsx` используется в modal/sidebar настроек, MediaInfo overlay/отдельном окне, Плейлист/Проводник и Обычный/Инспектор субтитров и поддерживает режимы `off | slide | gooey | rubber` (`gooeyPhysics.ts` с переиспользуемыми буферами + `gooeyWebglEngine.ts` с пулом `MAX_GL_POOL = 2`; `rubberSegmentPhysics.ts` + изолированный `clip-path` оверлей `rubberSegmentDom.ts`; общая дробная геометрия `railGeometry.ts`). В `slide` фон выделения перемещается за 220 мс; подписи имеют одинаковый вес 500, не масштабируются и не сдвигают соседей. У вкладок разной ширины размеры меняет только абсолютный индикатор. `MutationObserver` сужен до `childList`, а `ResizeObserver` мгновенно переставляет индикатор при изменении геометрии. В [AnimationsSettingsSection.tsx](src/components/settings/sections/AnimationsSettingsSection.tsx) доступны общий переключатель, выбор `tabStyle` и `surfaceStyle` (`off | slide | fade`) и 10 отдельных тумблеров эффектов (`src/utils/animationPreferences.ts`, синхронизация с `config/settings.json` и пресетами). Стартовый экран (`Dot Grid` + `Liquid Ether`) всегда остаётся анимированным и зависит только от системного `prefers-reduced-motion`. У плавающей панели управления удалена тяжёлая hover-тень и неиспользуемый токен `--shadow-pill-hover`.
   - **Настройки без изменения чёткости при входе:** settingsDialog сохраняет opacity=1 и движется через постоянный индивидуальный CSS translate: вход 240 мс / 12px, выход 160 мс / 8px; settingsBackdrop анимирует только alpha фонового цвета за 180/150 мс при постоянной opacity=1. Вложенные затухания всего окна и подложки исключены.
   - **Интерактивные микроанимации:** hover SVG управления — scale(1.06) без отскока, press — scale(0.97); сами кнопки и подписи неподвижны, центр SVG задаётся border-box. Проверка обновлений использует общий SettingsUpdateAction: кнопка временно заменяется результатом («Актуальная версия» / «Current version»), затем возвращается.
   - **Стабильная шапка навигации:** в Модерне/Классическом refresh сохраняет скрытый disabled-слот. В Капсуле максимальная ширина действий зарезервирована колонкой grid, а сама правая карточка имеет естественную ширину и выравнивается вправо.
   - **Lifecycle:** AnimatePresence расположен выше условного/lazy-монтирования; стабильные ключи сохраняют логическую поверхность. `SettingsPresence` охватывает все маршруты закрытия настроек. Exiting DOM inert/aria-hidden, без pointer input; keyboard traps и глобальные listeners прекращают перехват.
-  - **Политика доступности:** `useMotionAllowed.ts` реактивно учитывает app switch, root class, storage/settings events и OS prefers-reduced-motion; подписка общая и освобождается после последнего потребителя. Off/reduced завершает presence мгновенно; видео не останавливается. CSS transitions перечисляют свойства явно.
+  - **Политика доступности:** `useMotionAllowed.ts` реактивно учитывает app switch, root class, storage/settings events и OS prefers-reduced-motion; общая подписка дедуплицирует избыточные события и освобождается после последнего потребителя. `useFeatureMotionAllowed(feature?)` и `useSurfaceAnimationStyle()` позволяют подписываться точечно без лишних ререндеров; `useFeedbackLifetime.ts` использует одну подписку. Off/reduced завершает presence мгновенно; видео не останавливается. CSS transitions перечисляют свойства явно.
   - **Программное движение:** `followScroll.ts` использует elapsed time, а не шаг на кадр; сохраняет паузу ручной навигации, учитывает zoom, границы и реально принятое DOM scrollTop. Далёкий seek и off/reduced переходят непосредственно к цели.
   - **Canvas и энергосбережение:** `useCanvasVisibility` отслеживает документ, viewport и замену узла; скрытые контролы прекращают rendering и spectrum IPC; off/reduced даёт статичный кадр с перерисовкой при config/resize.
   - **Ввод и синхронизация состояния:** ползунок громкости вызывает setVolume на каждом onChange, включая клавиатуру. IPC объединяется в окна 50 мс и не откладывается бесконечно при непрерывном вводе. seekTo сразу обновляет currentPositionRef и будит polling после IPC, сохраняя точный optimistic UI при последующем seekBy. Для непустого пути метаданные считаются инициализированными независимо от duration; при переходе duration 0→positive один раз считывается полный static snapshot для получения кодека, FPS и других метаданных.
@@ -2111,7 +2142,7 @@ L-MPV/
 
 
 Секция собрана на переиспользуемых тайлах `OptionTile` в стиле «Настроек
-интерфейса»: **4 карточки** в сетке `auto-fit minmax(240px, 1fr)` — две
+интерфейса»: **5 карточек** в сетке `auto-fit minmax(240px, 1fr)` — две
 колонки на широкой форме, одна на узкой; карточки в строке выравниваются
 по высоте (`align-items: stretch`). Правила оформления зафиксированы в
 компоненте после первой версии: **иконка только на карточке тайла** (в
@@ -2137,6 +2168,9 @@ L-MPV/
 | :--- | :--- | :--- |
 | **Обработка кадра** | Деинтерлейсинг | `no`, `auto`, `yadif`, `yadif2x` |
 | | Аппаратное декодирование | `auto-safe`, `auto-copy`, `no` |
+| **HDR и Dolby Vision** | Вывод HDR на экран | `auto`, `hdr`, `sdr` (с живой строкой состояния монитора) |
+| | Алгоритм тонемаппинга | `auto`, `bt.2390`, `bt.2446a`, `spline` |
+| | Безопасный режим Dolby Vision | вкл / выкл (`@dvsafe:format=enhancement-layer=no`) |
 | **Аудиотракт** | Пиковый лимитер | вкл / выкл |
 | | Нормализация громкости | `no`, `dynaudnorm`, `loudnorm`, `ebu128` |
 | | Фикс задержки устройства | вкл / выкл |
@@ -2177,17 +2211,18 @@ L-MPV/
   - `audio-resample-filter-size=32`, `audio-resample-phase-shift=14` (16 384 фазы), `audio-resample-linear=yes`.
 - **Устранение задержки аудиоустройств:**
    - `audio-stream-silence=yes` и `audio-wait-open=0.25` предназначены для устройств с задержкой запуска аудиовывода. Эффект зависит от драйвера и устройства; `audio-buffer=0.2` задаёт размер буфера.
-- **Автоматический тонемаппинг HDR и дизеринг:**
-  - В отличие от перегруженных плееров, параметры `tone-mapping=auto` (адаптивный сплайн с динамическим расчётом пиков `hdr-compute-peak=yes`), контраст теней `hdr-contrast-recovery=0.0` и адаптивный дизеринг синего шума `dither-depth=auto` зафиксированы в конвейере рендеринга `vo=gpu-next`. Это избавляет интерфейс от лишних переключателей и обеспечивает точную цветопередачу.
-  - Перцептуальное сжатие цветового охвата `gamut-mapping-mode=perceptual` без выбитых пересветов.
+- **Управление HDR, тонемаппинг, Dolby Vision Safe Mode и дизеринг:**
+  - Карточка «HDR и Dolby Vision» (`useHdrSettings.ts`) позволяет выбрать режим вывода (`auto` — по живому статусу Windows HDR на мониторе окна через `hdr_display.rs`, `hdr` — принудительный passthrough, `sdr` — принудительная конвертация в SDR), кривую тонемаппинга (`auto`, `bt.2390`, `bt.2446a`, `spline`; бэкенд принимает расширенный список кривых `libmpv`) и безопасный режим Dolby Vision (`@dvsafe:format=enhancement-layer=no`, сохраняющий базовые метаданные и работу `vo=gpu-next` / `Liquid Glass`).
+  - Автоматический расчёт пиков `hdr-compute-peak=yes`, перцептуальное сжатие цветового охвата `gamut-mapping-mode=perceptual` и адаптивный дизеринг синего шума `dither-depth=auto` (при поддержке переопределения через `config/settings.json`) работают по умолчанию.
+  - Изменения HDR-параметров и безопасного режима выполняются асинхронно и транзакционно (`AppSettings::update_video_color`) с откатом состояния mpv при ошибке сохранения.
 - **Шейдерное устранение бандинга (Deband, opt-in):**
   - По умолчанию выключен (`deband=no`, 0% просадок FPS на чистых 4K-ремуксах).
   - При включении доступны три пресета: *Лёгкий* (`iters=1, thresh=32, range=12, grain=16`), *Сбалансированный* (`iters=1, thresh=48, range=16, grain=32`), *Сильный* (`iters=2, thresh=64, range=16, grain=32`).
   - Устраняет ступенчатые градиентные полосы на небе, в ночных сценах и аниме с добавлением деликатного процедурного шума.
   - Честное предупреждение о выполнении шейдера после масштабирования в `vo=gpu-next` вынесено в подсказку тумблера, а не в отдельный блок: карточка не раздувается.
 - **Персистентность:**
-  - Значения хранятся в `config/settings.json` полями `deinterlace_mode`, `hwdec_mode`, `audio_normalize`, `demuxer_cache_mb` и накладываются поверх дефолтов в `mpv_manager` последним блоком инициализации.
-  - Старый `settings.json` без новых полей читается корректно: все поля `Option<String>`, отсутствие = дефолт.
+  - Значения хранятся в `config/settings.json` полями `hdr_target_mode`, `dolby_vision_safe_mode`, `tone_mapping`, `hdr_contrast_recovery`, `dither_depth`, `deband_enabled`, `deband_preset`, `audio_limiter_enabled`, `audio_latency_fix`, `deinterlace_mode`, `hwdec_mode`, `audio_normalize`, `demuxer_cache_mb` и накладываются поверх дефолтов в `mpv_manager` последним блоком инициализации.
+  - Старый `settings.json` без новых полей читается корректно: все поля `Option<...>`, отсутствие = дефолт.
 - **Бесшовное применение на лету:**
   - Все настройки применяются в работающем инстансе mpv без перезапуска плеера и без перезагрузки видеофайла.
 
@@ -2224,8 +2259,9 @@ L-MPV/
   - В `mpv_manager.rs` задано `msg-level="all=error,vf=v,animejanai=v,aji=v"`, консольный терминал отключён (`terminal=no`). Основные модули пишут ошибки, а видеофильтры и AI-модули — подробную диагностику уровня verbose. Поэтому `logs/mpv.log` может содержать служебные сообщения апскейлинга, а не только ошибки; объём зависит от активности фильтров.
 - **Автоочистка устаревших логов компиляции TensorRT:**
   - После показа окна отложенное обслуживание вызывает `prune_build_logs`: сканирует `logs/` и сохраняет последние 3 файла сборки TensorRT (`compile_*.log`). Ротация текущих логов вынесена в `prepare_session_logs` до создания mpv; очистка компиляций не задерживает первый показ.
-- **Глобальный перехват паник (`setup_panic_hook` & `write_panic_report`):**
-  - Неперехваченные паники Rust регистрируются с точным указанием исходного файла, строки, полезной нагрузки и локального времени сбоя, с каскадным резервированием путей (`logs/error.log` → `fallback_error.log` рядом с каталогом) без загрязнения рабочего каталога CWD.
+- **Английские нативные диагностики и глобальный перехват паник (`setup_panic_hook`, `panic_logs_dir`, `write_panic_report`):**
+  - Диагностические сообщения, системные предупреждения и строки ошибок нативного бэкенда Rust стандартизированы на английском языке (`logging.rs`, `mpv_manager`, `screenshot.rs`, `audio_capture.rs`, `mediainfo.rs`, `updater.rs`, `upscale/` и др.) для унифицированного разбора логов и баг-репортов.
+  - Неперехваченные паники Rust регистрируются с точным указанием исходного файла, строки, полезной нагрузки и локального времени сбоя, с каскадным резервированием путей (`error.log` → `fallback_error.log` рядом с каталогом) без загрязнения рабочего каталога CWD. Функция `panic_logs_dir` читает текущий активный каталог логов через `RUNTIME_LOGGING_STATE.try_lock()`, благодаря чему краш-репорты следуют за переключением папки логов без риска взаимной блокировки при панике во время смены каталога.
 
 </details>
 
@@ -2671,9 +2707,9 @@ L-MPV/
 <details>
 <summary><strong>5.45. Потоковый Анализатор Субтитров для Всех Форматов, Концентрические Скругления «Капсулы», Гармонизация Пресетов и Полировка ColorPicker</strong></summary>
 
-- **Универсальный потоковый анализ дорожек субтитров (`src-tauri/src/commands/tracks.rs`, `matroska/types.rs`, `matroska/builder.rs`):**
+- **Универсальный потоковый анализ дорожек субтитров (`src-tauri/src/commands/tracks/subtitle_analysis.rs`, `matroska/types.rs`, `matroska/builder.rs`):**
   - **In-memory пайпинг без временных файлов на диск:** команда `analyze_subtitle_track` читает дорожки исключительно потоком в оперативную память (`stdout` FFmpeg с флагом `-` либо прямой разбор EBML-блоков для Matroska).
-  - **Расширенный лимит и оптимизация памяти для тяжёлых субтитров (`subtitles.rs`, `tracks.rs`, `matroska/types.rs`):**
+  - **Расширенный лимит и оптимизация памяти для тяжёлых субтитров (`subtitles.rs`, `tracks/subtitle_analysis.rs`, `matroska/types.rs`):**
     - Лимит потока `MAX_SUBTITLE_STDOUT_BYTES` и заголовка Matroska `MAX_CODEC_PRIVATE_BYTES` увеличен с 8 МБ до 16 МБ (`16 * 1024 * 1024`), устраняя ошибку `Subtitle stream limit exceeded` на сложных дорожках с богатым оформлением.
     - В `parse_ass()` внедрён автоматический пропуск секций встроенных бинарных шрифтов (`[Fonts]`) и графики (`[Graphics]`), исключающий холостой перебор миллионов Base64-символов.
     - Парсер переведён на прямой безызбыточный обход `content.lines()` без промежуточной многомегабайтной аллокации нормализованной копии строки в куче.
@@ -2841,10 +2877,9 @@ L-MPV/
 <details>
 <summary><strong>5.48. Компактная настройка анимаций и 20 расцветок логотипа приложения</strong></summary>
 
-- **Компактное размещение анимаций интерфейса (`InterfaceAnimationsCard.tsx`):**
-  - Отдельный сворачиваемый блок анимаций удалён из вкладки «Кастом» (`AppearanceSettingsTab.tsx`).
-  - Создан компактный модуль `InterfaceAnimationsCard.tsx` с коротким заголовком («Анимации интерфейса» / «Interface Animations») и сегментным переключателем «Вкл / Выкл» (без громоздких текстовых подсказок).
-  - Карточка объединена в общую 2-колоночную строку `.player-appearance-compact-row` рядом с «Окно настроек» (`SettingsWindowCard`) непосредственно внутри раздела «Настройки интерфейса».
+- **Компактное размещение анимаций интерфейса (исторически `InterfaceAnimationsCard.tsx`, с `14b2ae4` / `adf7235` перенесено в `AnimationsSettingsSection.tsx`):**
+  - Первоначально отдельный сворачиваемый блок анимаций был объединён в 2-колоночную строку с `SettingsWindowCard`, а затем вынесен в выделенную секцию-аккордеон `AnimationsSettingsSection.tsx` с общим переключателем, вариациями вкладок (`Выкл / Slide / Gooey Nav / Rubber`), вариациями окон (`Выкл / Сдвиг / Затухание`) и 10 отдельными тумблерами эффектов.
+  - Файл `InterfaceAnimationsCard.tsx` удалён; `SettingsWindowCard` занимает компактную строку в «Настройках интерфейса».
 
 - **Выбор расцветки иконки приложения (10 градиентных и 10 однотонных пресетов на базе `assets/app-icon-svg.svg`):**
   - В раздел «Кастом» добавлена секция-аккордеон `AppIconSettingsSection.tsx` с двумя отдельными карточками (`.app-icon-cards`, без лишней шапки и кнопки сброса): **10 гладких градиентных вариаций** (`aqua` / Классика — оригинальный градиент `app-icon-svg.svg`, `arctic` / Арктика, `amethyst` / Аметист, `sunset` / Закат, `emerald` / Изумруд, `lime` / Лайм, `sakura` / Сакура, `gold` / Янтарь, `pearl` / Жемчуг, `monochrome` / Титан) и **10 однотонных цветов** (`solid_white` / Белый, `solid_gray` / Серый, `solid_blue` / Синий, `solid_cyan` / Голубой, `solid_green` / Зелёный, `solid_yellow` / Жёлтый, `solid_orange` / Оранжевый, `solid_red` / Красный, `solid_pink` / Розовый, `solid_purple` / Фиолетовый). В заголовке аккордеона используется однотонная иконка `currentColor` (`var(--accent-text)`), а превью карточек выводятся размером `44px` без тёмной подложки.
@@ -2980,13 +3015,8 @@ npm run build:bundle
 npx tsc --noEmit --pretty false
 npm run build
 
-# Модульные тесты анимаций, счётчиков, плейлиста, MediaInfo и стартового экрана
-npm run test:motion
-node --test scripts/numeric-digit-tokens.test.mjs scripts/empty-screen-simulation.test.mjs scripts/mediainfo-parser.test.mjs scripts/download-stage.test.mjs scripts/context-menu-motion.test.mjs
-
-# Проверки миграции горячих клавиш и интервалов опроса перед первым кадром
-node scripts/check-upscale-hotkeys.cjs
-node scripts/check-playback-polling.cjs
+# Все модульные тесты и проверки check-*.cjs (Node.js 24)
+npm test
 
 # Юнит-тесты бэкенда; состав и количество определяются текущими исходниками и выводом команды
 cargo test --manifest-path src-tauri/Cargo.toml --locked
@@ -3061,17 +3091,19 @@ node scripts/check-context-menu-drag-preview.cjs
 </details>
 
 <details>
-<summary><strong>7.2. Рабочий процесс релиза (<code>release.yml</code>)</strong></summary>
+<summary><strong>7.2. Рабочий процесс релиза (<code>release.yml</code>) и CI (<code>ci.yml</code>)</strong></summary>
+
+- **Непрерывная интеграция (`ci.yml`):** на push/PR в Windows-раннере выполняется `npm ci` → `npm test` → `npm run build` → загрузка нативных зависимостей из `deps-v1` → `cargo test --manifest-path src-tauri/Cargo.toml --locked`.
+
+**Последовательность `release.yml` (атомарная публикация через черновик):**
 
 1. `actions/checkout@v7` — получение кода.
 2. `actions/setup-node@v7` и `rust-toolchain@stable`.
 3. Скачивание `mpv_libs.zip` и `dependency-sources.json` из релиза `deps-v1`, распаковка в `src-tauri/binaries/`, проверка источника libmpv против пинов текущего checkout и проверка фактических версий/PE AMD64/C-API через `verify-native-dependencies.py`. Устаревший `deps-v1` блокирует сборку, а не становится новым ожидаемым комплектом только за счёт встраивания его хеша.
-4. Синхронизация версии из Git-тега в `package.json` и `Cargo.toml`.
-5. Сборка и публикация инсталлятора NSIS через `tauri-apps/tauri-action@v0`.
-6. Сборка полного портативного архива `L-MPV-v<версия>-portable.zip` со всеми нативными библиотеками и структурой папок (`models/onnx`, `inference`, `config`, `screenshots`), а также загрузка автономного `l-mpv.exe` через `gh release upload`.
-7. **Автоматическая генерация манифеста целостности (`checksums.json`):**
-   - Компиляция и запуск вспомогательной утилиты `cargo run --example gen_checksums --manifest-path src-tauri/Cargo.toml` с передачей путей к собранным файлам (`l-mpv.exe`, `libmpv-2.dll`, `ffmpeg.exe`, `mediainfo.dll`).
-   - Публикация `checksums.json`, портативного ZIP и `l-mpv.exe`. DLL и FFmpeg по умолчанию входят только в ZIP; отдельные assets добавляются при необходимости обновить эти файлы у установленных плееров.
+4. Синхронизация версии из Git-тега в `package.json` и `Cargo.toml` (через `env: INPUT_TAG / REF_NAME`, без прямой подстановки `${{ ... }}` в PowerShell).
+5. Сборка установщика NSIS и загрузка в **черновик** релиза через `tauri-apps/tauri-action@v0` (`releaseDraft: true`).
+6. Подготовка полного портативного архива `L-MPV-v<версия>-portable.zip`, однократная сборка `gen_checksums` (`cargo build --release -q --example gen_checksums`), проверка BLAKE3-хеша `libmpv-2.dll` внутри `l-mpv.exe`, генерация `checksums.json` и загрузка архива, `checksums.json`, `l-mpv.exe` (и выбранных DLL/FFmpeg) **в черновик одним вызовом** `gh release upload ... --clobber` с проверкой `$LASTEXITCODE`.
+7. Отдельный финальный шаг публикации `gh release edit $tag --draft=false --latest` — установщик, архив, `l-mpv.exe` и `checksums.json` становятся видимы одновременно (включая срабатывание `release: [published]` в `downloads-chart.yml`).
 
 </details>
 

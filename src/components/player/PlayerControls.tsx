@@ -478,8 +478,8 @@ export function PlayerControls({
 
   const handleTakeScreenshot = useCallback(async () => {
     try {
-      await invoke("take_screenshot");
-      triggerScreenshotEffect("save");
+      const relPath = await invoke<string>("take_screenshot");
+      triggerScreenshotEffect("save", relPath ? { relPath } : null);
       emitScreenshotSaved();
       showOsd(dict.osd.frameSaved, { icon: "screenshot" });
     } catch {

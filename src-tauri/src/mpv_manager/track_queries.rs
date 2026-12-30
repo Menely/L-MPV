@@ -320,13 +320,6 @@ impl MpvManager {
                     }
                     present
                 });
-            let mut vid_buf = [0u8; 32];
-            let video_track = Self::get_property_str_buf_raw(
-                &self.api,
-                handle,
-                c"vid",
-                &mut vid_buf,
-            );
             let (output_width, output_height) =
                 Self::resolve_video_output_dimensions(&self.api, handle);
             let (source_width, source_height) =
@@ -335,7 +328,7 @@ impl MpvManager {
                 &path,
                 &path,
                 video_track_present,
-                video_track,
+                &current_vid,
                 output_width,
                 output_height,
                 source_width,
@@ -747,7 +740,7 @@ impl MpvManager {
     ) -> Result<Vec<crate::commands::SubtitleLineInfo>, String> {
         self.with_handle(|handle| {
             let c_prop =
-                CString::new(property_name).map_err(|e| format!("Ошибка CString: {}", e))?;
+                CString::new(property_name).map_err(|e| format!("Invalid mpv property name: {}", e))?;
             unsafe {
                 let mut root_node = std::mem::zeroed::<MpvNode>();
                 let err = (self.api.get_property)(

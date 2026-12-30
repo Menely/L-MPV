@@ -1,20 +1,22 @@
-/* Trial ruler: no card, no video pixel access. Existing left/right anchors are retained. */
+/* Live velocity- and inertia-driven seek ruler indicator */
 .seek-indicator.seek-indicator--ruler {
   flex-direction: column;
   gap: 5px;
-  width: 108px;
+  width: 118px;
   background: transparent;
   border: 0;
   box-shadow: none;
   filter: none;
   transform: translateY(-50%);
-  animation: seek-ruler-appear 120ms ease-out;
+  animation: seek-ruler-appear 120ms var(--ease-decelerate, ease-out);
   transition: opacity var(--t-feedback-exit) var(--ease-accelerate);
 }
+
 .seek-indicator--ruler.seek-indicator--closing {
   opacity: 0;
   transform: translateY(-50%);
 }
+
 .seek-ruler__value {
   display: flex;
   align-items: baseline;
@@ -26,42 +28,81 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   white-space: nowrap;
-  -webkit-text-stroke: 0.6px rgba(0, 0, 0, 0.65);
+  transform-origin: center bottom;
+  will-change: transform;
+  -webkit-text-stroke: 0.6px rgba(0, 0, 0, 0.62);
   paint-order: stroke fill;
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.92), 0 1px 4px rgba(0, 0, 0, 0.68);
 }
+
 .seek-ruler__unit {
   font-size: 12px;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.85);
 }
+
+/* Prevent horizontal clipping of dark text stroke/shadow inside RollingDigits slots */
+.seek-ruler__value .rolling-digit-slot {
+  width: calc(1ch + 0.16em);
+  padding-inline: 0.08em;
+  margin-inline: -0.08em;
+}
+
 .seek-ruler__scale {
   display: block;
   overflow: visible;
-  fill: none;
-  stroke-linecap: round;
-  filter: none;
+  filter: drop-shadow(0 1px 2.5px rgba(0, 0, 0, 0.85));
 }
-.seek-ruler__scale-shadow { filter: brightness(0) blur(1.5px); }
-.seek-ruler__ticks { fill: rgba(255, 255, 255, 0.75); shape-rendering: crispEdges; }
-.seek-ruler__trail { fill: var(--accent-text, #fff); }
-.seek-ruler__sweep {
-  animation: seek-ruler-sweep 320ms cubic-bezier(0.2, 0.6, 0.3, 1) both;
+
+.seek-ruler__tick {
+  fill: rgba(255, 255, 255, 0.82);
+  transition: fill 90ms ease-out;
 }
-.seek-ruler__mark {
-  stroke: var(--accent-text, #fff);
-  stroke-width: 2;
+
+.seek-ruler__tick[data-lit="true"] {
+  fill: var(--accent-text, var(--accent, #ffffff));
 }
-.seek-indicator--left .seek-ruler__scale { transform: scaleX(-1); }
-@keyframes seek-ruler-sweep {
-  0% { transform: translateX(0); opacity: 0; }
-  12% { opacity: 1; }
-  100% { transform: translateX(84px); opacity: 1; }
+
+.seek-ruler__needle {
+  fill: var(--accent-text, var(--accent, #ffffff));
+  filter: var(--active-icon-glow, none);
 }
-@keyframes seek-ruler-appear { from { opacity: 0; } to { opacity: 1; } }
-html.no-animations .seek-ruler__sweep { animation: none; transform: translateX(84px); opacity: 1; }
-html.no-animations .seek-ruler__trail { display: none; }
+
+.seek-ruler__wake {
+  pointer-events: none;
+}
+
+.seek-indicator--left .seek-ruler__scale {
+  transform: scaleX(-1);
+}
+
+@keyframes seek-ruler-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+html.no-animations .seek-indicator.seek-indicator--ruler,
+html.no-animations .seek-ruler__tick {
+  animation: none !important;
+  transition: none !important;
+}
+
+html.no-animations .seek-ruler__wake {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .seek-ruler__sweep { animation: none; transform: translateX(84px); opacity: 1; }
-  .seek-ruler__trail { display: none; }
+  .seek-indicator.seek-indicator--ruler,
+  .seek-ruler__tick {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .seek-ruler__wake {
+    display: none;
+  }
 }

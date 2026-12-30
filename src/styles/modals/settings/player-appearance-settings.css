@@ -178,18 +178,232 @@
 /* All controls contribute their full height to the scrollable content. */
 .player-appearance__details-content > * { flex-shrink: 0; }
 
-/* Compact two-column row for SettingsWindowCard and InterfaceAnimationsCard. */
+/* Single compact row for SettingsWindowCard inside Interface settings. */
 .player-appearance-compact-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   align-items: stretch;
 }
 
-@media (max-width: 620px) {
-  .player-appearance-compact-row {
+/* Dedicated ergonomic, zero-layout-shift Animations accordion cards. */
+.animations-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  container: animations-section / inline-size;
+}
+
+.animations-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-5);
+  gap: var(--space-3);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+  transition: opacity var(--t-fast) var(--ease-smooth),
+              border-color var(--t-fast) var(--ease-smooth);
+}
+
+.animations-card[data-disabled="true"] {
+  opacity: 0.46;
+}
+
+.animations-card .player-appearance__setting {
+  gap: var(--space-2);
+}
+
+.animations-card .block-head {
+  margin-bottom: 0;
+  min-height: 24px;
+}
+
+.animations-card__master {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 36px;
+}
+
+.animations-card__master-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.animations-card__master-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.animations-master-toggle,
+.animations-style-grid {
+  display: grid;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--surface-child);
+  border: 1px solid var(--border-subtle);
+  box-sizing: border-box;
+}
+
+.animations-master-toggle {
+  grid-template-columns: repeat(2, minmax(56px, 1fr));
+}
+
+.animations-style-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.animations-style-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+:is(.animations-master-toggle, .animations-style-grid) > .animations-segment-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: max(0px, calc(var(--radius-control) - 3px));
+  box-shadow: none;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+:is(.animations-master-toggle, .animations-style-grid) > .animations-segment-btn:disabled {
+  cursor: not-allowed;
+}
+
+.animations-card__divider {
+  height: 1px;
+  background: var(--border-subtle);
+  flex-shrink: 0;
+}
+
+/* Balanced 5x2 grid of fixed-height toggle rows — zero geometry shift on toggle. */
+.animations-toggles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+
+.animations-toggle-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-child);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  transition: background-color var(--t-fast) var(--ease-smooth),
+              border-color var(--t-fast) var(--ease-smooth),
+              color var(--t-fast) var(--ease-smooth);
+}
+
+.animations-toggle-item:hover:not(:disabled) {
+  background: var(--hover-veil);
+  border-color: var(--hover-frame);
+}
+
+.animations-toggle-item:disabled {
+  cursor: not-allowed;
+}
+
+.animations-toggle-item__label {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--t-fast) var(--ease-smooth);
+}
+
+.animations-toggle-item[aria-checked="true"] .animations-toggle-item__label,
+.animations-toggle-item:hover:not(:disabled) .animations-toggle-item__label {
+  color: var(--text-primary);
+}
+
+.animations-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hover);
+  background: var(--surface-level-3);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: background-color var(--t-fast) var(--ease-smooth),
+              border-color var(--t-fast) var(--ease-smooth);
+}
+
+.animations-toggle-item:hover:not(:disabled) .animations-switch {
+  border-color: var(--border-pill-hover);
+}
+
+.animations-toggle-item[aria-checked="true"] .animations-switch {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.animations-switch__thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--text-secondary);
+  transform: translate3d(0, 0, 0);
+  box-sizing: border-box;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color var(--t-fast) var(--ease-smooth);
+}
+
+.animations-toggle-item[aria-checked="true"] .animations-switch__thumb {
+  background: var(--on-accent, #101216);
+  transform: translate3d(14px, 0, 0);
+}
+
+@container animations-section (max-width: 470px) {
+  .animations-style-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .animations-toggles-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
+  }
+}
+
+@media (max-width: 540px) {
+  .animations-style-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .animations-toggles-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

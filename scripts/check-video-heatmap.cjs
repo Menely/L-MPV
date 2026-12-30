@@ -88,36 +88,38 @@ unsub();
 
 console.log('PASS balanced aggregation, partial intervals, display density/cache release, hover timing, memory budget, single-bin spline, defaults and retired config fields, timeline scrub sync');
 
-// Load the real menu module twice against the same portable file and local cache.
-// This catches migrations that appear successful but reverse after restarting.
-async function checkMenuMigration() {
+// Load the real menu module against the same portable file and local cache across restarts.
+async function checkMenuPersistence() {
   const vm = require('node:vm');
   const menuBundle = esbuild.buildSync({entryPoints:['src/utils/contextMenuLayout.ts'],bundle:true,write:false,platform:'node',format:'cjs',external:['@tauri-apps/api/core']}).outputFiles[0].text;
   const storage = new Map();
   let disk = '';
+  let writes = 0;
   const load = () => {
     const context = {module:{exports:{}},console,Event,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},require:()=>({invoke:async(command,args)=>{
       if(command==='get_context_menu_layout')return disk;
-      if(command==='save_context_menu_layout')disk=args.layoutJson;
+      if(command==='save_context_menu_layout'){ disk=args.layoutJson; writes++; }
     }})};
     vm.runInNewContext(menuBundle,context);
     context.window={dispatchEvent(){}};
     return context.module.exports;
   };
   let menu=load();
-  const legacy=[...menu.DEFAULT_LAYOUT.slice(0,-1),{type:'item',id:'heatmap'},menu.DEFAULT_LAYOUT.at(-1)];
-  disk=JSON.stringify(legacy);
-  storage.set('l-mpv-context-menu-layout',disk);
   const hasHeatmap=layout=>layout.some(e=>e.id==='heatmap');
-  assert(!hasHeatmap(menu.getSavedLayout()),'Synchronous cache migrates old default');
-  assert(!hasHeatmap(await menu.initLayoutFromBackend()),'Backend does not undo synchronous migration');
+  assert(!hasHeatmap(menu.getSavedLayout()), 'Heatmap is absent for new profiles');
+  const custom = [...menu.DEFAULT_LAYOUT.slice(0,-1),{type:'item',id:'heatmap'},menu.DEFAULT_LAYOUT.at(-1)];
+  disk = JSON.stringify(custom);
+  storage.set('l-mpv-context-menu-layout', disk);
   menu=load();
-  assert(!hasHeatmap(await menu.initLayoutFromBackend()),'Migration survives a module restart');
-  menu.saveLayout(legacy);
+  assert.equal(JSON.stringify(menu.getSavedLayout()), disk, 'Cache preserves saved heatmap and order');
+  assert.equal(JSON.stringify(await menu.initLayoutFromBackend()), disk, 'Disk preserves saved heatmap and order');
+  assert.equal(writes, 0, 'Reading a valid layout does not rewrite it');
+  storage.clear();
   menu=load();
-  assert(hasHeatmap(await menu.initLayoutFromBackend()),'Explicitly restored heatmap remains in custom menu');
-  storage.clear();disk=JSON.stringify([...legacy].reverse());menu=load();
-  assert(hasHeatmap(await menu.initLayoutFromBackend()),'Custom ordering remains unchanged');
-  console.log('PASS context menu migration persists across restart and preserves custom layouts');
+  assert(hasHeatmap(await menu.initLayoutFromBackend()), 'Existing heatmap remains after restart without cache');
+  assert(!hasHeatmap(menu.resetLayout()), 'Reset uses the default layout');
+  assert.equal(writes, 1);
+  assert(!hasHeatmap(await load().initLayoutFromBackend()), 'Explicit reset persists across restart');
+  console.log('PASS heatmap menu defaults, saved layouts and explicit reset');
 }
-checkMenuMigration().catch(error=>{console.error(error);process.exitCode=1;});
+checkMenuPersistence().catch(error=>{console.error(error);process.exitCode=1;});

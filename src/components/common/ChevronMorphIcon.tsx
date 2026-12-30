@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -41,7 +41,7 @@ export const ChevronMorphIcon: React.FC<ChevronMorphIconProps> = React.memo(({
   strokeWidth = 2.15,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const isRotated = flipped ?? collapsed ?? false;
   const rotate = isRotated ? (mode === "down-up" ? 180 : -90) : 0;
 

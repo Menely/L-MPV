@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import { MORPH_EASE, resolveMorphTransition } from "./morphIconPrimitives";
 
 export interface CopyCheckMorphIconProps {
@@ -56,7 +56,7 @@ export const CopyCheckMorphIcon: React.FC<CopyCheckMorphIconProps> = React.memo(
   copiedColor = "var(--success-text)",
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const foldTransition = resolveMorphTransition(motionAllowed, FOLD_TRANSITION);
   const popTransition = resolveMorphTransition(motionAllowed, POP_SPRING);
 

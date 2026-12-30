@@ -2,6 +2,20 @@
 //! deinterlacing, hardware decoding, demuxer cache, and AI upscaling.
 
 use super::*;
+use crate::hdr_display::{
+    detect_display_hdr_for_hwnd, resolve_hdr_config,
+    sanitize_tone_mapping_setting, DisplayHdrStatus, HdrTargetMode,
+};
+use std::sync::atomic::Ordering;
+
+/// Runtime HDR / Dolby Vision state tracked by `MpvManager`.
+#[derive(Debug, Clone, Default)]
+pub(super) struct HdrPipelineState {
+    pub mode: HdrTargetMode,
+    pub display: DisplayHdrStatus,
+    pub tone_mapping_pref: Option<&'static str>,
+    pub dv_safe_mode: bool,
+}
 
 /// State of the `@aji` AnimeJaNai video filter inside mpv's `vf` property.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,14 +132,132 @@ impl MpvManager {
         }
     }
 
-    /// Dynamically sets the HDR tone-mapping algorithm.
-    ///
-    /// Valid values: `"auto"`, `"bt.2446a"`, `"spline"`, `"bt.2390"`.
-    pub fn set_hdr_tone_mapping(
+    /// Initializes the cached HDR pipeline state after `mpv_initialize`.
+    pub(super) fn init_hdr_pipeline_state(
         &self,
-        algorithm: &str,
+        mode: HdrTargetMode,
+        display: DisplayHdrStatus,
+        tone_mapping_pref: Option<&str>,
+    ) {
+        let mut guard = self
+            .hdr_state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.mode = mode;
+        guard.display = display;
+        guard.tone_mapping_pref = tone_mapping_pref.and_then(|curve| sanitize_tone_mapping_setting(curve).ok());
+    }
+
+    /// Records the main player window HWND and reconciles HDR passthrough / SDR
+    /// tone-mapping against the exact monitor where the window is positioned.
+    pub fn bind_window_hwnd_and_sync_hdr(&self, hwnd: isize) {
+        self.window_hwnd.store(hwnd, Ordering::Release);
+        let _ = self.sync_display_hdr();
+    }
+
+    pub fn sync_display_hdr(&self) -> Option<DisplayHdrStatus> {
+        let hwnd = self.window_hwnd.load(Ordering::Acquire);
+        // Keep the applied configuration during an unsuccessful probe. A successful
+        // SDR detection is distinct from a missing result, including after a move.
+        let detected = detect_display_hdr_for_hwnd((hwnd != 0).then_some(hwnd));
+        self.update_display_hdr(detected)
+    }
+
+    pub(super) fn update_display_hdr(&self, detected: Option<DisplayHdrStatus>) -> Option<DisplayHdrStatus> {
+        let detected = detected?;
+        let mut state = self.hdr_state.lock().unwrap_or_else(|e| e.into_inner());
+        if state.display == detected {
+            return None;
+        }
+        let previous = resolve_hdr_config(state.mode, state.display, state.tone_mapping_pref);
+        let next = resolve_hdr_config(state.mode, detected, state.tone_mapping_pref);
+        if let Err(error) = self.apply_resolved_hdr_config(previous, next) {
+            crate::logging::log_warn_throttled("hdr", &error, 10);
+            return None;
+        }
+        state.display = detected;
+        Some(detected)
+    }
+
+    pub fn current_display_hdr_status(&self) -> DisplayHdrStatus {
+        self.hdr_state.lock().unwrap_or_else(|e| e.into_inner()).display
+    }
+
+    pub(crate) fn hdr_preferences(&self) -> (HdrTargetMode, &'static str) {
+        let state = self.hdr_state.lock().unwrap_or_else(|e| e.into_inner());
+        (state.mode, state.tone_mapping_pref.unwrap_or("auto"))
+    }
+
+    pub fn is_dolby_vision_safe_mode(&self) -> bool {
+        self.hdr_state.lock().unwrap_or_else(|e| e.into_inner()).dv_safe_mode
+    }
+
+    fn apply_resolved_hdr_config(
+        &self,
+        previous: crate::hdr_display::ResolvedHdrConfig,
+        next: crate::hdr_display::ResolvedHdrConfig,
     ) -> Result<(), String> {
-        self.set_property_string("tone-mapping", algorithm)
+        let previous = previous.properties();
+        let next = next.properties();
+        if previous == next {
+            return Ok(());
+        }
+        self.with_handle(|handle| {
+            for (index, ((property, value), (_, old))) in next.iter().zip(previous.iter()).enumerate() {
+                if value == old {
+                    continue;
+                }
+                // SAFETY: all names and values are static C strings and the handle is locked.
+                let rc = unsafe { (self.api.set_property_string)(handle, property.as_ptr(), value.as_ptr()) };
+                if rc < 0 {
+                    for ((property, old), (_, attempted)) in previous.iter().zip(next.iter()).take(index).rev() {
+                        if old != attempted {
+                            let rollback = unsafe { (self.api.set_property_string)(handle, property.as_ptr(), old.as_ptr()) };
+                            if rollback < 0 {
+                                crate::logging::log_warn("hdr", &format!("Failed to roll back {property:?}: {rollback}"));
+                            }
+                        }
+                    }
+                    return Err(format!("Failed to set {property:?}: {rc}"));
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_hdr_target_mode(&self, mode: HdrTargetMode) -> Result<DisplayHdrStatus, String> {
+        let mut state = self.hdr_state.lock().unwrap_or_else(|e| e.into_inner());
+        let previous = resolve_hdr_config(state.mode, state.display, state.tone_mapping_pref);
+        let next = resolve_hdr_config(mode, state.display, state.tone_mapping_pref);
+        self.apply_resolved_hdr_config(previous, next)?;
+        state.mode = mode;
+        Ok(state.display)
+    }
+
+    pub fn set_hdr_tone_mapping(&self, algorithm: &str) -> Result<(), String> {
+        let canonical = sanitize_tone_mapping_setting(algorithm)?;
+        let mut state = self.hdr_state.lock().unwrap_or_else(|e| e.into_inner());
+        let previous = resolve_hdr_config(state.mode, state.display, state.tone_mapping_pref);
+        let next = resolve_hdr_config(state.mode, state.display, Some(canonical));
+        self.apply_resolved_hdr_config(previous, next)?;
+        state.tone_mapping_pref = Some(canonical);
+        Ok(())
+    }
+
+    /// Disables the optional enhancement layer while preserving base-frame Dolby Vision reshaping.
+    /// Stripping RPU globally would corrupt streams without a compatible base layer.
+    pub fn set_dolby_vision_safe_mode(&self, enabled: bool) -> Result<(), String> {
+        let mut state = self.hdr_state.lock().unwrap_or_else(|e| e.into_inner());
+        if state.dv_safe_mode == enabled {
+            return Ok(());
+        }
+        if enabled {
+            self.command("vf pre @dvsafe:format=enhancement-layer=no")?;
+        } else {
+            self.command("vf remove @dvsafe")?;
+        }
+        state.dv_safe_mode = enabled;
+        Ok(())
     }
 
     /// Dynamically sets HDR contrast recovery strength.

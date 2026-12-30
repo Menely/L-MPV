@@ -423,7 +423,7 @@ pub fn init_logging_config(
 
     if state.is_fallback_active {
         eprintln!(
-            "[L-MPV LOGGING WARN] Целевой каталог логов недоступен ({}). Активирован fallback: {}",
+            "[L-MPV LOGGING WARN] Log directory unavailable ({}); using {}",
             state.target_directory.display(),
             active_dir.display()
         );
@@ -519,7 +519,7 @@ pub fn set_logging_config(
         log_warn(
             "logging",
             &format!(
-                "Каталог логов переключен для текущей сессии, но не удалось записать settings.json: {save_err}"
+                "Log directory changed for this session, but settings.json could not be saved: {save_err}"
             ),
         );
     }
@@ -527,7 +527,7 @@ pub fn set_logging_config(
     log_info(
         "logging",
         &format!(
-            "Каталог сохранения логов переключен на: {} (режим: {})",
+            "Log directory changed to {} (mode: {})",
             status.active_directory, status.configured_mode
         ),
     );
@@ -677,7 +677,7 @@ pub fn log_info(context: &str, details: &str) {
 pub fn write_panic_report(logs_dir: &Path, location: &str, payload: &str) {
     let timestamp = format_local_timestamp();
     let report_line = format!(
-        "[{}] [CRASH/PANIC] Локация: {}, Ошибка: {}",
+        "[{}] [CRASH/PANIC] Location: {}, Error: {}",
         timestamp, location, payload
     );
 
@@ -705,6 +705,19 @@ pub fn write_panic_report(logs_dir: &Path, location: &str, payload: &str) {
     let _ = writeln!(std::io::stderr(), "{}", report_line);
 }
 
+fn panic_logs_dir(state: &Mutex<Option<LoggingStateInternal>>, startup_dir: &Path) -> PathBuf {
+    let guard = match state.try_lock() {
+        Ok(guard) => guard,
+        Err(std::sync::TryLockError::Poisoned(error)) => error.into_inner(),
+        // A panic can happen while this same thread is changing the log directory.
+        Err(std::sync::TryLockError::WouldBlock) => return startup_dir.to_path_buf(),
+    };
+    guard
+        .as_ref()
+        .map(|state| state.active_directory.clone())
+        .unwrap_or_else(|| startup_dir.to_path_buf())
+}
+
 /// Installs the global Rust panic hook to record critical failures into `logs/error.log`.
 pub fn setup_panic_hook(logs_dir: &Path) {
     let logs_dir_owned = logs_dir.to_path_buf();
@@ -719,14 +732,15 @@ pub fn setup_panic_hook(logs_dir: &Path) {
                     .downcast_ref::<String>()
                     .map(|s| s.as_str())
             })
-            .unwrap_or("Критический сбой выполнения (Box<dyn Any>)");
+            .unwrap_or("Panic with a non-string payload");
 
         let location = panic_info
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
-            .unwrap_or_else(|| "неизвестный модуль".to_string());
+            .unwrap_or_else(|| "unknown location".to_string());
 
-        write_panic_report(&logs_dir_owned, &location, payload);
+        let current_dir = panic_logs_dir(&RUNTIME_LOGGING_STATE, &logs_dir_owned);
+        write_panic_report(&current_dir, &location, payload);
     }));
 }
 
@@ -788,6 +802,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn panic_report_uses_the_current_log_directory_without_waiting_for_its_lock() {
+        let startup = Path::new("startup-logs");
+        let active = PathBuf::from("active-logs");
+        let state = Mutex::new(Some(LoggingStateInternal {
+            exe_dir: PathBuf::new(),
+            configured_mode: "custom".into(),
+            configured_custom_path: None,
+            target_directory: active.clone(),
+            active_directory: active.clone(),
+            is_target_writable: true,
+            is_fallback_active: false,
+            error_reason: None,
+            recommended_action: None,
+        }));
+        assert_eq!(panic_logs_dir(&state, startup), active);
+
+        let _busy = state.lock().unwrap();
+        assert_eq!(panic_logs_dir(&state, startup), startup);
+    }
+
+    #[test]
     fn тест_форматирования_времени() {
         let ts = format_local_timestamp();
         assert!(!ts.is_empty());
@@ -832,23 +867,23 @@ mod tests {
         let cwd_fallback = PathBuf::from("fallback_error.log");
         let existed_in_cwd = cwd_fallback.exists();
 
-        write_panic_report(&blocked_logs_dir, "src/logging.rs:999", "Тестовый сбой");
+        write_panic_report(&blocked_logs_dir, "src/logging.rs:999", "Test panic");
 
         if !existed_in_cwd {
             assert!(
                 !cwd_fallback.exists(),
-                "Файл fallback_error.log не должен создаваться в CWD"
+                "fallback_error.log should stay out of the working directory"
             );
         }
 
         let parent_fallback = temp_dir.join("fallback_error.log");
         assert!(
             parent_fallback.exists(),
-            "Резервный лог должен быть создан в родительском каталоге рядом с logs/"
+            "The fallback log should be written beside the logs directory"
         );
         let content = fs::read_to_string(&parent_fallback).unwrap();
         assert!(content.contains("[CRASH/PANIC]"));
-        assert!(content.contains("Тестовый сбой"));
+        assert!(content.contains("Location: src/logging.rs:999, Error: Test panic"));
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

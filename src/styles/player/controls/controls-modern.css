@@ -18,10 +18,6 @@
               border-radius var(--t-spring) var(--ease-spring-smooth);
 }
 
-.player-controls--modern:hover {
-  box-shadow: var(--shadow-pill-hover);
-}
-
 /* Timeline row with time */
 .player-controls--modern .timeline-row {
   display: flex;

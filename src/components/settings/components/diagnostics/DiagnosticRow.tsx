@@ -75,7 +75,7 @@ export function DiagnosticRow({
 
   return (
     <div className="system-diagnostics__row" data-status={status}>
-      <dt title={label}>
+      <dt>
         <span className="system-diagnostics__row-icon" aria-hidden="true">
           {icon}
         </span>

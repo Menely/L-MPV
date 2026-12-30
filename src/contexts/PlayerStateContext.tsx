@@ -1312,6 +1312,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
         if (!key) return;
 
         if (status === "running") {
+          if (activeDownloadCancelledRef.current === key) return;
           if (downloadClearTimerRef.current !== null) {
             window.clearTimeout(downloadClearTimerRef.current);
             downloadClearTimerRef.current = null;
@@ -1495,7 +1496,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       const trackIdx = typeTracks.findIndex((t) => t.id === resolvedTrack.id);
       const streamIndex = trackIdx >= 0 ? trackIdx : Math.max(0, resolvedTrack.id - 1);
 
-      await invoke<string>("extract_track", {
+      const savedPath = await invoke<string>("extract_track", {
         videoPath: videoFullPath,
         trackType: resolvedTrack.type,
         trackIndex: streamIndex,
@@ -1525,7 +1526,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
         : (resolvedTrack.type === "audio" ? "Аудиодорожка сохранена" : "Субтитры сохранены");
       window.dispatchEvent(
         new CustomEvent("show-osd", {
-          detail: `${successLabel}: ${cleanTrackName}.${ext}`,
+          detail: `${successLabel}: ${savedPath.split(/[\\/]/).pop() || defaultFileName}`,
         })
       );
     } catch (err) {

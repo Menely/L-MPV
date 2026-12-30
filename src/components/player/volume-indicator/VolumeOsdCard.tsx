@@ -34,7 +34,7 @@ export const VolumeOsdCard = memo(function VolumeOsdCard({
       <div className="volume-feedback-osd__icon-slot">
         <VolumeMorphIcon
           volume={volume}
-          size={19}
+          size={22}
           className={`volume-feedback-osd__icon ${
             isMuted
               ? "volume-feedback-osd__icon--muted"

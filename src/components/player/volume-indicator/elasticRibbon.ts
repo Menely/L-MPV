@@ -1,12 +1,12 @@
 /**
- * Frame-rate-independent damped spring physics and low-allocation SVG contour
+ * Frame-rate-independent velocity-driven physics and low-allocation SVG contour
  * generator for the elastic volume ribbon indicator.
  *
  * The entire track silhouette (both the unfilled background and the filled
  * accent/boost region) is clipped to a single symmetrical bulging ribbon path.
- * When volume changes rapidly, the spring-followed bulge trails behind the
- * crisp vertical fill edge, crossing seamlessly between the filled and unfilled
- * halves of the bar.
+ * The bulge peak stays strictly locked to the active fill edge while swelling
+ * with movement speed, stretching a subtle inertial tail backward along the
+ * motion direction, and smoothly relaxing back into a flat pill when settled.
  */
 
 export const ELASTIC_VOLUME_RANGE = {
@@ -16,16 +16,18 @@ export const ELASTIC_VOLUME_RANGE = {
 } as const;
 
 export const ELASTIC_PHYSICS = {
-  /** Time constant for the vertical fill cut line (fast & responsive). */
+  /** Time constant for the active fill cut line (fast & responsive). */
   fillTauSec: 0.02,
-  /** Spring stiffness pulling the inertial bulge toward the current fill position. */
-  stiffness: 265,
-  /** Damping coefficient (zeta ~ 0.83) for snappy trailing with a tiny organic settle. */
-  damping: 27,
   /** Time constant for inflating the bulge on velocity/lag changes. */
   attackTauSec: 0.022,
   /** Time constant for relaxing the bulge back into a flat pill when settled. */
-  releaseTauSec: 0.072,
+  releaseTauSec: 0.078,
+  /** Time constant smoothing the directional tail bias (-1..1). */
+  tailTauSec: 0.095,
+  /** Extra trailing shoulder multiplier along the opposite side of motion. */
+  tailStretchFactor: 0.68,
+  /** Front shoulder tightening factor ahead of motion so the peak leads cleanly. */
+  frontTightenFactor: 0.48,
   /** Fixed maximum integration substep in seconds for Hz independence. */
   maxSubstepSec: 0.004,
   /** Clamp maximum elapsed frame delta to prevent explosions after tab switches. */
@@ -70,12 +72,14 @@ export const OSD_RIBBON_GEOMETRY: ElasticRibbonGeometry = {
 export interface ElasticRibbonState {
   /** Current position of the vertical fill cut line in volume units (0..150). */
   fillVol: number;
-  /** Inertial center of the traveling bulge in volume units (0..150). */
+  /** Center of the traveling bulge in volume units (locked strictly to `fillVol`). */
   bulgeVol: number;
-  /** Velocity of the traveling bulge in volume units per second. */
+  /** Velocity of the active fill cut line in volume units per second. */
   bulgeVel: number;
   /** Normalized bulge inflation factor (0 = flat track, 1 = full diamond swell). */
   bulgeAmp: number;
+  /** Smoothed signed motion direction (`-1` dropping left, `+1` rising right) controlling tail stretch. */
+  dirBias: number;
 }
 
 /** Reusable buffers avoiding per-frame array allocations inside `requestAnimationFrame`. */
@@ -113,13 +117,12 @@ export function createElasticRibbonState(initialVolume: number): ElasticRibbonSt
     bulgeVol: v,
     bulgeVel: 0,
     bulgeAmp: 0,
+    dirBias: 0,
   };
 }
 
-function computeTargetAmp(target: number, bulgeVol: number, bulgeVel: number): number {
-  const lagEnergy = Math.abs(target - bulgeVol) / 10.5;
-  const velEnergy = Math.abs(bulgeVel) / 155;
-  const combinedEnergy = lagEnergy * 0.95 + velEnergy * 0.5;
+function computeTargetAmp(absLag: number, absVel: number): number {
+  const combinedEnergy = (absLag / 10.0) * 0.9 + (absVel / 210) * 0.55;
   // Softly fade tiny trailing residuals to zero so the bar snaps flat cleanly.
   if (combinedEnergy < 0.035) return 0;
   return 1 - Math.exp(-(combinedEnergy - 0.035) * 1.45);
@@ -137,12 +140,15 @@ export function applyBoundaryPulse(state: ElasticRibbonState, volume: number): v
   state.bulgeVol = v;
   state.bulgeVel = atMin ? 36 : -36;
   state.bulgeAmp = Math.max(state.bulgeAmp, 0.34);
+  // Stretch the visible tail inward from the hit boundary (right at 0%, left at 150%).
+  state.dirBias = atMin ? -0.8 : 0.8;
 }
 
 /**
  * Advances the ribbon simulation by `dtMs` milliseconds toward `targetVolume`.
- * Analytically updates `fillVol` and integrates the damped spring with RK4
- * substeps so 60 / 120 / 144 / 240 Hz displays produce identical motion curves.
+ * Keeps the bulge peak locked strictly to the active fill cut line while
+ * swelling from movement speed and stretching a smoothed tail opposite the
+ * motion direction. Fixed substeps keep 60 / 120 / 144 / 240 Hz identical.
  * Returns `true` when the ribbon has fully settled.
  */
 export function stepElasticRibbon(
@@ -158,6 +164,7 @@ export function stepElasticRibbon(
     state.bulgeVol = target;
     state.bulgeVel = 0;
     state.bulgeAmp = 0;
+    state.dirBias = 0;
     return true;
   }
 
@@ -168,67 +175,46 @@ export function stepElasticRibbon(
 
   const {
     fillTauSec,
-    stiffness,
-    damping,
     attackTauSec,
     releaseTauSec,
+    tailTauSec,
   } = ELASTIC_PHYSICS;
 
-  const springDeriv = (pos: number, vel: number, fVol: number): [number, number] => [
-    vel,
-    stiffness * (fVol - pos) - damping * vel,
-  ];
-
-  const halfDecay = Math.exp(-(dt * 0.5) / fillTauSec);
   const fullDecay = Math.exp(-dt / fillTauSec);
   const attackAlpha = 1 - Math.exp(-dt / attackTauSec);
   const releaseAlpha = 1 - Math.exp(-dt / releaseTauSec);
+  const tailAlpha = 1 - Math.exp(-dt / tailTauSec);
 
   for (let i = 0; i < steps; i++) {
     const f0 = state.fillVol;
-    const fMid = target + (f0 - target) * halfDecay;
     const f1 = target + (f0 - target) * fullDecay;
-
-    const p0 = state.bulgeVol;
-    const v0 = state.bulgeVel;
-
-    const [dp1, dv1] = springDeriv(p0, v0, f0);
-    const [dp2, dv2] = springDeriv(p0 + dp1 * dt * 0.5, v0 + dv1 * dt * 0.5, fMid);
-    const [dp3, dv3] = springDeriv(p0 + dp2 * dt * 0.5, v0 + dv2 * dt * 0.5, fMid);
-    const [dp4, dv4] = springDeriv(p0 + dp3 * dt, v0 + dv3 * dt, f1);
+    const instantVel = (f1 - f0) / dt;
+    const absLag = Math.abs(target - f1);
 
     state.fillVol = f1;
-    state.bulgeVol = p0 + (dt / 6) * (dp1 + 2 * dp2 + 2 * dp3 + dp4);
-    state.bulgeVel = v0 + (dt / 6) * (dv1 + 2 * dv2 + 2 * dv3 + dv4);
+    state.bulgeVol = f1;
+    state.bulgeVel = instantVel;
 
-    // Cushion slight overshoot at track boundaries without drifting offscreen.
-    if (state.bulgeVol < -3.5) {
-      state.bulgeVol = -3.5;
-      if (state.bulgeVel < 0) state.bulgeVel *= -0.18;
-    } else if (state.bulgeVol > ELASTIC_VOLUME_RANGE.max + 3.5) {
-      state.bulgeVol = ELASTIC_VOLUME_RANGE.max + 3.5;
-      if (state.bulgeVel > 0) state.bulgeVel *= -0.18;
-    }
-
-    const prevTargetAmp = computeTargetAmp(target, p0, v0);
-    const nextTargetAmp = computeTargetAmp(target, state.bulgeVol, state.bulgeVel);
-    const targetAmp = (prevTargetAmp + nextTargetAmp) * 0.5;
-
+    const targetAmp = computeTargetAmp(absLag, Math.abs(instantVel));
     const ampAlpha = targetAmp > state.bulgeAmp ? attackAlpha : releaseAlpha;
     state.bulgeAmp += (targetAmp - state.bulgeAmp) * ampAlpha;
+
+    const targetDir =
+      Math.abs(instantVel) > 6 ? Math.max(-1, Math.min(1, instantVel / 180)) : 0;
+    state.dirBias += (targetDir - state.dirBias) * tailAlpha;
   }
 
   const settled =
     Math.abs(target - state.fillVol) < 0.06 &&
-    Math.abs(target - state.bulgeVol) < 0.14 &&
-    Math.abs(state.bulgeVel) < 0.8 &&
-    state.bulgeAmp < 0.012;
+    state.bulgeAmp < 0.012 &&
+    Math.abs(state.dirBias) < 0.02;
 
   if (settled) {
     state.fillVol = target;
     state.bulgeVol = target;
     state.bulgeVel = 0;
     state.bulgeAmp = 0;
+    state.dirBias = 0;
   }
 
   return settled;
@@ -267,7 +253,37 @@ function resolveBulgeCenterX(state: ElasticRibbonState, geom: ElasticRibbonGeome
   return geom.padX + (clampedBulge / ELASTIC_VOLUME_RANGE.max) * trackW;
 }
 
-/** Builds a closed, symmetrical SVG path string for the current ribbon state. */
+function resolveBulgeHalfWidths(
+  amp: number,
+  dirBias: number,
+  geom: ElasticRibbonGeometry,
+): { leftHalfW: number; rightHalfW: number } {
+  const symHalfW = geom.baseHalfW + amp * geom.extraHalfW;
+  const clamped = Math.max(-1, Math.min(1, dirBias));
+  const strength = Math.abs(clamped);
+  const stretch = 1 + strength * ELASTIC_PHYSICS.tailStretchFactor;
+  const tighten = 1 - strength * ELASTIC_PHYSICS.frontTightenFactor;
+  return clamped >= 0
+    ? { leftHalfW: symHalfW * stretch, rightHalfW: symHalfW * tighten }
+    : { leftHalfW: symHalfW * tighten, rightHalfW: symHalfW * stretch };
+}
+
+function sampleDirectionalHalfHeight(
+  x: number,
+  bulgeCenterX: number,
+  leftHalfW: number,
+  rightHalfW: number,
+  amp: number,
+  geom: ElasticRibbonGeometry,
+): number {
+  if (amp <= 0.002) return geom.baseHalfH;
+  const dist = x - bulgeCenterX;
+  const halfW = dist < 0 ? leftHalfW : rightHalfW;
+  const profile = evaluateBulgeProfile(dist, halfW);
+  return geom.baseHalfH + amp * geom.peakExtraHalfH * profile;
+}
+
+/** Builds a closed, symmetrical-vertically SVG path string for the current ribbon state. */
 export function buildElasticRibbonPath(
   state: ElasticRibbonState,
   geom: ElasticRibbonGeometry,
@@ -292,17 +308,21 @@ export function buildElasticRibbonPath(
   }
 
   const bulgeCenterX = resolveBulgeCenterX(state, geom);
-  const bulgeHalfW = geom.baseHalfW + amp * geom.extraHalfW;
+  const { leftHalfW, rightHalfW } = resolveBulgeHalfWidths(amp, state.dirBias, geom);
 
-  const leftEdgeH = sampleRibbonHalfHeight(startX, bulgeCenterX, bulgeHalfW, amp, geom);
-  const rightEdgeH = sampleRibbonHalfHeight(endX, bulgeCenterX, bulgeHalfW, amp, geom);
+  const leftEdgeH = sampleDirectionalHalfHeight(
+    startX, bulgeCenterX, leftHalfW, rightHalfW, amp, geom,
+  );
+  const rightEdgeH = sampleDirectionalHalfHeight(
+    endX, bulgeCenterX, leftHalfW, rightHalfW, amp, geom,
+  );
   const leftCapR = Math.min(Math.max(geom.baseHalfH, leftEdgeH * 0.7), trackW * 0.2);
   const rightCapR = Math.min(Math.max(geom.baseHalfH, rightEdgeH * 0.7), trackW * 0.2);
 
   const innerStart = startX + leftCapR;
   const innerEnd = endX - rightCapR;
-  const bulgeStart = Math.max(innerStart, bulgeCenterX - bulgeHalfW);
-  const bulgeEnd = Math.min(innerEnd, bulgeCenterX + bulgeHalfW);
+  const bulgeStart = Math.max(innerStart, bulgeCenterX - leftHalfW);
+  const bulgeEnd = Math.min(innerEnd, bulgeCenterX + rightHalfW);
 
   const xs = scratch ? scratch.xs : [];
   const halfHeights = scratch ? scratch.halfHeights : [];
@@ -316,7 +336,7 @@ export function buildElasticRibbonPath(
     xs.push(bulgeStart);
   }
 
-  const segments = Math.max(16, Math.round((bulgeEnd - bulgeStart) / 3.5));
+  const segments = Math.max(20, Math.round((bulgeEnd - bulgeStart) / 3.0));
   if (bulgeEnd > bulgeStart + 0.5) {
     const span = bulgeEnd - bulgeStart;
     for (let i = 1; i < segments; i++) {
@@ -331,7 +351,9 @@ export function buildElasticRibbonPath(
 
   const count = xs.length;
   for (let i = 0; i < count; i++) {
-    halfHeights.push(sampleRibbonHalfHeight(xs[i], bulgeCenterX, bulgeHalfW, amp, geom));
+    halfHeights.push(
+      sampleDirectionalHalfHeight(xs[i], bulgeCenterX, leftHalfW, rightHalfW, amp, geom),
+    );
   }
 
   const firstH = halfHeights[0];
@@ -414,8 +436,10 @@ export function paintElasticRibbon(
     const cy = geom.viewBoxHeight / 2;
     const amp = Math.max(0, Math.min(1, state.bulgeAmp));
     const bulgeCenterX = resolveBulgeCenterX(state, geom);
-    const bulgeHalfW = geom.baseHalfW + amp * geom.extraHalfW;
-    const halfH = sampleRibbonHalfHeight(boostStartX, bulgeCenterX, bulgeHalfW, amp, geom);
+    const { leftHalfW, rightHalfW } = resolveBulgeHalfWidths(amp, state.dirBias, geom);
+    const halfH = sampleDirectionalHalfHeight(
+      boostStartX, bulgeCenterX, leftHalfW, rightHalfW, amp, geom,
+    );
     targets.nominalTick.setAttribute("y1", (cy - halfH).toFixed(2));
     targets.nominalTick.setAttribute("y2", (cy + halfH).toFixed(2));
     targets.nominalTick.setAttribute(

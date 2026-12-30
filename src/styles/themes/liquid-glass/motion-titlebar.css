@@ -47,30 +47,7 @@ html[data-interface-theme="glass"] .navigation-popover {
   animation: liquidGlassFadeIn var(--t-base) var(--ease-out);
 }
 
-/* OSD notifications and volume in Liquid Glass: clean enlarged icon without square backdrop */
-html[data-interface-theme="glass"] .glass-hud-pill {
-  padding: 9px 18px 9px 14px;
-}
-
-html[data-interface-theme="glass"] .volume-feedback-osd {
-  padding: 9px 16px 9px 12px;
-}
-
-html[data-interface-theme="glass"] .glass-hud-pill__icon-slot,
-html[data-interface-theme="glass"] .volume-feedback-osd__icon-slot {
-  width: auto !important;
-  height: auto !important;
-  background: transparent !important;
-  border: none !important;
-  border-radius: 0 !important;
-}
-
-html[data-interface-theme="glass"] .glass-hud-pill__icon-slot svg,
-html[data-interface-theme="glass"] .volume-feedback-osd__icon-slot svg {
-  width: 22px !important;
-  height: 22px !important;
-}
-
+/* OSD icons in Liquid Glass suppress neon drop-shadow glow; frameless 22px icons come from base CSS */
 html[data-interface-theme="glass"] .glass-hud__icon--accent,
 html[data-interface-theme="glass"] .volume-feedback-osd__icon--accent {
   filter: none;

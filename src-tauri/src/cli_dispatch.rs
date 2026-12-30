@@ -134,7 +134,7 @@ pub fn dispatch_cli_after_setup(
         let target_path = cli.file_path.as_deref().unwrap_or("");
         let app_handle = app.clone();
         if let Err(e) = mediainfo::open_or_update_mediainfo_window(&app_handle, target_path) {
-            let msg = format!("Ошибка открытия автономного окна MediaInfo: {}", e);
+            let msg = format!("Failed to open the standalone MediaInfo window: {}", e);
             eprintln!("[L-MPV] {msg}");
             logging::log_error("mediainfo-startup", &msg);
         }
@@ -150,7 +150,7 @@ pub fn dispatch_cli_after_setup(
         });
         if let Err(e) = open_res {
             let _ = commands::cancel_startup_playback(&state, true);
-            let msg = format!("Ошибка открытия файла при запуске ({path}): {}", e);
+            let msg = format!("Failed to open the startup file ({path}): {}", e);
             eprintln!("[L-MPV] {msg}");
             logging::log_error("startup-playback", &msg);
             let window = app.get_webview_window("main").unwrap();
@@ -172,7 +172,7 @@ pub fn dispatch_cli_after_setup(
                 Some(&app_h),
             ) {
                 let _ = commands::cancel_startup_playback(&state, !resume.paused);
-                let msg = format!("Ошибка восстановления видео после обновления: {}", e);
+                let msg = format!("Failed to resume playback after the update: {}", e);
                 eprintln!("[L-MPV] {msg}");
                 logging::log_error("update-resume", &msg);
                 let window = app.get_webview_window("main").unwrap();

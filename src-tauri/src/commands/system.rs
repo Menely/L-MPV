@@ -13,31 +13,31 @@ use tauri::State;
 
 // ─── Screenshots ─────────────────────────────────────────
 
-/// Saves the current frame (without OSD).
+/// Saves the current frame (without OSD) and returns its gallery-relative path.
 /// When `screenshot_subtitles` is enabled, rendered subtitles are
 /// burned into the file (`screenshot subtitles`); otherwise plain video.
 #[tauri::command]
 pub async fn take_screenshot(
     state: State<'_, PlayerState>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     capture_frame_async(&state, None).await
 }
 
 /// Saves the current frame with rendered subtitles burned in,
-/// regardless of the `screenshot_subtitles` setting.
+/// regardless of the `screenshot_subtitles` setting, and returns its gallery-relative path.
 #[tauri::command]
 pub async fn take_screenshot_with_subtitles(
     state: State<'_, PlayerState>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     capture_frame_async(&state, Some(true)).await
 }
 
 async fn capture_frame_async(
     state: &State<'_, PlayerState>,
     forced_subtitles: Option<bool>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let mpv = std::sync::Arc::clone(&state.mpv);
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         let with_subtitles =
             forced_subtitles.unwrap_or_else(|| AppSettings::load_portable().screenshot_subtitles);
         let plane = mpv.get_property_string("video-params/plane-depth").unwrap_or_default();
@@ -56,36 +56,47 @@ async fn capture_frame_async(
         let safe_path = escape_mpv_path(&target.abs_path.to_string_lossy());
         let mode = if with_subtitles { "subtitles" } else { "video" };
         mpv.capture_clean_frame(&format!("screenshot-to-file \"{safe_path}\" {mode}"))?;
+        // Ensure mpv has flushed a non-empty file before returning its path to preview/manifest.
+        for _ in 0..50 {
+            if std::fs::metadata(&target.abs_path).is_ok_and(|m| m.len() > 0) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if !std::fs::metadata(&target.abs_path).is_ok_and(|m| m.len() > 0) {
+            return Err("Не удалось дождаться сохранения скриншота".into());
+        }
+        let rel_path = target.file_rel_path.clone();
         super::screenshots::register_player_screenshot(&target);
-        Ok(())
+        Ok(rel_path)
     })
     .await
     .map_err(|e| format!("Ошибка создания скриншота: {e}"))?
 }
 
-/// Copies the current frame to the Windows clipboard.
+/// Copies the current frame to the Windows clipboard and returns a JPEG data URL preview.
 /// Follows the `screenshot_subtitles` setting.
 #[tauri::command]
 pub async fn copy_frame_to_clipboard(
     state: tauri::State<'_, PlayerState>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let with_subs = AppSettings::load_portable().screenshot_subtitles;
     copy_frame_impl(&state, with_subs).await
 }
 
 /// Copies the current frame with rendered subtitles to the Windows clipboard,
-/// regardless of the `screenshot_subtitles` setting.
+/// regardless of the `screenshot_subtitles` setting, and returns a JPEG data URL preview.
 #[tauri::command]
 pub async fn copy_frame_to_clipboard_with_subtitles(
     state: tauri::State<'_, PlayerState>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     copy_frame_impl(&state, true).await
 }
 
 async fn copy_frame_impl(
     state: &tauri::State<'_, PlayerState>,
     with_subtitles: bool,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let data_dir = get_data_dir()?;
 
     // Use JPG (without PNG compression this is 10x faster)
@@ -103,28 +114,44 @@ async fn copy_frame_impl(
 
     // Wait asynchronously for mpv to flush the JPG without blocking Tokio worker threads.
     for _ in 0..50 {
-        if temp_path.exists() {
+        if std::fs::metadata(&temp_path).is_ok_and(|m| m.len() > 0) {
             tokio::time::sleep(Duration::from_millis(10)).await;
             break;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 
-    if !temp_path.exists() {
+    if !std::fs::metadata(&temp_path).is_ok_and(|m| m.len() > 0) {
         return Err(
             "Не удалось дождаться сохранения скриншота"
                 .into(),
         );
     }
 
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         let read_result = std::fs::read(&temp_path);
         let _ = std::fs::remove_file(&temp_path);
 
         match read_result {
             Ok(bytes) => {
                 if let Ok(img) = image::load_from_memory(&bytes) {
-                    let img = img.to_rgba8();
+                    let preview_data_url = match super::screenshots::encode_image_jpeg(&img, 360, 82) {
+                        Ok(jpeg) => {
+                            use base64::Engine;
+                            format!(
+                                "data:image/jpeg;base64,{}",
+                                base64::engine::general_purpose::STANDARD.encode(jpeg)
+                            )
+                        }
+                        Err(err) => {
+                            crate::logging::log_warn(
+                                "screenshots",
+                                &format!("copy_frame preview encode failed: {err}"),
+                            );
+                            String::new()
+                        }
+                    };
+                    let img = img.into_rgba8();
                     let width = img.width() as usize;
                     let height = img.height() as usize;
                     let img_data = arboard::ImageData {
@@ -137,7 +164,7 @@ async fn copy_frame_impl(
                     clipboard
                         .set_image(img_data)
                         .map_err(|e| format!("Ошибка копирования: {}", e))?;
-                    Ok(())
+                    Ok(preview_data_url)
                 } else {
                     Err("Не удалось декодировать изображение".into())
                 }
@@ -707,7 +734,7 @@ pub fn set_logging_config(
     if let Err(e) = state.mpv.set_property_string("log-file", &mpv_log) {
         crate::logging::log_warn(
             "logging",
-            &format!("не удалось переключить mpv log-file на {mpv_log}: {e}"),
+            &format!("Failed to change the mpv log-file to {mpv_log}: {e}"),
         );
     }
     Ok(status)

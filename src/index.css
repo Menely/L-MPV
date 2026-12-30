@@ -7,6 +7,7 @@
 
 /* 1. Base reset and foundation */
 @import "./styles/base/base.css";
+@import "./styles/base/tooltip.css";
 
 /* 2. Design system primitives (surfaces, buttons, badges) */
 @import "./styles/primitives/components.css";

@@ -1,8 +1,31 @@
 import { colorAppearance, colorRgb, transformOklch } from "../colorMath";
-import { PLAYER_THEMES, type PlayerThemeId } from "../palettes";
+import {
+  GLASS_OPTICS_CHANGED_EVENT,
+  INTERFACE_THEME_CHANGED_EVENT,
+  SETTINGS_CHANGED_EVENT,
+  dispatchSettingsChanged,
+} from "../events";
+import {
+  PLAYER_THEMES,
+  isPlayerThemeId,
+  type PlayerThemeId,
+} from "../palettes";
 
 export type PlayerTheme = "lmpv" | "glass";
 export type GlassTintId = "transparent" | PlayerThemeId;
+
+/** Own-property type guard for Liquid Glass tint identifiers (`"transparent"` or a valid `PlayerThemeId`). */
+export function isGlassTintId(value: unknown): value is GlassTintId {
+  return value === "transparent" || isPlayerThemeId(value);
+}
+
+/** Normalizes arbitrary input into a valid `GlassTintId`. */
+export function normalizeGlassTintId(
+  value: unknown,
+  fallback: GlassTintId = "transparent",
+): GlassTintId {
+  return isGlassTintId(value) ? value : fallback;
+}
 
 export interface GlassTintShaderParams {
   r: number;
@@ -36,8 +59,12 @@ export function getGlassBlur(): number {
 
 export function saveGlassBlur(value: number) {
   if (!Number.isFinite(value)) return;
-  localStorage.setItem(BLUR_KEY, String(Math.min(100, Math.max(0, Math.round(value)))));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  const next = Math.min(100, Math.max(0, Math.round(value)));
+  localStorage.setItem(BLUR_KEY, String(next));
+  window.dispatchEvent(
+    new CustomEvent(GLASS_OPTICS_CHANGED_EVENT, { detail: { blur: next } }),
+  );
+  dispatchSettingsChanged();
 }
 
 /** Returns the current Liquid Glass refraction level (0..10, defaults to 5). */
@@ -50,11 +77,12 @@ export function getGlassRefraction(): number {
 /** Saves the Liquid Glass refraction level (0..10) and notifies the shader pipeline. */
 export function saveGlassRefraction(value: number) {
   if (!Number.isFinite(value)) return;
-  localStorage.setItem(
-    REFRACTION_KEY,
-    String(Math.min(MAX_GLASS_REFRACTION, Math.max(0, Math.round(value)))),
+  const next = Math.min(MAX_GLASS_REFRACTION, Math.max(0, Math.round(value)));
+  localStorage.setItem(REFRACTION_KEY, String(next));
+  window.dispatchEvent(
+    new CustomEvent(GLASS_OPTICS_CHANGED_EVENT, { detail: { refraction: next } }),
   );
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 /** Returns the current Liquid Glass chromatic dispersion level (0..10, defaults to 5). */
@@ -67,11 +95,12 @@ export function getGlassDispersion(): number {
 /** Saves the Liquid Glass chromatic dispersion level (0..10) and notifies the shader pipeline. */
 export function saveGlassDispersion(value: number) {
   if (!Number.isFinite(value)) return;
-  localStorage.setItem(
-    DISPERSION_KEY,
-    String(Math.min(MAX_GLASS_DISPERSION, Math.max(0, Math.round(value)))),
+  const next = Math.min(MAX_GLASS_DISPERSION, Math.max(0, Math.round(value)));
+  localStorage.setItem(DISPERSION_KEY, String(next));
+  window.dispatchEvent(
+    new CustomEvent(GLASS_OPTICS_CHANGED_EVENT, { detail: { dispersion: next } }),
   );
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 export function getPlayerTheme(): PlayerTheme {
@@ -90,18 +119,26 @@ export function getPlayerTheme(): PlayerTheme {
 }
 
 export function setPlayerTheme(theme: PlayerTheme): PlayerTheme {
+  const normalized: PlayerTheme = theme === "glass" ? "glass" : "lmpv";
   try {
-    localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(THEME_KEY, normalized);
   } catch {
     return getPlayerTheme();
   }
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
-  return theme;
+  window.dispatchEvent(
+    new CustomEvent(INTERFACE_THEME_CHANGED_EVENT, { detail: normalized }),
+  );
+  dispatchSettingsChanged();
+  return normalized;
 }
 
 export function subscribePlayerTheme(callback: () => void) {
-  window.addEventListener("l-mpv-settings-changed", callback);
-  return () => window.removeEventListener("l-mpv-settings-changed", callback);
+  window.addEventListener(SETTINGS_CHANGED_EVENT, callback);
+  window.addEventListener(INTERFACE_THEME_CHANGED_EVENT, callback);
+  return () => {
+    window.removeEventListener(SETTINGS_CHANGED_EVENT, callback);
+    window.removeEventListener(INTERFACE_THEME_CHANGED_EVENT, callback);
+  };
 }
 
 export function readGlassLayout() {
@@ -115,8 +152,7 @@ export function writeGlassLayout(layout: string) {
 export function getGlassTint(): GlassTintId {
   try {
     const saved = localStorage.getItem(TINT_KEY);
-    if (saved === "transparent") return "transparent";
-    if (saved && saved in PLAYER_THEMES) return saved as PlayerThemeId;
+    if (isGlassTintId(saved)) return saved;
   } catch {
     return DEFAULT_GLASS_TINT;
   }
@@ -124,20 +160,19 @@ export function getGlassTint(): GlassTintId {
 }
 
 export function saveGlassTint(tint: GlassTintId): GlassTintId {
-  const valid: GlassTintId =
-    tint === "transparent" || tint in PLAYER_THEMES ? tint : DEFAULT_GLASS_TINT;
+  const valid = normalizeGlassTintId(tint, DEFAULT_GLASS_TINT);
   try {
     localStorage.setItem(TINT_KEY, valid);
   } catch {
     return getGlassTint();
   }
   window.dispatchEvent(new CustomEvent("l-mpv-glass-tint-changed", { detail: valid }));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
   return valid;
 }
 
 export function getGlassTintShaderParams(tint: GlassTintId = getGlassTint()): GlassTintShaderParams {
-  if (tint === "transparent" || !(tint in PLAYER_THEMES)) {
+  if (!isPlayerThemeId(tint)) {
     return { r: 0, g: 0, b: 0, a: 0, fallbackRgb: "20, 22, 28" };
   }
   const theme = PLAYER_THEMES[tint];

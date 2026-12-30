@@ -1,6 +1,6 @@
 import { PlayerAppearanceCard } from "../appearance/PlayerAppearanceCard";
 import { SettingsWindowCard } from "../appearance/SettingsWindowCard";
-import { InterfaceAnimationsCard } from "../appearance/InterfaceAnimationsCard";
+import { AnimationsSettingsSection } from "../sections/AnimationsSettingsSection";
 import { SettingsIcon } from "../components/SettingsIcon";
 import { useState, useCallback, useEffect } from "react";
 import {
@@ -555,15 +555,20 @@ export function AppearanceSettingsTab(props: AppearanceSettingsTabProps) {
 
                       <div className="player-appearance-compact-row">
                         <SettingsWindowCard />
-                        <InterfaceAnimationsCard
-                          animationsEnabled={animationsEnabled}
-                          setAnimationsEnabled={setAnimationsEnabled}
-                        />
                       </div>
                     </>
                   );
                 })()}
               </AccordionSection>
+
+              {/* 2.2 Interface & tab switching animations */}
+              <AnimationsSettingsSection
+                isOpen={!!openSections["app_animations"]}
+                sectionId="app_animations"
+                onToggleSection={toggleSection}
+                animationsEnabled={animationsEnabled}
+                setAnimationsEnabled={setAnimationsEnabled}
+              />
 
               {/* 3. App icon (10 gradient colorways of the L-MPV logo) */}
               <AppIconSettingsSection

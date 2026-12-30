@@ -16,6 +16,37 @@ export function updateFileDropTarget(point?: Point): void {
   const active = point ? targetAt(point) : undefined;
   for (const target of targets) target.hover(target === active);
 }
+const internalDrops = new Map<string, number>();
+function normalizeDropPath(path: string): string {
+  return path.replace(/\\/g, "/").toLowerCase();
+}
+function releaseInternalDropPaths(paths: string[]): void {
+  for (const path of paths) {
+    const key = normalizeDropPath(path);
+    const next = (internalDrops.get(key) ?? 0) - 1;
+    if (next <= 0) internalDrops.delete(key);
+    else internalDrops.set(key, next);
+  }
+}
+/** Remember paths dragged out of the gallery so their drop back into our webview is ignored. */
+export function beginInternalFileDrop(paths: string[]): void {
+  for (const path of paths) {
+    const key = normalizeDropPath(path);
+    internalDrops.set(key, (internalDrops.get(key) ?? 0) + 1);
+  }
+}
+/** Releases internal drag suppression, optionally after a short grace window for async WebView drop delivery. */
+export function endInternalFileDrop(paths: string[], delayMs = 0): void {
+  if (delayMs > 0) {
+    const snapshot = [...paths];
+    window.setTimeout(() => releaseInternalDropPaths(snapshot), delayMs);
+    return;
+  }
+  releaseInternalDropPaths(paths);
+}
+export function isInternalFileDrop(paths: string[]): boolean {
+  return paths.length > 0 && paths.every(path => (internalDrops.get(normalizeDropPath(path)) ?? 0) > 0);
+}
 /** Claim before the global player's handler opens the first dropped file. */
 export function dispatchFileDrop(paths: string[], point: Point): boolean {
   const target = targetAt(point);

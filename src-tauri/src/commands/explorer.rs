@@ -75,7 +75,7 @@ fn list_directory(directory: &Path) -> Result<DirectoryListing, String> {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                     crate::logging::log_warn_throttled(
                         "explorer",
-                        &format!("битая ссылка пропущена: {}", path.display()),
+                        &format!("Skipped broken link: {}", path.display()),
                         300,
                     );
                     continue;

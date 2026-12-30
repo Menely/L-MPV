@@ -3,6 +3,7 @@ import { useAnimationControls, usePresence, usePresenceData, type HTMLMotionProp
 import * as m from "motion/react-m";
 import { motionPresets, shouldUseGlassFadeOnly, surfacePose, surfaceTransition, type MotionSurfaceKind } from "./motionPresets";
 import { useLiquidGlassShaderActive } from "./useLiquidGlassShaderActive";
+import { useSurfaceAnimationStyle } from "./useAnimationPreferences";
 import { useMotionAllowed } from "./useMotionAllowed";
 import { notifyLiquidGlassAnimation, notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "../../theme/liquidGlass/preferences";
@@ -23,10 +24,14 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
   { kind, ready = true, glslTracked = true, className, style, ...props },
   ref,
 ) {
-  const allowed = useMotionAllowed();
+  const globalAllowed = useMotionAllowed();
+  const surfaceStyle = useSurfaceAnimationStyle();
+  const allowed = globalAllowed && surfaceStyle !== "off";
   const playerTheme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
   const glslShaderActive = useLiquidGlassShaderActive();
-  const isGlassFadeOnly = shouldUseGlassFadeOnly(playerTheme, glslShaderActive, glslTracked);
+  const isGlassFadeOnly =
+    surfaceStyle === "fade" ||
+    shouldUseGlassFadeOnly(playerTheme, glslShaderActive, glslTracked);
   const [present, safeToRemove] = usePresence();
   const removeRef = useRef(safeToRemove);
   const controls = useAnimationControls();

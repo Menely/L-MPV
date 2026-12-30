@@ -13,6 +13,7 @@ use std::sync::Mutex;
 
 use crate::audio_filter::{audio_filter_chain, AudioNormalizeMode};
 
+
 mod audio_sync;
 mod event_monitor;
 pub use event_monitor::MonitorCallbacks;
@@ -144,7 +145,7 @@ impl MpvApi {
     #[allow(clippy::missing_transmute_annotations)]
     unsafe fn load(dll_name: &str) -> Result<Self, String> {
         let lib = Library::new(dll_name)
-            .map_err(|e| format!("Не удалось загрузить {}: {}", dll_name, e))?;
+            .map_err(|e| format!("Failed to load {}: {}", dll_name, e))?;
 
         let create = std::mem::transmute(
             lib.get::<unsafe extern "C" fn() -> *mut MpvHandle>(b"mpv_create\0")
@@ -257,6 +258,8 @@ pub struct MpvManager {
     track_cache: Mutex<Option<track_queries::CachedTrackInfo>>,
     ai_upscale_active: std::sync::atomic::AtomicBool,
     audio_switch_generation: std::sync::atomic::AtomicU64,
+    window_hwnd: std::sync::atomic::AtomicIsize,
+    hdr_state: Mutex<video_pipeline::HdrPipelineState>,
 }
 
 unsafe impl Send for MpvManager {}
@@ -272,6 +275,8 @@ impl MpvManager {
             track_cache: Mutex::new(None),
             ai_upscale_active: std::sync::atomic::AtomicBool::new(false),
             audio_switch_generation: std::sync::atomic::AtomicU64::new(0),
+            window_hwnd: std::sync::atomic::AtomicIsize::new(0),
+            hdr_state: Mutex::new(video_pipeline::HdrPipelineState::default()),
         }
     }
 
@@ -320,9 +325,7 @@ impl MpvManager {
                 return Ok(loaded);
             }
         }
-        Err("Не найдена библиотека libmpv-2.dll / \
-             mpv-2.dll. Пожалуйста, скачайте её и \
-             поместите рядом с исполняемым файлом."
+        Err("libmpv-2.dll / mpv-2.dll not found. Place the library next to the executable."
             .to_string())
     }
 
@@ -336,7 +339,7 @@ impl MpvManager {
             let options_started = std::time::Instant::now();
             let handle = (api.create)();
             if handle.is_null() {
-                return Err("Ошибка создания контекста mpv".to_string());
+                return Err("mpv_create returned a null handle".to_string());
             }
 
             // Path to local configuration for portability
@@ -407,9 +410,19 @@ impl MpvManager {
             // Disable console terminal to avoid spurious I/O
             Self::set_option(&api, handle, "terminal", "no");
 
-            // ─── HDR support ────────────────────────────
-            Self::set_option(&api, handle, "target-colorspace-hint", "yes");
-            Self::set_option(&api, handle, "tone-mapping", "auto");
+            // ─── HDR support (auto-matched to Windows HDR/SDR display state) ───
+            let initial_display = crate::hdr_display::detect_display_hdr_for_hwnd(None).unwrap_or_default();
+            let hdr_target_mode = crate::hdr_display::HdrTargetMode::from_str_or_default(
+                saved_settings.hdr_target_mode.as_deref().unwrap_or("auto"),
+            );
+            let resolved_hdr = crate::hdr_display::resolve_hdr_config(
+                hdr_target_mode,
+                initial_display,
+                saved_settings.tone_mapping.as_deref(),
+            );
+            for (name, value) in resolved_hdr.properties() {
+                Self::set_option(&api, handle, name.to_str().unwrap(), value.to_str().unwrap());
+            }
             Self::set_option(&api, handle, "hdr-compute-peak", "yes");
             Self::set_option(&api, handle, "gamut-mapping-mode", "perceptual");
 
@@ -540,10 +553,6 @@ impl MpvManager {
             // ─── User settings overrides on top of defaults ───
             // This block must come last so it overrides any default above.
 
-            // HDR tone mapping
-            if let Some(ref mapping) = saved_settings.tone_mapping {
-                Self::set_option(&api, handle, "tone-mapping", mapping);
-            }
             // HDR contrast recovery
             if let Some(recovery) = saved_settings.hdr_contrast_recovery {
                 Self::set_option(
@@ -618,10 +627,26 @@ impl MpvManager {
             });
             if err < 0 {
                 (api.destroy)(handle);
-                return Err(format!("Ошибка инициализации mpv: код {}", err));
+                return Err(format!("mpv_initialize failed: error {}", err));
             }
 
             let manager = Self::from_raw_parts(handle, api);
+            manager.init_hdr_pipeline_state(
+                hdr_target_mode,
+                initial_display,
+                saved_settings.tone_mapping.as_deref(),
+            );
+
+            if saved_settings.dolby_vision_safe_mode.unwrap_or(false) {
+                crate::startup_profiler::measure("mpv_dv_safe_mode", || {
+                    if let Err(err) = manager.set_dolby_vision_safe_mode(true) {
+                        crate::logging::log_warn(
+                            "hdr/dvsafe",
+                            &format!("Failed to initialize Dolby Vision Safe Mode: {err}"),
+                        );
+                    }
+                });
+            }
 
             if let Some(ref mode) = saved_settings.deinterlace_mode {
                 if matches!(mode.as_str(), "no" | "auto" | "yadif" | "yadif2x") {
@@ -644,9 +669,9 @@ impl MpvManager {
         let handle = self
             .handle
             .lock()
-            .map_err(|_| "Ошибка блокировки мьютекса".to_string())?;
+            .map_err(|_| "Failed to lock the mpv handle".to_string())?;
         if handle.is_null() {
-            return Err("mpv контекст не инициализирован".to_string());
+            return Err("The mpv client is not initialized".to_string());
         }
         f(*handle)
     }
@@ -682,11 +707,11 @@ impl MpvManager {
 
     pub fn command(&self, cmd: &str) -> Result<(), String> {
         self.with_handle(|handle| {
-            let c_cmd = CString::new(cmd).map_err(|e| format!("Ошибка CString: {}", e))?;
+            let c_cmd = CString::new(cmd).map_err(|e| format!("Invalid mpv command string: {}", e))?;
             unsafe {
                 let err = (self.api.command_string)(handle, c_cmd.as_ptr());
                 if err < 0 {
-                    Err(format!("Ошибка команды: код {}", err))
+                    Err(format!("mpv command failed: error {}", err))
                 } else {
                     Ok(())
                 }
@@ -696,11 +721,11 @@ impl MpvManager {
 
     pub fn get_property_string(&self, name: &str) -> Result<String, String> {
         self.with_handle(|handle| {
-            let c_name = CString::new(name).map_err(|e| format!("Ошибка CString: {}", e))?;
+            let c_name = CString::new(name).map_err(|e| format!("Invalid mpv property name: {}", e))?;
             unsafe {
                 let result = (self.api.get_property_string)(handle, c_name.as_ptr());
                 if result.is_null() {
-                    return Err(format!("Свойство '{}' не найдено", name));
+                    return Err(format!("mpv property '{}' is unavailable", name));
                 }
                 let value = CStr::from_ptr(result).to_string_lossy().into_owned();
                 (self.api.free)(result as *mut c_void);
@@ -711,7 +736,7 @@ impl MpvManager {
 
     pub fn get_property_double(&self, name: &str) -> Result<f64, String> {
         self.with_handle(|handle| {
-            let c_name = CString::new(name).map_err(|e| format!("Ошибка CString: {}", e))?;
+            let c_name = CString::new(name).map_err(|e| format!("Invalid mpv property name: {}", e))?;
             unsafe {
                 let mut value: c_double = 0.0;
                 let err = (self.api.get_property)(
@@ -721,7 +746,7 @@ impl MpvManager {
                     &mut value as *mut c_double as *mut c_void,
                 );
                 if err < 0 {
-                    Err(format!("Ошибка чтения свойства '{}': код {}", name, err))
+                    Err(format!("Could not read mpv property '{}': error {}", name, err))
                 } else {
                     Ok(value)
                 }
@@ -731,12 +756,12 @@ impl MpvManager {
 
     pub fn set_property_string(&self, name: &str, value: &str) -> Result<(), String> {
         self.with_handle(|handle| {
-            let c_name = CString::new(name).map_err(|e| format!("Ошибка CString: {}", e))?;
-            let c_value = CString::new(value).map_err(|e| format!("Ошибка CString: {}", e))?;
+            let c_name = CString::new(name).map_err(|e| format!("Invalid mpv property name: {}", e))?;
+            let c_value = CString::new(value).map_err(|e| format!("Invalid mpv property value: {}", e))?;
             unsafe {
                 let err = (self.api.set_property_string)(handle, c_name.as_ptr(), c_value.as_ptr());
                 if err < 0 {
-                    Err(format!("Ошибка установки свойства '{}': код {}", name, err))
+                    Err(format!("Could not set mpv property '{}': error {}", name, err))
                 } else {
                     Ok(())
                 }
@@ -746,7 +771,7 @@ impl MpvManager {
 
     pub fn set_property_double(&self, name: &str, value: f64) -> Result<(), String> {
         self.with_handle(|handle| {
-            let c_name = CString::new(name).map_err(|e| format!("Ошибка CString: {}", e))?;
+            let c_name = CString::new(name).map_err(|e| format!("Invalid mpv property name: {}", e))?;
             unsafe {
                 let mut val = value;
                 let err = (self.api.set_property)(
@@ -756,7 +781,7 @@ impl MpvManager {
                     &mut val as *mut c_double as *mut c_void,
                 );
                 if err < 0 {
-                    Err(format!("Ошибка установки свойства '{}': код {}", name, err))
+                    Err(format!("Could not set mpv property '{}': error {}", name, err))
                 } else {
                     Ok(())
                 }
@@ -766,7 +791,7 @@ impl MpvManager {
 
     pub fn get_property_bool(&self, name: &str) -> Result<bool, String> {
         self.with_handle(|handle| {
-            let c_name = CString::new(name).map_err(|e| format!("Ошибка CString: {}", e))?;
+            let c_name = CString::new(name).map_err(|e| format!("Invalid mpv property name: {}", e))?;
             unsafe {
                 let mut value: c_int = 0;
                 let err = (self.api.get_property)(
@@ -776,7 +801,7 @@ impl MpvManager {
                     &mut value as *mut c_int as *mut c_void,
                 );
                 if err < 0 {
-                    Err(format!("Ошибка чтения свойства '{}': код {}", name, err))
+                    Err(format!("Could not read mpv property '{}': error {}", name, err))
                 } else {
                     Ok(value != 0)
                 }
@@ -1117,6 +1142,75 @@ mod tests {
         }
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn hdr_options_and_dolby_vision_filter_work_with_bundled_libmpv() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let dll_dir = [manifest_dir.clone(), manifest_dir.join("binaries")]
+            .into_iter()
+            .find(|d| d.join("libmpv-2.dll").exists());
+        let Some(dll_dir) = dll_dir else { return };
+
+        unsafe {
+            let api = MpvManager::load_mpv_api(&dll_dir).unwrap();
+            let handle = (api.create)();
+            assert!(!handle.is_null());
+            MpvManager::set_option(&api, handle, "vo", "null");
+            MpvManager::set_option(&api, handle, "ao", "null");
+            MpvManager::set_option(&api, handle, "terminal", "no");
+            assert_eq!((api.initialize)(handle), 0);
+
+            let mgr = MpvManager::from_raw_parts(handle, api);
+
+            // The named enhancement-layer filter coexists with deinterlacing.
+            mgr.set_deinterlace_mode("yadif").unwrap();
+            mgr.set_dolby_vision_safe_mode(true).unwrap();
+            assert!(mgr.is_dolby_vision_safe_mode());
+            let vf_active = mgr.get_property_string("vf").unwrap_or_default();
+            assert!(vf_active.contains("dvsafe"), "vf={vf_active}");
+            assert!(vf_active.contains("enhancement-layer"), "vf={vf_active}");
+            assert!(!vf_active.contains("dolbyvision=no"), "vf={vf_active}");
+            assert!(vf_active.contains("deint"), "vf={vf_active}");
+
+            mgr.set_dolby_vision_safe_mode(false).unwrap();
+            assert!(!mgr.is_dolby_vision_safe_mode());
+            let vf_cleared = mgr.get_property_string("vf").unwrap_or_default();
+            assert!(!vf_cleared.contains("dvsafe"), "vf={vf_cleared}");
+            assert!(vf_cleared.contains("deint"), "vf={vf_cleared}");
+
+            mgr.init_hdr_pipeline_state(
+                crate::hdr_display::HdrTargetMode::HdrPassthrough,
+                crate::hdr_display::DisplayHdrStatus::default(),
+                None,
+            );
+            mgr.set_hdr_target_mode(crate::hdr_display::HdrTargetMode::SdrToneMap).unwrap();
+            assert_eq!(mgr.get_property_string("target-trc").unwrap(), "bt.1886");
+            assert_eq!(mgr.get_property_string("target-prim").unwrap(), "bt.709");
+            assert_eq!(mgr.get_property_string("tone-mapping").unwrap(), "bt.2390");
+            mgr.set_hdr_tone_mapping("spline").unwrap();
+            mgr.set_hdr_target_mode(crate::hdr_display::HdrTargetMode::HdrPassthrough).unwrap();
+            assert_eq!(mgr.get_property_string("target-trc").unwrap(), "auto");
+            assert_eq!(mgr.get_property_string("target-prim").unwrap(), "auto");
+            assert_eq!(mgr.get_property_string("tone-mapping").unwrap(), "spline");
+            assert_eq!(mgr.get_property_string("target-colorspace-hint-mode").unwrap(), "source");
+
+            use crate::hdr_display::{DisplayHdrStatus, HdrTargetMode};
+            let hdr = DisplayHdrStatus {
+                hdr_supported: true,
+                hdr_enabled: true,
+                bits_per_channel: 10,
+            };
+            assert_eq!(mgr.update_display_hdr(Some(hdr)), Some(hdr));
+            mgr.set_hdr_target_mode(HdrTargetMode::Auto).unwrap();
+            assert_eq!(mgr.update_display_hdr(None), None);
+            assert_eq!(mgr.current_display_hdr_status(), hdr);
+            assert_eq!(mgr.get_property_string("target-colorspace-hint").unwrap(), "yes");
+
+            let sdr = DisplayHdrStatus::default();
+            assert_eq!(mgr.update_display_hdr(Some(sdr)), Some(sdr));
+            assert_eq!(mgr.get_property_string("target-colorspace-hint").unwrap(), "no");
+        }
     }
 
     #[test]

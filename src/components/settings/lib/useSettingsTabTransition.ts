@@ -1,4 +1,4 @@
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import { useCallback, useLayoutEffect, useRef } from "react";
 
 const TRANSITION_MS = 220;
@@ -38,7 +38,7 @@ function getPanelHeight(panel: HTMLDivElement, body: HTMLDivElement | null): num
  */
 export function useSettingsTabTransition(activeTab: string, tabOrder: readonly string[]) {
   void tabOrder;
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("surfaces");
   const renderedTabRef = useRef(activeTab);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);

@@ -1,6 +1,7 @@
 import { formatTime } from "./timeUtils";
 import type { Locale } from "../i18n/types";
 import { getEffectiveLocale } from "../i18n";
+import { dispatchSettingsChanged } from "../theme/events";
 
 /**
  * Video playback time display modes in L-MPV:
@@ -77,7 +78,7 @@ export function saveTimeFormat(format: TimeFormatMode): void {
   } catch (e) {
     console.error("Ошибка сохранения формата времени в localStorage:", e);
   }
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 /**

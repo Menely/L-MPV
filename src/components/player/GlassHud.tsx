@@ -41,34 +41,34 @@ export interface GlassHudProps {
 function renderHudIconByType(icon: HudIconType): React.ReactNode {
   switch (icon) {
     case "error":
-      return <AlertCircle size={18} className="glass-hud__icon glass-hud__icon--error" />;
+      return <AlertCircle size={22} className="glass-hud__icon glass-hud__icon--error" />;
     case "audio":
-      return <Volume2 size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Volume2 size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "subtitles":
-      return <Subtitles size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Subtitles size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "speed":
-      return <SpeedIcon size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <SpeedIcon size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "screenshot":
-      return <Camera size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Camera size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "frame":
-      return <Film size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Film size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "rotate":
-      return <RotateCw size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <RotateCw size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "zoom":
-      return <Maximize size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Maximize size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "repeat":
-      return <Repeat size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Repeat size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "visualizer":
-      return <Activity size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Activity size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "ambient":
-      return <Sun size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Sun size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "language":
-      return <Languages size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Languages size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "sparkles":
-      return <Sparkles size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+      return <Sparkles size={22} className="glass-hud__icon glass-hud__icon--accent" />;
     case "info":
     default:
-      return <Info size={18} className="glass-hud__icon" />;
+      return <Info size={22} className="glass-hud__icon" />;
   }
 }
 
@@ -95,7 +95,7 @@ function getHudIcon(
     lower.includes("не удалось") ||
     lower.includes("не найден")
   ) {
-    return <AlertCircle size={18} className="glass-hud__icon glass-hud__icon--error" />;
+    return renderHudIconByType("error");
   }
   if (
     lower.includes("аудио") ||
@@ -104,73 +104,73 @@ function getHudIcon(
     lower.includes("sound") ||
     lower.includes("громкост")
   ) {
-    return <Volume2 size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("audio");
   }
   if (
     lower.includes("субтитр") ||
     lower.includes("sub") ||
     lower.includes("subtitle")
   ) {
-    return <Subtitles size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("subtitles");
   }
   if (
     lower.includes("скорост") ||
     lower.includes("speed") ||
     /^\d+(\.\d+)?x$/.test(lower.trim())
   ) {
-    return <SpeedIcon size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("speed");
   }
   if (
     lower.includes("скриншот") ||
     lower.includes("screenshot")
   ) {
-    return <Camera size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("screenshot");
   }
   if (
     lower.includes("кадр") ||
     lower.includes("frame") ||
     /^\d+\s*\/\s*\d+$/.test(lower.trim())
   ) {
-    return <Film size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("frame");
   }
   if (
     lower.includes("поворот") ||
     lower.includes("rotation") ||
     lower.includes("rotate")
   ) {
-    return <RotateCw size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("rotate");
   }
   if (
     lower.includes("зум") ||
     lower.includes("zoom") ||
     lower.includes("масштаб")
   ) {
-    return <Maximize size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("zoom");
   }
   if (
     lower.includes("повтор") ||
     lower.includes("repeat") ||
     lower.includes("loop")
   ) {
-    return <Repeat size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("repeat");
   }
   if (
     lower.includes("визуализатор") ||
     lower.includes("visualizer")
   ) {
-    return <Activity size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("visualizer");
   }
   if (
     lower.includes("blur") ||
     lower.includes("ambient")
   ) {
-    return <Sun size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("ambient");
   }
   if (
     lower.includes("язык") ||
     lower.includes("language")
   ) {
-    return <Languages size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("language");
   }
   if (
     lower.includes("upscal") ||
@@ -181,9 +181,9 @@ function getHudIcon(
     lower.includes("preset") ||
     lower.includes("тема")
   ) {
-    return <Sparkles size={18} className="glass-hud__icon glass-hud__icon--accent" />;
+    return renderHudIconByType("sparkles");
   }
-  return <Info size={18} className="glass-hud__icon" />;
+  return renderHudIconByType("info");
 }
 
 /**

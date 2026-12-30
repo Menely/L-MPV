@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { RefObject } from "react";
 import type { SubtitleLine } from "../subtitleTypes";
 
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import { nextFollowScrollTop } from "../lib/followScroll";
 
 interface UseFollowPlaybackParams {
@@ -37,7 +37,7 @@ export function useFollowPlayback({
   scrollOffsetRef,
   lastManualNavTimeRef,
 }: UseFollowPlaybackParams): void {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("surfaces");
   useEffect(() => {
     if (
       !followPlayback ||

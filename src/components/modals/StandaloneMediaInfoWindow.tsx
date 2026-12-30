@@ -1,4 +1,4 @@
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, emit } from "@tauri-apps/api/event";
@@ -50,7 +50,7 @@ interface DetailedMediaInfoResponse {
  * via the Shift+F10 hotkey, or via direct launch without starting the main player.
  */
 export const StandaloneMediaInfoWindow: React.FC = () => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("surfaces");
   const appWindow = useMemo(() => getCurrentWindow(), []);
 
   const [filePath, setFilePath] = useState<string>("");

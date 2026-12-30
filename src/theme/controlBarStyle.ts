@@ -5,6 +5,7 @@
  * - "docked": Classic full-width bottom bar with no gaps.
  */
 
+import { dispatchSettingsChanged } from "./events";
 import { getPlayerTheme, readGlassLayout, writeGlassLayout, type PlayerTheme } from "./liquidGlass/preferences";
 
 export type ControlBarStyle = "capsule" | "modern" | "docked";
@@ -73,5 +74,5 @@ export function saveControlBarStyle(style: ControlBarStyle | "floating", theme: 
   } catch (e) {
     console.error("Ошибка сохранения стиля плеера в localStorage:", e);
   }
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }

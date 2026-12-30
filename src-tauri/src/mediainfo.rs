@@ -55,7 +55,7 @@ impl MediaInfoApi {
         unsafe {
             let lib = Library::new(&dll_path).map_err(|e| {
                 format!(
-                    "Не удалось динамически загрузить mediainfo.dll по пути '{}': {}",
+                    "Failed to load mediainfo.dll from '{}': {}",
                     dll_path.display(),
                     e
                 )
@@ -66,22 +66,22 @@ impl MediaInfoApi {
 
             let new_fn = static_lib
                 .get(b"MediaInfo_New\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_New: {e}"))?;
+                .map_err(|e| format!("MediaInfo_New symbol not found: {e}"))?;
             let delete_fn = static_lib
                 .get(b"MediaInfo_Delete\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Delete: {e}"))?;
+                .map_err(|e| format!("MediaInfo_Delete symbol not found: {e}"))?;
             let open_fn = static_lib
                 .get(b"MediaInfo_Open\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Open: {e}"))?;
+                .map_err(|e| format!("MediaInfo_Open symbol not found: {e}"))?;
             let close_fn = static_lib
                 .get(b"MediaInfo_Close\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Close: {e}"))?;
+                .map_err(|e| format!("MediaInfo_Close symbol not found: {e}"))?;
             let inform_fn = static_lib
                 .get(b"MediaInfo_Inform\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Inform: {e}"))?;
+                .map_err(|e| format!("MediaInfo_Inform symbol not found: {e}"))?;
             let option_fn = static_lib
                 .get(b"MediaInfo_Option\0")
-                .map_err(|e| format!("Не найдена функция MediaInfo_Option: {e}"))?;
+                .map_err(|e| format!("MediaInfo_Option symbol not found: {e}"))?;
 
             Ok(Self {
                 _lib: static_lib,
@@ -122,7 +122,7 @@ pub fn find_mediainfo_dll() -> Result<PathBuf, String> {
     }
 
     let msg = format!(
-        "Файл библиотеки mediainfo.dll не найден. Проверенные пути: {:?}",
+        "mediainfo.dll not found. Paths checked: {:?}",
         candidates
     );
     crate::logging::log_warn("mediainfo", &msg);
@@ -194,7 +194,7 @@ pub fn analyze_media_file<P: AsRef<Path>>(path: P) -> Result<DetailedMediaInfo, 
     unsafe {
         let handle = (api.new_fn)();
         if handle.is_null() {
-            return Err("Не удалось инициализировать дескриптор MediaInfo".to_string());
+            return Err("Failed to create the MediaInfo handle".to_string());
         }
 
         // Open media file for analysis
@@ -202,7 +202,7 @@ pub fn analyze_media_file<P: AsRef<Path>>(path: P) -> Result<DetailedMediaInfo, 
         if open_res == 0 {
             (api.delete_fn)(handle);
             return Err(format!(
-                "Библиотека MediaInfo не смогла открыть файл: {}",
+                "MediaInfo could not open file: {}",
                 path_str
             ));
         }

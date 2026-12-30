@@ -5,17 +5,21 @@
 // during interactive resizing from any edge or corner via Win32 Subclassing
 // of WM_SIZING window messages (comctl32).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 #[cfg(target_os = "windows")]
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, RECT, WPARAM};
+#[cfg(target_os = "windows")]
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+};
 #[cfg(target_os = "windows")]
 use windows::Win32::UI::Shell::{
     DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass,
 };
 #[cfg(target_os = "windows")]
 use windows::Win32::UI::WindowsAndMessaging::{
-    WM_DESTROY, WM_SIZING, WMSZ_BOTTOM, WMSZ_BOTTOMLEFT, WMSZ_BOTTOMRIGHT,
+    WM_DESTROY, WM_DPICHANGED, WM_SIZING, WMSZ_BOTTOM, WMSZ_BOTTOMLEFT, WMSZ_BOTTOMRIGHT,
     WMSZ_LEFT, WMSZ_RIGHT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT,
 };
 
@@ -27,13 +31,51 @@ const L_MPV_ASPECT_RATIO_SUBCLASS_ID: usize = 0x4C4D5056; // ASCII "LMPV"
 pub const DEFAULT_ASPECT_RATIO: f64 = 16.0 / 9.0;
 
 /// Minimum allowed window width (in logical pixels).
-pub const MIN_WINDOW_WIDTH: f64 = 560.0;
+pub const MIN_WINDOW_WIDTH: f64 = 400.0;
 
 /// Minimum allowed window height (in logical pixels).
-pub const MIN_WINDOW_HEIGHT: f64 = 180.0;
+pub const MIN_WINDOW_HEIGHT: f64 = 220.0;
 
 /// Global atomic store of the current aspect ratio (f64 bit representation).
 static CURRENT_ASPECT_RATIO_BITS: AtomicU64 = AtomicU64::new(0);
+
+/// Global atomic toggle controlling whether `WM_SIZING` locks window aspect ratio.
+static LOCK_WINDOW_ASPECT_RATIO: AtomicBool = AtomicBool::new(true);
+
+/// Cached window DPI scale factor (f64 bits), initialized in `window_setup` and refreshed on `WM_DPICHANGED`.
+static CURRENT_SCALE_FACTOR_BITS: AtomicU64 = AtomicU64::new(0);
+
+/// Sets whether interactive window resizing preserves the video aspect ratio.
+pub fn set_aspect_ratio_lock_enabled(enabled: bool) {
+    LOCK_WINDOW_ASPECT_RATIO.store(enabled, Ordering::Release);
+}
+
+/// Returns whether interactive window resizing preserves the video aspect ratio.
+pub fn is_aspect_ratio_lock_enabled() -> bool {
+    LOCK_WINDOW_ASPECT_RATIO.load(Ordering::Acquire)
+}
+
+/// Updates the cached DPI scale factor used to convert logical min bounds into physical pixels.
+pub fn set_window_scale_factor(scale: f64) {
+    if scale.is_finite() && (0.5..=8.0).contains(&scale) {
+        CURRENT_SCALE_FACTOR_BITS.store(scale.to_bits(), Ordering::Release);
+    }
+}
+
+/// Returns the active DPI scale factor (defaults to `1.0`).
+pub fn get_window_scale_factor() -> f64 {
+    let bits = CURRENT_SCALE_FACTOR_BITS.load(Ordering::Acquire);
+    if bits == 0 {
+        1.0
+    } else {
+        let val = f64::from_bits(bits);
+        if val.is_finite() && (0.5..=8.0).contains(&val) {
+            val
+        } else {
+            1.0
+        }
+    }
+}
 
 /// Sets the current target video stream aspect ratio.
 ///
@@ -64,35 +106,107 @@ pub fn get_current_aspect_ratio() -> f64 {
     }
 }
 
+/// Physical or logical min/max sizing bounds for aspect-ratio clamping.
+#[derive(Debug, Clone, Copy)]
+pub struct ResizeBounds {
+    pub min_w: f64,
+    pub min_h: f64,
+    pub max_w: f64,
+    pub max_h: f64,
+}
+
+impl ResizeBounds {
+    pub const fn logical_min() -> Self {
+        Self {
+            min_w: MIN_WINDOW_WIDTH,
+            min_h: MIN_WINDOW_HEIGHT,
+            max_w: f64::INFINITY,
+            max_h: f64::INFINITY,
+        }
+    }
+}
+
 /// Adjusts dimensions (w, h) to the given aspect ratio while respecting minimum limits.
 pub fn clamp_dimensions_to_ratio(
+    w: f64,
+    h: f64,
+    ratio: f64,
+    prioritize_width: bool,
+) -> (f64, f64) {
+    clamp_dimensions_to_ratio_within_bounds(
+        w,
+        h,
+        ratio,
+        ResizeBounds::logical_min(),
+        prioritize_width,
+    )
+}
+
+/// Adjusts dimensions `(w, h)` to `ratio` while respecting both minimum dimensions
+/// and optional maximum monitor work-area bounds (never allowing vertical or ultrawide
+/// videos to expand off-screen past `bounds.max_w`/`bounds.max_h`).
+pub fn clamp_dimensions_to_ratio_within_bounds(
     mut w: f64,
     mut h: f64,
     ratio: f64,
+    bounds: ResizeBounds,
     prioritize_width: bool,
 ) -> (f64, f64) {
     if prioritize_width {
         h = w / ratio;
-        if h < MIN_WINDOW_HEIGHT {
-            h = MIN_WINDOW_HEIGHT;
-            w = h * ratio;
-        }
-        if w < MIN_WINDOW_WIDTH {
-            w = MIN_WINDOW_WIDTH;
-            h = w / ratio;
-        }
     } else {
         w = h * ratio;
-        if w < MIN_WINDOW_WIDTH {
-            w = MIN_WINDOW_WIDTH;
-            h = w / ratio;
-        }
-        if h < MIN_WINDOW_HEIGHT {
-            h = MIN_WINDOW_HEIGHT;
-            w = h * ratio;
-        }
+    }
+
+    if bounds.max_w.is_finite() && w > bounds.max_w {
+        w = bounds.max_w;
+        h = w / ratio;
+    }
+    if bounds.max_h.is_finite() && h > bounds.max_h {
+        h = bounds.max_h;
+        w = h * ratio;
+    }
+
+    if w < bounds.min_w {
+        w = bounds.min_w;
+        h = (w / ratio).min(bounds.max_h);
+    }
+    if h < bounds.min_h {
+        h = bounds.min_h;
+        w = (h * ratio).min(bounds.max_w);
+    }
+
+    if bounds.max_w.is_finite() && w > bounds.max_w {
+        w = bounds.max_w;
+    }
+    if bounds.max_h.is_finite() && h > bounds.max_h {
+        h = bounds.max_h;
     }
     (w, h)
+}
+
+#[cfg(target_os = "windows")]
+fn get_monitor_work_area_size(hwnd: HWND) -> Option<(f64, f64)> {
+    // SAFETY: MonitorFromWindow accepts any valid HWND and returns a valid HMONITOR or null.
+    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    if monitor.is_invalid() {
+        return None;
+    }
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `info.cbSize` is properly initialized and `monitor` is valid.
+    if !unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+        return None;
+    }
+    let w = (info.rcWork.right - info.rcWork.left) as f64;
+    let h = (info.rcWork.bottom - info.rcWork.top) as f64;
+    if w > 0.0 && h > 0.0 {
+        Some((w, h))
+    } else {
+        None
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -103,6 +217,16 @@ pub fn clamp_dimensions_to_ratio(
 /// - Dragging top/bottom edge: adjusts width while anchoring left edge;
 /// - Dragging any of the 4 corners: anchors opposite corner and scales along the diagonal.
 pub fn apply_aspect_ratio(edge: u32, rect: &mut RECT, ratio: f64) {
+    apply_aspect_ratio_in_bounds(edge, rect, ratio, ResizeBounds::logical_min());
+}
+
+#[cfg(target_os = "windows")]
+pub fn apply_aspect_ratio_in_bounds(
+    edge: u32,
+    rect: &mut RECT,
+    ratio: f64,
+    bounds: ResizeBounds,
+) {
     if !ratio.is_finite() || ratio <= 0.0 {
         return;
     }
@@ -112,46 +236,54 @@ pub fn apply_aspect_ratio(edge: u32, rect: &mut RECT, ratio: f64) {
 
     match edge {
         WMSZ_LEFT => {
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, true);
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(cur_w, cur_h, ratio, bounds, true);
             rect.left = rect.right - w.round() as i32;
             rect.bottom = rect.top + h.round() as i32;
         }
         WMSZ_RIGHT => {
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, true);
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(cur_w, cur_h, ratio, bounds, true);
             rect.right = rect.left + w.round() as i32;
             rect.bottom = rect.top + h.round() as i32;
         }
         WMSZ_TOP => {
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, false);
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(cur_w, cur_h, ratio, bounds, false);
             rect.top = rect.bottom - h.round() as i32;
             rect.right = rect.left + w.round() as i32;
         }
         WMSZ_BOTTOM => {
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, false);
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(cur_w, cur_h, ratio, bounds, false);
             rect.bottom = rect.top + h.round() as i32;
             rect.right = rect.left + w.round() as i32;
         }
         WMSZ_TOPLEFT => {
-            let prioritize_width = (cur_w / cur_h) >= ratio;
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, prioritize_width);
+            let prioritize_width = (cur_w / cur_h.max(1.0)) >= ratio;
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(
+                cur_w, cur_h, ratio, bounds, prioritize_width,
+            );
             rect.left = rect.right - w.round() as i32;
             rect.top = rect.bottom - h.round() as i32;
         }
         WMSZ_TOPRIGHT => {
-            let prioritize_width = (cur_w / cur_h) >= ratio;
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, prioritize_width);
+            let prioritize_width = (cur_w / cur_h.max(1.0)) >= ratio;
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(
+                cur_w, cur_h, ratio, bounds, prioritize_width,
+            );
             rect.right = rect.left + w.round() as i32;
             rect.top = rect.bottom - h.round() as i32;
         }
         WMSZ_BOTTOMLEFT => {
-            let prioritize_width = (cur_w / cur_h) >= ratio;
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, prioritize_width);
+            let prioritize_width = (cur_w / cur_h.max(1.0)) >= ratio;
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(
+                cur_w, cur_h, ratio, bounds, prioritize_width,
+            );
             rect.left = rect.right - w.round() as i32;
             rect.bottom = rect.top + h.round() as i32;
         }
         WMSZ_BOTTOMRIGHT => {
-            let prioritize_width = (cur_w / cur_h) >= ratio;
-            let (w, h) = clamp_dimensions_to_ratio(cur_w, cur_h, ratio, prioritize_width);
+            let prioritize_width = (cur_w / cur_h.max(1.0)) >= ratio;
+            let (w, h) = clamp_dimensions_to_ratio_within_bounds(
+                cur_w, cur_h, ratio, bounds, prioritize_width,
+            );
             rect.right = rect.left + w.round() as i32;
             rect.bottom = rect.top + h.round() as i32;
         }
@@ -160,7 +292,7 @@ pub fn apply_aspect_ratio(edge: u32, rect: &mut RECT, ratio: f64) {
 }
 
 #[cfg(target_os = "windows")]
-/// Window procedure intercepting WM_SIZING for the subclassed window.
+/// Window procedure intercepting `WM_SIZING` and `WM_DPICHANGED` for the subclassed window.
 unsafe extern "system" fn aspect_ratio_subclass_proc(
     hwnd: HWND,
     msg: u32,
@@ -170,26 +302,50 @@ unsafe extern "system" fn aspect_ratio_subclass_proc(
     _refdata: usize,
 ) -> LRESULT {
     match msg {
+        WM_DPICHANGED => {
+            let dpi_x = (wparam.0 & 0xFFFF) as f64;
+            if dpi_x > 0.0 {
+                set_window_scale_factor(dpi_x / 96.0);
+            }
+        }
         WM_SIZING => {
-            let rect_ptr = lparam.0 as *mut RECT;
-            if !rect_ptr.is_null() {
-                let rect = &mut *rect_ptr;
-                apply_aspect_ratio(wparam.0 as u32, rect, get_current_aspect_ratio());
-                return LRESULT(1);
+            if is_aspect_ratio_lock_enabled() {
+                let rect_ptr = lparam.0 as *mut RECT;
+                if !rect_ptr.is_null() {
+                    // SAFETY: Windows guarantees `lparam` points to a valid writable `RECT` for `WM_SIZING`.
+                    let rect = &mut *rect_ptr;
+                    let scale = get_window_scale_factor();
+                    let min_w = MIN_WINDOW_WIDTH * scale;
+                    let min_h = MIN_WINDOW_HEIGHT * scale;
+                    let (max_w, max_h) = get_monitor_work_area_size(hwnd)
+                        .map(|(w, h)| (w.max(min_w), h.max(min_h)))
+                        .unwrap_or((f64::INFINITY, f64::INFINITY));
+                    let bounds = ResizeBounds { min_w, min_h, max_w, max_h };
+                    apply_aspect_ratio_in_bounds(
+                        wparam.0 as u32,
+                        rect,
+                        get_current_aspect_ratio(),
+                        bounds,
+                    );
+                    return LRESULT(1);
+                }
             }
         }
         WM_DESTROY => {
+            // SAFETY: Subclass matches the ID installed in `install_aspect_ratio_subclass`.
             let _ = RemoveWindowSubclass(hwnd, Some(aspect_ratio_subclass_proc), uidsubclass);
         }
         _ => {}
     }
 
+    // SAFETY: Forwards unhandled messages to the previous subclass / window procedure.
     DefSubclassProc(hwnd, msg, wparam, lparam)
 }
 
 /// Installs the proportional scaling window subclass on the given HWND.
 #[cfg(target_os = "windows")]
 pub fn install_aspect_ratio_subclass(raw_hwnd: isize) -> bool {
+    // SAFETY: Caller passes the live main window HWND owned by this process's UI thread.
     unsafe {
         let hwnd = HWND(raw_hwnd);
         let res: BOOL = SetWindowSubclass(
@@ -268,6 +424,41 @@ mod tests {
         assert!(w_min >= MIN_WINDOW_WIDTH);
         assert!(h_min >= MIN_WINDOW_HEIGHT);
         assert!((w_min / h_min - ratio).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_vertical_video_capped_to_work_area() {
+        let bounds = ResizeBounds {
+            min_w: 400.0,
+            min_h: 220.0,
+            max_w: 1920.0,
+            max_h: 1040.0,
+        };
+        let vertical = 576.0 / 1024.0;
+        let (w, h) = clamp_dimensions_to_ratio_within_bounds(780.0, 1017.0, vertical, bounds, true);
+        assert!((h - 1040.0).abs() < 1e-6, "height must cap at work area");
+        assert!((w - 585.0).abs() < 0.5, "width must scale to work-area height");
+        assert!((w / h - vertical).abs() < 0.01);
+
+        // Ultra-tall ratio (1:4) must not push height above work area even at min_w.
+        let (w_tall, h_tall) =
+            clamp_dimensions_to_ratio_within_bounds(500.0, 1000.0, 0.25, bounds, true);
+        assert_eq!(w_tall, 400.0);
+        assert_eq!(h_tall, 1040.0);
+    }
+
+    #[test]
+    fn test_aspect_ratio_lock_and_scale_factor_atomics() {
+        set_aspect_ratio_lock_enabled(false);
+        assert!(!is_aspect_ratio_lock_enabled());
+        set_aspect_ratio_lock_enabled(true);
+        assert!(is_aspect_ratio_lock_enabled());
+
+        set_window_scale_factor(1.5);
+        assert!((get_window_scale_factor() - 1.5).abs() < 1e-6);
+        set_window_scale_factor(-2.0);
+        assert!((get_window_scale_factor() - 1.5).abs() < 1e-6);
+        set_window_scale_factor(1.0);
     }
 
     #[cfg(target_os = "windows")]

@@ -5,6 +5,8 @@
  * UI scale, and UI opacity.
  */
 
+import { dispatchSettingsChanged } from "./events";
+
 // ─── UI Border Radius ───────────────────────────────────────────────────────
 
 export type UiRadiusLevel = "none" | "minimal" | "default" | "smooth" | "pill" | "custom";
@@ -96,6 +98,48 @@ export const UI_RADIUS_PRESETS: Record<Exclude<UiRadiusLevel, "custom">, UiRadiu
 export const UI_RADIUS_STORAGE_KEY = "l-mpv-ui-radius";
 export const UI_RADIUS_VALUE_STORAGE_KEY = "l-mpv-ui-radius-value";
 
+function isPresetRadiusLevel(
+  value: unknown,
+): value is Exclude<UiRadiusLevel, "custom"> {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(UI_RADIUS_PRESETS, value)
+  );
+}
+
+const appliedRadiusStamps = new WeakMap<object, string>();
+const appliedScaleStamps = new WeakMap<object, string>();
+const appliedOpacityStamps = new WeakMap<object, number>();
+const appliedFontStamps = new WeakMap<object, string>();
+
+/** Returns whether the active DOM root already has the given radius configuration applied. */
+export function isUiRadiusApplied(level: UiRadiusLevel, value: number): boolean {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  return appliedRadiusStamps.get(document.documentElement) === `${level}:${value}`;
+}
+
+/** Returns whether the active DOM root already has the given scale configuration applied. */
+export function isUiScaleApplied(mode: UiScaleMode, value: number): boolean {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  return appliedScaleStamps.get(document.documentElement) === `${mode}:${value.toFixed(2)}`;
+}
+
+/** Returns whether the active DOM root already has the given UI opacity applied. */
+export function isUiOpacityApplied(opacity: number): boolean {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  const clamped = Math.max(0.1, Math.min(1.0, Number(opacity.toFixed(2))));
+  return appliedOpacityStamps.get(document.documentElement) === clamped;
+}
+
+/** Returns whether the active DOM root already has the given UI font applied. */
+export function isUiFontApplied(fontId: UiFontId): boolean {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  const family = fontId.startsWith("custom:")
+    ? localStorage.getItem(UI_FONT_FAMILY_STORAGE_KEY) ?? ""
+    : "";
+  return appliedFontStamps.get(document.documentElement) === `${fontId}|${family}`;
+}
+
 /**
  * Get the currently saved border-radius level and numeric value.
  */
@@ -104,14 +148,14 @@ export function getSavedUiRadius(): { level: UiRadiusLevel; value: number } {
     const saved = localStorage.getItem(UI_RADIUS_STORAGE_KEY) as UiRadiusLevel | null;
     const rawVal = localStorage.getItem(UI_RADIUS_VALUE_STORAGE_KEY);
 
-    if (saved && (saved in UI_RADIUS_PRESETS || saved === "custom")) {
+    if (saved && (isPresetRadiusLevel(saved) || saved === "custom")) {
       let value: number;
       if (rawVal !== null) {
         const parsed = parseInt(rawVal, 10);
         value = Number.isFinite(parsed) && parsed >= 0 && parsed <= 48 ? parsed : 16;
       } else {
-        value = saved in UI_RADIUS_PRESETS
-          ? UI_RADIUS_PRESETS[saved as Exclude<UiRadiusLevel, "custom">].controlsRadius
+        value = isPresetRadiusLevel(saved)
+          ? UI_RADIUS_PRESETS[saved].controlsRadius
           : 16;
       }
       return { level: saved, value };
@@ -129,11 +173,16 @@ export function applyUiRadius(level: UiRadiusLevel, customValue?: number): void 
   const root = document.documentElement;
   const isCustom = level === "custom";
   const val = typeof customValue === "number" && Number.isFinite(customValue) ? customValue : 16;
+  const resolvedLevel: UiRadiusLevel = isCustom
+    ? "custom"
+    : isPresetRadiusLevel(level)
+    ? level
+    : "default";
   const tokens = isCustom
     ? calculateRadiusTokens(val)
-    : (UI_RADIUS_PRESETS[level as Exclude<UiRadiusLevel, "custom">] || UI_RADIUS_PRESETS.default).tokens;
+    : UI_RADIUS_PRESETS[resolvedLevel as Exclude<UiRadiusLevel, "custom">].tokens;
 
-  root.setAttribute("data-ui-radius", isCustom ? "custom" : level);
+  root.setAttribute("data-ui-radius", resolvedLevel);
   root.style.setProperty("--radius-xs", tokens.xs);
   root.style.setProperty("--radius-sm", tokens.sm);
   root.style.setProperty("--radius-md", tokens.md);
@@ -141,30 +190,33 @@ export function applyUiRadius(level: UiRadiusLevel, customValue?: number): void 
   root.style.setProperty("--radius-xl", tokens.xl);
   root.style.setProperty("--radius-pill", tokens.pill);
   root.style.setProperty("--radius-controls", tokens.controls);
+  appliedRadiusStamps.set(root, `${resolvedLevel}:${val}`);
 }
 
 /**
  * Save and immediately apply the border-radius level.
  */
 export function saveUiRadius(level: UiRadiusLevel, customValue?: number): void {
+  const resolvedLevel: UiRadiusLevel =
+    level === "custom" || isPresetRadiusLevel(level) ? level : "default";
   const value =
     typeof customValue === "number" && Number.isFinite(customValue)
       ? customValue
-      : (level in UI_RADIUS_PRESETS
-          ? UI_RADIUS_PRESETS[level as Exclude<UiRadiusLevel, "custom">].controlsRadius
+      : (isPresetRadiusLevel(resolvedLevel)
+          ? UI_RADIUS_PRESETS[resolvedLevel].controlsRadius
           : 16);
 
   try {
-    localStorage.setItem(UI_RADIUS_STORAGE_KEY, level);
+    localStorage.setItem(UI_RADIUS_STORAGE_KEY, resolvedLevel);
     localStorage.setItem(UI_RADIUS_VALUE_STORAGE_KEY, value.toString());
   } catch (e) {
     console.error("Ошибка сохранения скругления UI в localStorage:", e);
   }
-  applyUiRadius(level, value);
+  applyUiRadius(resolvedLevel, value);
   window.dispatchEvent(
-    new CustomEvent("l-mpv-ui-radius-changed", { detail: { level, value } })
+    new CustomEvent("l-mpv-ui-radius-changed", { detail: { level: resolvedLevel, value } })
   );
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 // ─── UI Scale ───────────────────────────────────────────────────────────────
@@ -255,6 +307,7 @@ export function getSavedUiScale(): { mode: UiScaleMode; value: number } {
  */
 export function applyUiScale(mode: UiScaleMode, customValue?: number): void {
   const root = document.documentElement;
+  let effectiveVal = typeof customValue === "number" && Number.isFinite(customValue) ? customValue : 1.0;
   if (mode === "auto") {
     root.style.removeProperty("--ui-scale");
     root.setAttribute("data-ui-scale-mode", "auto");
@@ -265,9 +318,11 @@ export function applyUiScale(mode: UiScaleMode, customValue?: number): void {
       scale = foundPreset && foundPreset.value !== null ? foundPreset.value : 1.0;
     }
     const clampedScale = Math.max(0.7, Math.min(2.0, Number(scale.toFixed(2))));
+    effectiveVal = clampedScale;
     root.style.setProperty("--ui-scale", clampedScale.toString());
     root.setAttribute("data-ui-scale-mode", mode);
   }
+  appliedScaleStamps.set(root, `${mode}:${effectiveVal.toFixed(2)}`);
 }
 
 /**
@@ -287,7 +342,7 @@ export function saveUiScale(mode: UiScaleMode, value?: number): void {
   }
   applyUiScale(mode, scale);
   window.dispatchEvent(new CustomEvent("l-mpv-ui-scale-changed", { detail: { mode, value: scale } }));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 /**
@@ -353,6 +408,7 @@ export function applyUiOpacity(opacity: number): void {
   const shadowAmbientAlpha = (clamped * 0.18).toFixed(2);
   root.style.setProperty("--shadow-alpha", shadowAlpha);
   root.style.setProperty("--shadow-ambient-alpha", shadowAmbientAlpha);
+  appliedOpacityStamps.set(root, clamped);
 }
 
 /**
@@ -367,7 +423,7 @@ export function saveUiOpacity(opacity: number): void {
   }
   applyUiOpacity(clamped);
   window.dispatchEvent(new CustomEvent("l-mpv-ui-opacity-changed", { detail: clamped }));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 
@@ -491,10 +547,9 @@ export async function registerCustomFont(font: {
 }
 
 /**
- * Initializes the active custom font on cold application startup.
+ * Registers the selected font file independently of applying its CSS family.
  */
-export async function initActiveCustomFont(): Promise<void> {
-  const savedFont = getSavedUiFont();
+export async function initActiveCustomFont(savedFont = getSavedUiFont()): Promise<void> {
   if (!savedFont.startsWith("custom:")) {
     return;
   }
@@ -536,27 +591,31 @@ export function getSavedUiFont(): UiFontId {
  * Apply the selected font to the --active-font CSS variable on :root.
  */
 export function applyUiFont(fontId: UiFontId, customFamily?: string): void {
+  const root = document.documentElement;
   const preset = UI_FONT_PRESETS.find((f) => f.id === fontId);
   if (preset) {
-    document.documentElement.style.setProperty("--active-font", preset.fontFamilyVar);
-    document.documentElement.setAttribute("data-ui-font", fontId);
+    root.style.setProperty("--active-font", preset.fontFamilyVar);
+    root.setAttribute("data-ui-font", fontId);
+    appliedFontStamps.set(root, `${fontId}|`);
     return;
   }
 
   if (fontId.startsWith("custom:")) {
+    const storedFamily = customFamily || localStorage.getItem(UI_FONT_FAMILY_STORAGE_KEY) || "";
     const family =
-      customFamily ||
-      localStorage.getItem(UI_FONT_FAMILY_STORAGE_KEY) ||
+      storedFamily ||
       `LMPV_Custom_${fontId.replace(/^custom:/, "").replace(/\.[^/.]+$/, "").replace(/[\s-]/g, "_")}`;
 
-    document.documentElement.style.setProperty("--active-font", `'${family}', sans-serif`);
-    document.documentElement.setAttribute("data-ui-font", "custom");
+    root.style.setProperty("--active-font", `'${family}', sans-serif`);
+    root.setAttribute("data-ui-font", "custom");
+    appliedFontStamps.set(root, `${fontId}|${storedFamily}`);
     return;
   }
 
   // Fallback to Inter by default
-  document.documentElement.style.setProperty("--active-font", "var(--font-inter)");
-  document.documentElement.setAttribute("data-ui-font", "inter");
+  root.style.setProperty("--active-font", "var(--font-inter)");
+  root.setAttribute("data-ui-font", "inter");
+  appliedFontStamps.set(root, "inter|");
 }
 
 /**
@@ -575,7 +634,7 @@ export function saveUiFont(fontId: UiFontId, customFamily?: string): void {
   }
   applyUiFont(fontId, customFamily);
   window.dispatchEvent(new CustomEvent("l-mpv-ui-font-changed", { detail: fontId }));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }
 
 
@@ -603,5 +662,5 @@ export function saveUiSettingsStyle(style: UiSettingsStyle): void {
     console.error("Ошибка сохранения стиля окна настроек в localStorage:", e);
   }
   window.dispatchEvent(new CustomEvent("l-mpv-ui-settings-style-changed", { detail: style }));
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }

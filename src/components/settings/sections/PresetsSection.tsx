@@ -540,10 +540,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
       <div className="preset-card__tags">
         {/* 0. Interface appearance mode (L-MPV / Liquid Glass) */}
         {interfaceLabel && (
-          <div
-            className="preset-tag"
-            title={dict.settings.presets.interfaceThemeTitle(interfaceLabel)}
-          >
+          <div className="preset-tag">
             <Layers size={12} />
             <span>{interfaceLabel}</span>
           </div>
@@ -551,10 +548,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
 
         {/* 0.1 Control bar style (Capsule / Classic) */}
         {barStyleLabel && (
-          <div
-            className="preset-tag"
-            title={dict.settings.presets.controlBarStyleTitle(barStyleLabel)}
-          >
+          <div className="preset-tag">
             <Palette size={12} />
             <span>{barStyleLabel}</span>
           </div>
@@ -640,7 +634,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
 
         {/* 4. Blur */}
         {data.ambient && (
-          <div className="preset-tag" title={dict.settings.presets.ambientTitle}>
+          <div className="preset-tag">
             <Sun size={12} />
             <span>
               {data.ambient.mode === "blur"

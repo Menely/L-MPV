@@ -15,8 +15,19 @@ retain their own appropriate mechanisms.
 - `motionPresets.ts` owns timing/easing for migrated surfaces. Durations are in
   seconds. Do not mirror these values in CSS or close timers.
 - `useMotionAllowed.ts` subscribes to the existing app switch, root class, storage
-  events and OS reduced-motion preference. A single shared subscription serves
-  all mounted surfaces and is released when the last subscriber unmounts.
+  events, animation preference events and OS reduced-motion preference. A single
+  shared subscription serves all mounted surfaces, deduplicates redundant
+  events, and is released when the last subscriber unmounts.
+  `useFeatureMotionAllowed(feature?)` gates individual animation toggles without
+  extra subscriptions when `feature` is omitted.
+- `src/utils/animationPreferences.ts` and `useAnimationPreferences.ts` store
+  granular preferences (`tabStyle`: `off | slide | gooey | rubber`;
+  `surfaceStyle`: `off | slide | fade`; 10 single-effect toggles), sync DOM
+  `data-*` attributes, mirror to `config/settings.json` and presets, and keep
+  in-memory cache consistent if `localStorage.setItem` fails.
+  `useSurfaceAnimationStyle()` subscribes only to `surfaceStyle`.
+  The start screen (`Dot Grid` + `Liquid Ether`) stays independent of the player
+  animation switch while still honoring OS `prefers-reduced-motion`.
 - `MotionSurface.tsx` owns entry, exit, interruption and exit interactivity. It
   retains native DOM refs and does not introduce a layout wrapper. Popovers fade and rise
   without modifying their positioning transform. Dialogs also move by a few pixels.
@@ -82,16 +93,24 @@ running. Never apply automatic `layout` or spring scaling to text-heavy surfaces
 without checking text rasterization and layout costs in WebView2.
 
 Settings modal/sidebar, MediaInfo overlay/native categories, playlist/explorer
-and subtitle modes share `SelectionRail.tsx`. Only the selected surface
-moves (220 ms tween); captions and tab contents remain stationary. Measurements
-use layout offsets, so UI zoom and two-row navigation retain their geometry.
-Resize snaps the marker to the new layout; repeated selections reverse from the
-current painted transform. Off/reduced cancels movement immediately. A scoped
-background override in the `selection-rail` cascade layer prevents legacy capsule
-important rules from painting a second selection. Direct captions keep weight 500
+and subtitle modes share `SelectionRail.tsx`, configured via
+`AnimationsSettingsSection.tsx` (`tabStyle`: `off | slide | gooey | rubber`).
+Only the selected surface moves (220 ms tween in `slide`); captions and tab
+contents remain stationary. `gooey` (`gooeyPhysics.ts`, `gooeyWebglEngine.ts`)
+uses a pooled WebGL2 SDF metaball overlay (`MAX_GL_POOL = 2`) with reusable
+snapshot buffers (zero per-frame allocations); `rubber` (`rubberSegmentPhysics.ts`,
+`rubberSegmentDom.ts`) drives an isolated `clip-path` overlay; `ChaptersModal`
+opts out of gooey particles via `gooey={false}`. Shared fractional padding-box
+math lives in `railGeometry.ts`. Measurements account for UI zoom and borders;
+resize snaps the marker to the new layout while a `childList`-only
+`MutationObserver` ignores text updates. Off/reduced cancels movement
+immediately. A scoped background override in the `selection-rail` cascade
+layer prevents legacy capsule important rules from painting a second selection,
+and drops the `background-color` transition on activation so fading hover veils
+never stack over the arriving marker or canvas. Direct captions keep weight 500
 in both states. Unequal chip widths/radii tween on the absolute decoration only;
-the content layout does not animate. Child/text changes refresh its measurement.
-The standalone window uses the rail without requiring a Motion provider.
+the content layout does not animate. The standalone window uses the rail without
+requiring a Motion provider.
 Transport glyphs grow to 1.06 without overshoot; press compresses to 0.97. Buttons
 and labels stay stationary. SVGs use an explicit border-box transform origin;
 hover never adds a vertical translation.
@@ -141,11 +160,11 @@ OSD remains a simple CSS feedback animation. Its removal delay matches the
 at zero if animations are disabled during the fade.
 
 Seek and volume use `useFeedbackLifetime.ts`: hold time (650/900 ms) remains
-readable in every policy; only the fade is optional. CSS owns
-`--t-feedback-exit` (180 ms), which the hook reads when fading starts. Replacement
-feedback cancels the old hold/fade; switching off/reduced during exit removes
-retained feedback immediately. Keep hold, hover-intent and animation durations
-separate.
+readable in every policy; only the fade is optional via a single
+`useFeatureMotionAllowed(feature)` subscription. CSS owns `--t-feedback-exit`
+(180 ms), which the hook reads when fading starts. Replacement feedback cancels
+the old hold/fade; switching off/reduced during exit removes retained feedback
+immediately. Keep hold, hover-intent and animation durations separate.
 
 Navigation portals inherit presence even outside the drawer DOM. During parent
 exit they become inert and release outside/key/position observers. Saved-list

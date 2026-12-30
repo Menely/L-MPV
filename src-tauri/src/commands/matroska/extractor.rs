@@ -98,7 +98,7 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
             .build(raw_cues)?;
 
         eprintln!(
-            "[L-MPV MatroskaParser] Дорожка №{} ({}) извлечена стратегией «{}»: {} реплик, заголовки {:?}, всего {:?}",
+            "[L-MPV MatroskaParser] Track #{} ({}) extracted using {}: {} cues, headers {:?}, total {:?}",
             track.track_number,
             track.codec_id,
             strategy,
@@ -120,9 +120,9 @@ impl<'a> MatroskaSubtitleExtractor<'a> {
             if !locations.is_empty() {
                 match self.read_cues_by_index(&locations, track) {
                     Ok(cues) if !cues.is_empty() => return Ok((cues, "индекс Cues")),
-                    Ok(_) => eprintln!("[L-MPV MatroskaParser] Индекс Cues пуст, откат на линейный скан"),
+                    Ok(_) => eprintln!("[L-MPV MatroskaParser] Empty Cues index; falling back to a linear scan"),
                     Err(e) if e.contains("limit exceeded") => return Err(e),
-                    Err(e) => eprintln!("[L-MPV MatroskaParser] Ошибка Cues ({}), откат на линейный скан", e),
+                    Err(e) => eprintln!("[L-MPV MatroskaParser] Cues error ({}); falling back to a linear scan", e),
                 }
             }
         }

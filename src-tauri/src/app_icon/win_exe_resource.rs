@@ -280,7 +280,7 @@ mod windows_impl {
                     crate::logging::log_info(
                         "app-icon-exe",
                         &format!(
-                            "Иконка exe ({variant_id}) подготовлена и применится при закрытии плеера (блокировка: {detach_err})"
+                            "Executable icon ({variant_id}) staged for replacement when the player exits: {detach_err}"
                         ),
                     );
                     Ok(())
@@ -324,7 +324,7 @@ mod windows_impl {
                 if let Err(err) = apply_exe_icon_blocking(&path_owned, variant_id) {
                     crate::logging::log_warn(
                         "app-icon-exe",
-                        &format!("Не удалось обновить иконку файла exe: {err}"),
+                        &format!("Failed to update the executable icon: {err}"),
                     );
                 }
             })
@@ -518,7 +518,7 @@ mod tests {
         };
 
         let temp_copy = std::env::temp_dir().join("lmpv_test_icon_patch.exe");
-        fs::copy(&target_exe, &temp_copy).expect("копирование exe для теста");
+        fs::copy(&target_exe, &temp_copy).expect("Test executable should copy successfully");
 
         let res = patch_pe_icon_resources(&temp_copy, "sunset");
         let patched_size = fs::metadata(&temp_copy).map(|m| m.len()).unwrap_or(0);

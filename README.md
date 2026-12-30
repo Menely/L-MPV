@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/badge/Version-2.8.6-10b981?style=for-the-badge&labelColor=21262d" alt="Version 2.8.6"></a>
+  <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/badge/Version-2.8.7-10b981?style=for-the-badge&labelColor=21262d" alt="Version 2.8.7"></a>
   <a href="https://github.com/Menely/L-MPV/releases"><img src="https://img.shields.io/github/downloads/Menely/L-MPV/total?style=for-the-badge&logo=github&logoColor=white&label=Downloads&color=0891b2&labelColor=21262d" alt="Downloads"></a>
   <a href="https://t.me/+_ngzHkrUNZs5YzQ6"><img src="https://img.shields.io/badge/Telegram-Channel-229ed9?style=for-the-badge&logo=telegram&logoColor=white&labelColor=21262d" alt="Telegram Channel"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-4f46e5?style=for-the-badge&labelColor=21262d" alt="GPLv3 License"></a>
@@ -243,7 +243,7 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 
 - **High-Quality Pipeline:** Powered by `vo=gpu-next`, native Direct3D 11 (`gpu-api=d3d11`), hardware decoding (`hwdec=auto-safe`), and perceptual gamut mapping (`gamut-mapping-mode=perceptual`).
 - **Image Scaling:** Reference `scale=spline36` and `cscale=spline36` interpolation algorithms delivering image scaling and color interpolation.
-- **HDR and tone mapping:** Automatic tone mapping and display color-space hints, with configurable HDR processing options.
+- **Display-aware HDR & Dolby Vision Safe Mode:** Per-monitor Windows HDR/SDR detection (`Auto / HDR / SDR`) updates live when moving the window between displays, keeps the last confirmed mode if a probe fails, and applies color-management changes transactionally. Configurable tone-mapping curves (`auto`, `bt.2390`, `bt.2446a`, `spline`) and an optional **Dolby Vision Safe Mode** (`enhancement-layer=no`) are available under Video & Audio Settings while keeping `vo=gpu-next` and `Liquid Glass` active.
 - **Dithering & Debanding:** Adaptive spatial-temporal blue-noise dithering (`dither-depth=auto`) matched to your monitor bit-depth, and an optional GPU debanding shader (`deband`) with balanced strength presets to reduce visible gradient bands in anime and web rips.
 - **Automatic window sizing:** Adapts window geometry to the video aspect ratio and monitor scaling. Fit mode, fullscreen and size constraints can still leave black bars.
 - **Automatic zoom and pan reset:** Resets video zoom and pan when opening a new media file.
@@ -314,6 +314,7 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
 - **Direct Copy for External Files:** duplicates loaded external subtitles without invoking FFmpeg (with robust relative path resolution).
 - **Flexible Output Paths:** Save extracted files alongside the video or choose any custom destination via Windows Explorer.
 - **Organic Progress Wave & Cancellation:** Dual-layer fluid meniscus animation, clean percentage tracking, and hover-to-cancel action directly inside the track menu.
+- **Atomic Staging & Coordinated Cancellation:** Extracts into a temporary `.part` file beside the target and atomically replaces the destination only on success (preserving any existing file on failure or cancel). Caps FFmpeg stderr diagnostics while fully draining the pipe, ignores late progress updates after cancellation, and reports the actual saved filename.
 
 </details>
 
@@ -395,7 +396,7 @@ The creation and ongoing evolution of **L-MPV** have been made possible thanks t
   - Micro-optical compensation for circular Play/Pause button (`transform: translateX(1px)`) aligning the triangle centroid;
   - Custom vector **Play** button (`AppPlayIcon`) and empty-state emblem shaped after the L-MPV app icon, automatically tinted to the active theme accent;
   - **App Icon Color Schemes (10 Gradient & 10 Solid Presets):** Choose a gradient or solid logo color in the Appearance tab, updating the emblem across the UI, Windows taskbar icon, registered video/audio file icons, and `l-mpv.exe` (when the directory is writable);
-  - Compact interface animations toggle (`On / Off`) integrated directly into the Interface Settings card;
+  - Dedicated **Animations** section with a global `On / Off` switch, tab transition styles (`Off`, `Slide`, `Gooey Nav`, `Rubber`), window/menu/panel styles (`Off`, `Slide`, `Fade`), and 10 individual effect switches synced with portable settings and presets;
   - Standardized transport button scale (`size=18` for Repeat and Shuffle) and relaxed token spacing (`gap: var(--space-2)`) for Skip Opening;
   - Enhanced nested card opacity differentiation for Capsule mode (`--capsule-island-fill`);
   - First-line alignment for settings checkboxes and options with unified `SettingsIcon` slots.
@@ -840,7 +841,7 @@ The installer is written to `src-tauri/target/release/bundle/nsis/`. Tauri may d
 
 ```powershell
 npm run build
-npm run test:motion
+npm test
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 

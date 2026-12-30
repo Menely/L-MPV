@@ -14,7 +14,7 @@ import { useExplorerDirectory } from "../../hooks/useExplorerDirectory";
 import { useWatchHistory } from "../../hooks/useWatchHistory";
 import { LiveWatchProgressBar, WatchProgressBar } from "./WatchProgressBar";
 import { openExplorerFile, isExplorerCurrentFile, savedExplorerFilter, EXPLORER_FILTER_KEY, isExplorerPlayable, type ExplorerEntry } from "../../utils/explorerPanel";
-import { bindExplorerHistoryMouse } from "../../utils/explorerHistory";
+import { useExplorerHistoryMouse } from "../../hooks/useExplorerHistoryMouse";
 import { ExplorerPath } from "./ExplorerPath";
 import { NavigationPopover } from "./NavigationPopover";
 import { notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
@@ -62,32 +62,10 @@ export function ExplorerPanel({ active, panelActive = active, onRequestActivate,
   }, []);
   const operation = useRef(0);
   const openingRef = useRef(false);
-  const pendingDirection = useRef<-1 | 1 | null>(null);
-  const historyActions = useRef({ active, back, forward, canGoBack, canGoForward, onSearch, onRequestActivate });
-  historyActions.current = { active, back, forward, canGoBack, canGoForward, onSearch, onRequestActivate };
-  useEffect(() => {
-    if (!panelActive || !isPresent) { pendingDirection.current = null; return; }
-    return bindExplorerHistoryMouse(window, direction => {
-      const actions = historyActions.current;
-      if (direction < 0 ? !actions.canGoBack : !actions.canGoForward) return;
-      if (!actions.active) {
-        pendingDirection.current = direction;
-        actions.onRequestActivate?.();
-        return;
-      }
-      actions.onSearch(""); setOpenError(null);
-      void (direction < 0 ? actions.back() : actions.forward());
-    });
-  }, [isPresent, panelActive]);
-  useEffect(() => {
-    if (!panelActive || !isPresent) { pendingDirection.current = null; return; }
-    if (!active || pendingDirection.current === null) return;
-    const direction = pendingDirection.current;
-    pendingDirection.current = null;
-    const actions = historyActions.current;
-    actions.onSearch(""); setOpenError(null);
-    void (direction < 0 ? actions.back() : actions.forward());
-  }, [active, isPresent, panelActive]);
+  useExplorerHistoryMouse({
+    active, panelActive, isPresent, back, forward, canGoBack, canGoForward, onRequestActivate,
+    onNavigate: () => { onSearch(""); setOpenError(null); },
+  });
   useEffect(() => {
     openingRef.current = false;
     setOpening(null);

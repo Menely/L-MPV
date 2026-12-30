@@ -37,6 +37,35 @@ pub fn default_true() -> bool {
 
 // ─── Configuration & Persistence ──────────────────────────
 
+/// Granular animation preferences persisted inside `UiSettings`.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+pub struct AnimationPreferencesSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hover_rail: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_morph: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rolling_digits: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_ribbon: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seek_ruler: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline_pulse: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screenshot_flight: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hud_toast: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub liquid_progress: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_charts: Option<bool>,
+}
+
 /// User interface settings persisted in config/settings.json.
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct UiSettings {
@@ -80,6 +109,10 @@ pub struct UiSettings {
     pub time_format: Option<String>,
     #[serde(default)]
     pub animations_enabled: Option<bool>,
+    #[serde(default)]
+    pub tab_animation_style: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animation_preferences: Option<AnimationPreferencesSettings>,
     #[serde(default)]
     pub show_track_names: Option<bool>,
     #[serde(default)]
@@ -151,6 +184,9 @@ pub struct AppSettings {
     /// Action on video end: true — play next video, false — do nothing.
     #[serde(default = "default_true")]
     pub play_next_on_end: bool,
+    /// Lock interactive window resizing to the video aspect ratio (true by default).
+    #[serde(default = "default_true")]
+    pub lock_window_aspect_ratio: bool,
     /// Application launch counter for periodic background update checks.
     #[serde(default)]
     pub launch_count: u64,
@@ -170,6 +206,17 @@ pub struct AppSettings {
     /// `None` = enabled by default.
     #[serde(default)]
     pub audio_limiter_enabled: Option<bool>,
+
+    /// HDR display routing mode: `"auto"` (detect Windows HDR per monitor) / `"hdr"` / `"sdr"`.
+    /// `None` = `"auto"`.
+    #[serde(default)]
+    pub hdr_target_mode: Option<String>,
+
+    /// Dolby Vision Safe Mode: disables the optional Profile 7 enhancement layer
+    /// while keeping Dolby Vision metadata and the current renderer.
+    /// `None` = `false` (disabled by default).
+    #[serde(default)]
+    pub dolby_vision_safe_mode: Option<bool>,
 
     /// HDR tone-mapping algorithm: `"auto"` / `"bt.2446a"` / `"spline"` / `"bt.2390"`.
     /// `None` = mpv default (`"auto"`).
@@ -249,12 +296,15 @@ impl Default for AppSettings {
             subtitles_avoid_ui: false,
             screenshot_subtitles: false,
             play_next_on_end: true,
+            lock_window_aspect_ratio: true,
             launch_count: 0,
             postponed_until_launch: 0,
             last_version: String::new(),
             ui: UiSettings::default(),
             // New optimization fields — None guarantees reading legacy settings.json without errors.
             audio_limiter_enabled: None,
+            hdr_target_mode: None,
+            dolby_vision_safe_mode: None,
             tone_mapping: None,
             hdr_contrast_recovery: None,
             dither_depth: None,
@@ -317,7 +367,7 @@ impl AppSettings {
                     }
                     return normalized;
                 }
-                eprintln!("L-MPV: Предупреждение: ошибка полного парсинга settings.json, попытка частичного восстановления");
+                eprintln!("L-MPV: Failed to parse settings.json; attempting partial recovery");
                 if let Ok(value) = serde_json::from_str::<serde_json::Value>(&content) {
                     let mut fallback = AppSettings::default();
                     if let Some(ui_value) = value.get("ui") {
@@ -356,6 +406,9 @@ impl AppSettings {
                     }
                     if let Some(value) = value.get("play_next_on_end").and_then(|item| item.as_bool()) {
                         fallback.play_next_on_end = value;
+                    }
+                    if let Some(value) = value.get("lock_window_aspect_ratio").and_then(|item| item.as_bool()) {
+                        fallback.lock_window_aspect_ratio = value;
                     }
                     if let Some(value) = value.get("launch_count").and_then(|item| item.as_u64()) {
                         fallback.launch_count = value;
@@ -495,6 +548,25 @@ impl AppSettings {
     {
         let dir = get_app_dir()?;
         Self::update(&dir, update)
+    }
+
+    pub(super) fn update_video_color<T, R: FnOnce() -> Result<(), String>>(
+        update: impl FnOnce(&mut Self) -> Result<(T, R), String>,
+    ) -> Result<T, String> {
+        let config_dir = get_app_dir()?;
+        let _guard = Self::lock_settings_file(&config_dir)?;
+        let path = Self::settings_path(&config_dir);
+        let mut settings = Self::load_for_mutation_locked(&config_dir, &path);
+        let (value, rollback) = update(&mut settings)?;
+        if let Err(error) = settings.save_unlocked(&config_dir) {
+            if let Err(restore_error) = rollback() {
+                crate::logging::log_warn("hdr", &format!("Failed to restore video settings: {restore_error}"));
+            }
+            return Err(error);
+        }
+        let stamp = Self::read_file_stamp(&path);
+        Self::store_cached_settings(path, &settings, stamp);
+        Ok(value)
     }
 
     pub(super) fn update_audio_processing(
@@ -759,6 +831,8 @@ mod settings_tests {
 
         let loaded = AppSettings::load_result(&root).unwrap();
         assert_eq!(loaded.audio_limiter_enabled, None);
+        assert_eq!(loaded.hdr_target_mode, None);
+        assert_eq!(loaded.dolby_vision_safe_mode, None);
         assert_eq!(loaded.tone_mapping, None);
         assert_eq!(loaded.hdr_contrast_recovery, None);
         assert_eq!(loaded.dither_depth, None);
@@ -777,6 +851,8 @@ mod settings_tests {
 
         AppSettings::update(&root, |s| {
             s.audio_limiter_enabled = Some(false);
+            s.hdr_target_mode = Some("sdr".to_string());
+            s.dolby_vision_safe_mode = Some(true);
             s.tone_mapping = Some("bt.2446a".to_string());
             s.hdr_contrast_recovery = Some(0.3);
             s.dither_depth = Some("10".to_string());
@@ -788,6 +864,8 @@ mod settings_tests {
 
         let loaded = AppSettings::load_result(&root).unwrap();
         assert_eq!(loaded.audio_limiter_enabled, Some(false));
+        assert_eq!(loaded.hdr_target_mode.as_deref(), Some("sdr"));
+        assert_eq!(loaded.dolby_vision_safe_mode, Some(true));
         assert_eq!(loaded.tone_mapping.as_deref(), Some("bt.2446a"));
         assert_eq!(loaded.hdr_contrast_recovery, Some(0.3));
         assert_eq!(loaded.dither_depth.as_deref(), Some("10"));

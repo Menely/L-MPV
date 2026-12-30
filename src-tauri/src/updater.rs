@@ -40,7 +40,7 @@ fn save_update_resume_session(
         if let Err(err) = std::fs::create_dir_all(parent) {
             crate::logging::log_warn(
                 "updater",
-                &format!("Не удалось создать каталог для update_resume.json: {err}"),
+                &format!("Failed to create the directory for update_resume.json: {err}"),
             );
             return;
         }
@@ -50,14 +50,14 @@ fn save_update_resume_session(
             if let Err(err) = std::fs::write(&path, json) {
                 crate::logging::log_warn(
                     "updater",
-                    &format!("Не удалось сохранить update_resume.json: {err}"),
+                    &format!("Failed to save update_resume.json: {err}"),
                 );
             }
         }
         Err(err) => {
             crate::logging::log_warn(
                 "updater",
-                &format!("Не удалось сериализовать update_resume.json: {err}"),
+                &format!("Failed to serialize update_resume.json: {err}"),
             );
         }
     }
@@ -437,13 +437,13 @@ async fn fetch_checksum_manifest(
         None => {
             if let Some(legacy_files) = get_legacy_checksums(&release.tag_name) {
                 eprintln!(
-                    "L-MPV: использована встроенная база контрольных сумм для релиза {}",
+                    "L-MPV: Using built-in checksums for release {}",
                     release.tag_name
                 );
                 crate::logging::log_warn(
                     "updater",
                     &format!(
-                        "Использована встроенная база контрольных сумм для релиза {} (манифест отсутствует)",
+                        "Using built-in checksums for release {} (manifest unavailable)",
                         release.tag_name
                     ),
                 );
@@ -550,7 +550,7 @@ pub async fn check_launch_and_update() -> Result<Option<UpdateInfo>, String> {
                 }
             },
         )?;
-        println!("L-MPV запуск №{}", settings.launch_count);
+        println!("L-MPV launch #{}", settings.launch_count);
     }
 
     if !should_check {
@@ -559,15 +559,15 @@ pub async fn check_launch_and_update() -> Result<Option<UpdateInfo>, String> {
 
     match fetch_latest_release_internal().await {
         Ok(info) if info.has_update => {
-            println!("Обнаружено обновление: {}", info.latest_version);
+            println!("Update available: {}", info.latest_version);
             Ok(Some(info))
         }
         Ok(_) => Ok(None),
         Err(e) => {
-            eprintln!("Фоновая проверка обновлений не удалась (оффлайн): {}", e);
+            eprintln!("Background update check failed: {}", e);
             crate::logging::log_warn(
                 "updater",
-                &format!("Фоновая проверка обновлений не удалась (оффлайн): {e}"),
+                &format!("Background update check failed: {e}"),
             );
             Ok(None)
         }
@@ -591,15 +591,15 @@ pub async fn check_for_updates() -> Result<UpdateInfo, String> {
             },
         ) {
             eprintln!(
-                "L-MPV: не удалось сбросить откладывание обновления: {}",
+                "L-MPV: Failed to reset the update deferral: {}",
                 error
             );
             crate::logging::log_warn(
                 "updater",
-                &format!("Не удалось сбросить откладывание обновления: {error}"),
+                &format!("Failed to reset the update deferral: {error}"),
             );
         } else {
-            println!("L-MPV: сброшен счётчик откладывания обновлений после ручной проверки");
+            println!("L-MPV: Reset the update deferral after a manual check");
         }
     }
 
@@ -616,7 +616,7 @@ pub fn postpone_update() -> Result<(), String> {
         },
     )?;
     println!(
-        "L-MPV: проверка обновлений отложена на 15 запусков (до запуска №{})",
+        "L-MPV: Deferred the update check for 15 launches (until launch #{})",
         settings.postponed_until_launch
     );
     Ok(())
@@ -775,10 +775,10 @@ async fn prepare_and_stage_update(
                 ));
             }
 
-            eprintln!("L-MPV: {} проверен (blake3 {})", asset.name, actual_hash);
+            eprintln!("L-MPV: Verified {} (BLAKE3 {})", asset.name, actual_hash);
             crate::logging::log_info(
                 "updater",
-                &format!("{} проверен (blake3 {})", asset.name, actual_hash),
+                &format!("Verified {} (BLAKE3 {})", asset.name, actual_hash),
             );
             if total_bytes == 0 && downloaded_bytes > last_emitted_bytes {
                 last_emitted_bytes = downloaded_bytes;
@@ -1091,7 +1091,7 @@ mod tests {
         };
         save_update_resume_session(&dir, &session);
 
-        let loaded = take_update_resume_session(&dir).expect("сессия обязана прочитаться");
+        let loaded = take_update_resume_session(&dir).expect("Resume session should be readable");
         assert_eq!(loaded.path, session.path);
         assert!((loaded.position - 123.45).abs() < 0.001);
         assert!(loaded.paused);
@@ -1178,15 +1178,15 @@ mod tests {
     fn проверка_наличия_хэшей_для_исторических_релизов() {
         use super::get_legacy_checksums;
 
-        let v256 = get_legacy_checksums("v2.5.6").expect("v2.5.6 обязан присутствовать");
+        let v256 = get_legacy_checksums("v2.5.6").expect("v2.5.6 should be present");
         assert!(v256.contains_key("l-mpv.exe"));
 
-        let v253 = get_legacy_checksums("2.5.3").expect("2.5.3 без v обязан резолвиться");
+        let v253 = get_legacy_checksums("2.5.3").expect("2.5.3 should resolve without a v prefix");
         assert!(v253.contains_key("l-mpv.exe"));
         assert!(v253.contains_key("libmpv-2.dll"));
         assert!(v253.contains_key("mediainfo.dll"));
 
-        let v200 = get_legacy_checksums("v2.0.0").expect("v2.0.0 обязан присутствовать");
+        let v200 = get_legacy_checksums("v2.0.0").expect("v2.0.0 should be present");
         assert!(v200.contains_key("l-mpv.exe"));
 
         assert!(get_legacy_checksums("v9.9.9").is_none());

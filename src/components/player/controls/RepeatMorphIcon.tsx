@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   MORPH_EASE,
   MorphStrokeSvg,
@@ -48,7 +48,7 @@ export const RepeatMorphIcon: React.FC<RepeatMorphIconProps> = React.memo(({
   size = 18,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const cycleTurns = useStepCounter(mode);
   const spinTransition = resolveMorphTransition(motionAllowed, CYCLE_SPIN_TRANSITION);
   const badgeTransition = resolveMorphTransition(motionAllowed, BADGE_SPRING_TRANSITION);

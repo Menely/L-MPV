@@ -4,7 +4,7 @@ import { Camera } from "lucide-react";
 import * as m from "motion/react-m";
 import { getActiveUiScale } from "../../theme/tokens";
 import { supportsTimelineThumbnail } from "../../utils/timelineThumbnail";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   SCREENSHOT_ARRIVE_MS,
   SCREENSHOT_FLIGHT_DURATION_SEC,
@@ -127,7 +127,7 @@ function resolveFlightGeometry(
  * pauses briefly so the user can see it, then glides smoothly into the camera icon while shrinking.
  */
 export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("screenshotFlight");
   const [flight, setFlight] = useState<ActiveFlight | null>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const nextIdRef = useRef(0);
@@ -137,7 +137,9 @@ export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
   useEffect(() => {
     const revokeActive = () => {
       if (activeUrlRef.current) {
-        URL.revokeObjectURL(activeUrlRef.current);
+        if (activeUrlRef.current.startsWith("blob:")) {
+          URL.revokeObjectURL(activeUrlRef.current);
+        }
         activeUrlRef.current = null;
       }
     };
@@ -158,9 +160,10 @@ export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
 
     let clearTimer: number | null = null;
     let arriveTimer: number | null = null;
+    let activeFlightId: number | null = null;
     let disposed = false;
 
-    const unsubscribe = subscribeScreenshotEffect(({ kind, capture }) => {
+    const unsubscribe = subscribeScreenshotEffect(({ kind, capture, preview }) => {
       cancelInFlight();
       revokeActive();
       if (arriveTimer !== null) {
@@ -169,8 +172,10 @@ export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
       }
 
       const id = ++nextIdRef.current;
+      activeFlightId = id;
       const geometry = resolveFlightGeometry(layerRef.current, capture);
-      setFlight({ id, kind, ...geometry, thumbUrl: null });
+      const immediateThumb = preview?.dataUrl || null;
+      setFlight({ id, kind, ...geometry, thumbUrl: immediateThumb });
 
       if (geometry.hasControlTarget) {
         arriveTimer = window.setTimeout(() => {
@@ -184,11 +189,33 @@ export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
       if (clearTimer !== null) window.clearTimeout(clearTimer);
       clearTimer = window.setTimeout(() => {
         if (!disposed) {
+          if (activeFlightId === id) activeFlightId = null;
           revokeActive();
           setFlight((curr) => (curr?.id === id ? null : curr));
         }
         clearTimer = null;
       }, FLIGHT_CLEANUP_MS);
+
+      if (immediateThumb) {
+        return;
+      }
+
+      if (preview?.relPath) {
+        // Load the exact saved screenshot file (also warms the 480px gallery thumbnail cache).
+        void invoke<ArrayBuffer>("get_screenshot_thumbnail", {
+          relPath: preview.relPath,
+          maxWidth: 480,
+        })
+          .then((bytes) => {
+            if (disposed || activeFlightId !== id || !bytes.byteLength) return;
+            const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+            revokeActive();
+            activeUrlRef.current = url;
+            setFlight((curr) => (curr && curr.id === id ? { ...curr, thumbUrl: url } : curr));
+          })
+          .catch(() => {});
+        return;
+      }
 
       if (capture && supportsTimelineThumbnail(capture.path, capture.hasVideo)) {
         const reqId = `shot-fly-${Date.now().toString(36)}-${id}`;
@@ -196,15 +223,15 @@ export const ScreenshotFlashOverlay = memo(function ScreenshotFlashOverlay() {
         void invoke<ArrayBuffer>("get_timeline_thumbnail", {
           path: capture.path,
           seconds: Math.max(0, capture.position),
-          exact: false,
-          refresh: false,
+          exact: true,
+          refresh: true,
           requestId: reqId,
           videoTrack: capture.videoTrack,
           width: 320,
         })
           .then((bytes) => {
             if (activeRequestIdRef.current === reqId) activeRequestIdRef.current = null;
-            if (disposed || nextIdRef.current !== id || !bytes.byteLength) return;
+            if (disposed || activeFlightId !== id || !bytes.byteLength) return;
             const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
             revokeActive();
             activeUrlRef.current = url;

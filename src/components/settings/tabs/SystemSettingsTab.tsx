@@ -343,7 +343,7 @@ export function SystemSettingsTab(): React.ReactElement {
             <ExternalLink size={14} />{i.btnWindowsParams}
           </button>
           <button type="button" disabled={busy} onClick={handleUnregisterFileAssoc}
-            className="settings-action-btn settings-action-btn--danger" title={i.btnUnlinkFilesTooltip}>
+            className="settings-action-btn settings-action-btn--danger">
             {renderBusyIcon(isUnregistering, <Trash2 size={14} />)}
             {isUnregistering ? i.statusUnlinkingShort : i.btnUnlinkFiles}
           </button>

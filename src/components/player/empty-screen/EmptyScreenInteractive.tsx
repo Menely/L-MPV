@@ -1,8 +1,9 @@
+import { useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
 import { DotGridField } from "./DotGridField";
 import type { EmptyScreenPalette } from "./emptyScreenTypes";
 import { EtherBrandMark } from "./EtherBrandMark";
+import { StaticBrandSvg } from "./StaticBrandSvg";
 import {
   observeEmptyScreenPalette,
   readEmptyScreenPalette,
@@ -16,14 +17,14 @@ export interface EmptyScreenInteractiveProps {
 
 /**
  * Deferred interactive layer for EmptyScreen (Canvas 2D Dot Grid + WebGL Liquid Ether).
- * Takes over seamlessly over the pixel-matched static SVG once WebGL paints its first frame.
  */
 export default function EmptyScreenInteractive({
   containerRef,
   paused,
   onShaderReady,
 }: EmptyScreenInteractiveProps) {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = !useReducedMotion();
+
   const [palette, setPalette] = useState<EmptyScreenPalette>(() =>
     readEmptyScreenPalette(),
   );
@@ -37,6 +38,12 @@ export default function EmptyScreenInteractive({
         ? Math.max(1, Math.round(window.innerHeight))
         : 750,
   }));
+
+  useEffect(() => {
+    if (!motionAllowed) {
+      onShaderReady();
+    }
+  }, [motionAllowed, onShaderReady]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -72,12 +79,16 @@ export default function EmptyScreenInteractive({
         containerRef={containerRef}
       />
       <div className="empty-screen__brand empty-screen__brand--live">
-        <EtherBrandMark
-          palette={palette}
-          motionAllowed={motionAllowed}
-          paused={paused}
-          onReady={onShaderReady}
-        />
+        {motionAllowed ? (
+          <EtherBrandMark
+            palette={palette}
+            motionAllowed={motionAllowed}
+            paused={paused}
+            onReady={onShaderReady}
+          />
+        ) : (
+          <StaticBrandSvg />
+        )}
       </div>
     </>
   );

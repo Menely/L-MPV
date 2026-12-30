@@ -7,17 +7,21 @@
 //! - `thumbs.rs` — streaming decoder, thread-local SIMD resizer, BLAKE3 disk cache + async writer;
 //! - `shell.rs` — root resolution cache, sandbox traversal checks, clipboard, Recycle Bin, and Explorer/Viewer shell actions.
 
+mod drag_preview;
 mod manifest;
 mod naming;
 mod shell;
 mod thumbs;
 pub mod types;
+#[cfg(windows)]
+mod win_drag;
 
 pub use manifest::{flush_screenshots_manifest, register_player_screenshot};
 pub use naming::{
     derive_title_folder_name, resolve_title_screenshot_target,
     resolve_title_screenshot_target_for_mpv,
 };
+pub(crate) use thumbs::encode_image_jpeg;
 pub use types::{
     DeleteScreenshotsResult, ResolvedScreenshotTarget, ScreenshotFileItem, ScreenshotFolderNode,
     ScreenshotsFolderSnapshot,
@@ -119,6 +123,91 @@ pub async fn copy_screenshot_to_clipboard(
     })
     .await
     .map_err(|e| format!("Failed to copy to clipboard: {e}"))?
+}
+
+/// Starts a native drag-and-drop of one or more L-MPV screenshots to Windows Explorer or other apps.
+#[tauri::command]
+pub async fn start_screenshot_drag(
+    state: State<'_, PlayerState>,
+    window: tauri::WebviewWindow,
+    rel_paths: Vec<String>,
+) -> Result<(), String> {
+    if rel_paths.is_empty() {
+        return Err("No screenshots to drag".into());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (state, window);
+        return Err("Native screenshot drag-out is only supported on Windows".into());
+    }
+    #[cfg(windows)]
+    {
+        let mpv = Arc::clone(&state.mpv);
+
+        // Resolve + validate + render the rounded drag card off the UI thread;
+        // the modal OLE drag runs on the window's STA main thread.
+        let (abs_paths, preview) = tauri::async_runtime::spawn_blocking(move || {
+            let root = resolve_screenshots_root_from_mpv(&mpv)?;
+            let mut seen = std::collections::HashSet::with_capacity(rel_paths.len());
+            let mut abs_paths: Vec<PathBuf> = Vec::with_capacity(rel_paths.len());
+            let mut first_rel: Option<String> = None;
+
+            for rel in &rel_paths {
+                let (norm_rel, canonical) = resolve_inside_root(&root, rel)?;
+                let slash = to_slash_string(&norm_rel);
+                if !seen.insert(slash.to_lowercase()) {
+                    continue;
+                }
+                if !is_file_tracked_for_root(&root, &slash)? {
+                    return Err("File does not belong to the player gallery".into());
+                }
+                if !canonical.is_file() || !is_supported_image(&canonical) {
+                    return Err("Screenshot file not found".into());
+                }
+                if first_rel.is_none() {
+                    first_rel = Some(slash);
+                }
+                abs_paths.push(canonical);
+            }
+
+            if abs_paths.is_empty() {
+                return Err("No screenshots to drag".into());
+            }
+
+            let source_image = first_rel
+                .as_deref()
+                .and_then(|rel| load_or_encode_thumbnail(&root, rel, DEFAULT_THUMB_WIDTH).ok())
+                .and_then(|jpeg| image::load_from_memory(&jpeg).ok())
+                .or_else(|| image::open(&abs_paths[0]).ok())
+                .ok_or_else(|| "Failed to decode screenshot preview".to_string())?;
+
+            let preview = drag_preview::build_drag_preview(&source_image, abs_paths.len())?;
+
+            Ok::<_, String>((abs_paths, preview))
+        })
+        .await
+        .map_err(|e| format!("Failed to start drag: {e}"))??;
+
+        let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        window
+            .run_on_main_thread(move || {
+                let result = win_drag::start_files_drag(&abs_paths, &preview)
+                    .map_err(|e| format!("Failed to start drag: {e}"));
+                if let Err(e) = &result {
+                    crate::logging::log_warn("screenshots", &format!("start_screenshot_drag: {e}"));
+                }
+                let _ = tx.send(result);
+            })
+            .map_err(|e| format!("Failed to start drag: {e}"))?;
+
+        // Wait on the blocking pool so the modal OLE drag does not pin a Tokio worker thread.
+        tauri::async_runtime::spawn_blocking(move || {
+            rx.recv()
+                .map_err(|e| format!("Failed to start drag: {e}"))?
+        })
+        .await
+        .map_err(|e| format!("Failed to start drag: {e}"))?
+    }
 }
 
 /// Moves selected screenshots inside the screenshots directory to the Recycle Bin.

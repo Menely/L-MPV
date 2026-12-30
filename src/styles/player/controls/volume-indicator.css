@@ -125,8 +125,8 @@ html.no-animations .volume-feedback__value {
   z-index: var(--z-float);
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px 8px 10px;
+  gap: 11px;
+  padding: 9px 16px 9px 13px;
   background: var(--bg-pill);
   border: 1px solid var(--border-pill);
   border-radius: var(--radius-controls, 16px);
@@ -152,18 +152,13 @@ html.no-animations .volume-feedback__value {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-control, 8px);
-  background: var(--surface-level-3);
-  border: 1px solid rgba(255, 255, 255, 0.12);
   flex-shrink: 0;
 }
 
 .volume-feedback-osd__icon-slot svg {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
   pointer-events: none;
 }

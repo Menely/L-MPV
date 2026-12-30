@@ -7,6 +7,8 @@
  * - "volume_right": Right of the volume percentage (in the bottom control bar)
  */
 
+import { dispatchSettingsChanged } from "../theme/events";
+
 export type TimeDisplayPosition =
   | "timeline_right"
   | "timeline_left"
@@ -89,5 +91,5 @@ export function saveTimePosition(pos: TimeDisplayPosition): void {
   } catch (e) {
     console.error("Ошибка сохранения позиции времени в localStorage:", e);
   }
-  window.dispatchEvent(new Event("l-mpv-settings-changed"));
+  dispatchSettingsChanged();
 }

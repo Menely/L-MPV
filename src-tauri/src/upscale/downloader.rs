@@ -268,7 +268,7 @@ async fn download_file_with_progress(
     start_percent: f64,
     end_percent: f64,
 ) -> Result<u64, String> {
-    println!("[L-MPV][Upscale] Загрузка файла: {} -> {}", url, dest_path.display());
+    println!("[L-MPV][Upscale] Downloading {} to {}", url, dest_path.display());
 
     let mut res = client
         .get(url)
@@ -382,7 +382,7 @@ pub async fn download_inference_engine_impl(
     app: tauri::AppHandle,
     engine: String,
 ) -> Result<String, String> {
-    println!("[L-MPV][Upscale] Запуск процедуры загрузки компонентов движка: {}", engine);
+    println!("[L-MPV][Upscale] Downloading engine components for {}", engine);
     let operation = super::operation::try_acquire(&super::config::get_app_root_dir())?;
     super::compatibility::required_runtime_files(&engine)?;
     if super::compatibility::runtime_used() { return Err("UPSCALE_RESTART_REQUIRED".into()); }
@@ -472,7 +472,7 @@ pub async fn download_inference_engine_impl(
         .map_err(|e| format!("Ошибка потока распаковки базовых библиотек: {}", e))??;
 
         let _ = fs::remove_file(&aji_zip);
-        println!("[L-MPV][Upscale] Базовые библиотеки aji успешно распакованы.");
+        println!("[L-MPV][Upscale] Extracted the aji runtime libraries");
 
         // 2. Depending on the selected engine, download engine-specific dependencies
         if engine.eq_ignore_ascii_case("DirectML") {
@@ -534,7 +534,7 @@ pub async fn download_inference_engine_impl(
             .map_err(|e| format!("Ошибка потока распаковки OnnxRuntime: {}", e))??;
 
             let _ = fs::remove_file(&ort_zip);
-            println!("[L-MPV][Upscale] Библиотека OnnxRuntime успешно извлечена.");
+            println!("[L-MPV][Upscale] Extracted the ONNX Runtime library");
 
             // DirectML
             let dml_version = pins["directml"].as_str().ok_or("Missing DirectML pin")?;
@@ -583,7 +583,7 @@ pub async fn download_inference_engine_impl(
             .map_err(|e| format!("Ошибка потока распаковки DirectML: {}", e))??;
 
             let _ = fs::remove_file(&dml_zip);
-            println!("[L-MPV][Upscale] Библиотека DirectML.dll успешно извлечена.");
+            println!("[L-MPV][Upscale] Extracted DirectML.dll");
 
             // Verify all installed DirectML components
             let required_dml = ["aji.dll", "aji_dml.dll", "DirectML.dll", "onnxruntime.dll"];
@@ -621,7 +621,7 @@ pub async fn download_inference_engine_impl(
                 // Delta update: TensorRT 11, CUDA 13, trtexec.exe, l-mpv_convert_fp16.exe, and architectural builder
                 // are already installed in inference/ and unchanged — move them to staging without re-downloading 660 MB.
                 println!(
-                    "[L-MPV][Upscale] Дельта-обновление TensorRT: базовые библиотеки TensorRT 11 и билдер {} уже установлены, обновляется только мост aji ({}).",
+                    "[L-MPV][Upscale] TensorRT 11 libraries and builder {} are already installed; updating only the aji bridge ({})",
                     sm,
                     pins["aji"].as_str().unwrap_or("v0.25.0")
                 );
@@ -688,7 +688,7 @@ pub async fn download_inference_engine_impl(
                 extract_7z_and_cleanup(&operation, &staging, trt_runtime_path, inf_dir.clone()).await?;
 
                 move_nested_animejanai_files(&inf_dir);
-                println!("[L-MPV][Upscale] Базовый рантайм TensorRT 11 успешно установлен.");
+                println!("[L-MPV][Upscale] Installed the TensorRT 11 runtime");
 
                 // L-MPV Native FP16 converter
                 let conv_url = "https://github.com/Menely/L-MPV/releases/download/inference-v1/l-mpv_convert_fp16.zip";
@@ -755,7 +755,7 @@ pub async fn download_inference_engine_impl(
 
                 if let Err(e) = download_sm_res {
                     println!(
-                        "[L-MPV][Upscale] Архитектура {} не найдена ({}), пробуем универсальный ptx...",
+                        "[L-MPV][Upscale] Architecture {} unavailable ({}); trying generic PTX",
                         sm, e
                     );
                     let ptx_url = "https://github.com/Menely/L-MPV/releases/download/inference-v1/component-trt-ptx.7z";
@@ -835,7 +835,7 @@ pub async fn download_inference_engine_impl(
                 return Err("Архитектурный билдер TensorRT (nvinfer_builder_resource_*.dll) не был обнаружен после установки.".to_string());
             }
 
-            println!("[L-MPV][Upscale] Установка движка TensorRT завершена успешно.");
+            println!("[L-MPV][Upscale] TensorRT engine installation complete");
             if !super::compatibility::native_matches_package(&root) { return Err("UPSCALE_PLAYER_UPDATE".into()); }
             validate_staged_runtime(&inf_dir, "TensorRT")?;
             commit_staged_install(&root, &inf_dir, "TensorRT")?;
@@ -870,7 +870,7 @@ pub async fn download_inference_engine_impl(
     match result {
         Ok(msg) => Ok(msg),
         Err(err_msg) => {
-            println!("[L-MPV][Upscale] Ошибка во время установки движка {}: {}", engine, err_msg);
+            println!("[L-MPV][Upscale] Failed to install engine {}: {}", engine, err_msg);
             // Remove temporary zip and 7z files left over from an interrupted download
             if let Ok(entries) = fs::read_dir(&inf_dir) {
                 for entry in entries.flatten() {

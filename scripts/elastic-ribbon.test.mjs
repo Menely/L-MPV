@@ -33,26 +33,30 @@ function simulate(start, target, durationMs, hz) {
   return state;
 }
 
-test("elastic ribbon spring matches across 60/120/144/240 Hz", () => {
+test("elastic ribbon matches across 60/120/144/240 Hz with peak locked to fill edge", () => {
   // 250 ms divides evenly at 60 (15), 120 (30), 144 (36), and 240 Hz (60).
   const ref = simulate(85, 15, 250, 60);
-  assert.ok(ref.bulgeAmp > 0.25, `expected visible bulge mid-flight, got ${ref.bulgeAmp}`);
-  assert.ok(ref.bulgeVol > ref.fillVol, "bulge must trail to the right when volume drops sharply");
+  assert.ok(ref.bulgeAmp > 0.08, `expected visible decay bulge at 250ms, got ${ref.bulgeAmp}`);
+  assert.equal(ref.bulgeVol, ref.fillVol, "bulge peak must stay strictly locked to fill edge");
+  assert.ok(ref.dirBias < -0.05, `expected right-stretching tail on volume drop, got ${ref.dirBias}`);
   for (const hz of [120, 144, 240]) {
     const cur = simulate(85, 15, 250, hz);
     assert.ok(Math.abs(cur.fillVol - ref.fillVol) < 1e-6, `fillVol diverged at ${hz}Hz`);
-    assert.ok(Math.abs(cur.bulgeVol - ref.bulgeVol) < 1e-3, `bulgeVol diverged at ${hz}Hz`);
+    assert.ok(Math.abs(cur.bulgeVol - ref.bulgeVol) < 1e-6, `bulgeVol diverged at ${hz}Hz`);
     assert.ok(Math.abs(cur.bulgeAmp - ref.bulgeAmp) < 1e-3, `bulgeAmp diverged at ${hz}Hz`);
+    assert.ok(Math.abs(cur.dirBias - ref.dirBias) < 1e-3, `dirBias diverged at ${hz}Hz`);
   }
 });
 
-test("elastic ribbon trails behind the fill cut in both directions and relaxes flat", () => {
-  const dropState = simulate(90, 15, 120, 60);
-  assert.ok(dropState.bulgeVol > dropState.fillVol + 5);
+test("elastic ribbon locks peak to fill cut, trails tail backward, and relaxes flat", () => {
+  const dropState = simulate(90, 15, 80, 60);
+  assert.equal(dropState.bulgeVol, dropState.fillVol);
+  assert.ok(dropState.dirBias < -0.2, "tail must stretch right when moving left");
   assert.ok(dropState.bulgeAmp > 0.3);
 
-  const riseState = simulate(15, 90, 120, 60);
-  assert.ok(riseState.bulgeVol < riseState.fillVol - 5);
+  const riseState = simulate(15, 90, 80, 60);
+  assert.equal(riseState.bulgeVol, riseState.fillVol);
+  assert.ok(riseState.dirBias > 0.2, "tail must stretch left when moving right");
   assert.ok(riseState.bulgeAmp > 0.3);
 
   const settled = simulate(15, 90, 1200, 60);
@@ -60,11 +64,13 @@ test("elastic ribbon trails behind the fill cut in both directions and relaxes f
   assert.equal(settled.bulgeVol, 90);
   assert.equal(settled.bulgeVel, 0);
   assert.equal(settled.bulgeAmp, 0);
+  assert.equal(settled.dirBias, 0);
 });
 
 test("small single wheel step (5%) still triggers a subtle visible bulge", () => {
-  const step = simulate(50, 55, 80, 60);
-  assert.ok(step.bulgeAmp > 0.12 && step.bulgeAmp < 0.65);
+  const step = simulate(50, 55, 60, 60);
+  assert.ok(step.bulgeAmp > 0.08 && step.bulgeAmp < 0.65);
+  assert.equal(step.bulgeVol, step.fillVol);
 });
 
 test("off/reduced motion settles immediately with zero bulge", () => {
@@ -75,6 +81,7 @@ test("off/reduced motion settles immediately with zero bulge", () => {
   assert.equal(state.bulgeVol, 100);
   assert.equal(state.bulgeVel, 0);
   assert.equal(state.bulgeAmp, 0);
+  assert.equal(state.dirBias, 0);
 });
 
 test("bulge profile is symmetric, rounded at the peak, and zero at edges", () => {
@@ -121,11 +128,12 @@ test("applyBoundaryPulse triggers only at clamped boundaries and settles cleanly
   assert.equal(mid.bulgeAmp, 0);
   assert.equal(mid.bulgeVel, 0);
 
-  for (const [edge, expectedSign] of [[0, 1], [150, -1]]) {
+  for (const [edge, expectedVelSign, expectedBiasSign] of [[0, 1, -1], [150, -1, 1]]) {
     const state = createElasticRibbonState(edge);
     applyBoundaryPulse(state, edge);
     assert.ok(state.bulgeAmp >= 0.34);
-    assert.equal(Math.sign(state.bulgeVel), expectedSign);
+    assert.equal(Math.sign(state.bulgeVel), expectedVelSign);
+    assert.equal(Math.sign(state.dirBias), expectedBiasSign);
 
     let settled = false;
     for (let i = 0; i < 40; i++) {
@@ -136,5 +144,6 @@ test("applyBoundaryPulse triggers only at clamped boundaries and settles cleanly
     assert.equal(state.bulgeAmp, 0);
     assert.equal(state.bulgeVol, edge);
     assert.equal(state.bulgeVel, 0);
+    assert.equal(state.dirBias, 0);
   }
 });

@@ -148,15 +148,15 @@ mod tests {
     #[test]
     fn test_gpu_detection() {
         let gpu = hardware::detect_system_gpu();
-        println!("\n=== Тест распознавания GPU ===");
-        println!("Имя: {}", gpu.name);
-        println!("Производитель: {}", gpu.vendor);
+        println!("\n=== GPU detection test ===");
+        println!("Name: {}", gpu.name);
+        println!("Vendor: {}", gpu.vendor);
         println!("Vendor ID: {:#x}", gpu.vendor_id);
         println!("Device ID: {:#x}", gpu.device_id);
-        println!("Поддержка TensorRT: {}", gpu.supports_tensorrt);
-        println!("Рекомендуемый бэкенд: {}", gpu.recommended_backend);
-        println!("Архитектура SM: {}", gpu.sm_architecture);
-        println!("VRAM: {:.2} ГБ", gpu.vram_bytes as f64 / (1024.0 * 1024.0 * 1024.0));
+        println!("TensorRT support: {}", gpu.supports_tensorrt);
+        println!("Recommended backend: {}", gpu.recommended_backend);
+        println!("SM architecture: {}", gpu.sm_architecture);
+        println!("VRAM: {:.2} GiB", gpu.vram_bytes as f64 / (1024.0 * 1024.0 * 1024.0));
         println!("==============================\n");
         assert!(!gpu.name.is_empty());
     }

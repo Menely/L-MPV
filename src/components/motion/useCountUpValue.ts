@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useMotionAllowed } from "./useMotionAllowed";
+import { useFeatureMotionAllowed } from "./useMotionAllowed";
 
 export interface UseCountUpOptions {
   /** Animation duration in milliseconds. Default 540. */
@@ -61,7 +61,7 @@ export function useCountUpProgress(
   durationMs = 540,
   enabled = true,
 ): number {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("dataCharts");
   const [progress, setProgress] = useState<number>(() =>
     motionAllowed && enabled ? 0 : 1,
   );
@@ -98,7 +98,7 @@ export function useCountUpValue(
     resetKey,
     enabled = true,
   } = options;
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("dataCharts");
   const safeTarget = Number.isFinite(target) ? target : 0;
 
   const [displayValue, setDisplayValue] = useState<number>(() =>

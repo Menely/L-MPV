@@ -108,7 +108,7 @@ fn extract_picture(
             crate::logging::log_warn(
                 "LoftyMetadata",
                 &format!(
-                    "Обложка превышает лимит размера ({} > {} байт)",
+                    "Cover art exceeds the size limit ({} > {} bytes)",
                     data.len(),
                     options.max_cover_bytes
                 ),

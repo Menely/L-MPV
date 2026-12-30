@@ -545,8 +545,8 @@ function App() {
         break;
       case "copyFrame":
         try {
-          await invoke("copy_frame_to_clipboard");
-          triggerScreenshotEffect("copy");
+          const dataUrl = await invoke<string>("copy_frame_to_clipboard");
+          triggerScreenshotEffect("copy", dataUrl ? { dataUrl } : null);
           triggerOsd(dict.osd.frameCopied, 2000, false, "screenshot");
         } catch (err) {
           console.error(err);
@@ -554,8 +554,8 @@ function App() {
         break;
       case "copyFrameWithSubs":
         try {
-          await invoke("copy_frame_to_clipboard_with_subtitles");
-          triggerScreenshotEffect("copy");
+          const dataUrl = await invoke<string>("copy_frame_to_clipboard_with_subtitles");
+          triggerScreenshotEffect("copy", dataUrl ? { dataUrl } : null);
           triggerOsd(dict.osd.frameCopied, 2000, false, "screenshot");
         } catch (err) {
           console.error(err);
@@ -563,8 +563,8 @@ function App() {
         break;
       case "screenshot":
         try {
-          await invoke("take_screenshot");
-          triggerScreenshotEffect("save");
+          const relPath = await invoke<string>("take_screenshot");
+          triggerScreenshotEffect("save", relPath ? { relPath } : null);
           emitScreenshotSaved();
           triggerOsd(dict.osd.frameSaved, 2000, false, "screenshot");
         } catch (err) {
@@ -588,8 +588,8 @@ function App() {
         break;
       case "screenshotWithSubs":
         try {
-          await invoke("take_screenshot_with_subtitles");
-          triggerScreenshotEffect("save");
+          const relPath = await invoke<string>("take_screenshot_with_subtitles");
+          triggerScreenshotEffect("save", relPath ? { relPath } : null);
           emitScreenshotSaved();
           triggerOsd(dict.osd.frameSaved, 2000, false, "screenshot");
         } catch (err) {

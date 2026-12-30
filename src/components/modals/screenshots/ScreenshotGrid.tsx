@@ -26,6 +26,7 @@ interface ScreenshotGridProps {
   releaseThumbnail: (file: ScreenshotFileItem) => void;
   loadThumbnail: (file: ScreenshotFileItem, isCancelled: () => boolean) => Promise<string>;
   onCardClick: (file: ScreenshotFileItem) => void;
+  onDragOut?: (file: ScreenshotFileItem) => void;
   onCopy: (file: ScreenshotFileItem) => void;
   onReveal: (file: ScreenshotFileItem) => void;
   onDelete: (file: ScreenshotFileItem) => void;
@@ -52,6 +53,7 @@ export function ScreenshotGrid({
   releaseThumbnail,
   loadThumbnail,
   onCardClick,
+  onDragOut,
   onCopy,
   onReveal,
   onDelete,
@@ -220,6 +222,7 @@ export function ScreenshotGrid({
                 releaseThumbnail={releaseThumbnail}
                 loadThumbnail={loadThumbnail}
                 onCardClick={onCardClick}
+                onDragOut={onDragOut}
                 onCopy={onCopy}
                 onReveal={onReveal}
                 onDelete={onDelete}

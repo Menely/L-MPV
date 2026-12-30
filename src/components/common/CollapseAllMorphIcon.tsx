@@ -1,7 +1,7 @@
 import React from "react";
 import * as m from "motion/react-m";
 import type { Transition } from "motion/react";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import {
   MorphStrokeSvg,
   resolveMorphTransition,
@@ -35,7 +35,7 @@ export const CollapseAllMorphIcon: React.FC<CollapseAllMorphIconProps> = React.m
   strokeWidth = 2.25,
   className,
 }) => {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("iconMorph");
   const transition = resolveMorphTransition(motionAllowed, CHEVRON_SPRING);
 
   return (

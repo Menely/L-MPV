@@ -25,9 +25,13 @@ import {
 } from "lucide-react";
 import { MotionSurface } from "../motion/MotionSurface";
 import { useSurfaceDismiss } from "../motion/useSurfaceDismiss";
-import { useMotionAllowed } from "../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../motion/useMotionAllowed";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
+import {
+  beginInternalFileDrop,
+  endInternalFileDrop,
+} from "../../utils/fileDropTargets";
 import {
   getSavedControlBarStyle,
   type ControlBarStyle,
@@ -115,7 +119,8 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
     onClose,
     closeOnEscape: !fileFilterOpen && activeFilePath === null,
   });
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("surfaces");
+  const iconMotionAllowed = useFeatureMotionAllowed("iconMorph");
   const {
     acquireThumbnail,
     releaseThumbnail,
@@ -481,6 +486,28 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
     [multiSelect],
   );
 
+  const handleDragOut = useCallback(
+    (file: ScreenshotFileItem) => {
+      const paths =
+        selectedPaths.size > 0 && selectedPaths.has(file.rel_path)
+          ? Array.from(selectedPaths)
+          : [file.rel_path];
+      const absolutePaths = snapshot
+        ? paths.map((rel) => `${snapshot.root_path}/${rel}`)
+        : [];
+      if (absolutePaths.length > 0) beginInternalFileDrop(absolutePaths);
+      void invoke("start_screenshot_drag", { relPaths: paths })
+        .catch((err) => {
+          showOsd(text.openError(String(err)), { isError: true });
+        })
+        .finally(() => {
+          // Keep suppression briefly after DoDragDrop unwinds so late WebView drop events are ignored.
+          if (absolutePaths.length > 0) endInternalFileDrop(absolutePaths, 400);
+        });
+    },
+    [selectedPaths, snapshot, text],
+  );
+
   const deferredFileSearch = useDeferredValue(fileSearch);
   const deferredFolderSearch = useDeferredValue(folderSearch);
 
@@ -822,9 +849,9 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                 <m.span
                   className="screenshots-icon-btn__spin"
                   initial={false}
-                  animate={{ rotate: motionAllowed ? refreshSpin * 360 : 0 }}
+                  animate={{ rotate: iconMotionAllowed ? refreshSpin * 360 : 0 }}
                   transition={
-                    motionAllowed
+                    iconMotionAllowed
                       ? { duration: 0.42, ease: UI_EASE }
                       : { duration: 0 }
                   }
@@ -948,6 +975,7 @@ export function ScreenshotsModal({ onClose }: ScreenshotsModalProps) {
                   releaseThumbnail={releaseThumbnail}
                   loadThumbnail={loadThumbnail}
                   onCardClick={handleCardClick}
+                  onDragOut={handleDragOut}
                   onCopy={handleCopyFileAction}
                   onReveal={handleRevealFileAction}
                   onDelete={handleDeleteSingleFile}

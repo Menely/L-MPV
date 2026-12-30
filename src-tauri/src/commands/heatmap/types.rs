@@ -80,14 +80,14 @@ mod tests {
         };
 
         let json = serde_json::to_string(&response)
-            .expect("Ошибка сериализации ответа аудиокарты в JSON");
+            .expect("Failed to serialize the audio heatmap response as JSON");
 
         assert!(json.contains("\"type\":\"audio\""));
         assert!(json.contains("\"rms_db\":[-18.5,-3.01,-30.0]"));
         assert!(json.contains("\"generation_id\":42"));
 
         let deserialized: HeatmapDataResponse = serde_json::from_str(&json)
-            .expect("Ошибка десериализации ответа аудиокарты из JSON");
+            .expect("Failed to deserialize the audio heatmap response");
         assert_eq!(deserialized, response);
     }
 
@@ -110,13 +110,13 @@ mod tests {
         };
 
         let json = serde_json::to_string(&response)
-            .expect("Ошибка сериализации ответа видеобитрейта в JSON");
+            .expect("Failed to serialize the video bitrate response as JSON");
 
         assert!(json.contains("\"type\":\"video_bitrate\""));
         assert!(json.contains("\"bitrate_kbps\":[12500.0,9400.0,6200.0]"));
 
         let deserialized: HeatmapDataResponse = serde_json::from_str(&json)
-            .expect("Ошибка десериализации ответа видеобитрейта из JSON");
+            .expect("Failed to deserialize the video bitrate response");
         assert_eq!(deserialized, response);
     }
 }

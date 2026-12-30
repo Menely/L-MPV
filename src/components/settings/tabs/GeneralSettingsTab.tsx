@@ -3,10 +3,11 @@ import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
   FolderOpen, Film, Download, Camera, RotateCcw, Monitor, AudioLines, Sparkles,
   MousePointer2, Play, CornerDownRight, MousePointerClick, Subtitles, Globe,
-  Volume2, Tv2, HardDrive, Clapperboard
+  Volume2, Tv2, HardDrive, Clapperboard, SunMedium
 } from "lucide-react";
 
 import { invoke } from "@tauri-apps/api/core";
+import { useHdrSettings } from "../lib/useHdrSettings";
 import { AccordionSection } from "../components/AccordionSection";
 import { ContextMenuSettingsTab } from "./ContextMenuSettingsTab";
 import { SectionHeader } from "../components/SettingBlocks";
@@ -26,6 +27,21 @@ import { isVolumeIndicatorEnabled, setVolumeIndicatorEnabled, isVolumeOsdEnabled
 const DEINTERLACE_OPTIONS = ["no", "auto", "yadif", "yadif2x"] as const;
 
 const HWDEC_OPTIONS = ["auto-safe", "auto-copy", "no"] as const;
+
+const HDR_OUTPUT_OPTIONS = ["auto", "hdr", "sdr"] as const;
+const HDR_OUTPUT_KEY_MAP = {
+  auto: "hdrOutputAuto",
+  hdr: "hdrOutputHdr",
+  sdr: "hdrOutputSdr",
+} as const;
+
+const TONE_MAPPING_OPTIONS = ["auto", "bt.2390", "bt.2446a", "spline"] as const;
+const TONE_MAPPING_KEY_MAP = {
+  auto: "toneMappingAuto",
+  "bt.2390": "toneMappingBt2390",
+  "bt.2446a": "toneMappingBt2446a",
+  spline: "toneMappingSpline",
+} as const;
 
 const AUDIO_NORMALIZE_OPTIONS = ["no", "dynaudnorm", "loudnorm", "ebu128"] as const;
 const AUDIO_NORMALIZE_KEY_MAP = {
@@ -67,6 +83,8 @@ interface GeneralSettingsTabProps {
   setAutoSelectExternalAudio: (v: boolean) => void;
   playNextOnEnd: boolean;
   setPlayNextOnEnd: (v: boolean) => void;
+  lockWindowAspectRatio: boolean;
+  setLockWindowAspectRatio: (v: boolean) => void;
   hotloadEnabled: boolean;
   setHotloadEnabled: (v: boolean) => void;
   hideControlsInUpperHalf: boolean;
@@ -92,6 +110,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     autoLoadTracks, setAutoLoadTracks,
     autoSelectExternalAudio, setAutoSelectExternalAudio,
     playNextOnEnd, setPlayNextOnEnd,
+    lockWindowAspectRatio, setLockWindowAspectRatio,
     hotloadEnabled, setHotloadEnabled,
     hideControlsInUpperHalf, setHideControlsInUpperHalf,
     openSections, onToggleSection: toggleSection,
@@ -130,6 +149,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
   const [audioLimiter, setAudioLimiter] = useState(true);
   const [audioSettingsPending, setAudioSettingsPending] = useState(true);
   const [volumeIndicatorEnabled, setVolumeIndicatorEnabledState] = useState(isVolumeIndicatorEnabled);
+  const hdr = useHdrSettings();
+  const applyHdrSnapshot = hdr.applySnapshot;
   const [debandEnabled, setDebandEnabled] = useState(false);
   const [debandPreset, setDebandPreset] = useState("balanced");
   const [audioLatencyFix, setAudioLatencyFix] = useState(true);
@@ -153,6 +174,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
 
   const applyVideoAudioSnapshot = useCallback((s: VideoAudioSettingsSnapshot) => {
     setAudioLimiter(s.audio_limiter_enabled);
+    applyHdrSnapshot(s);
     setDebandEnabled(s.deband_enabled);
     setDebandPreset(s.deband_preset);
     setAudioLatencyFix(s.audio_latency_fix);
@@ -162,7 +184,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     const parsed = Number.parseInt(s.demuxer_cache_mb, 10);
     setDemuxerCacheMb(Number.isFinite(parsed) && parsed > 0 ? parsed : 64);
     setAudioSettingsPending(false);
-  }, []);
+  }, [applyHdrSnapshot]);
 
   // Apply batched snapshot when provided by SettingsModal/SettingsPanel, falling back on error or standalone mount.
   useEffect(() => {
@@ -646,6 +668,33 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
             </label>
           </div>
 
+          <div style={cardStyle} className="theme-card">
+            <label className="option-row">
+              <input
+                type="checkbox"
+                className="ui-checkbox"
+                checked={lockWindowAspectRatio}
+                onChange={async (e) => {
+                  const val = e.target.checked;
+                  setLockWindowAspectRatio(val);
+                  try {
+                    await invoke("set_lock_window_aspect_ratio", { enabled: val });
+                  } catch (err) {
+                    setLockWindowAspectRatio(!val);
+                    console.error("Failed to save lock_window_aspect_ratio:", err);
+                  }
+                }}
+              />
+              <div className="option-body">
+                <div className="row-center row-gap-3">
+                  <Monitor size={14} className="t-accent" />
+                  <span className="t-label">{dict.settings.general.lockWindowAspectTitle}</span>
+                </div>
+                <span className="t-label-xs">{dict.settings.general.lockWindowAspectDesc}</span>
+              </div>
+            </label>
+          </div>
+
         </div>
       </AccordionSection>
 
@@ -916,6 +965,63 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
                 label: hwdecLabels[v],
                 title: dict.settings.general.HWDEC_TIPS[v],
               }))}
+            />
+          </OptionCard>
+
+          {/* HDR & Dolby Vision */}
+          <OptionCard
+            icon={<SunMedium size={15} />}
+            title={dict.settings.general.tileColorHdrTitle}
+            titleHint={dict.settings.general.tileColorHdrDesc}
+          >
+            <OptionBlock
+              title={dict.settings.general.hdrOutputModeTitle}
+              value={hdr.mode}
+              disabled={audioSettingsPending || hdr.pending}
+              columns="1fr 1fr 1fr"
+              resetValue="auto"
+              resetTitle={dict.settings.general.resetHdrOutputMode}
+              onReset={() => hdr.setMode("auto")}
+              onSelect={(v) => hdr.setMode(String(v))}
+              hint={
+                hdr.display?.hdr_enabled
+                  ? dict.settings.general.hdrDisplayDetectedOn
+                  : hdr.display?.hdr_supported
+                    ? dict.settings.general.hdrDisplayDetectedOff
+                    : hdr.display ? dict.settings.general.hdrDisplayDetectedSdr : undefined
+              }
+              options={HDR_OUTPUT_OPTIONS.map((v) => ({
+                value: v,
+                label: dict.settings.general[HDR_OUTPUT_KEY_MAP[v]],
+                title: dict.settings.general.HDR_OUTPUT_MODE_TIPS[v],
+              }))}
+            />
+
+            <OptionBlock
+              title={dict.settings.general.hdrToneMappingTitle}
+              value={hdr.toneMapping}
+              disabled={audioSettingsPending || hdr.pending}
+              columns="repeat(4, minmax(0, 1fr))"
+              resetValue="auto"
+              resetTitle={dict.settings.general.resetToneMapping}
+              onReset={() => hdr.setToneMapping("auto")}
+              onSelect={(v) => hdr.setToneMapping(String(v))}
+              options={TONE_MAPPING_OPTIONS.map((v) => ({
+                value: v,
+                label: dict.settings.general[TONE_MAPPING_KEY_MAP[v]],
+                title: dict.settings.general.TONE_MAPPING_TIPS[v],
+              }))}
+            />
+
+            <OptionToggleRow
+              checked={hdr.safeMode}
+              disabled={audioSettingsPending || hdr.pending}
+              resetValue={false}
+              resetTitle={dict.settings.general.resetDvSafeMode}
+              onReset={() => hdr.setSafeMode(false)}
+              onChange={(v) => hdr.setSafeMode(v)}
+              label={dict.settings.general.dvSafeModeTitle}
+              title={dict.settings.general.dvSafeModeDesc}
             />
           </OptionCard>
 

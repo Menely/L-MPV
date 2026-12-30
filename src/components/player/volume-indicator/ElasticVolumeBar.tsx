@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useLayoutEffect, useRef } from "react";
-import { isMotionAllowed } from "../../../utils/animationUtils";
+import { isFeatureMotionAllowed } from "../../../utils/animationUtils";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import {
   ELASTIC_VOLUME_RANGE,
   applyBoundaryPulse,
@@ -49,6 +50,7 @@ export const ElasticVolumeBar = memo(function ElasticVolumeBar({
   showNominalTick = true,
   className = "",
 }: ElasticVolumeBarProps) {
+  const ribbonMotionAllowed = useFeatureMotionAllowed("volumeRibbon");
   const uid = useId().replace(/:/g, "");
   const clipId = `${uid}-ribbon-clip`;
   const boostGradId = `${uid}-boost-grad`;
@@ -94,7 +96,7 @@ export const ElasticVolumeBar = memo(function ElasticVolumeBar({
         scratchRef.current,
       );
 
-    if (!isMotionAllowed()) {
+    if (!ribbonMotionAllowed || !isFeatureMotionAllowed("volumeRibbon")) {
       stopLoop();
       lastPulseKeyRef.current = pulseKey;
       stepElasticRibbon(stateRef.current, volume, 0, false);
@@ -116,9 +118,9 @@ export const ElasticVolumeBar = memo(function ElasticVolumeBar({
     const state = stateRef.current;
     const isAlreadySettled =
       Math.abs(volume - state.fillVol) < 0.06 &&
-      Math.abs(volume - state.bulgeVol) < 0.14 &&
       Math.abs(state.bulgeVel) < 0.8 &&
-      state.bulgeAmp < 0.012;
+      state.bulgeAmp < 0.012 &&
+      Math.abs(state.dirBias) < 0.02;
     if (isAlreadySettled) return;
 
     const tick = (now: number) => {
@@ -129,7 +131,7 @@ export const ElasticVolumeBar = memo(function ElasticVolumeBar({
         stateRef.current,
         targetRef.current,
         dtMs,
-        isMotionAllowed(),
+        isFeatureMotionAllowed("volumeRibbon"),
       );
       paintNow();
       if (settled) {
@@ -140,7 +142,7 @@ export const ElasticVolumeBar = memo(function ElasticVolumeBar({
     };
 
     rafIdRef.current = requestAnimationFrame(tick);
-  }, [volume, pulseKey, geometry]);
+  }, [volume, pulseKey, geometry, ribbonMotionAllowed]);
 
   useEffect(() => stopLoop, []);
 

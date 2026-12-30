@@ -448,7 +448,7 @@ mod tests {
     fn all_twenty_presets_render_six_png_layers_and_group() {
         assert_eq!(APP_ICON_PRESETS.len(), 20);
         for preset in APP_ICON_PRESETS {
-            let frames = render_icon_frames_png(preset.id).expect("PNG слои должны строиться");
+            let frames = render_icon_frames_png(preset.id).expect("PNG layers should render");
             assert_eq!(frames.len(), 6);
             let grp = build_grp_icon_dir(&frames);
             assert_eq!(grp.len(), 6 + 6 * 14);
@@ -463,11 +463,11 @@ mod tests {
     fn solid_presets_preserve_exact_rgb_color() {
         let solid = find_preset("solid_red");
         assert!(solid.is_solid());
-        let (_, _, rgba) = render_rgba_for_size("solid_red", 32).expect("RGBA буфер должен строиться");
+        let (_, _, rgba) = render_rgba_for_size("solid_red", 32).expect("RGBA buffer should render");
         let opaque_px = rgba
             .chunks_exact(4)
             .find(|px| px[3] > 0)
-            .expect("В маске должны быть непрозрачные пиксели");
+            .expect("The mask should have opaque pixels");
         assert_eq!(&opaque_px[..3], &[0xef, 0x44, 0x44]);
     }
 
@@ -479,7 +479,7 @@ mod tests {
 
     #[test]
     fn build_ico_bytes_produces_valid_multi_layer_ico() {
-        let ico = build_ico_bytes("solid_blue").expect("ICO должен собираться");
+        let ico = build_ico_bytes("solid_blue").expect("ICO should build");
         assert!(ico.len() > 1000);
         // Reserved = 0, Type = 1 (Icon), Count = 6
         assert_eq!(&ico[0..6], &[0, 0, 1, 0, 6, 0]);

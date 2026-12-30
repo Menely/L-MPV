@@ -106,3 +106,22 @@ export const PLAYER_THEMES: Record<PlayerThemeId, PlayerThemeConfig> = {
   slate: defineTheme({id:"slate",name:"Тёплый титан",desc:"Нейтральный минеральный серый с тёплым подтоном",base:"#1a1917",surface:"#2d2c28"}),
   indigo: defineTheme({id:"indigo",name:"Сумеречный ирис",desc:"Прохладный чернильный индиго с фиолетовой глубиной",base:"#121329",surface:"#222644"}),
 };
+
+/**
+ * Own-property type guard for palette identifiers.
+ * Rejects inherited prototype properties such as `constructor`, `toString`, and `__proto__`.
+ */
+export function isPlayerThemeId(value: unknown): value is PlayerThemeId {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(PLAYER_THEMES, value)
+  );
+}
+
+/** Normalizes an arbitrary input into a valid `PlayerThemeId`. */
+export function normalizePlayerThemeId(
+  value: unknown,
+  fallback: PlayerThemeId = "graphite",
+): PlayerThemeId {
+  return isPlayerThemeId(value) ? value : fallback;
+}

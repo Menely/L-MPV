@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { useMotionAllowed } from "../../motion/useMotionAllowed";
+import { useFeatureMotionAllowed } from "../../motion/useMotionAllowed";
 import { collectChangedDigits, tokenizeTimeText, type TimeTextToken } from "./timeDigitTokens";
 import type { TimeFormatMode } from "../../../utils/timeFormatUtils";
 
@@ -36,7 +36,7 @@ export function useTimeDigitRoll(
   timeFormat: TimeFormatMode,
   speed = 1.0,
 ): TimeDigitRollState {
-  const motionAllowed = useMotionAllowed();
+  const motionAllowed = useFeatureMotionAllowed("rollingDigits");
   const tokens = useMemo(() => tokenizeTimeText(text), [text]);
   const snapshotRef = useRef<RollSnapshot | null>(null);
 

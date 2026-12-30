@@ -121,7 +121,7 @@ export function OptionBlock({
               className={`compact-segment-btn ${isSel ? "compact-segment-btn--active" : ""}`}
               style={{ minHeight: "var(--size-action)", height: "auto" }}
               disabled={disabled}
-              title={opt.title ?? opt.label}
+              title={opt.title}
               onClick={() => onSelect(opt.value)}
               >
               {opt.label}

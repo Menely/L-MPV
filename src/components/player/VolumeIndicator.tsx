@@ -44,6 +44,7 @@ export function VolumeIndicator() {
 
   const { restart, cancel } = useFeedbackLifetime({
     holdMs: 950,
+    feature: "volumeRibbon",
     onFade: () => setFeedback((previous) => (previous ? { ...previous, closing: true } : null)),
     onRemove: () => setFeedback(null),
   });
