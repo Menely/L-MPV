@@ -1,10 +1,10 @@
 {
   "repository": "Menely/L-MPV",
-  "updated_at": "2027-01-01",
-  "total_all_releases": 2629,
-  "total_all_assets": 1992,
-  "total_packages": 998,
-  "total_inference": 438,
+  "updated_at": "2027-01-02",
+  "total_all_releases": 2656,
+  "total_all_assets": 2013,
+  "total_packages": 1012,
+  "total_inference": 444,
   "inference_published_at": "2026-09-17T23:01:43Z",
   "total_deps": 199,
   "deps_published_at": "2026-09-03T21:56:50Z",
@@ -63,6 +63,13 @@
       "total_all_assets": 1992,
       "total_packages": 998,
       "total_inference": 438,
+      "total_deps": 199
+    },
+    {
+      "date": "2027-01-02",
+      "total_all_assets": 2013,
+      "total_packages": 1012,
+      "total_inference": 444,
       "total_deps": 199
     }
   ],
@@ -358,8 +365,8 @@
     {
       "tag": "v2.8.7",
       "published_at": "2026-12-30T01:16:03Z",
-      "downloads_all_assets": 111,
-      "downloads_packages": 50
+      "downloads_all_assets": 132,
+      "downloads_packages": 64
     }
   ]
 }
